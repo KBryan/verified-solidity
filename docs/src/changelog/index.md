@@ -10,6 +10,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/11: Added a getting-started guide for verified Solidity and a curated set of examples that verify under `{!cmd} reach sol`: an escrow, ERC-20, ERC-721, an ENS-style name registry, rock-paper-scissors, tic-tac-toe, an atomic swap, a secured loan and a crowdfund.
+  CI checks each of them with `scripts/check-verified-examples.sh`.
+  See @{seclink("guide-verified-solidity-start")} and @{seclink("guide-verified-solidity-examples")}.
+
 + 2026/10/01: **Backwards Incompatible**: `{!cmd} reach sol` (`{!cmd} reachc --sol`) now always verifies arithmetic.
   Every addition, subtraction, multiplication, division, and modulus must be proven free of overflow, wraparound, and division by zero, and `{!rsh} setOptions({ verifyArithmetic: false })` has no effect in this mode.
   A program whose arithmetic might overflow now fails to compile under `--sol`, with a counterexample.
