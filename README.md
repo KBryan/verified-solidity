@@ -25,6 +25,12 @@ and emits no Solidity — verified-or-absent by construction. See
 `examples/verified-solidity/` and `docs/src/guide/verified-solidity/` for the
 worked example, and `specs/verified-solidity-compiler.md` for the design.
 
+**New here?** Start with
+[`docs/src/guide/verified-solidity-start/`](docs/src/guide/verified-solidity-start/index.md):
+setup with the pinned toolchain, a first contract from failing verification to
+emitted Solidity, and when this tool is (and is not) a better choice than
+writing Solidity directly.
+
 The full Reach platform (JS runtime, Algorand backend, dockerized devnets,
 ~255 example DApps) remains in-tree and functional.
 
@@ -39,12 +45,11 @@ If you want to work on the Reach compiler, you'll need:
 
 The versions of our dependencies are specified in [`DEPS`](https://github.com/reach-sh/reach-lang/blob/master/DEPS).
 
-Installation on macOS:
-```
-$ brew tap ethereum/ethereum
-$ brew install haskell-stack z3 solidity
-$ curl -sSL https://git.io/get-mo -o mo && chmod +x mo && sudo mv mo /usr/local/bin/
-```
+Installation on macOS: see the setup section of
+[the getting-started guide](docs/src/guide/verified-solidity-start/index.md),
+which installs the pinned z3 and solc and the extra tools the build needs
+(`bash` 5 for `mo`, `wget`, `pkgconf`). `goal` is only needed for the Algorand
+connector and its tests, not for `reach sol`.
 
 Installation on Ubuntu:
 ```
