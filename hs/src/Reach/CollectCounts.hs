@@ -152,7 +152,7 @@ instance Countable DLContractNew where
     counts a <> counts b
 
 instance Countable DLRemote where
-  counts (DLRemote _ pamt as x y) =
+  counts (DLRemote _ pamt as x y _) =
     counts as <> counts pamt <> counts x <> counts y
 
 instance Countable DLExpr where

@@ -102,7 +102,7 @@ instance Subst DLContractNew where
   subst (DLContractNew a b) = DLContractNew <$> subst a <*> subst b
 
 instance Subst DLRemote where
-  subst (DLRemote m pamt as wbill malgo) = DLRemote <$> pure m <*> subst pamt <*> subst as <*> subst wbill <*> subst malgo
+  subst (DLRemote m pamt as wbill malgo post) = DLRemote <$> pure m <*> subst pamt <*> subst as <*> subst wbill <*> subst malgo <*> pure post
 
 instance Subst DLExpr where
   subst = \case

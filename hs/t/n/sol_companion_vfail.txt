@@ -17,3 +17,5 @@ reachc: companion Solidity verification failed:
     Bad.constructor()
     Bad.f(42)
 Artifacts: sol_companion_vfail.main.verify.json
+Assumption: contractNew new Contract at ./sol_companion_vfail.rsh:12:21:application: havoc: Contract
+Assumption: remote f at ./sol_companion_vfail.rsh:16:16:application: havoc: UInt

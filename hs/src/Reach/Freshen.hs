@@ -161,7 +161,7 @@ instance Freshen DLContractNew where
   fu (DLContractNew x y) = DLContractNew <$> fu x <*> fu y
 
 instance Freshen DLRemote where
-  fu (DLRemote m pamt as wbill malgo) = DLRemote <$> pure m <*> fu pamt <*> fu as <*> fu wbill <*> fu malgo
+  fu (DLRemote m pamt as wbill malgo post) = DLRemote <$> pure m <*> fu pamt <*> fu as <*> fu wbill <*> fu malgo <*> pure post
 
 instance Freshen DLExpr where
   fu = \case

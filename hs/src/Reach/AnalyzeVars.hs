@@ -127,7 +127,7 @@ instance FreeVars DLContractNew where
   freeVars (DLContractNew a b) = freeVars a <> freeVars b
 
 instance FreeVars DLRemote where
-  freeVars (DLRemote _ b c d e) = freeVars b <> freeVars c <> freeVars d <> freeVars e
+  freeVars (DLRemote _ b c d e _) = freeVars b <> freeVars c <> freeVars d <> freeVars e
 
 instance FreeVars DLExpr where
   freeVars = \case

@@ -135,7 +135,7 @@ instance CollectsTypes DLContractNew where
   cts (DLContractNew x y) = cts x <> cts y
 
 instance CollectsTypes DLRemote where
-  cts (DLRemote _ pamt as y z) =
+  cts (DLRemote _ pamt as y z _) =
     cts as <> cts pamt <> cts y <> cts z
 
 instance CollectsTypes DLExpr where
