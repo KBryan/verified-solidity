@@ -1,0 +1,337 @@
+# {#guide-verified-solidity-start} Getting started with verified Solidity
+
+This guide takes you from a fresh machine to a verified escrow contract, with its Solidity, ABI and verification report.
+Most of the time goes into the first build of the compiler.
+It also explains when this tool is worth using instead of writing Solidity directly, and what it does not prove.
+
+For the reference material on `reach sol`, see [Verified Solidity output](##guide-verified-solidity).
+For calling hand-written Solidity from a verified program, see [the interop guide](##guide-verified-solidity-interop).
+
+## Why use this instead of writing Solidity?
+
+`solc` compiles whatever you write, and it proves nothing about what your contract does unless you write a specification and run its SMTChecker yourself.
+Here you write the contract in Reach, and the compiler emits Solidity only after Z3 has proved a fixed set of properties about it:
+
++ **Token linearity.** Funds are neither created nor lost, and the contract's balance is zero when the program ends.
++ **Balance sufficiency.** Every transfer is covered by the balance the contract holds at that point.
++ **Assertions under dishonest participants.** Every `assert` holds, whether or not the participants behave as the frontend intends.
++ **Arithmetic safety.** Under `reach sol`, every addition, subtraction, multiplication, division and modulus is proved free of overflow, underflow and division by zero.
+
+If any proof fails, the compile exits nonzero, prints a counterexample, and writes no Solidity.
+The `verify.json` report records what was proved and what was assumed, so a CI pipeline can refuse to deploy anything unverified.
+These properties come by default: you do not write a specification, and you do not need a verification engineer to tune a solver.
+
+### When it is a good fit
+
+Contracts that are state machines over money: escrows, auctions, vaults, swaps, crowdfunding and simple tokens.
+For these, "funds cannot be over-withdrawn, created or stuck in an unaccounted state" is the property that matters, and it is exactly what Reach proves.
+
+### When it is not
+
++ **You have to write Reach.**
+  The program is a sequence of steps; it is not a free-form Solidity contract, and existing `.sol` files cannot be imported as the main program.
++ **Cryptography is assumed, not proved.**
+  `digest` is an uninterpreted function to the verifier, and a call to another contract through `remote` returns a value the verifier treats as arbitrary.
+  Each `remote` call is listed in `vr_assumptions` in `verify.json`; uses of `digest` are not.
+  A signature check done by another contract is therefore a trust boundary, not a theorem.
++ **No loops inside one transaction.**
+  A `while` loop needs a publication on every iteration, so each iteration is its own transaction.
+  Walks over a data structure must be unrolled to a fixed depth.
++ **Maps are summarised only through loop invariants.**
+  An invariant can state a property of every value in a `Map` but cannot relate two entries to each other.
++ **Some Ethereum idioms are missing.**
+  There is no raw-bytes `keccak256` (so EIP-712 hashes cannot be built), no chain ID, and no arbitrary `call` with calldata.
++ **The output target is fixed.**
+  The emitted code targets solc 0.8.26 with `evmVersion: paris`.
+  Companion contracts that need newer compilers or opcodes (for example `mcopy`) are rejected.
++ **Liveness is not proved.**
+  Verification shows funds are accounted for, not that a party who goes silent cannot lock them in.
+  Use timeouts for that; see [Non-participation](##guide-timeout).
++ **Gas has not been benchmarked** against hand-written equivalents.
+
+If those limits rule your contract out, a good Foundry invariant test suite, or a dedicated Solidity verifier, is the better tool.
+
+## Set up
+
+You need the compiler built from source; there are no prebuilt releases yet.
+The path below is the one that works on macOS (Apple silicon).
+On Linux, use your package manager for the same tools and the matching z3 and solc release binaries.
+
+### 1. Install the build tools
+
+```cmd
+$ brew install haskell-stack bash wget pkgconf
+```
+
++ `haskell-stack` builds the compiler; it downloads GHC 9.6.7 on first use.
++ `bash` 5 is needed by `mo`, the template tool `make expand` uses.
+  macOS ships bash 3.2, which makes `mo` crash and leaves `hs/src/Reach/Version.hs` empty.
++ `wget` is used by `make expand` to fetch OpenZeppelin 4.5.0.
++ `pkgconf` provides `pkg-config`, which the `digest` Haskell package needs.
+  Without it the build fails with `The program 'pkg-config' version >=0.9.0 is required but it could not be found.`
+
+You do not need Docker, Node.js, or the Algorand `goal` tool for the verified-Solidity path.
+
+### 2. Install the pinned z3, solc and mo
+
+The versions in the repository's `DEPS` file matter: Homebrew's `z3` and `solidity` formulas install whatever is current, not the pinned versions.
+
+```cmd
+$ mkdir -p ~/.local/opt ~/.local/bin && cd ~/.local/opt
+$ curl -fsSLO https://github.com/Z3Prover/z3/releases/download/z3-4.12.5/z3-4.12.5-arm64-osx-11.0.zip
+$ unzip -q z3-4.12.5-arm64-osx-11.0.zip
+$ ln -sf ~/.local/opt/z3-4.12.5-arm64-osx-11.0/bin/z3 ~/.local/bin/z3
+$ curl -fsSL -o ~/.local/bin/solc https://github.com/ethereum/solidity/releases/download/v0.8.26/solc-macos
+$ chmod +x ~/.local/bin/solc
+$ curl -fsSL -o ~/.local/bin/mo "$(grep '^MO_URL' /path/to/verified-solidity/DEPS | cut -d= -f2-)"
+$ chmod +x ~/.local/bin/mo
+$ export PATH="$(brew --prefix)/bin:$HOME/.local/bin:$PATH"
+```
+
+Replace `/path/to/verified-solidity` with the path to your clone of the repository; the rest of this guide uses the same placeholder.
+The `mo` command downloads from the `MO_URL` in `DEPS`, so you get the version the repository was tested with.
+On Intel Macs, use `z3-4.12.5-x64-osx-11.7.10.zip` instead; `solc-macos` is a universal binary.
+`$(brew --prefix)/bin` is `/opt/homebrew/bin` on Apple silicon and `/usr/local/bin` on Intel.
+It must come ahead of `/bin` so that `mo` finds bash 5 instead of the system's bash 3.2.
+The `export` lasts only for the current shell: add the same line to `~/.zshrc` (or your shell's profile) to keep it.
+
+Check the versions:
+
+```cmd
+$ z3 --version
+Z3 version 4.12.5 - 64 bit
+$ solc --version
+solc, the solidity compiler commandline interface
+Version: 0.8.26+commit.8a97fa7a.Darwin.appleclang
+```
+
+### 3. Build the compiler
+
+From the repository root:
+
+```cmd
+$ (cd hs && make expand && make hs-build)
+```
+
+The parentheses run the build in `hs/` and leave you at the repository root, where the next step runs.
+
+`make expand` generates `hs/package.yaml`, `hs/src/Reach/Version.hs` and `hs/sol/stdlib.sol`.
+If `Version.hs` comes out empty, `mo` ran under the old bash: delete the file, fix your `PATH` and run `make expand` again.
+`make hs-build` takes a long time the first time, because stack downloads GHC and builds every dependency.
+
+### 4. Check it works
+
+From the repository root:
+
+```cmd
+$ REACH_DOCKER=0 ./reach sol examples/verified-solidity/index.rsh
+...
+Checked 8 theorems; No failures!
+```
+
+`REACH_DOCKER=0` makes `./reach` run the compiler you just built instead of a Docker image.
+It rebuilds the compiler first if the sources changed.
+
+## Your first contract: an escrow
+
+Create a directory outside the repository with this `index.rsh`:
+
+```reach
+'reach 0.1';
+
+// One-shot escrow. The Seller deploys with a price, a Buyer deposits
+// exactly that price, and then the Buyer either releases the funds to the
+// Seller or takes a refund.
+export const main = Reach.App(() => {
+  setOptions({ connectors: [ETH] });
+  const Seller = Participant('Seller', {
+    price: UInt,
+    ready: Fun([], Null),
+  });
+  const Buyer = API('Buyer', {
+    deposit: Fun([], Null),
+    settle: Fun([Bool], Null),
+  });
+  init();
+
+  Seller.only(() => {
+    const price = declassify(interact.price);
+  });
+  Seller.publish(price);
+  Seller.interact.ready();
+  commit();
+
+  const [[], k1] = call(Buyer.deposit).pay(() => price);
+  const buyer = this;
+  k1(null);
+  commit();
+
+  const [[release], k2] = call(Buyer.settle)
+    .assume((_) => check(this == buyer, "only the buyer"));
+  check(this == buyer, "only the buyer");
+  if (release) {
+    transfer(price).to(Seller);
+  } else {
+    transfer(price).to(buyer);
+  }
+  k2(null);
+  commit();
+  exit();
+});
+```
+
+A `Participant` is an account the program expects to take part, here the deployer.
+An `API` becomes an ordinary named contract function that anyone can call (see [API definitions](##ref-programs-appinit-api)).
+`call(...).pay(...)` requires the caller to send exactly `price`; `check` rejects a call that fails the condition.
+The steps run in order: the contract accepts `Buyer_deposit` only after deployment, and `Buyer_settle` only after the deposit.
+
+### Watch verification fail
+
+First, introduce a bug: pay the Seller one wei more than the contract holds.
+
+```reach
+    transfer(price + 1).to(Seller);
+```
+
+Compile it, with the same repository path as in Set up:
+
+```cmd
+$ REACH_DOCKER=0 /path/to/verified-solidity/reach sol index.rsh
+```
+
+The compile fails, with exit status 1:
+
+```
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "balance sufficient for transfer"
+  at ./index.rsh:34:27:application
+
+  // Violation Witness
+
+  const UInt.max = 1;
+
+  const price/132 = "Seller".interact.price;
+  //    ^ could = 0
+  //      from: ./index.rsh:9:10:property binding
+
+  // Theorem Formalization
+
+  const v174 = (price/132 + 1) <= price/132;
+  //    ^ would be false
+  assert(v174);
+...
+Checked 17 theorems; 4 failures (and 2 omitted repeats) :'(
+```
+
+`verify.json` lists two distinct failures.
+The summary line counts more because each theorem is checked twice, once assuming all participants are honest and once assuming none are, and a failure is counted in each mode where it occurs:
+
++ `balance sufficient for transfer`: the contract holds `price` but tries to send `price + 1`.
++ `add overflow`: `price + 1` overflows when `price` is the largest `UInt`.
+  This one appears only because `reach sol` always checks arithmetic.
+
+The witness is a concrete assignment that breaks the theorem.
+`UInt.max = 1` is the verifier choosing a tiny integer width to make the example small; the argument holds for any width.
+See [how to read verification failures](##how-to-read-verification-failures) for the full format.
+
+`build/` now contains only `index.main.verify.json`, with `"vr_verified": false`.
+No Solidity was written.
+
+### Make it verify
+
+Restore `transfer(price).to(Seller);` and compile again:
+
+```
+Checked 15 theorems; No failures!
+```
+
+`build/` now holds three files:
+
++ `index.main.sol`: the contract, about 830 lines of Solidity.
++ `index.main.abi.json`: its ABI.
++ `index.main.verify.json`: the report, with `"vr_verified": true`, `"vr_theoremCount": 15`, `"vr_verifyArithmetic": true` and an empty `vr_assumptions`, because this program calls no other contract.
+
+### What the ABI looks like
+
+The functions you will call from ethers, viem or Foundry are:
+
+| Function | Purpose |
+|---|---|
+| `constructor((uint256,uint256))` | Deploy. The tuple is `(0, price)`: the first field is a time check that `0` disables, the second is the Seller's published `price`. The deployer becomes the Seller. |
+| `Buyer_deposit() payable returns (bool)` | Send exactly `price` wei. The caller becomes the buyer. |
+| `Buyer_settle(bool) payable returns (bool)` | `true` pays the Seller, `false` refunds the buyer. Only the buyer may call it. |
+
+The ABI also contains generated functions (`_reachp_1`, `_reachp_2`, `_reachCurrentState`, and others) used by Reach's own JavaScript runtime.
+You can ignore them when you call the contract from your own tooling.
+API functions are named `<API name>_<function name>`; programs that use only `Participant`s get only the generated names, so prefer `API` for anything you call from Solidity tooling.
+
+When you compile the emitted `.sol` with your own tools, use the same target: `evm_version = "paris"` and solc 0.8.26.
+`examples/verified-solidity/foundry-test/run.sh` shows a deployment under Foundry.
+
+### What this escrow does not guarantee
+
+Verification proves that the deposit is paid out exactly once, to the Seller or back to the buyer.
+It does not prove that a payout ever happens: if the buyer deposits and never calls `Buyer_settle`, the contract never reaches `exit()`, the Seller is never paid, and the deposit stays in the contract.
+A production escrow adds a deadline after which either side can force a settlement; see [Non-participation](##guide-timeout).
+
+### For comparison: the same escrow in Solidity
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.26;
+
+contract Escrow {
+    address public immutable seller;
+    address public buyer;
+    uint256 public price;
+    enum State { AwaitingDeposit, AwaitingSettle, Done }
+    State public state;
+
+    constructor(uint256 _price) { seller = msg.sender; price = _price; }
+
+    function deposit() external payable {
+        require(state == State.AwaitingDeposit, "wrong state");
+        require(msg.value == price, "wrong amount");
+        buyer = msg.sender;
+        state = State.AwaitingSettle;
+    }
+
+    function settle(bool release) external {
+        require(state == State.AwaitingSettle, "wrong state");
+        require(msg.sender == buyer, "not buyer");
+        state = State.Done;
+        (bool sent, ) = payable(release ? seller : buyer).call{value: price}("");
+        require(sent, "transfer failed");
+    }
+}
+```
+
+This compiles, and it is probably correct.
+The difference is that nothing proves it: a missed state transition or a payout larger than the deposit would compile just as cleanly.
+solc 0.8 does guard arithmetic, but at runtime: an overflow reverts the transaction when it happens, which can leave funds stuck in a state no call can get past.
+In the Reach version, the step order is the program's structure, and the payout and the absence of overflow are proved before any Solidity exists.
+
+## Use the report in CI
+
+Fail the pipeline unless everything was proved:
+
+```cmd
+$ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount > 0' build/index.main.verify.json
+```
+
+`jq -e` exits nonzero when the expression is false or a field is missing.
+
+Review `vr_assumptions` as well.
+Each entry is a call whose result the verifier did not prove: it marks where your trust in another contract begins.
+To make the pipeline fail on any unreviewed trust boundary, add `and (.vr_assumptions | length == 0)` to the expression.
+
+## Next steps
+
++ [Verified Solidity output](##guide-verified-solidity): the full reference for `reach sol` and the report format.
++ [Verified Solidity interop](##guide-verified-solidity-interop): call hand-written Solidity from a verified program, with solc's SMTChecker checking the companion.
++ [Non-participation](##guide-timeout): add timeouts so a silent party cannot lock funds.
++ [Loop invariants](##guide-loop-invs): needed as soon as your contract has a `while` or `parallelReduce` loop.
++ [The tutorial](##tut): a longer introduction to the Reach language itself.
++ Examples in the repository: `examples/verified-solidity`, `examples/verified-solidity-interop`, `examples/erc1155-companion` and `examples/erc8001-atomic-swap`.
