@@ -6,10 +6,13 @@ module Reach.Test_Compiler
   )
 where
 
+import Data.Aeson (Value (..), decodeFileStrict)
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BSL
-import Data.List (intercalate, intersperse, isInfixOf, isPrefixOf, sort)
+import Data.List (intercalate, intersperse, isInfixOf, isPrefixOf, isSuffixOf, sort)
 import qualified Data.Set as S
+import qualified Data.Text.Encoding as TE
 import Reach.Util
 import System.Directory
 import System.Exit
@@ -74,7 +77,26 @@ solOnlyArtifacts dir afp =
         False -> return []
       let base = takeBaseName afp <> "."
       let fs' = sort $ filter (base `isPrefixOf`) fs
-      return $ bpack $ "Artifacts: " <> intercalate " " fs' <> "\n"
+      let reports = filter (".verify.json" `isSuffixOf`) fs'
+      assumptions <- mconcat <$> mapM (reportAssumptions . (bd </>)) reports
+      return $ bpack ("Artifacts: " <> intercalate " " fs' <> "\n") <> assumptions
+
+-- | One line per vr_assumptions entry of a verify.json, so goldens lock what
+-- the report says the verifier assumed.
+reportAssumptions :: FilePath -> IO Output
+reportAssumptions fp =
+  decodeFileStrict fp >>= \case
+    Just (Object o) | Just (Array as) <- KM.lookup "vr_assumptions" o ->
+      return $ mconcat $ map line $ foldr (:) [] as
+    _ -> return ""
+  where
+    field k = \case
+      Object a | Just (String s) <- KM.lookup k a -> s
+      _ -> "?"
+    line a =
+      TE.encodeUtf8 $
+        "Assumption: " <> field "ba_kind" a <> " " <> field "ba_callee" a
+          <> " at " <> field "ba_at" a <> ": " <> field "ba_assumed" a <> "\n"
 
 testCompileOut :: FilePath -> FilePath -> IO CompileOutput
 testCompileOut cwd afp = do

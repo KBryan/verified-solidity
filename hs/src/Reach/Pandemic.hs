@@ -47,8 +47,8 @@ instance Pandemic DLContractNew where
     DLContractNew <$> pan dcn_code <*> pan dcn_opts
 
 instance Pandemic DLRemote where
-  pan (DLRemote s amt as bill malgo) =
-    DLRemote <$> pan s <*> pan amt <*> pan as <*> pan bill <*> pan malgo
+  pan (DLRemote s amt as bill malgo post) =
+    DLRemote <$> pan s <*> pan amt <*> pan as <*> pan bill <*> pan malgo <*> pure post
 
 instance Pandemic DLExpr where
   pan = \case

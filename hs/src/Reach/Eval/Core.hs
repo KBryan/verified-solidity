@@ -886,6 +886,25 @@ typeCheck_d tyLoc ty val = do
   typeEq ty val_ty tyLoc $ Just $ srclocOf val
   return res
 
+-- | Source-level description of a Refine predicate, for the verification
+-- report only: the predicate's text when it is a closure (else where it was
+-- defined), plus its message when that is a literal string.
+describeRefinement :: SLVal -> Maybe SLVal -> String
+describeRefinement p mmsg = predicate <> msg
+  where
+    oneLine = unwords . words
+    predicate = case p of
+      SLV_Clo _ _ (SLClo _ args body _) ->
+        oneLine $ "(" <> intercalate ", " (map (show . pretty) args) <> ") => " <> bodyText body
+      _ -> "predicate defined at " <> show (srclocOf p)
+    bodyText = \case
+      JSBlock _ [JSReturn _ (Just e) _] _ -> show $ pretty e
+      b -> show $ pretty b
+    msg = case mmsg of
+      Just (SLV_Bytes _ s) -> " (message: " <> show (bunpack s) <> ")"
+      Just (SLV_BytesDyn _ s) -> " (message: " <> show (bunpack s) <> ")"
+      _ -> ""
+
 applyRefinement :: ClaimType -> SLVal -> [SLVal] -> Maybe SLVal -> App ()
 applyRefinement ct p args mmsg = do
   pres <- evalApplyVals' p $ map public args
@@ -4001,7 +4020,7 @@ evalPrim p sargs =
           "remote"
           CT_Enforce
           (\_ fs _ dargs -> do
-             let dr = DLRemote ma payAmt dargs withBill ralgo
+             let dr = DLRemote ma payAmt dargs withBill ralgo (flip describeRefinement post_msg <$> post)
              rr <- ctxt_lift_expr (DLVar at Nothing drng) $ DLE_Remote at fs aa rt dr
              el <- compileToVar =<< doInternalLog Nothing (SLV_DLVar rr)
              return $ DLE_Arg at $ DLA_Var el)
@@ -4354,7 +4373,7 @@ evalPrim p sargs =
       dargs <- map snd <$> mapM compileTypeOf args
       let withBill = DLWithBill False mempty mempty
       let ralgo = zDLRemoteALGO
-      let dr = DLRemote Nothing payAmt dargs withBill ralgo
+      let dr = DLRemote Nothing payAmt dargs withBill ralgo Nothing
       ctcdv_ <-
         ctxt_lift_expr (DLVar at Nothing T_Contract) $
           DLE_ContractNew at dcns dr

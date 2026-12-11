@@ -168,7 +168,7 @@ instance AllPoints DLPayAmt where
       <> foldMap (all_points . fst) pa_ks
 
 instance AllPoints DLRemote where
-  all_points (DLRemote _ pamt as _ _) =
+  all_points (DLRemote _ pamt as _ _ _) =
     all_points pamt <> all_points as
 
 kgq_a_all :: AllPoints a => KCtxt -> a -> IO ()

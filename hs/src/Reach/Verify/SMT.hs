@@ -1246,6 +1246,7 @@ smt_e at_dv mdv de = do
     DLE_Remote at _ _ rng_ty dr -> do
       recordHavoc at "remote" (T.pack $ fromMaybe "<raw call>" $ dr_mfun dr) $
         "havoc: " <> (T.pack $ show $ pretty rng_ty)
+          <> maybe "" (\pd -> "; then assumed after a runtime check of its Refine postcondition: " <> T.pack pd) (dr_post dr)
       unbound at
     DLE_TokenNew at _ -> unbound at
     DLE_TokenBurn at _ _ -> unbound at
@@ -1306,7 +1307,7 @@ smt_e at_dv mdv de = do
               { ba_at = T.pack $ redactAbsStr cwd $ show at
               , ba_kind = kind
               , ba_callee = callee
-              , ba_assumed = assumed
+              , ba_assumed = T.pack $ redactAbsStr cwd $ T.unpack assumed
               }
     doClaim at f ct ca' mmsg = do
       let check_m = verify1 at f (TClaim ct) ca' mmsg
