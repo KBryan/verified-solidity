@@ -86,8 +86,9 @@ solOnlyArtifacts dir afp =
 reportAssumptions :: FilePath -> IO Output
 reportAssumptions fp =
   decodeFileStrict fp >>= \case
-    Just (Object o) | Just (Array as) <- KM.lookup "vr_assumptions" o ->
-      return $ mconcat $ map line $ foldr (:) [] as
+    Just (Object o)
+      | Just (Array as) <- KM.lookup "vr_assumptions" o ->
+        return $ mconcat $ map line $ foldr (:) [] as
     _ -> return ""
   where
     field k = \case
@@ -96,7 +97,11 @@ reportAssumptions fp =
     line a =
       TE.encodeUtf8 $
         "Assumption: " <> field "ba_kind" a <> " " <> field "ba_callee" a
-          <> " at " <> field "ba_at" a <> ": " <> field "ba_assumed" a <> "\n"
+          <> " at "
+          <> field "ba_at" a
+          <> ": "
+          <> field "ba_assumed" a
+          <> "\n"
 
 testCompileOut :: FilePath -> FilePath -> IO CompileOutput
 testCompileOut cwd afp = do
