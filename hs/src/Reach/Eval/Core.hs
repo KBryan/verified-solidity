@@ -890,20 +890,46 @@ typeCheck_d tyLoc ty val = do
 -- report only: the predicate's text when it is a closure (else where it was
 -- defined), plus its message when that is a literal string.
 describeRefinement :: SLVal -> Maybe SLVal -> String
-describeRefinement p mmsg = predicate <> msg
+describeRefinement p mmsg = describePredicate p <> msg
   where
-    oneLine = unwords . words
-    predicate = case p of
-      SLV_Clo _ _ (SLClo _ args body _) ->
-        oneLine $ "(" <> intercalate ", " (map (show . pretty) args) <> ") => " <> bodyText body
-      _ -> "predicate defined at " <> show (srclocOf p)
-    bodyText = \case
-      JSBlock _ [JSReturn _ (Just e) _] _ -> show $ pretty e
-      b -> show $ pretty b
     msg = case mmsg of
       Just (SLV_Bytes _ s) -> " (message: " <> show (bunpack s) <> ")"
       Just (SLV_BytesDyn _ s) -> " (message: " <> show (bunpack s) <> ")"
       _ -> ""
+
+-- | The text of a Refine predicate. Refining an already refined type makes
+-- a generated "refine" closure that conjoins the two predicates (see
+-- 'SLPrim_Refine'); describe its operands instead of that glue code.
+describePredicate :: SLVal -> String
+describePredicate = \case
+  SLV_Clo _ _ (SLClo (Just "refine") _ _ (SLCloEnv _ env _))
+    | Just l <- operand ["rngp1", "domp1", "valp1"] env
+    , Just r <- operand ["rngp2", "domp2", "valp2"] env ->
+      "(" <> l <> ") && (" <> r <> ")"
+  SLV_Clo _ _ (SLClo _ args body _) ->
+    oneLine $ "(" <> intercalate ", " (map (show . pretty) args) <> ") => " <> bodyText body
+  p -> "predicate defined at " <> show (srclocOf p)
+  where
+    oneLine = unwords . words
+    operand ks env = describePredicate . sss_val <$> asum (map (`M.lookup` env) ks)
+    bodyText = \case
+      JSBlock _ [JSReturn _ (Just e) _] _ -> show $ pretty e
+      b -> show $ pretty b
+
+-- | Descriptions of the Refine predicates inside a type, each prefixed with
+-- the path (from @path@) of the component it constrains. Follows 'applyType':
+-- a 'ST_Refine' contributes its own predicate, not those of its base type.
+describeTypeRefinements :: String -> SLType -> [String]
+describeTypeRefinements path = \case
+  ST_Refine _ p mmsg -> [path <> " satisfies " <> describeRefinement p mmsg]
+  ST_Array t _ -> describeTypeRefinements (path <> "[i]") t
+  ST_Tuple ts -> concat $ zipWith (\i -> describeTypeRefinements (path <> "[" <> show (i :: Int) <> "]")) [0 ..] ts
+  ST_Object m -> fields "." $ M.toAscList m
+  ST_Struct kts -> fields "." kts
+  ST_Data _ m -> fields " as " $ M.toAscList m
+  _ -> []
+  where
+    fields sep = concatMap (\(k, t) -> describeTypeRefinements (path <> sep <> k) t)
 
 applyRefinement :: ClaimType -> SLVal -> [SLVal] -> Maybe SLVal -> App ()
 applyRefinement ct p args mmsg = do
@@ -3832,7 +3858,7 @@ evalPrim p sargs =
           return $ ST_Fun $ SLTypeFun stf_dom stf_rng (Just domp) (Just rngp) domp_msg rngp_msg
         ST_Refine ot valp1 mmsg1 -> do
           (_, valp2, mmsg2) <- two_mthree_args
-          let valp = mkClo "(x) => (valp1(x) && val1p2(x))" $ M.fromList [("valp1", valp1), ("valp2", valp2)]
+          let valp = mkClo "(x) => (valp1(x) && valp2(x))" $ M.fromList [("valp1", valp1), ("valp2", valp2)]
           mmsg <-
             mapM mustBeBytes (catMaybes [mmsg1, mmsg2]) >>= \case
               [] -> return $ Nothing
@@ -3999,6 +4025,13 @@ evalPrim p sargs =
             jsClo at uni "post" (postArg <> " => post(dom, rng)") $
               M.fromList [("post", postv)]
       let stf' = SLTypeFun dom rng' pre post' pre_msg post_msg
+      -- What the verifier assumes of the result after its runtime check:
+      -- the function's postcondition and any Refine on its result type.
+      let remotePost =
+            case maybe [] (\postv -> [describeRefinement postv post_msg]) post
+              <> describeTypeRefinements "result" rng of
+              [] -> Nothing
+              ds -> Just $ intercalate "; " ds
       allTokens <- fmap DLA_Var <$> readSt st_toks
       let nnToksNotBilled = allTokens \\ nntbRecv
       let withBill = DLWithBill nBilled nntbRecv nnToksNotBilled
@@ -4020,7 +4053,7 @@ evalPrim p sargs =
           "remote"
           CT_Enforce
           (\_ fs _ dargs -> do
-             let dr = DLRemote ma payAmt dargs withBill ralgo (flip describeRefinement post_msg <$> post)
+             let dr = DLRemote ma payAmt dargs withBill ralgo remotePost
              rr <- ctxt_lift_expr (DLVar at Nothing drng) $ DLE_Remote at fs aa rt dr
              el <- compileToVar =<< doInternalLog Nothing (SLV_DLVar rr)
              return $ DLE_Arg at $ DLA_Var el)
