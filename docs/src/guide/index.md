@@ -8,7 +8,9 @@ The following guides are available:
 + @{seclink("guide-windows")}
 + @{seclink("guide-versions")}
 + @{seclink("guide-solidity")}
++ @{seclink("guide-verified-solidity-start")}
 + @{seclink("guide-verified-solidity")}
++ @{seclink("guide-verified-solidity-examples")}
 + @{seclink("guide-lifecycle")}
 + @{seclink("guide-rpc")}
 + @{seclink("guide-logging")}
