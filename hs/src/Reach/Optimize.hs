@@ -455,7 +455,7 @@ isAnEqual = \case
   _ -> False
 
 instance Optimize DLRemote where
-  opt (DLRemote m amta as wbill malgo) = DLRemote <$> pure m <*> opt amta <*> opt as <*> opt wbill <*> opt malgo
+  opt (DLRemote m amta as wbill malgo post) = DLRemote <$> pure m <*> opt amta <*> opt as <*> opt wbill <*> opt malgo <*> pure post
   gcs _ = return ()
 
 instance Optimize Integer where

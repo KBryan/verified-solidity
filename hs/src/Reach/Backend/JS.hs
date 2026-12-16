@@ -357,7 +357,7 @@ jsArg_m :: AppT (Maybe DLArg)
 jsArg_m = jsMaybe jsArg
 
 jsRemote :: SrcLoc -> DLRemote -> App Doc
-jsRemote at (DLRemote _rm (DLPayAmt pay_net pay_ks) as (DLWithBill nRecv nnRecv _nnZero) malgo) = do
+jsRemote at (DLRemote _rm (DLPayAmt pay_net pay_ks) as (DLWithBill nRecv nnRecv _nnZero) malgo _) = do
   let DLRemoteALGO {..} = malgo
   fees' <- jsArg ra_fees
   let notStaticZero = if ra_strictPay then const True else not . staticZero

@@ -2652,7 +2652,7 @@ instance Compile DLExpr where
           cp a
           ctobs vt
           cMapSet
-    DLE_Remote at fs ro rng_ty (DLRemote rm' (DLPayAmt pay_net pay_ks) as (DLWithBill _nRecv nnRecv _nnZero) malgo) -> do
+    DLE_Remote at fs ro rng_ty (DLRemote rm' (DLPayAmt pay_net pay_ks) as (DLWithBill _nRecv nnRecv _nnZero) malgo _) -> do
       let DLRemoteALGO {..} = malgo
       warn_lab <-
         asks eWhich >>= \case
@@ -2973,7 +2973,7 @@ instance Compile DLExpr where
       unz "LocalNumByteSlice" $ ai_LocalNumByteSlice
       unz "ExtraProgramPages" $ ai_ExtraProgramPages
       -- XXX support all of the DLRemote options
-      let DLRemote _ _ as _ _ = dr
+      let DLRemote _ _ as _ _ _ = dr
       forM_ as $ \a -> do
         cp a
         let t = argTypeOf a

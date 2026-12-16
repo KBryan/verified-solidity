@@ -88,7 +88,7 @@ instance Sanitize DLContractNew where
   sani (DLContractNew a b) = DLContractNew (sani a) (sani b)
 
 instance Sanitize DLRemote where
-  sani (DLRemote m amta as wbill malgo) = DLRemote m (sani amta) (sani as) (sani wbill) (sani malgo)
+  sani (DLRemote m amta as wbill malgo post) = DLRemote m (sani amta) (sani as) (sani wbill) (sani malgo) post
 
 instance Sanitize DLExpr where
   sani = \case

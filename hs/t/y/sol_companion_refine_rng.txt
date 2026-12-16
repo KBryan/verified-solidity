@@ -1,0 +1,10 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 6 theorems; No failures!
+Companion Solidity sol_companion_child.sol:Child: 2 proven, 0 violated, 0 unknown
+Artifacts: sol_companion_refine_rng.main.abi.json sol_companion_refine_rng.main.companion.Child.sol sol_companion_refine_rng.main.sol sol_companion_refine_rng.main.verify.json
+Assumption: contractNew new Contract at ./sol_companion_refine_rng.rsh:13:25:application: havoc: Contract
+Assumption: remote f at ./sol_companion_refine_rng.rsh:19:16:application: havoc: UInt; then assumed after a runtime check of its Refine postcondition: (([x], r) => r > x) && (([x], r) => r < 100); result satisfies ((r) => r < 1001) && ((r) => r > 0)

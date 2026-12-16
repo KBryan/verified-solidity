@@ -430,7 +430,7 @@ instance DepthOf DLContractNew where
   depthOf (DLContractNew {}) = return 1
 
 instance DepthOf DLRemote where
-  depthOf (DLRemote _ (DLPayAmt net ks) as (DLWithBill _ nr nz) _) =
+  depthOf (DLRemote _ (DLPayAmt net ks) as (DLWithBill _ nr nz) _ _) =
     add1 $
       depthOf $ net : pairList ks <> as <> nr <> nz
     where
@@ -959,7 +959,7 @@ instance SolStmts DLStmt where
   solS = \case
     DL_Nop _ -> return $ mempty
     DL_Let _ pv (DLE_Remote at fs av rng_ty dr) -> do
-      let DLRemote mf (DLPayAmt net ks) as (DLWithBill _nRecv nonNetTokRecv nnTokRecvZero) _ = dr
+      let DLRemote mf (DLPayAmt net ks) as (DLWithBill _nRecv nonNetTokRecv nnTokRecvZero) _ _ = dr
       let f = fromMaybe (impossible "remote no fun") mf
       -- XXX make this not rely on pv
       av' <- solF av
@@ -1135,7 +1135,7 @@ instance SolStmts DLStmt where
     DL_Let _ (DLV_Eff) (DLE_ContractNew {}) ->
       return $ []
     DL_Let _ (DLV_Let _ dv) (DLE_ContractNew _at cns dr) -> do
-      let DLRemote _ _ as _ _ = dr
+      let DLRemote _ _ as _ _ _ = dr
       let DLContractNew {..} = cns M.! conName'
       let (bc :: String) = either impossible id $ aesonParse dcn_code
       addMemVar dv

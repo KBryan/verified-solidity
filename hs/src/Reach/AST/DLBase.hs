@@ -881,6 +881,9 @@ data DLRemote = DLRemote
   , dr_args :: [DLArg]
   , dr_bills :: DLWithBill
   , dr_ralgo :: DLRemoteALGO
+  , -- | Source text of a Refine postcondition on the remote function, if any.
+    -- Observation only: recorded in the verification report, never compiled.
+    dr_post :: Maybe String
   }
   deriving (Eq, Ord, Generic)
 
@@ -963,7 +966,7 @@ instance (Pretty k, PrettySubst a) => PrettySubst (M.Map k a) where
   prettySubst x = render_obj <$> mapM prettySubst x
 
 instance PrettySubst DLRemote where
-  prettySubst (DLRemote ma amta as wb ra) = do
+  prettySubst (DLRemote ma amta as wb ra _) = do
     amta' <- prettySubst amta
     as' <- render_dasM as
     wb' <- prettySubst wb

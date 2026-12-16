@@ -15,3 +15,5 @@ Checked 7 theorems; 2 failures (and 1 omitted repeats) :'(
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
 Companion Solidity sol_companion_refine_child.sol:Child: 2 proven, 0 violated, 0 unknown
 Artifacts: sol_companion_refine.main.verify.json
+Assumption: contractNew new Contract at ./sol_companion_refine.rsh:13:25:application: havoc: Contract
+Assumption: remote f at ./sol_companion_refine.rsh:17:16:application: havoc: UInt; then assumed after a runtime check of its Refine postcondition: ([x], r) => r > x

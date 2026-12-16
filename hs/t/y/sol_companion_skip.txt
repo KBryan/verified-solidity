@@ -6,3 +6,5 @@ Verifying for generic connector
 Checked 4 theorems; No failures!
 Companion Solidity sol_companion_child.sol:Child: analysis skipped (no SMT solver available to solc)
 Artifacts: sol_companion_skip.main.abi.json sol_companion_skip.main.companion.Child.sol sol_companion_skip.main.sol sol_companion_skip.main.verify.json
+Assumption: contractNew new Contract at ./sol_companion_skip.rsh:14:25:application: havoc: Contract
+Assumption: remote f at ./sol_companion_skip.rsh:18:16:application: havoc: UInt
