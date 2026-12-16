@@ -904,7 +904,7 @@ describePredicate :: SLVal -> String
 describePredicate = \case
   SLV_Clo _ _ (SLClo (Just "refine") _ _ (SLCloEnv _ env _))
     | Just l <- operand ["rngp1", "domp1", "valp1"] env
-    , Just r <- operand ["rngp2", "domp2", "valp2"] env ->
+      , Just r <- operand ["rngp2", "domp2", "valp2"] env ->
       "(" <> l <> ") && (" <> r <> ")"
   SLV_Clo _ _ (SLClo _ args body _) ->
     oneLine $ "(" <> intercalate ", " (map (show . pretty) args) <> ") => " <> bodyText body
