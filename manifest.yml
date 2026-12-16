@@ -87,6 +87,7 @@ run:
   foundry-test: "examples/verified-solidity/foundry-test/run.sh"  # deploy test against the emitted .sol (forge installed)
   compile-interop-example: "REACH_DOCKER=0 ./reach sol examples/verified-solidity-interop/index.rsh"  # companion Solidity (ContractCode) + SMTChecker; adds .companion.<Contract>.sol
   foundry-test-interop: "examples/verified-solidity-interop/foundry-test/run.sh"
+  check-verified-examples: "scripts/check-verified-examples.sh"  # curated examples/verified-*: --sol, require vr_verified, build .sol with solc
   compile-example: "REACH_DOCKER=0 ./reach compile examples/argz/index.rsh"
   docs-build: "cd docs && make build"     # Docker required
   docs-serve: "cd docs && make serve-up"  # serves at http://localhost:8080
