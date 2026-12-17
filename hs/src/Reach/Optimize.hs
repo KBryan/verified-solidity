@@ -226,6 +226,38 @@ updateLookup up = do
           F_One _ -> f == eFocus
   updateLookupWhen writeHuh up
 
+-- | Each branch is optimized in its own scope, so a map write in a branch
+-- updates only that scope's remembered reads. After the branch, forget the
+-- reads of every map that some branch writes, or a later read would be
+-- replaced by the value from before the branch.
+forgettingMapWrites :: [DLTail] -> App a -> App a
+forgettingMapWrites ts m = do
+  r <- m
+  let mvs = foldMap tailMapWrites ts
+  unless (S.null mvs) $ do
+    let keep = \case
+          DLE_MapRef _ mv _ _ -> not $ S.member mv mvs
+          _ -> True
+    updateLookup $ \ce -> ce {cePrev = M.filterWithKey (\k _ -> keep k) $ cePrev ce}
+  return r
+
+tailMapWrites :: DLTail -> S.Set DLMVar
+tailMapWrites = \case
+  DT_Return _ -> mempty
+  DT_Com st k -> stmtMapWrites st <> tailMapWrites k
+  where
+    blk (DLBlock _ _ t _) = tailMapWrites t
+    stmtMapWrites = \case
+      DL_Let _ _ (DLE_MapSet _ mv _ _ _) -> S.singleton mv
+      DL_LocalDo _ _ t -> tailMapWrites t
+      DL_LocalIf _ _ _ t f -> tailMapWrites t <> tailMapWrites f
+      DL_LocalSwitch _ _ (SwitchCases csm) -> foldMap (tailMapWrites . sc_k) $ M.elems csm
+      DL_Only _ _ t -> tailMapWrites t
+      DL_ArrayMap _ _ _ _ _ f -> blk f
+      DL_ArrayReduce _ _ _ _ _ _ _ f -> blk f
+      DL_MapReduce _ _ _ _ _ _ _ _ f -> blk f
+      _ -> mempty
+
 mkEnv0 :: Counter -> Counter -> S.Set DLVar -> [SLPart] -> Bool -> S.Set DLVar -> IO Env
 mkEnv0 eCounter eDroppedAsserts eConst eParts eSimulate eSvs = do
   let eFocus = F_Ctor
@@ -852,9 +884,11 @@ instance Optimize DLStmt where
         False -> DL_Set at v <$> opt a
         True -> optLet at (DLV_Let DVC_Many v) (DLE_Arg at a)
     DL_LocalIf at mans c t f ->
-      optIf (DL_LocalDo at mans) (DL_LocalIf at mans) c t f
-    DL_LocalSwitch at ov csm ->
-      optSwitch (DL_LocalDo at Nothing) DT_Com DL_LocalSwitch at ov csm
+      forgettingMapWrites [t, f] $
+        optIf (DL_LocalDo at mans) (DL_LocalIf at mans) c t f
+    DL_LocalSwitch at ov csm@(SwitchCases csm_m) ->
+      forgettingMapWrites (map sc_k $ M.elems csm_m) $
+        optSwitch (DL_LocalDo at Nothing) DT_Com DL_LocalSwitch at ov csm
     DL_ArrayMap at ans xs as i f -> do
       s' <- DL_ArrayMap at ans <$> opt xs <*> pure as <*> pure i <*> newScope (opt f)
       maybeUnroll s' xs $ return s'

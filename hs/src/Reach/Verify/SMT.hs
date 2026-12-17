@@ -916,7 +916,7 @@ smtMapMkMaybe at mpv mna = do
 smtMapUpdate :: SrcLoc -> DLMVar -> DLArg -> Maybe DLArg -> App ()
 smtMapUpdate at mpv fa mna = do
   fa' <- smt_a at fa
-  na' <- smtMapMkMaybe at mpv mna
+  na0' <- smtMapMkMaybe at mpv mna
   SMTMapInfo {..} <- smtMapLookupC mpv
   mdv <-
     smtMapLookup mpv >>= \case
@@ -926,6 +926,14 @@ smtMapUpdate at mpv fa mna = do
   let mi = mi' - 1
   let mv = smtMapVar mpv mi
   let ma = Atom mv
+  -- Inside a local `if` or `switch` the write happens only on its own path,
+  -- and both branches update the same map in turn, so the key keeps its old
+  -- value off that path. The reduction records treat this as a write of
+  -- that value, which is exact.
+  pcs <- ctxt_path_constraint <$> ask
+  let na' = case pcs of
+        [] -> na0'
+        _ -> smtApply "ite" [smtAndAll pcs, na0', smtApply "select" [ma, fa']]
   let se = smtApply "store" [ma, fa', na']
   smtMapDeclare at mpv mi' $ SMTMapSet mdv fa mna
   smtMapRecordUpdate mpv $ SMR_Update ma fa' na'

@@ -283,6 +283,8 @@ data SolCtxt = SolCtxt
   , ctxt_requireMsg :: Counter
   , ctxt_which_msg :: IORef (M.Map Int [DLVar])
   , ctxt_view_json :: IORef AesonRib
+  , -- | Emitting the body of a loop, which runs its statements again.
+    ctxt_inLoop :: Bool
   }
 
 instance HasCounter SolCtxt where
@@ -1096,7 +1098,7 @@ instance SolStmts DLStmt where
           return $ [solSet (solMemVar dv) v', emitl] <> asn
     DL_Let _ (DLV_Let _ dv) (DLE_LArg _ la) -> do
       addMemVar dv
-      solLargeArg False dv la
+      (<>) <$> freshInLoop dv <*> solLargeArg False dv la
     DL_Let _ (DLV_Let _ dv) (DLE_PrimOp _ GET_COMPANION []) -> do
       addMemVar dv
       solLargeArg False dv $ mdaToMaybeLA T_Contract Nothing
@@ -1328,7 +1330,7 @@ instance SolStmts DLStmt where
               [(solArrayRef ans' i') <+> "=" <+> r' <> semi]
           _ ->
             return $ const []
-      f' <- solS f
+      f' <- inLoop $ solS f
       r' <- solF r
       return $
         [ "for" <+> parens ("uint256 " <> i' <> " = 0" <> semi <+> i' <> " <" <+> (pretty sz) <> semi <+> i' <> "++")
@@ -1345,7 +1347,7 @@ instance SolStmts DLStmt where
       as' <- mapM solF $ map vl2v as
       b' <- solF $ vl2v b
       i' <- addVar' $ vl2v i
-      f' <- solS f
+      f' <- inLoop $ solS f
       r' <- solF r
       let start =
             [ b' <+> "=" <+> z' <> semi
@@ -1364,6 +1366,32 @@ instance SolStmts DLStmt where
     DL_MapReduce {} ->
       impossible $ "cannot inspect maps at runtime"
     DL_LocalDo _ _ t -> solS t
+
+inLoop :: App a -> App a
+inLoop = local (\e -> e {ctxt_inLoop = True})
+
+-- | A literal is written field by field into its variable's memory object.
+-- In a loop body the variable is assigned again on every iteration, while an
+-- array or the loop's accumulator may still hold a reference to the object
+-- from the iteration before; so give it a new object first, or that earlier
+-- value would be overwritten.
+freshInLoop :: DLVar -> App Docs
+freshInLoop dv = do
+  inl <- asks ctxt_inLoop
+  let t = varType dv
+  let aggregate = case t of
+        T_Array {} -> True
+        T_Tuple {} -> True
+        T_Object {} -> True
+        T_Struct {} -> True
+        T_Data {} -> True
+        _ -> False
+  case inl && aggregate && mustBeMem t of
+    False -> return []
+    True -> do
+      t' <- solType t
+      dv' <- solF dv
+      return ["{" <+> t' <+> "memory _fresh;" <+> dv' <+> "= _fresh; }"]
 
 solScat :: (SolStmts a, SolStmts b) => a -> b -> App Docs
 solScat m k = (<>) <$> solS m <*> solS k
@@ -1846,6 +1874,7 @@ solProg p = do
   ctxt_outputs <- newIORef mempty
   ctxt_which_msg <- newIORef mempty
   let ctxt_varidx = getCounter p
+  let ctxt_inLoop = False
   p' <- flip runReaderT (SolCtxt {..}) $ solS p
   -- XXX current_time should be part of CLike (AVM uses it too)
   let state_defn :: Docs =

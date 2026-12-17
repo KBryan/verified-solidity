@@ -75,6 +75,40 @@ getDKBM x =
         Just (_, (_, True, _)) -> return $ DKBM_Con
         Just (_, (_, False, _)) -> return $ DKBM_Do
 
+-- | Can this `if` or `switch` stay a local branch, with the code after it
+-- emitted once, rather than having that code copied into every branch?
+-- It can when its branches hold only local code, map writes and user events,
+-- and never leave the branch by `return` or `throw`: the connectors emit map
+-- writes and events in place, the verifier guards a map write with the path
+-- condition, and the optimizer forgets map reads that a branch may have
+-- changed. Copying is exponential in the number of such branches in a row.
+branchStaysLocal :: DLSStmt -> Bool
+branchStaysLocal = \case
+  DLS_If _ _ _ _ t f -> stmts t && stmts f
+  DLS_Switch _ _ _ (SwitchCases csm) -> all (stmts . sc_k) $ M.elems csm
+  _ -> False
+  where
+    stmts = all stmt
+    stmt = \case
+      DLS_Let _ _ e -> isLocal e || inPlace e
+      s@(DLS_If {}) -> branchStaysLocal s
+      s@(DLS_Switch {}) -> branchStaysLocal s
+      -- A local prompt returns to itself.
+      DLS_Prompt _ _ a _ | isLocal a -> True
+      -- An effectful function call: its own `return` may come only last.
+      DLS_Prompt _ (DLVar _ _ _ ret) _ ss ->
+        case Seq.viewr ss of
+          body Seq.:> DLS_Return _ ret' _ | ret' == ret -> stmts body
+          _ -> stmts ss
+      DLS_Return {} -> False
+      DLS_Throw {} -> False
+      DLS_Try {} -> False
+      s -> isLocal s
+    inPlace = \case
+      DLE_MapSet {} -> True
+      DLE_EmitLog _ (L_Event {}) _ -> True
+      _ -> False
+
 dk_block :: SrcLoc -> DLSBlock -> DKApp DKBlock
 dk_block _ (DLSBlock at fs l a) =
   DKBlock at fs <$> dk_top at l <*> pure a
@@ -104,23 +138,28 @@ dk1 k s =
     DLS_If at mans c _ t f -> do
       -- If `mans = Just dv`, we already know that this `if` will set dv.
       -- If we do not have that metadata, try to lookup in the env what DLVar the return value will be assigned to.
-      ans <- getRet mans
+      mode <- getDKBM s
+      -- An `if` kept local by `branchStaysLocal` does not set the prompt's result.
+      ans <- case (mode, branchStaysLocal s) of
+        (DKBM_Con, True) -> return mans
+        _ -> getRet mans
       let con = DK_If at ans c
       let loc t' f' = DK_Com (DKC_LocalIf at ans c t' f') k
       let mt = DK_Stop at
-      (mk, k') <-
-        getDKBM s >>= \case
-          DKBM_Con -> return $ (con, k)
-          DKBM_Do -> return $ (loc, mt)
+      let (mk, k') =
+            case (mode, branchStaysLocal s) of
+              (DKBM_Con, False) -> (con, k)
+              _ -> (loc, mt)
       mk <$> dk_ k' t <*> dk_ k' f
     DLS_Switch at v _ (SwitchCases csm) -> do
       let con = DK_Switch at v . SwitchCases
       let loc csm' = DK_Com (DKC_LocalSwitch at v (SwitchCases csm')) k
       let mt = DK_Stop at
-      (mk, k') <-
-        getDKBM s >>= \case
-          DKBM_Con -> return $ (con, k)
-          DKBM_Do -> return $ (loc, mt)
+      mode <- getDKBM s
+      let (mk, k') =
+            case (mode, branchStaysLocal s) of
+              (DKBM_Con, False) -> (con, k)
+              _ -> (loc, mt)
       let cm1 (SwitchCase dv' l) = SwitchCase dv' <$> dk_ k' l
       csm' <- mapM cm1 csm
       case all ((== k) . sc_k) csm' of
