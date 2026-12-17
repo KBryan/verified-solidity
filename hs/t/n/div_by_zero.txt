@@ -11,6 +11,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const v35 = "A".interact.x;
   //    ^ could = 0
   //      from: ./div_by_zero.rsh:6:26:property binding

@@ -10,6 +10,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const condish/194 = "A".interact.condish;
   //    ^ could = false
   //      from: ./nonunique_payamt.rsh:6:12:property binding
@@ -31,6 +33,8 @@ Verification failed:
   at ./nonunique_payamt.rsh:23:5:dot
 
   // Violation Witness
+
+  const UInt.max = 18446744073709551615;
 
   const token1/209 = <a publication>;
   //    ^ could = Token!val!0

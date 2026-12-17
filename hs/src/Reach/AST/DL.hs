@@ -204,8 +204,8 @@ instance SrcLocOf DLSStmt where
 instance HasPurity DLSStmt where
   hasPurity = \case
     DLS_Let _ _ e -> fb $ isPure e
-    DLS_ArrayMap {} -> fb $ True
-    DLS_ArrayReduce {} -> fb True
+    DLS_ArrayMap _ _ _ _ _ (DLSBlock _ _ ss _) -> hasPurity ss
+    DLS_ArrayReduce _ _ _ _ _ _ _ (DLSBlock _ _ ss _) -> hasPurity ss
     DLS_If _ _ _ a _ _ -> hasPurity a
     DLS_Switch _ _ a _ -> hasPurity a
     DLS_Return _ ret _ -> ImpureUnless $ S.singleton ret
@@ -236,8 +236,8 @@ instance HasPurity DLSStmt where
 instance IsLocal DLSStmt where
   isLocal = \case
     DLS_Let _ _ e -> isLocal e
-    DLS_ArrayMap {} -> True
-    DLS_ArrayReduce {} -> True
+    DLS_ArrayMap _ _ _ _ _ (DLSBlock _ _ ss _) -> isLocal ss
+    DLS_ArrayReduce _ _ _ _ _ _ _ (DLSBlock _ _ ss _) -> isLocal ss
     DLS_If _ _ _ a _ _ -> isLocal a
     DLS_Switch _ _ a _ -> isLocal a
     DLS_Return {} -> True
@@ -266,6 +266,46 @@ instance Pretty (Seq.Seq DLSStmt) where
 data DLSBlock
   = DLSBlock SrcLoc [SLCtxtFrame] DLStmts DLArg
   deriving (Eq, Generic)
+
+-- | Can this `if` or `switch` stay a local branch, with the code after it
+-- emitted once, rather than having that code copied into every branch?
+-- It can when its branches hold only `effectsInPlace` code.
+-- Copying is exponential in the number of such branches in a row.
+branchStaysLocal :: DLSStmt -> Bool
+branchStaysLocal = \case
+  DLS_If _ _ _ _ t f -> all effectsInPlace t && all effectsInPlace f
+  DLS_Switch _ _ _ (SwitchCases csm) -> all (all effectsInPlace . sc_k) $ M.elems csm
+  _ -> False
+
+-- | Is this statement local code, or code whose only effects are map writes
+-- and user events, which never leaves its block by `return` or `throw`?
+-- Such code can sit inside a local branch or the body of an `Array.range`
+-- loop: the connectors emit map writes and events in place, verification
+-- unrolls loops and guards a map write with its path condition, and the
+-- optimizer forgets the map reads that a branch or loop may have changed.
+effectsInPlace :: DLSStmt -> Bool
+effectsInPlace = \case
+  DLS_Let _ _ e -> isLocal e || inPlace e
+  s@(DLS_If {}) -> branchStaysLocal s
+  s@(DLS_Switch {}) -> branchStaysLocal s
+  DLS_ArrayMap _ _ _ _ _ (DLSBlock _ _ ss _) -> all effectsInPlace ss
+  DLS_ArrayReduce _ _ _ _ _ _ _ (DLSBlock _ _ ss _) -> all effectsInPlace ss
+  -- A local prompt returns to itself.
+  DLS_Prompt _ _ a _ | isLocal a -> True
+  -- An effectful function call: its own `return` may come only last.
+  DLS_Prompt _ (DLVar _ _ _ ret) _ ss ->
+    case Seq.viewr ss of
+      body Seq.:> DLS_Return _ ret' _ | ret' == ret -> all effectsInPlace body
+      _ -> all effectsInPlace ss
+  DLS_Return {} -> False
+  DLS_Throw {} -> False
+  DLS_Try {} -> False
+  s -> isLocal s
+  where
+    inPlace = \case
+      DLE_MapSet {} -> True
+      DLE_EmitLog _ (L_Event {}) _ -> True
+      _ -> False
 
 instance Pretty DLSBlock where
   pretty (DLSBlock _at _ ss da) = prettyBlock (render_dls ss) da

@@ -424,6 +424,13 @@ const ctcAddrEq = (x:unknown, y:unknown) => {
 const digestEq = shared_backend.eq;
 const digest_xor = shared_backend.digest_xor;
 const bytes_xor = shared_backend.bytes_xor;
+const sha256 = shared_backend.sha256;
+const keccak256 = shared_backend.keccak256;
+const bytesFromUInt = shared_backend.bytesFromUInt;
+const bytesToUInt256 = shared_backend.bytesToUInt256;
+const addressToBytes32 = shared_backend.addressToBytes32;
+const bytesDynLength = shared_backend.bytesDynLength;
+const bytesDynSlice = shared_backend.bytesDynSlice;
 const btoiLast8 = shared_backend.btoiLast8;
 
 const T_Token = T_Address;
@@ -463,6 +470,13 @@ const stdlib: Stdlib_Backend_Base<Token, ContractInfo, ConnectorTy> = {
   digestEq,
   digest_xor,
   bytes_xor,
+  sha256,
+  keccak256,
+  bytesFromUInt,
+  bytesToUInt256,
+  addressToBytes32,
+  bytesDynLength,
+  bytesDynSlice,
   btoiLast8,
   tokenEq,
   digest,

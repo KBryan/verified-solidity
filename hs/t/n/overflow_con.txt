@@ -6,15 +6,15 @@ Verification failed:
   when ALL participants are honest
   of theorem: assert
   msg: "add overflow"
-  at ./overflow_con.rsh:14:17:application
+  at ./overflow_con.rsh:17:17:application
 
   // Violation Witness
 
-  const UInt.max = 1;
+  const UInt.max = 18446744073709551615;
 
   const x/48 = protect<UInt>("A".interact.get());
-  //    ^ could = 1
-  //      from: ./overflow_con.rsh:9:40:application
+  //    ^ could = 18446744073709551615
+  //      from: ./overflow_con.rsh:12:40:application
 
   // Theorem Formalization
 

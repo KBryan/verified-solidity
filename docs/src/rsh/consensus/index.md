@@ -666,6 +666,34 @@ On Algorand this always returns `{!rsh} None`.
 On Ethereum, it returns `{!rsh} None` for addresses of externally owned accounts, and it returns `{!rsh} Some` for addresses of contracts under most circumstances.
 However, it also returns `{!rsh} None` for addresses of contracts that are under construction, for addresses of contracts that have been destroyed, and for addresses of contracts that have not yet been created.
 
+### Contract.rawCall
+@{ref("rsh", "Contract.rawCall")}
+
+```reach
+const [ok, returnData] =
+  Contract.rawCall(target).pay(amount)(calldata, gas);
+```
+
+Calls `{!rsh} target`, which is a `{!rsh} Contract` or an `{!rsh} Address`, with `{!rsh} calldata`, a `{!rsh} BytesDyn` sent exactly as given, and returns whether the call succeeded and the data it returned, as a `{!rsh} Tuple(Bool, BytesDyn)`.
+It may only be used in a consensus step, and only on Ethereum-like connectors; on Algorand, use a remote object with `{!rsh} REMOTE_FUN.ALGO` and `{!rsh} rawCall: true`.
+
+A raw call is for calls whose function and arguments are chosen at run time, such as the operations of a smart account.
+It differs from a call through a remote object in these ways:
+
++ If the call fails, the contract does not revert: `{!rsh} ok` is `{!rsh} false` and `{!rsh} returnData` holds the callee's revert data.
++ The call is given exactly `{!rsh} gas` gas, a `{!rsh} UInt`.
+  If that much cannot be forwarded, the whole transaction reverts, so that a caller cannot make the call fail by supplying too little gas.
+  If the call fails with too little gas left to rule out that the 63/64 rule of [EIP-150](https://eips.ethereum.org/EIPS/eip-150) limited it, the transaction also reverts.
+  A `{!rsh} target` without code, such as an externally owned account, receives the payment and succeeds; give it `{!rsh} 0` gas.
++ It may be paid only network tokens, with `{!rsh} REMOTE_FUN.pay`.
+  It may not be used with `{!rsh} REMOTE_FUN.bill`, `{!rsh} REMOTE_FUN.withBill`, or `{!rsh} REMOTE_FUN.ALGO`.
++ The payment stays with the contract if the call fails, and the callee may send network tokens back, so the verification engine does not know the contract's balance after a raw call.
+  The program must account for it, for example by transferring `{!rsh} balance()` away, before the balance is needed to be exact.
+
+As with every remote call, the contract cannot be re-entered while the call is in progress, and the call must not change the contract's balance of any non-network token it holds.
+In addition, `{!rsh} target` must not be one of those tokens, because calldata chosen at run time could otherwise approve another account to spend the contract's tokens later.
+The verification engine assumes nothing about `{!rsh} ok` and `{!rsh} returnData`, and records the call as an assumption in the verification report.
+
 
 ### Mappings: creation and modification
 

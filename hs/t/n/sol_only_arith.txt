@@ -10,13 +10,13 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 1;
+  const UInt.max = 18446744073709551615;
 
   const x/46 = "Alice".interact.x;
   //    ^ could = 1
   //      from: ./sol_only_arith.rsh:9:6:property binding
   const y/47 = "Alice".interact.y;
-  //    ^ could = 1
+  //    ^ could = 18446744073709551615
   //      from: ./sol_only_arith.rsh:10:6:property binding
 
   // Theorem Formalization

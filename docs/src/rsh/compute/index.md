@@ -814,6 +814,93 @@ Bytes.fromHex('0x01ffc9a7');
 The value of `BYTES` must be known at compile time.
 `n` is determined by the length of `BYTES`.
 
+### `Bytes.fromUInt`
+
+@{ref("rsh", "Bytes.fromUInt")}
+```reach
+Bytes.fromUInt(x, n);
+```
+
+`{!rsh} Bytes.fromUInt(x, n)` is the `{!rsh} UInt` or `{!rsh} UInt256` `x` as `n` big-endian bytes, a `{!rsh} Bytes(n)` value.
+`n` must be an integer from 1 to 32 that is known at compile time.
+This is the encoding that hash-based protocols commonly use for integers, such as `u32str` in [RFC 8554](https://www.rfc-editor.org/rfc/rfc8554), and that Solidity's `abi.encodePacked` gives an integer of `n` bytes.
+
+```reach
+const b = Bytes.fromUInt(258, 4);
+// b is Bytes.fromHex('0x00000102')
+const leaf = sha256(I, Bytes.fromUInt(r, 4), Bytes.fromUInt(0x8282, 2), K);
+```
+
+`x` must fit in `n` bytes, that is, be less than `2 ** (8 * n)`; it is never silently truncated.
+When the program is compiled with `{!rsh} verifyArithmetic`, as `{!cmd} reach sol` always does, the verification engine must prove that it fits, so a program usually checks the value first, for example with `{!rsh} check(r < 4294967296)`.
+Otherwise, the contract checks at run time, and the call fails if it does not fit.
+Every `{!rsh} UInt` fits in 32 bytes, so `{!rsh} Bytes.fromUInt(x, 32)` needs no such check.
+
+The verification engine treats the result as an arbitrary function of `x` and `n`.
+
+### `Bytes.toUInt`
+
+@{ref("rsh", "Bytes.toUInt")}
+```reach
+Bytes.toUInt(b);
+```
+
+`{!rsh} Bytes.toUInt(b)` is the `{!rsh} Bytes(n)` value `b`, read as a big-endian unsigned integer, a `{!rsh} UInt256` value.
+`n` must be from 1 to 32.
+It is the inverse of `{!rsh} Bytes.fromUInt`: `{!rsh} Bytes.toUInt(Bytes.fromUInt(x, n))` is `x`.
+Solidity gives the same value as `uint256(bytes32(b)) >> (256 - 8 * n)`.
+
+```reach
+const x = Bytes.toUInt(Bytes.fromHex('0x00000102'));
+// x is UInt256(258)
+// Sort two hashes as integers, as OpenZeppelin's MerkleProof does
+const [lo, hi] = (Bytes.toUInt(a) < Bytes.toUInt(b)) ? [a, b] : [b, a];
+```
+
+The verification engine treats the result as an arbitrary function of `b`.
+In particular, it does not know that `{!rsh} Bytes.toUInt` undoes `{!rsh} Bytes.fromUInt`, so a program cannot rely on that in an assertion.
+
+### `Bytes.fromAddress`
+
+@{ref("rsh", "Bytes.fromAddress")}
+```reach
+Bytes.fromAddress(a);
+```
+
+`{!rsh} Bytes.fromAddress(a)` is the `{!rsh} Address` `a` as a `{!rsh} Bytes(32)` value.
+On Ethereum-like connectors, it is the 20-byte address, left-padded with zeros, which is how Solidity's `abi.encode` encodes an `address`.
+On Algorand, it is the 32-byte public key of the account.
+
+```reach
+// An EIP-712 domain separator
+const ds = keccak256(DOMAIN_TYPEHASH, NAME_HASH, VERSION_HASH,
+  Bytes.fromUInt(getChainId(), 32), Bytes.fromAddress(getAddress()));
+```
+
+### `BytesDyn.length` and `BytesDyn.slice`
+
+@{ref("rsh", "BytesDyn.length")}@{ref("rsh", "BytesDyn.slice")}
+```reach
+BytesDyn.length(d);
+BytesDyn.slice(d, start, n);
+```
+
+`{!rsh} BytesDyn.length(d)` is the number of bytes in the `{!rsh} BytesDyn` value `d`, a `{!rsh} UInt`.
+
+`{!rsh} BytesDyn.slice(d, start, n)` is the `n` bytes of `d` that begin at the `{!rsh} UInt` offset `start`, a `{!rsh} Bytes(n)` value.
+`n` must be an integer from 1 to 32 that is known at compile time.
+The bytes must lie within `d`, that is, `start + n` must be at most `{!rsh} BytesDyn.length(d)`.
+When the program is compiled with `{!rsh} verifyArithmetic`, as `{!cmd} reach sol` always does, the verification engine must prove this, so a program usually checks the length first.
+Otherwise, the contract checks at run time, and the call fails if the bytes are out of bounds.
+
+```reach
+// The selector of a call
+check(BytesDyn.length(data) >= 4);
+const selector = BytesDyn.slice(data, 0, 4);
+```
+
+The verification engine treats the results as arbitrary functions of their arguments.
+
 ### Bytes Concatenation
 
 @{ref("rsh", "Bytes.concat")}
@@ -1130,6 +1217,31 @@ Array.iota(5)
  `{!rsh} Array.iota(len)` returns an array of length `{!rsh} len`, where each element is the same as its index.
 For example, `{!rsh} Array.iota(4)` returns `{!rsh} [0, 1, 2, 3]`.
 The given `{!rsh} len` must evaluate to an integer at compile-time.
+
+#### `Array.range`
+
+@{ref("rsh", "Array.range")}
+```reach
+Array.range(5)
+```
+
+`{!rsh} Array.range(len)` is the same array as `{!rsh} Array.iota(len)`: `{!rsh} [0, 1, ..., len - 1]`.
+The difference is in what the compiler makes of it.
+A `{!rsh} map` or `{!rsh} reduce` over an array written out in the program, such as the one `{!rsh} Array.iota` gives, is copied once for every element, which suits short arrays.
+Over `{!rsh} Array.range(len)`, whose array is built at run time, it becomes a loop, as it does over any other array, so its cost in code size does not grow with `len`.
+This holds when the body only computes values and makes claims, such as `{!rsh} check`.
+Over `{!rsh} Array.range`, the body may also write to mappings and emit events, including inside an `{!rsh} if` or `{!rsh} switch`, and it is still a loop.
+A body with other effects, such as a transfer or a remote call, is copied once for every element whatever the array.
+Either way, the verification engine checks every element.
+Use it to repeat a computation many times, such as a hash chain:
+
+```reach
+const z = Array.range(255).reduce(y, (tmp, j) =>
+  (j >= a) ? sha256(I, qb, ib, Bytes.fromUInt(j, 1), tmp) : tmp);
+```
+
+The given `{!rsh} len` must evaluate to an integer at compile-time.
+In the body of such a loop, the compiler knows that the element is less than `{!rsh} len`, and that the index is less than the array's length, so they need no checks to be used as array indexes or as `{!rsh} Bytes.fromUInt` arguments that fit.
 
 #### `Array.replicate`
 
@@ -1849,6 +1961,59 @@ range: 12 - 14
 
 This sample digests password, `_pass` into a hash, `passDigest`, so that it can be shared safely on the consensus network without eavesdroppers learning the password.
 
+### `sha256`
+
+@{ref("rsh", "sha256")}
+```reach
+sha256( bytes )
+sha256( bytes_0, ..., bytes_n )
+```
+
+The sha256 primitive computes the [SHA-256](https://en.wikipedia.org/wiki/SHA-2) hash of the bytes of a `{!rsh} Bytes(n)` or `{!rsh} BytesDyn` value.
+This returns a `{!rsh} Bytes(32)` value.
+Given several such values, it hashes their bytes concatenated in order, like Solidity's `sha256(abi.encodePacked(...))`.
+An `{!rsh} Array(Bytes(32), m)` value may be given as well, and stands for its elements concatenated in order.
+Unlike `{!rsh} digest`, it hashes exactly the given bytes, with no encoding of their type, and uses the same algorithm on every connector.
+This makes it suitable for checking hashes computed outside of Reach, such as hash-based signatures and SHA-256 commitments.
+
+```reach
+const h = sha256(BytesDyn('abc'));
+// h is 0xba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad
+const h2 = sha256(BytesDyn('a'), BytesDyn('bc'));
+// h2 is the same as h
+```
+
+The verification engine treats `{!rsh} sha256` as an arbitrary function: it assumes that equal inputs give equal outputs, and nothing else.
+In particular, it does not assume that `{!rsh} sha256` is collision resistant.
+
+### `keccak256`
+
+@{ref("rsh", "keccak256")}
+```reach
+keccak256( bytes )
+keccak256( bytes_0, ..., bytes_n )
+```
+
+The keccak256 primitive computes the Keccak-256 hash of the bytes of a `{!rsh} Bytes(n)` or `{!rsh} BytesDyn` value.
+This returns a `{!rsh} Bytes(32)` value.
+Given several such values, it hashes their bytes concatenated in order, like Solidity's `keccak256(abi.encodePacked(...))`.
+As with `{!rsh} sha256`, an `{!rsh} Array(Bytes(32), m)` value stands for its elements concatenated in order.
+It is the hash that Ethereum and Solidity's `keccak256` use, not the NIST SHA3-256 standard, which pads its input differently and gives different results.
+Like `{!rsh} sha256`, it hashes exactly the given bytes, with no encoding of their type, and uses the same algorithm on every connector.
+This makes it suitable for checking Ethereum hashes computed outside of Reach, such as [EIP-712](https://eips.ethereum.org/EIPS/eip-712) typed-data hashes and function selectors.
+
+```reach
+const h = keccak256(BytesDyn('abc'));
+// h is 0x4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45
+
+// An EIP-712 digest, given the domain separator and the hash of the message
+const digest = keccak256(Bytes.fromHex('0x1901'), domainSeparator, structHash);
+```
+
+Reach string literals do not interpret escape sequences such as `\x19`, so write constant bytes with `{!rsh} Bytes.fromHex`.
+
+The verification engine treats `{!rsh} keccak256` as an arbitrary function, as it does `{!rsh} sha256`: it assumes that equal inputs give equal outputs, and nothing else.
+
 ### `balance`
 
 @{ref("rsh", "balance")}
@@ -1915,6 +2080,18 @@ In the sample above, Alice publishes to create the contract.
 Then, an object named `info` references `{!rsh} getContract` which pulls in the contract information.
 Another object, `addr`, references `{!rsh} getAddress` to obtain the address of Alice.
 Both `{!rsh} info` and `{!rsh} addr` are then used in the local step of Alice in her `{!rsh} interact` object.
+
+### `getChainId`
+
+@{ref("rsh", "getChainId")}
+```reach
+getChainId()
+```
+
+The @{defn("getChainId")} primitive returns the [EIP-155](https://eips.ethereum.org/EIPS/eip-155) chain ID of the network the contract runs on, a `{!rsh} UInt`, as Solidity's `block.chainid` does.
+It is evaluated when it runs, so a view that uses it sees the chain ID at the time it is read.
+It is only available on Ethereum-like connectors; on Algorand, the compiler rejects it.
+This function may not be called until after the first publication (which creates the contract).
 
 ### `getCompanion`
 
@@ -1998,8 +2175,24 @@ range: 11-15
 ```
 
 In this code, three variables are created that set `lastTime` to `{!rsh} thisConsensusTime`, `lastSecs` to `{!rsh} thisConsensusSecs` and `i` to 0.
+
 Then, an invariant is set to make sure that `lastTime` is greater than `{!rsh} lastConsensusTime`, `lastTime` is equal to `{!rsh} thisConsensusTime`, `lastSecs` is either equal or greater than `{!rsh} lastConsensusSecs` and that the `{!rsh} balance` is equal to 0.
 This makes sure that the order of blocks matches the order of time.
+
+### `thisViewSecs`
+
+@{ref("rsh", "thisViewSecs")}
+```reach
+thisViewSecs()
+```
+
+The @{defn("thisViewSecs")} primitive returns the network seconds of the block in which a view is read, a `{!rsh} UInt`, as Solidity's `block.timestamp` does in a view function.
+It may only be used in the body of a view function, which runs when the view is read; outside of one, use `{!rsh} thisConsensusSecs` or `{!rsh} lastConsensusSecs`.
+It lets a view tell whether something has expired yet:
+
+```reach
+V.isValid.set((id) => thisViewSecs() <= expiry[id]);
+```
 
 ### `baseWaitTime` and `baseWaitSecs`
 

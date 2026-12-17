@@ -319,6 +319,18 @@ jsPrimApply = \case
   BXOR t -> r $ jsApply_ui t "stdlib.bxor"
   DIGEST_XOR -> r $ jsApply "stdlib.digest_xor"
   BYTES_XOR -> r $ jsApply "stdlib.bytes_xor"
+  BYTES_SHA256 -> r $ jsApply "stdlib.sha256"
+  BYTES_KECCAK256 -> r $ jsApply "stdlib.keccak256"
+  UINT_TO_BYTES _ n _ -> r $ \a -> jsApply "stdlib.bytesFromUInt" (a <> [pretty n])
+  BYTES_TO_UINT256 -> r $ jsApply "stdlib.bytesToUInt256"
+  ADDRESS_TO_BYTES -> r $ jsApply "stdlib.addressToBytes32"
+  BYTESDYN_LENGTH -> r $ jsApply "stdlib.bytesDynLength"
+  BYTESDYN_SLICE n _ -> r $ \a -> jsApply "stdlib.bytesDynSlice" (a <> [pretty n])
+  -- Only reachable in a view body (the evaluator rejects it elsewhere), which
+  -- `jsViews` emits as an async function, like every closure inside it.
+  -- The frontend reads the view now, so the latest block's time is the
+  -- counterpart of `block.timestamp` / `global LatestTimestamp` on chain.
+  VIEW_SECS -> \_ -> return $ parens $ "await" <+> jsApply "stdlib.getNetworkSecs" []
   IF_THEN_ELSE -> \args -> case args of
     [c, t, f] -> return $ c <+> "?" <+> t <+> ":" <+> f
     _ -> impossible $ "emitJS: ITE called with wrong number of arguments"
@@ -344,6 +356,7 @@ jsPrimApply = \case
   GET_COMPANION -> const $ do
     return $ "await" <+> jsApply "ctc.getContractCompanion" []
   ALGO_BLOCK _ -> const $ return "undefined"
+  GET_CHAIN_ID -> const $ return $ "await" <+> jsApply "stdlib.getChainId" []
   where
     r f = return . f
     jsApply_ui t f = jsApply $ f <> (if (t == UI_256) then "256" else "")

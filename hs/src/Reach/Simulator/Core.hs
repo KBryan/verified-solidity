@@ -675,11 +675,15 @@ instance Interp DLExpr where
       return V_Null
     DLE_Remote at fs ra _rt (DLRemote mf pa as (DLWithBill {..}) _ _) -> do
       who <- whoAmI
-      let f = fromMaybe (impossible "XXX") mf
+      let f = fromMaybe "<raw call>" mf
       case who of
         Participant _ -> return V_Null
         Consensus -> do
-          acc <- fromIntegral <$> vContract <$> interp ra
+          acc <-
+            fromIntegral
+              <$> (interp ra >>= \case
+                     V_Address a -> return a -- Contract.rawCall to an account
+                     v -> return $ vContract v)
           tok_billed <- mapM interp dwb_tok_billed
           vs <- mapM interp as
           v <- suspend $ PS_Suspend (Just at) (A_Remote fs f vs tok_billed)

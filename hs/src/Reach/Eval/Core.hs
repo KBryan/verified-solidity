@@ -113,6 +113,16 @@ data Env = Env
     -- setOptions({verifyArithmetic}), because verified-Solidity output
     -- claims arithmetic safety.
     e_forceVerifyArithmetic :: Bool
+  , -- Set while the body of a view function is compiled; `thisViewSecs`
+    -- is allowed only there.
+    e_inView :: Bool
+  , -- Exclusive upper bounds known for loop variables while a loop body is
+    -- evaluated: an index is below its array's length, and an element of an
+    -- `Array.range(n)` array is below n. Claims these bounds prove (array
+    -- bounds, `Bytes.fromUInt` fit) are discharged without the verifier.
+    e_varBounds :: M.Map DLVar Integer
+  , -- The `Array.range(n)` arrays made so far, with their n.
+    e_rangeArrays :: IORef (M.Map DLVar Integer)
   }
 
 instance HasCounter Env where
@@ -592,6 +602,8 @@ base_env_slvals =
   , ("declassify", SLV_Prim SLPrim_declassify)
   , ("commit", SLV_Prim SLPrim_commit)
   , ("digest", SLV_Prim SLPrim_digest)
+  , ("sha256", SLV_Prim $ SLPrim_op S_SHA256)
+  , ("keccak256", SLV_Prim $ SLPrim_op S_KECCAK256)
   , ("transfer", SLV_Prim SLPrim_transfer)
   , ("assert", SLV_Prim $ SLPrim_claim CT_Assert)
   , ("assume", SLV_Prim $ SLPrim_claim $ CT_Assume)
@@ -606,6 +618,7 @@ base_env_slvals =
   , ("baseWaitTime", SLV_Prim $ SLPrim_fluid_read_canWait FV_baseWaitTime)
   , ("lastConsensusSecs", SLV_Prim $ SLPrim_fluid_read_canWait FV_lastConsensusSecs)
   , ("thisConsensusSecs", SLV_Prim $ SLPrim_fluid_read_didPublish FV_thisConsensusSecs)
+  , ("thisViewSecs", SLV_Prim SLPrim_thisViewSecs)
   , ("baseWaitSecs", SLV_Prim $ SLPrim_fluid_read_canWait FV_baseWaitSecs)
   , ("didPublish", SLV_Prim $ SLPrim_didPublish)
   , ("Digest", SLV_Type ST_Digest)
@@ -668,6 +681,7 @@ base_env_slvals =
   , ("unstrict", SLV_Prim $ SLPrim_unstrict)
   , ("getContract", SLV_Prim $ SLPrim_getContract)
   , ("getAddress", SLV_Prim $ SLPrim_getAddress)
+  , ("getChainId", SLV_Prim $ SLPrim_getChainId)
   , ("getCompanion", SLV_Prim $ SLPrim_getCompanion)
   , (".emitLog", SLV_Prim $ SLPrim_EmitLog)
   , ("call", SLV_Form $ SLForm_apiCall)
@@ -1606,6 +1620,7 @@ evalAsEnvM sv@(lvl, obj) = case obj of
           , ("length", retV $ public $ SLV_Prim $ SLPrim_array_length)
           , ("set", retV $ public $ SLV_Prim $ SLPrim_array_set)
           , ("iota", retV $ public $ SLV_Prim $ SLPrim_Array_iota)
+          , ("range", retV $ public $ SLV_Prim $ SLPrim_Array_range)
           , ("concat", retV $ public $ SLV_Prim $ SLPrim_array_concat)
           , ("map", retV $ public $ SLV_Prim $ SLPrim_array_map False)
           , ("mapWithIndex", retV $ public $ SLV_Prim $ SLPrim_array_map True)
@@ -1630,6 +1645,7 @@ evalAsEnvM sv@(lvl, obj) = case obj of
           [ ("addressEq", retV $ public $ SLV_Prim $ SLPrim_op S_CTC_ADDR_EQ)
           , ("new", retV $ public $ SLV_Prim $ SLPrim_Contract_new)
           , ("fromAddress", retV $ public $ SLV_Prim $ SLPrim_Contract_fromAddress)
+          , ("rawCall", retV $ public $ SLV_Prim $ SLPrim_Contract_rawCall)
           ]
   SLV_Type (ST_UInt UI_Word) ->
     return $
@@ -1646,6 +1662,13 @@ evalAsEnvM sv@(lvl, obj) = case obj of
       Just $
         M.fromList
           [("concat", retV $ public $ SLV_Prim $ SLPrim_op S_STRINGDYN_CONCAT)]
+  SLV_Type ST_BytesDyn ->
+    return $
+      Just $
+        M.fromList
+          [ ("length", retV $ public $ SLV_Prim $ SLPrim_op S_BYTESDYN_LENGTH)
+          , ("slice", retV $ public $ SLV_Prim SLPrim_BytesDyn_slice)
+          ]
   SLV_Type (ST_Data mAt varm) ->
     return $
       Just $
@@ -1673,6 +1696,9 @@ evalAsEnvM sv@(lvl, obj) = case obj of
       Just $
         M.fromList $
           [ ("fromHex", retV $ public $ SLV_Prim $ SLPrim_Bytes_fromHex)
+          , ("fromUInt", retV $ public $ SLV_Prim $ SLPrim_Bytes_fromUInt)
+          , ("toUInt", retV $ public $ SLV_Prim $ SLPrim_op S_BYTES_TO_UINT256)
+          , ("fromAddress", retV $ public $ SLV_Prim $ SLPrim_op S_ADDRESS_TO_BYTES)
           , ("concat", retV $ public $ SLV_Prim $ SLPrim_op S_BYTES_CONCAT)
           ]
   SLV_Prim (SLPrim_remotef rat aa ma stf mpay mbill malgo Nothing) ->
@@ -2455,6 +2481,19 @@ evalPrimOp sp sargs = do
           (_, rhs_ae) <- typeOfBytes rhs
           make_var_ (T_Bytes lhs_l) [lhs_ae, rhs_ae]
         _ -> expect_ $ Err_Apply_ArgCount at 2 (length args)
+    S_UINT_TO_BYTES n _ ->
+      case args of
+        [SLV_Int _ _ i]
+          | 0 <= i && i < 2 ^ (8 * n) ->
+            static $ SLV_Bytes at $ B.pack $ map (\k -> fromIntegral $ shiftR i (8 * k)) $ reverse [0 .. fromIntegral n - 1]
+        [x] -> do
+          (t, ae) <- typeOf x
+          case t of
+            T_UInt ui -> make_var_' ui (T_Bytes n) [ae]
+            _ -> expect_t x $ Err_Expected "UInt or UInt256"
+        _ -> expect_ $ Err_Apply_ArgCount at 1 (length args)
+    S_SHA256 -> hashBytes at
+    S_KECCAK256 -> hashBytes at
     S_ADDRESS_EQ -> make_var [T_Address, T_Address] T_Bool args
     S_TOKEN_EQ -> make_var [T_Token, T_Token] T_Bool args
     -- FIXME fromIntegral may overflow the Int
@@ -2480,9 +2519,39 @@ evalPrimOp sp sargs = do
         mtOkay2 x y z = mtOkay x y && mtOkay x z && mtOkay (uintTyM y) z
     S_CTC_ADDR_EQ -> make_var [T_Contract, T_Address] T_Bool args
     S_STRINGDYN_CONCAT -> make_var [T_StringDyn, T_StringDyn] T_StringDyn args
+    S_BYTES_TO_UINT256 ->
+      case args of
+        [SLV_Bytes _ bs]
+          | 1 <= B.length bs && B.length bs <= 32 ->
+            static $ SLV_Int at (Just UI_256) $ foldl (\acc c -> acc * 256 + fromIntegral (fromEnum c)) 0 (B.unpack bs)
+        [x] -> do
+          (l, ae) <- typeOfBytes x
+          unless (1 <= l && l <= 32) $ expect_t x $ Err_Expected "Bytes(n) with n from 1 to 32"
+          make_var_ (T_UInt UI_256) [ae]
+        _ -> expect_ $ Err_Apply_ArgCount at 1 (length args)
+    S_ADDRESS_TO_BYTES -> make_var [T_Address] (T_Bytes 32) args
+    S_BYTESDYN_LENGTH -> make_var [T_BytesDyn] (T_UInt UI_Word) args
+    S_BYTESDYN_SLICE n _ -> make_var [T_BytesDyn, T_UInt UI_Word] (T_Bytes n) args
+    S_VIEW_SECS -> make_var [] (T_UInt UI_Word) args
     S_UINT_TO_STRINGDYN ui -> make_var [T_UInt ui] T_StringDyn args
   where
     args = map snd sargs
+    -- `sha256` and `keccak256`: the exact bytes of one or more `Bytes(n)`,
+    -- `BytesDyn` or `Array(Bytes(32), m)` values, concatenated in order,
+    -- giving `Bytes(32)`.
+    hashBytes at =
+      case args of
+        [] -> expect_ $ Err_Apply_ArgCount at 1 0
+        _ -> do
+          aes <- forM args $ \x -> do
+            (t, ae) <- typeOf x
+            case t of
+              T_Bytes _ -> return ()
+              T_BytesDyn -> return ()
+              T_Array (T_Bytes 32) m | m > 0 -> return ()
+              _ -> expect_t x $ Err_Expected "Bytes, BytesDyn or Array(Bytes(32), m)"
+            return ae
+          make_var_ (T_Bytes 32) aes
     lvl = mconcat $ map fst sargs
     mtOkay' mt my =
       case mt of
@@ -2617,6 +2686,25 @@ evalPrimOp sp sargs = do
               [_, _, b] -> b
               _ -> impossible "muldiv args"
         UCAST UI_256 UI_Word trunc pv -> whenShouldVerifyArith pv $ verifyUCast trunc
+        -- 32 bytes hold any UInt; fewer hold it only if it is below 2^(8n).
+        UINT_TO_BYTES t n pv | n < 32 -> whenShouldVerifyArith pv $ do
+          let a = case dargs of
+                [a_] -> a_
+                _ -> impossible "Bytes.fromUInt args"
+          known <- knownBelow a $ 2 ^ (8 * n)
+          unless known $ do
+            ca <- doCmp (PLT t) [a, DLA_Literal $ DLL_Int sb t $ 2 ^ (8 * n)]
+            dopClaim ca "Bytes.fromUInt overflow"
+        -- start + n <= length. The sum is only for the verifier, so it
+        -- cannot overflow here.
+        BYTESDYN_SLICE n pv -> whenShouldVerifyArith pv $ do
+          let (b, s) = case dargs of
+                [b_, s_] -> (b_, s_)
+                _ -> impossible "BytesDyn.slice args"
+          len <- doOp (T_UInt UI_Word) BYTESDYN_LENGTH [b]
+          end <- doOp (T_UInt UI_Word) (ADD UI_Word PV_None) [s, DLA_Literal $ DLL_Int sb UI_Word n]
+          ca <- doCmp (PLE UI_Word) [end, len]
+          dopClaim ca "BytesDyn.slice out of bounds"
         _ -> return $ mempty
       dv <- ctxt_lift_expr (DLVar at Nothing rng) (DLE_PrimOp at p dargs)
       let da = DLA_Var dv
@@ -2823,8 +2911,48 @@ tokenMetaUpdate tm tok op rhs = do
   dv <- compileCheckType msdef (tmTypeOf tm) $ snd v'
   tokenMetaSet tm tok dv False
 
+-- | Must a loop over these arrays with this body be unrolled, rather than
+-- compiled to a loop? A loop over small literal arrays is unrolled anyway.
+-- A loop whose body has effects is unrolled too, unless it runs over
+-- `Array.range` arrays and its only effects are map writes and user events
+-- (see `effectsInPlace`).
+unrollLoop :: [SLVal] -> DLStmts -> App Bool
+unrollLoop xs body = do
+  rr <- liftIO . readIORef =<< asks e_rangeArrays
+  let isRange = \case
+        SLV_DLVar x -> M.member x rr
+        _ -> False
+  let loopable = isLocal body || (all isRange xs && all effectsInPlace body)
+  return $ not loopable || all isSmallLiteralArray xs
+
+-- | Bounds of a loop's variables: its index is below the arrays' length, and
+-- an element of an `Array.range(n)` array is below n.
+loopBounds :: [SLVal] -> [DLVar] -> DLVar -> Integer -> App (M.Map DLVar Integer)
+loopBounds xs a_dvs i_dv size = do
+  rr <- liftIO . readIORef =<< asks e_rangeArrays
+  let el = [(a, n) | (SLV_DLVar x, a) <- zip xs a_dvs, Just n <- [M.lookup x rr]]
+  return $ M.fromList $ (i_dv, size) : el
+
+withBounds :: M.Map DLVar Integer -> App a -> App a
+withBounds m = local (\e -> e {e_varBounds = M.union m (e_varBounds e)})
+
+-- | Whether the argument is statically known to be below the limit.
+knownBelow :: DLArg -> Integer -> App Bool
+knownBelow a lim =
+  case a of
+    DLA_Var v -> maybe False (<= lim) . M.lookup v <$> asks e_varBounds
+    DLA_Literal (DLL_Int _ _ i) -> return $ 0 <= i && i < lim
+    _ -> return False
+
 doArrayBoundsCheck :: Integer -> SLVal -> App ()
 doArrayBoundsCheck sz idxv = do
+  known <- case idxv of
+    SLV_DLVar v -> knownBelow (DLA_Var v) sz
+    _ -> return False
+  unless known $ doArrayBoundsCheck' sz idxv
+
+doArrayBoundsCheck' :: Integer -> SLVal -> App ()
+doArrayBoundsCheck' sz idxv = do
   at <- withAt id
   cmp_v <- evalApplyVals' (SLV_Prim $ SLPrim_op S_PLT) [public idxv, public $ SLV_Int at nn sz]
   void $
@@ -3181,6 +3309,22 @@ evalPrim p sargs =
           retV $ (lvl, SLV_Array at (T_UInt t) $ map (SLV_Int at (Just t)) [0 .. (sz -1)])
         [_] -> expect_ $ Err_Prim_InvalidArg_Dynamic p
         _ -> illegal_args
+    -- Like `Array.iota`, but a run-time value: `map` and `reduce` over it
+    -- compile to loops instead of being unrolled. (Verification still
+    -- unrolls them.)
+    SLPrim_Array_range -> do
+      at <- withAt id
+      case map snd sargs of
+        [SLV_Int _ mt sz] | sz >= 0 -> do
+          let t = fromMaybe UI_Word mt
+          let et = T_UInt t
+          let e = DLE_LArg at $ DLLA_Array et $ map (DLA_Literal . DLL_Int at t) [0 .. (sz - 1)]
+          dv <- ctxt_lift_expr (DLVar at Nothing (T_Array et sz)) e
+          rr <- asks e_rangeArrays
+          liftIO $ modifyIORef rr $ M.insert dv sz
+          retV $ (lvl, SLV_DLVar dv)
+        [_] -> expect_ $ Err_Prim_InvalidArg_Dynamic p
+        _ -> illegal_args
     SLPrim_array ->
       case map snd sargs of
         [(SLV_Type elem_sty), elems_v] ->
@@ -3239,12 +3383,14 @@ evalPrim p sargs =
           (i_dv, i_dsv) <- make_dlvar at $ T_UInt UI_Word
           -- We ignore the state because if it is impure, then we will unroll
           -- anyways
+          bm <- loopBounds xs a_dv i_dv size
           SLRes f_lifts _ (f_lvl, f_ty, f_da) <-
-            captureRes $ do
-              (f_lvl, f_v) <- f' a_dsv i_dsv
-              (f_ty, f_da) <- compileTypeOf f_v
-              return (f_lvl, f_ty, f_da)
-          let shouldUnroll = not (isLocal f_lifts) || all isSmallLiteralArray xs
+            captureRes $
+              withBounds bm $ do
+                (f_lvl, f_v) <- f' a_dsv i_dsv
+                (f_ty, f_da) <- compileTypeOf f_v
+                return (f_lvl, f_ty, f_da)
+          shouldUnroll <- unrollLoop xs f_lifts
           case shouldUnroll of
             True -> do
               xs_vs <- transpose <$> mapM (explodeTupleLike "map") xs
@@ -3269,7 +3415,7 @@ evalPrim p sargs =
           at <- withAt id
           (xt, x_da) <- unzip <$> mapM compileTypeOf xs
           (x_ty, x_sz) <- unzip <$> mapM mustBeArray xt
-          _ <- case allEqual x_sz of
+          rsize <- case allEqual x_sz of
             Right s -> return s
             Left (Just (s1, s2)) -> expect_ $ Err_Zip_ArraysNotEqualLength s1 s2
             Left _ -> impossible "array_reduce"
@@ -3280,14 +3426,16 @@ evalPrim p sargs =
           (i_dv, i_dsv) <- make_dlvar at $ T_UInt UI_Word
           -- We ignore the state because if it is impure, then we will unroll
           -- anyways
+          bm <- loopBounds xs a_dv i_dv rsize
           SLRes f_lifts _ f_da <-
-            captureRes $ do
-              (f_lvl, f_v) <- f' b_dsv a_dsv i_dsv
-              ensure_level lvl f_lvl
-              (f_ty, f_da) <- compileTypeOf f_v
-              typeEq z_ty f_ty (Just $ srclocOf z) (Just $ srclocOf f_v)
-              return $ f_da
-          let shouldUnroll = not (isLocal f_lifts) || all isSmallLiteralArray xs
+            captureRes $
+              withBounds bm $ do
+                (f_lvl, f_v) <- f' b_dsv a_dsv i_dsv
+                ensure_level lvl f_lvl
+                (f_ty, f_da) <- compileTypeOf f_v
+                typeEq z_ty f_ty (Just $ srclocOf z) (Just $ srclocOf f_v)
+                return $ f_da
+          shouldUnroll <- unrollLoop xs f_lifts
           case shouldUnroll of
             True -> do
               xs_vs <- transpose <$> mapM (explodeTupleLike "reduce") xs
@@ -3912,15 +4060,18 @@ evalPrim p sargs =
       return $ (lvl, SLV_Prim $ SLPrim_remotef rat aa ma stf (Just payv) mbill malgo Nothing)
     SLPrim_remotef rat aa ma stf mpay _ malgo (Just RFM_Bill) -> do
       ensure_modes [SLM_ConsensusStep, SLM_ConsensusPure] "remote bill"
+      when (isNothing ma) $ expect_ $ Err_Remote_RawCall_Option ".bill"
       billv <- one_arg
       return $ (lvl, SLV_Prim $ SLPrim_remotef rat aa ma stf mpay (Just $ Right billv) malgo Nothing)
     SLPrim_remotef rat aa ma stf mpay _ malgo (Just RFM_WithBill) -> do
       ensure_modes [SLM_ConsensusStep, SLM_ConsensusPure] "remote withBill"
+      when (isNothing ma) $ expect_ $ Err_Remote_RawCall_Option ".withBill"
       at <- withAt id
       nonNetToks <- zero_mone_arg $ SLV_Tuple at []
       return $ (lvl, SLV_Prim $ SLPrim_remotef rat aa ma stf mpay (Just $ Left nonNetToks) malgo Nothing)
     SLPrim_remotef rat aa ma stf mpay mbill _ (Just RFM_ALGO) -> do
       ensure_modes [SLM_ConsensusStep, SLM_ConsensusPure] "remote ALGO"
+      when (isNothing ma) $ expect_ $ Err_Remote_RawCall_Option ".ALGO"
       metam <- mustBeObject =<< one_arg
       metam' <- mapM (ensure_public . sss_sls) metam
       let keys = M.keysSet metam'
@@ -4004,6 +4155,10 @@ evalPrim p sargs =
       let zero = SLV_Int at nn 0
       let amtv = fromMaybe zero mpay
       payAmt <- compilePayAmt TT_Pay amtv
+      -- A raw call cannot check that a non-network token approval was spent,
+      -- because the call is allowed to fail.
+      when (isNothing ma && not (null $ pa_ks payAmt)) $
+        expect_ $ Err_Remote_RawCall_Option "payment of non-network tokens"
       tokenPay Nothing (pa_net payAmt) "balance sufficient for payment to remote object"
       forM_ (pa_ks payAmt) $ \(a, t) -> do
         tokenPay (Just t) a "balance sufficient for payment to remote object"
@@ -4068,6 +4223,10 @@ evalPrim p sargs =
       res <- doArrRef_ res' $ SLV_Int at nn resi
       doBalanceUpdate Nothing (S_ADD $ Just PV_None) apdvv
       case fromMaybe (Right zero) mbill of
+        -- A raw call keeps its payment when it fails, and its callee may send
+        -- network tokens back: what arrived was added to the balance above, and
+        -- is not checked against a bill.
+        _ | isNothing ma -> return $ public res
         Left _ -> do
           forM_ (zip nntbRecv [0 .. length nntbRecv - 1]) $ \(t, i) ->
             case mNonNetToksRecv of
@@ -4095,7 +4254,7 @@ evalPrim p sargs =
           [] -> return Nothing
           [v] -> do
             v' <- snd <$> evalPrim SLPrim_is [public v, public $ SLV_Type st]
-            mev <- slToDLExportVal v'
+            mev <- local (\e -> e {e_inView = True}) $ slToDLExportVal v'
             when (mev == Nothing) $ do
               -- Might not be possible, because we already type checked
               expect_t v $ Err_View_CannotExpose
@@ -4170,6 +4329,7 @@ evalPrim p sargs =
       evalApplyVals' notFn [eqFn]
     SLPrim_getContract -> getContractInfo GET_CONTRACT
     SLPrim_getAddress -> getContractInfo GET_ADDRESS
+    SLPrim_getChainId -> getContractInfo GET_CHAIN_ID
     SLPrim_getCompanion -> getContractInfo GET_COMPANION
     SLPrim_ALGOBlockField bf -> do
       ensure_mode SLM_ConsensusStep "ALGO.Block"
@@ -4432,6 +4592,29 @@ evalPrim p sargs =
           case dt of
             T_UInt ui -> evalPrimOp (S_UINT_TO_STRINGDYN ui) [(lvl, v)]
             _ -> expect_t v $ Err_Expected "Bytes or UInt"
+    SLPrim_BytesDyn_slice -> do
+      case sargs of
+        [sb', ss, (_, SLV_Int _ _ n)]
+          | 1 <= n && n <= 32 ->
+            evalPrimOp (S_BYTESDYN_SLICE n Nothing) [sb', ss]
+        [_, _, _] -> expect_ Err_BytesDyn_Slice_Size
+        _ -> do
+          at <- withAt id
+          expect_ $ Err_Apply_ArgCount at 3 (length sargs)
+    SLPrim_thisViewSecs -> do
+      zero_args
+      asks e_inView >>= \case
+        True -> evalPrimOp S_VIEW_SECS []
+        False -> expect_ Err_ThisViewSecs_NotInView
+    SLPrim_Bytes_fromUInt -> do
+      case sargs of
+        [sx, (_, SLV_Int _ _ n)]
+          | 1 <= n && n <= 32 ->
+            evalPrimOp (S_UINT_TO_BYTES n Nothing) [sx]
+        [_, _] -> expect_ Err_Bytes_FromUInt_Size
+        _ -> do
+          at <- withAt id
+          expect_ $ Err_Apply_ArgCount at 2 (length sargs)
     SLPrim_Bytes_fromHex -> do
       at <- withAt id
       hs <- mustBeBytes =<< one_arg
@@ -4448,6 +4631,30 @@ evalPrim p sargs =
       fsv <- ctxt_lift_expr mkv e
       fsv' <- doInternalLog_ Nothing fsv
       return (lvl, SLV_DLVar fsv')
+    SLPrim_Contract_rawCall -> do
+      -- A remote function with no name (`dr_mfun = Nothing`): its arguments are
+      -- the calldata, sent as is, and the exact gas to forward. It returns
+      -- `[ok, returnData]` and does not revert when the callee fails.
+      ensure_modes [SLM_ConsensusStep, SLM_ConsensusPure] "Contract.rawCall"
+      at <- withAt id
+      -- The target may be an `Address`, so that a raw call can send value to an
+      -- account with no code: `Contract.fromAddress` gives `None` for those.
+      tv <- one_arg
+      (tt, aa) <- compileTypeOf tv
+      case tt of
+        T_Contract -> return ()
+        T_Address -> return ()
+        _ -> expect_t tv $ Err_Expected "Contract or Address"
+      let stf =
+            SLTypeFun
+              { stf_dom = [ST_BytesDyn, ST_UInt UI_Word]
+              , stf_rng = ST_Tuple [ST_Bool, ST_BytesDyn]
+              , stf_pre = Nothing
+              , stf_post = Nothing
+              , stf_pre_msg = Nothing
+              , stf_post_msg = Nothing
+              }
+      return (lvl, SLV_Prim $ SLPrim_remotef at aa Nothing stf Nothing Nothing Nothing Nothing)
   where
     -- END OF evalPrim cases
 
@@ -4545,6 +4752,7 @@ evalPrim p sargs =
             GET_ADDRESS -> T_Address
             GET_CONTRACT -> T_Contract
             GET_COMPANION -> maybeT T_Contract
+            GET_CHAIN_ID -> T_UInt UI_Word
             _ -> impossible "getContractInfo"
       ensure_after_first
       at <- withAt id

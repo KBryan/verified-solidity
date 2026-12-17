@@ -7,6 +7,7 @@ import Codec.Compression.GZip
 import qualified Control.Exception as Exn
 import Control.Monad
 import Control.Monad.Reader
+import Data.Bits (popCount)
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Char (isDigit)
@@ -330,7 +331,25 @@ smtPrimOp at p dargs =
       [x] -> return x
       _ -> impossible "ucast"
     LSH -> bvapp "bvshl" "UInt_lsh"
+    -- With integers, a shift right by a literal k is division by 2^k, and a
+    -- bitwise and with a literal mask 2^k - 1 is the remainder mod 2^k. Both
+    -- are exact for the non-negative values UInts hold; other shifts and masks
+    -- stay uninterpreted.
+    RSH
+      | not use_bitvectors
+        , [_, DLA_Literal (DLL_Int _ _ k)] <- dargs
+        , k >= 0 ->
+        \case
+          [x, _] -> return $ smtApply "div" [x, Atom $ show ((2 :: Integer) ^ k)]
+          _ -> impossible "smtPrimOp: RSH args"
     RSH -> bvapp "bvlshr" "UInt_rsh"
+    BAND _
+      | not use_bitvectors
+        , Just (i, m) <- litMask dargs ->
+        \as -> case (i, as) of
+          (0, [_, x]) -> return $ smtApply "mod" [x, Atom $ show (m + 1)]
+          (1, [x, _]) -> return $ smtApply "mod" [x, Atom $ show (m + 1)]
+          _ -> impossible "smtPrimOp: BAND args"
     BAND _ -> bvapp "bvand" "UInt_band"
     BIOR _ -> bvapp "bvor" "UInt_bior"
     BXOR _ -> bvapp "bvxor" "UInt_bxor"
@@ -372,9 +391,36 @@ smtPrimOp at p dargs =
     GET_ADDRESS -> impossible "GET_ADDRESS"
     GET_COMPANION -> impossible "GET_COMPANION"
     ALGO_BLOCK _ -> impossible "ALGO_BLOCK"
+    GET_CHAIN_ID -> impossible "GET_CHAIN_ID"
+    -- Uninterpreted functions of the concatenated arguments: the verifier may
+    -- assume only that equal inputs give equal outputs.
+    BYTES_SHA256 -> \_ -> smtApply "Bytes_sha256" . pure <$> smtDigestCombine at dargs
+    BYTES_KECCAK256 -> \_ -> smtApply "Bytes_keccak256" . pure <$> smtDigestCombine at dargs
+    -- Uninterpreted in the value and the width.
+    UINT_TO_BYTES _ n _ -> \case
+      [x] -> app "UInt_toBytes" [x, Atom $ show n]
+      _ -> impossible "smtPrimOp: UINT_TO_BYTES args"
+    BYTES_TO_UINT256 -> \_ ->
+      case dargs of
+        [x] -> smtApply "Bytes_toUInt256" . pure <$> smtArgBytes at x
+        _ -> impossible "smtPrimOp: BYTES_TO_UINT256 args"
+    ADDRESS_TO_BYTES -> app "Address_toBytes32"
+    BYTESDYN_LENGTH -> app "BytesDyn_length"
+    BYTESDYN_SLICE n _ -> \case
+      [b, s] -> app "BytesDyn_slice" [b, s, Atom $ show n]
+      _ -> impossible "smtPrimOp: BYTESDYN_SLICE args"
+    -- The same within one view call; nothing else is known about it.
+    VIEW_SECS -> \_ -> return $ Atom "viewSecs"
   where
     app n = return . smtApply n
     bvapp n_bv n_i = app $ if use_bitvectors then n_bv else n_i
+    -- The position (0 or 1) and value of a literal argument of the form
+    -- 2^k - 1, if there is one.
+    litMask = \case
+      [DLA_Literal (DLL_Int _ _ m), _] | isMask m -> Just (0 :: Int, m)
+      [_, DLA_Literal (DLL_Int _ _ m)] | isMask m -> Just (1, m)
+      _ -> Nothing
+    isMask m = m >= 0 && popCount (m + 1) == (1 :: Int)
 
 smtTypeByteConverter :: DLType -> App String
 smtTypeByteConverter t = (++ "_toBytes") <$> smtTypeSort t
@@ -1147,6 +1193,7 @@ smt_e at_dv mdv de = do
         GET_ADDRESS -> unbound at
         GET_COMPANION -> unbound at
         ALGO_BLOCK _ -> unbound at
+        GET_CHAIN_ID -> unbound at
         _ -> do
           let f = case cp of
                 SELF_ADDRESS {} -> \se -> pathAddBound at mdv (Just $ SMTProgram de) se Witness
@@ -1829,8 +1876,9 @@ _verify_smt mc ctxt_vst smt lp = do
           let con = smtConstant c
           let smlet = Just $ SMTCon con Nothing $ SMTProgram $ DLE_Arg at $ DLA_Constant c
           pathAddUnbound_v con (conTypeOf c) smlet
-    -- FIXME it might make sense to assert that UInt_max is no less than
-    -- something reasonable, like 64-bit?
+        -- Every connector's UInt has at least 64 bits (Algorand's has exactly
+        -- 64; Ethereum's 256), so the generic connector may assume it.
+        smtAssert $ smtApply ">=" [Atom $ smtConstant DLC_UInt_max, Atom $ show ((2 :: Integer) ^ (64 :: Integer) - 1)]
     let defineIE who (v, it) =
           case it of
             IT_Fun {} -> mempty

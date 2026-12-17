@@ -1,0 +1,8 @@
+reachc: error[RE0144]: `thisViewSecs` may only be used in the body of a view function, where it is the time of the block in which the view is read.
+
+  ./Err_ThisViewSecs_NotInView.rsh:8:25:application
+
+  8|   const t = thisViewSecs();
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0144
+

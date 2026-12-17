@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 20;
+  const UInt.max = 18446744073709551615;
 
   const data_id/292 = <switch case binding for T(10 )>;
   //    ^ could = 10
@@ -39,7 +39,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 20;
+  const UInt.max = 18446744073709551615;
 
   const tok/191 = <a publication>;
   //    ^ could = Token!val!1

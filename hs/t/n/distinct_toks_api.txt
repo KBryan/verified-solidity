@@ -10,6 +10,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const .api23.dom/92 = protect<Tuple(Token)>("t".interact.in());
   //    ^ could = [Token!val!0 ]
   //      from: ./distinct_toks_api.rsh:13:3:application

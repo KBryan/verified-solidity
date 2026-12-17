@@ -10,6 +10,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const _x/36 = protect<UInt>("A".interact.getX());
   //    ^ could = 0
   //      from: ./assert_gt.rsh:6:31:application

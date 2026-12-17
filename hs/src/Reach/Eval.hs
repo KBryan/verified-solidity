@@ -171,6 +171,9 @@ makeEnv e_forceVerifyArithmetic cns idC uniC = do
   let e_appr = Left $ app_default_opts e_forceVerifyArithmetic e_id e_droppedAsserts cns
   let e_compileProg = const $ impossible "compileProg"
   e_universe <- readCounter uniC
+  let e_inView = False
+  let e_varBounds = mempty
+  e_rangeArrays <- newIORef mempty
   return (Env {..})
 
 checkUnusedVars :: App a -> App a

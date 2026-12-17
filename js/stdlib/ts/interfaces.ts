@@ -50,6 +50,13 @@ export interface Stdlib_Backend_Shared_User<Ty> {
   bytesEq: (s1: string, s2: string) => boolean,
   digest_xor: (x: string, y:string) => string,
   bytes_xor: (x: string, y:string) => string,
+  sha256: (...xs: (string | Uint8Array)[]) => string,
+  keccak256: (...xs: (string | Uint8Array)[]) => string,
+  bytesFromUInt: (x: BigNumber | number, n: number) => string,
+  bytesToUInt256: (x: string | Uint8Array) => BigNumber,
+  addressToBytes32: (a: string) => string,
+  bytesDynLength: (x: string | Uint8Array) => BigNumber,
+  bytesDynSlice: (x: string | Uint8Array, start: BigNumber | number, n: number) => string,
   btoiLast8: (b: string) => BigNumber,
   stringDynConcat: (s1: string, s2: string) => string,
   uintToStringDyn: (n1: num) => string,
@@ -199,6 +206,7 @@ export interface Stdlib_User<Provider, ProviderEnv, ProviderName, Token, Contrac
   waitUntilTime: (time: BigNumber) => Promise<BigNumber>
   wait: (delta: BigNumber) => Promise<BigNumber>
   getNetworkSecs: () => Promise<BigNumber>
+  getChainId: () => Promise<BigNumber>
   getTimeSecs: (time: BigNumber) => Promise<BigNumber>
   waitUntilSecs: (secs: BigNumber) => Promise<BigNumber>
   verifyContract: (ctcInfo: ContractInfo, backend: Backend) => Promise<any>

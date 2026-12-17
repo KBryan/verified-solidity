@@ -10,6 +10,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const x/49 = "A".interact.x;
   //    ^ could = 0
   //      from: ./safeMod_new_ctxt.rsh:4:33:property binding

@@ -1,0 +1,8 @@
+reachc: error[RE0076]: Expected Bytes, BytesDyn or Array(Bytes(32), m), got something else: UInt
+
+  ./Err_Keccak256_NotBytes.rsh:11:22:application
+
+  11|   const h = keccak256(x);
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0076
+

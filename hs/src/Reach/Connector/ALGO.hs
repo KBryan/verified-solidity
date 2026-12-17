@@ -61,6 +61,7 @@ import Text.Read
 data AlgoError
   = Err_TransferNewToken
   | Err_PayNewToken
+  | Err_RawCallUnsupported
   deriving (Eq, ErrorMessageForJson, ErrorSuggestions, Generic)
 
 instance HasErrorCode AlgoError where
@@ -68,6 +69,7 @@ instance HasErrorCode AlgoError where
   errIndex = \case
     Err_TransferNewToken {} -> 0
     Err_PayNewToken {} -> 1
+    Err_RawCallUnsupported {} -> 2
 
 instance Show AlgoError where
   show = \case
@@ -75,6 +77,8 @@ instance Show AlgoError where
       "Token cannot be transferred within the same consensus step it was created in on Algorand"
     Err_PayNewToken ->
       "Token cannot be paid within the same consensus step it was shared with the contract on Algorand"
+    Err_RawCallUnsupported ->
+      "`Contract.rawCall` is not supported on Algorand, which has no raw calldata; use `remote` with `.ALGO({ rawCall: true })` instead"
 
 type NotifyFm m = LT.Text -> m ()
 
@@ -2102,6 +2106,59 @@ cprim = \case
   DIGEST_XOR -> call "b^"
   BYTES_CONCAT -> call "concat"
   BYTES_XOR -> call "b^"
+  BYTES_SHA256 -> hashcat "sha256"
+  BYTES_KECCAK256 -> hashcat "keccak256"
+  UINT_TO_BYTES from n pv -> \case
+    [v] -> do
+      -- The value must fit in n bytes, unless the verifier proved it does.
+      let fitCheck bits = unless (pv == PV_Veri || 8 * n >= bits) $ do
+            comment "Bytes.fromUInt overflow check"
+            op "dup"
+            op "bitlen"
+            cint (8 * n)
+            op "<="
+            assert
+      case from of
+        UI_Word -> do
+          -- itob gives 8 bytes: pad on the left, or keep the last n.
+          when (n > 8) $ padding (n - 8)
+          cp v
+          fitCheck 64
+          output $ Titob False
+          when (n > 8) $ op "concat"
+          when (n < 8) $ output $ TExtract (fromIntegral $ 8 - n) (fromIntegral n)
+        UI_256 -> do
+          -- Left-pad the byte string to exactly 32 bytes, then keep the last n.
+          padding 32
+          cp v
+          op "b|"
+          fitCheck 256
+          when (n < 32) $ output $ TExtract (fromIntegral $ 32 - n) (fromIntegral n)
+    _ -> impossible "cprim: UINT_TO_BYTES args"
+  -- A UInt256 is 32 big-endian bytes.
+  BYTES_TO_UINT256 -> \case
+    [x] -> do
+      case argTypeOf x of
+        T_Bytes 32 -> cp x
+        T_Bytes n -> padding (32 - n) >> cp x >> op "concat"
+        _ -> impossible "cprim: BYTES_TO_UINT256 type"
+    _ -> impossible "cprim: BYTES_TO_UINT256 args"
+  -- An Algorand address is its 32 bytes.
+  ADDRESS_TO_BYTES -> \case
+    [x] -> cp x
+    _ -> impossible "cprim: ADDRESS_TO_BYTES args"
+  BYTESDYN_LENGTH -> call "len"
+  -- extract3 fails when the range is out of bounds, so no further check.
+  BYTESDYN_SLICE n _ -> \case
+    [b, s] -> do
+      cp b
+      cp s
+      cint n
+      op "extract3"
+    _ -> impossible "cprim: BYTESDYN_SLICE args"
+  VIEW_SECS -> \case
+    [] -> code "global" ["LatestTimestamp"]
+    _ -> impossible "cprim: VIEW_SECS args"
   DIGEST_EQ -> call "=="
   ADDRESS_EQ -> call "=="
   TOKEN_EQ -> call "=="
@@ -2174,10 +2231,18 @@ cprim = \case
   GET_ADDRESS -> const $ cContractAddr
   GET_COMPANION -> const $ callCompanion sb CompanionGet
   ALGO_BLOCK bf -> cAlgoBlock bf
+  GET_CHAIN_ID -> const $ bad "Uses getChainId, which Algorand does not have"
   where
     call o = \args -> do
       forM_ args cp
       op o
+    -- Hash the arguments' bytes, concatenated in order.
+    hashcat o = \case
+      [] -> impossible "cprim: hash of no arguments"
+      a : as -> do
+        cp a
+        forM_ as $ \x -> cp x >> op "concat"
+        op o
     bcall t o = call $ (if t == UI_256 then "b" else "") <> o
     bcallz t o args = do
       bcall t o args
@@ -2654,6 +2719,7 @@ instance Compile DLExpr where
           cMapSet
     DLE_Remote at fs ro rng_ty (DLRemote rm' (DLPayAmt pay_net pay_ks) as (DLWithBill _nRecv nnRecv _nnZero) malgo _) -> do
       let DLRemoteALGO {..} = malgo
+      when (isNothing rm') $ expect_thrown at Err_RawCallUnsupported
       warn_lab <-
         asks eWhich >>= \case
           Just which -> return $ "Step " <> show which

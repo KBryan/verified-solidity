@@ -734,6 +734,32 @@ data PrimOp
   | GET_ADDRESS
   | GET_COMPANION
   | ALGO_BLOCK ALGOBlockField
+  | -- | SHA-256 of a `Bytes(n)` or `BytesDyn`, giving `Bytes(32)`.
+    BYTES_SHA256
+  | -- | Keccak-256 (Ethereum's `keccak256`, not NIST SHA3-256) of a `Bytes(n)`
+    -- or `BytesDyn`, giving `Bytes(32)`.
+    BYTES_KECCAK256
+  | -- | `Bytes.fromUInt`: the low `n` bytes of a UInt, big-endian, as a
+    -- `Bytes(n)` with 1 <= n <= 32. The UInt must fit: under `PV_Safe` the
+    -- connector checks at run time; under `PV_Veri` the verifier proves it.
+    UINT_TO_BYTES UIntTy Integer PrimVM
+  | -- | `Bytes.toUInt`: a `Bytes(n)`, 1 <= n <= 32, read as a big-endian
+    -- `UInt256`.
+    BYTES_TO_UINT256
+  | -- | `Bytes.fromAddress`: an address as `Bytes(32)`: on Ethereum, as
+    -- `abi.encode` gives it (left-padded); on Algorand, its 32 bytes.
+    ADDRESS_TO_BYTES
+  | -- | `BytesDyn.length`.
+    BYTESDYN_LENGTH
+  | -- | `BytesDyn.slice(b, start, n)`: `n` bytes from `start`, which must be
+    -- in bounds: under `PV_Safe` the connector checks; under `PV_Veri` the
+    -- verifier proves it.
+    BYTESDYN_SLICE Integer PrimVM
+  | -- | `thisViewSecs()`: the network time, in seconds, of the block in
+    -- which a view is read. Only in view functions.
+    VIEW_SECS
+  | -- | `getChainId()`: the EIP-155 chain ID (Ethereum-like connectors only).
+    GET_CHAIN_ID
   deriving (Eq, Generic, Ord, Show)
 
 instance Pretty PrimVM where
@@ -779,6 +805,15 @@ instance Pretty PrimOp where
     GET_ADDRESS -> "getAddress"
     GET_COMPANION -> "getCompanion"
     ALGO_BLOCK bf -> "ALGO.block" <> pretty bf
+    BYTES_SHA256 -> "sha256"
+    BYTES_KECCAK256 -> "keccak256"
+    UINT_TO_BYTES dom n pv -> "Bytes.fromUInt" <> parens (uitp dom <> "," <> pretty n <> ", " <> pretty pv)
+    BYTES_TO_UINT256 -> "Bytes.toUInt"
+    ADDRESS_TO_BYTES -> "Bytes.fromAddress"
+    BYTESDYN_LENGTH -> "BytesDyn.length"
+    BYTESDYN_SLICE n pv -> "BytesDyn.slice" <> parens (pretty n <> ", " <> pretty pv)
+    VIEW_SECS -> "thisViewSecs"
+    GET_CHAIN_ID -> "getChainId"
     where
       uitp = \case
         UI_256 -> "b"
@@ -1130,6 +1165,8 @@ instance IsPure PrimOp where
     DIV _ PV_Safe -> False
     MOD _ PV_Safe -> False
     UCAST _ _ _ PV_Safe -> False
+    UINT_TO_BYTES _ _ PV_Safe -> False
+    BYTESDYN_SLICE _ PV_Safe -> False
     MUL_DIV PV_Safe -> False
     _ -> True
 

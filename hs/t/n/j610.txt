@@ -10,6 +10,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const didPublish/22 = <a publication>;
   //    ^ could = false
   //      from: ./j610.rsh:6:5:dot

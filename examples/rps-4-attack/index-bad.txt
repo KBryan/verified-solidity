@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 2;
+  const UInt.max = 18446744073709551615;
 
   const wager/81 = "Alice".interact.wager;
   //    ^ could = 1

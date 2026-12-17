@@ -10,6 +10,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const z/51 = "A".interact.z;
   //    ^ could = 0
   //      from: ./veriMuldiv.rsh:4:51:property binding

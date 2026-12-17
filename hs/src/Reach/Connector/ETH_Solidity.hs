@@ -283,8 +283,6 @@ data SolCtxt = SolCtxt
   , ctxt_requireMsg :: Counter
   , ctxt_which_msg :: IORef (M.Map Int [DLVar])
   , ctxt_view_json :: IORef AesonRib
-  , -- | Emitting the body of a loop, which runs its statements again.
-    ctxt_inLoop :: Bool
   }
 
 instance HasCounter SolCtxt where
@@ -619,6 +617,36 @@ solPrimApply at = \case
   GET_ADDRESS -> constr "payable(address(this))"
   GET_COMPANION -> impossible "GET_COMPANION"
   ALGO_BLOCK _ -> impossible "ALGO_BLOCK"
+  GET_CHAIN_ID -> constr "block.chainid"
+  BYTES_SHA256 -> impossible "BYTES_SHA256 is lowered by solExpr"
+  BYTES_KECCAK256 -> impossible "BYTES_KECCAK256 is lowered by solExpr"
+  -- Both UInt types are uint256 here. The low n bytes, big-endian, are the
+  -- first n bytes of x shifted left by 256 - 8n bits.
+  UINT_TO_BYTES _ n pv -> \case
+    [x] ->
+      return $
+        solApply ("bytes" <> pretty n) . pure $
+          case (n, pv) of
+            (32, _) -> solApply "bytes32" [x]
+            (_, PV_Safe) -> solApply "safeUIntToBytes" [x, pretty n]
+            _ -> solApply "bytes32" [parens $ x <+> "<<" <+> pretty (256 - 8 * n)]
+    _ -> impossible "solPrimApply: UINT_TO_BYTES args"
+  BYTES_TO_UINT256 -> impossible "BYTES_TO_UINT256 is lowered by solExpr"
+  -- abi.encode(address): left-padded to 32 bytes.
+  ADDRESS_TO_BYTES -> \case
+    [x] -> return $ solApply "bytes32" [solApply "uint256" [solApply "uint160" [solApply "address" [x]]]]
+    _ -> impossible "solPrimApply: ADDRESS_TO_BYTES args"
+  BYTESDYN_LENGTH -> \case
+    [x] -> return $ x <> ".length"
+    _ -> impossible "solPrimApply: BYTESDYN_LENGTH args"
+  BYTESDYN_SLICE n pv -> \case
+    [b, s] ->
+      return $
+        solApply ("bytes" <> pretty n) [solApply "bytesDynSlice" [b, s, pretty n, if pv == PV_Safe then "true" else "false"]]
+    _ -> impossible "solPrimApply: BYTESDYN_SLICE args"
+  VIEW_SECS -> \case
+    [] -> return solBlockSecs
+    _ -> impossible "solPrimApply: VIEW_SECS args"
   where
     app f args = return $ solApply f args
     constr = const . return
@@ -691,6 +719,18 @@ concatZipWithM f as bs = concatMapM (uncurry f) $ zip as bs
 solLargeArg' :: Bool -> Doc -> DLLargeArg -> App Docs
 solLargeArg' usesStorage dv la =
   case la of
+    -- `Array.range(n)`: fill it with a loop rather than n assignments.
+    DLLA_Array (T_UInt _) as
+      | length as > 8 && and (zipWith isLit [0 ..] as) ->
+        return
+          [ "for (uint256 _ri = 0; _ri <" <+> pretty (length as) <> "; _ri++) {"
+              <+> dv <> "[_ri] = _ri; }"
+          ]
+      where
+        isLit :: Integer -> DLArg -> Bool
+        isLit i = \case
+          DLA_Literal (DLL_Int _ _ j) -> i == j
+          _ -> False
     DLLA_Array _ as -> concatZipWithM go ([0 ..] :: [Int]) as
       where
         go i a = do
@@ -761,6 +801,20 @@ solExpr sp = \case
     expect_thrown at err
   DLE_VerifyMuldiv at _ _ _ err ->
     expect_thrown at err
+  DLE_PrimOp _ BYTES_SHA256 xs -> do
+    xs' <- mapM solF xs
+    spa $ return $ solHashBytes "sha256" $ zip (map argTypeOf xs) xs'
+  -- The first n bytes of a bytes32 are the value's n bytes, big-endian.
+  DLE_PrimOp _ BYTES_TO_UINT256 [x] -> do
+    x' <- solF x
+    spa $
+      return $ case argTypeOf x of
+        T_Bytes 32 -> solApply "uint256" [x']
+        T_Bytes n -> parens $ solApply "uint256" [solApply "bytes32" [x']] <+> ">>" <+> pretty (256 - 8 * n)
+        _ -> impossible "BYTES_TO_UINT256: not Bytes(n)"
+  DLE_PrimOp _ BYTES_KECCAK256 xs -> do
+    xs' <- mapM solF xs
+    spa $ return $ solHashBytes "keccak256" $ zip (map argTypeOf xs) xs'
   DLE_PrimOp at p args -> do
     args' <- mapM solF args
     spa $ solPrimApply at p args'
@@ -952,7 +1006,8 @@ doConcat dv x y = do
         return $ "for" <+> parens ("uint256 i = 0" <> semi <+> "i <" <+> (pretty sz) <> semi <+> "i++") <> solBraces [solArrayRef dv' add <+> "=" <+> ref <> semi]
   x' <- copy x 0
   y' <- copy y (arraySize x)
-  return $ [x', y']
+  fresh <- freshObject dv
+  return $ fresh <> [x', y']
 
 getBalance :: Doc -> Doc
 getBalance tok = solApply "tokenBalanceOf" [tok, "address(this)"]
@@ -962,19 +1017,27 @@ instance SolStmts DLStmt where
     DL_Nop _ -> return $ mempty
     DL_Let _ pv (DLE_Remote at fs av rng_ty dr) -> do
       let DLRemote mf (DLPayAmt net ks) as (DLWithBill _nRecv nonNetTokRecv nnTokRecvZero) _ _ = dr
-      let f = fromMaybe (impossible "remote no fun") mf
+      -- `mf = Nothing` is `Contract.rawCall`: as = [calldata, gas].
+      let f = fromMaybe "rawCall" mf
       -- XXX make this not rely on pv
       av' <- solF av
       as' <- mapM solF as
-      dom'mem <- mapM (solType_withArgLoc . argTypeOf) as
       let dv =
             case pv of
               DLV_Eff -> impossible "remote result unbound"
               DLV_Let _ x -> x
+      dom'mem <- case mf of
+        Just _ -> mapM (solType_withArgLoc . argTypeOf) as
+        Nothing -> return []
       rng_ty'_ <- solType_ rng_ty
-      rng_ty'mem <- solType_withArgLoc rng_ty
-      f' <- addInterface (pretty f) dom'mem rng_ty'mem
-      let eargs = f' : as'
+      e_data_e <- case mf of
+        Just _ -> do
+          rng_ty'mem <- solType_withArgLoc rng_ty
+          f' <- addInterface (pretty f) dom'mem rng_ty'mem
+          return $ solApply "abi.encodeWithSelector" (f' : as')
+        Nothing -> case as' of
+          [cd, _] -> return cd
+          _ -> impossible "rawCall args"
       v_succ <- allocRawVar
       v_return <- allocRawVar
       v_before <- allocMemVar at $ T_UInt UI_Word
@@ -1029,22 +1092,58 @@ instance SolStmts DLStmt where
                s3 <- solRequireS "remote did not transfer unexpected non-network tokens" =<< solEq tv_after "0"
                return (s1, s2 <> s3))
             nnTokRecvZero
-      let call' = ".call{value:" <+> netTokPaid <> "}"
+      let mgas' = case (mf, as') of
+            (Nothing, [_, g]) -> Just g
+            _ -> Nothing
+      let call' = ".call{value:" <+> netTokPaid <> maybe "" (\g -> ", gas:" <+> g) mgas' <> "}"
       let meBalance = "address(this).balance"
       addMemVar dv
+      fresh <- freshObject dv
       sub' <- solPrimApply at (SUB UI_Word PV_Veri) [meBalance, v_before]
       let sub'l = [solSet (solMemVar dv <> ".elem0") sub']
       -- Non-network tokens received from remote call
       let billOffset :: Int -> Doc
           billOffset i = viaShow $ if null nonNetTokRecv then i else i + 1
+      let res' = solMemVar dv <> ".elem" <> billOffset 1
       let pv' =
-            case rng_ty of
-              T_Null -> []
-              _ -> [solSet (solMemVar dv <> ".elem" <> billOffset 1) $ solApply "abi.decode" [v_return, parens rng_ty'_]]
-      let e_data_e = solApply "abi.encodeWithSelector" eargs
+            case (mf, rng_ty) of
+              (Nothing, _) ->
+                [ solSet (res' <> ".elem0") v_succ
+                , solSet (res' <> ".elem1") v_return
+                ]
+              (_, T_Null) -> []
+              _ -> [solSet res' $ solApply "abi.decode" [v_return, parens rng_ty'_]]
       e_data <- allocRawVar
       e_before <- solPrimApply at (SUB UI_Word PV_Veri) [meBalance, netTokPaid]
       err_msg <- solRequireMsg $ show (at, fs, ("remote " <> f <> " failed"))
+      -- A raw call forwards exactly `gas`, or reverts so that nothing it did is
+      -- kept. EIP-150 forwards at most 63/64 of the gas left, so before the CALL
+      -- at least gas + gas/63 + 1 must remain beyond the CALL's own charge: cold
+      -- target 2600 (EIP-2929), its delegated code 2600 (EIP-7702), value
+      -- transfer 9000, and a few opcodes. The check comes after calldata is in
+      -- memory, whose expansion grows with its length. Afterwards, a failure
+      -- with at most gas/63 left may have been the 63/64 cap, so it reverts too.
+      (rawPre, rawPost) <- case mgas' of
+        Nothing -> return ([], [solApply "checkFunReturn" [v_succ, v_return, err_msg] <> semi])
+        Just g -> do
+          let g63 = parens $ g <+> "/ 63"
+          -- Calldata chosen at run time could call `approve` on a token this
+          -- contract holds, which the balance checks after the call cannot see,
+          -- so a raw call may not target any token the program tracks.
+          notTok <-
+            concatMapM
+              (\tok -> do
+                 tok' <- solF tok
+                 solRequireS (show (at, fs, ("rawCall: target is a token this contract holds" :: String))) $
+                   av' <+> "!=" <+> tok')
+              nnTokRecvZero
+          pre_ <-
+            solRequireS (show (at, fs, ("rawCall: insufficient gas to forward" :: String))) $
+              "gasleft() >=" <+> g <+> "+" <+> g63 <+> "+ 1 + 14500"
+          post <-
+            solRequireS (show (at, fs, ("rawCall: gas cap reached" :: String))) $
+              v_succ <+> "|| gasleft() >" <+> g63
+          return (notTok <> pre_, post)
       -- XXX we could assert that the balances of all our tokens is the same as
       -- it was before
       return $
@@ -1055,11 +1154,16 @@ instance SolStmts DLStmt where
               <> [ solSet v_before e_before
                  , solSet "locked" "true"
                  , solSet ("bytes memory" <+> e_data) e_data_e
-                 , "(bool " <> v_succ <> ", bytes memory " <> v_return <> ")" <+> "=" <+> av' <> solApply call' [e_data] <> semi
-                 , solApply "checkFunReturn" [v_succ, v_return, err_msg] <> semi
-                 , solSet "locked" "false"
+                 ]
+              <> rawPre
+              <> [ "(bool " <> v_succ <> ", bytes memory " <> v_return <> ")" <+> "=" <+> av' <> solApply call' [e_data] <> semi
+                 ]
+              <> rawPost
+              <> [ solSet "locked" "false"
                  ]
               <> concat checkUnexpectedNonNetTokBals
+              -- The result's object, before any of its fields is written.
+              <> fresh
               <> setDynamicNonNetTokBals
               <> checkNonNetTokAllowances
               <> sub'l
@@ -1098,13 +1202,13 @@ instance SolStmts DLStmt where
           return $ [solSet (solMemVar dv) v', emitl] <> asn
     DL_Let _ (DLV_Let _ dv) (DLE_LArg _ la) -> do
       addMemVar dv
-      (<>) <$> freshInLoop dv <*> solLargeArg False dv la
+      (<>) <$> freshObject dv <*> solLargeArg False dv la
     DL_Let _ (DLV_Let _ dv) (DLE_PrimOp _ GET_COMPANION []) -> do
       addMemVar dv
-      solLargeArg False dv $ mdaToMaybeLA T_Contract Nothing
+      (<>) <$> freshObject dv <*> solLargeArg False dv (mdaToMaybeLA T_Contract Nothing)
     DL_Let _ (DLV_Let _ dv) (DLE_PrimOp _ (ALGO_BLOCK bf) _) -> do
       addMemVar dv
-      solLargeArg False dv $ mdaToMaybeLA (abfType bf) Nothing
+      (<>) <$> freshObject dv <*> solLargeArg False dv (mdaToMaybeLA (abfType bf) Nothing)
     DL_Let _ (DLV_Eff) (DLE_GetUntrackedFunds {}) ->
       return $ mempty
     DL_Let _ (DLV_Let _ dv) (DLE_GetUntrackedFunds at mtok tb) -> do
@@ -1131,7 +1235,8 @@ instance SolStmts DLStmt where
       dv' <- solF dv
       trueCase <- solLargeArg' False dv' $ mdaToMaybeLA T_Contract $ Just addr
       falseCase <- solLargeArg' False dv' $ mdaToMaybeLA T_Contract Nothing
-      return $ solIf_ isContract trueCase falseCase
+      fresh <- freshObject dv
+      return $ fresh <> solIf_ isContract trueCase falseCase
     DL_Let _ (DLV_Eff) (DLE_ContractFromAddress _at _addr) -> do
       return $ []
     DL_Let _ (DLV_Eff) (DLE_ContractNew {}) ->
@@ -1181,7 +1286,8 @@ instance SolStmts DLStmt where
               | otherwise -> ""
             where
               ei = ".elem" <> pretty i
-      return $ solBytesSplit sz goSmall goBig
+      fresh <- freshObject dv
+      return $ fresh <> solBytesSplit sz goSmall goBig
     -- DL_Let _ (DLV_Let _ dv) (DLE_PrimOp _ BYTES_CONCAT [x, y]) -> do
     --   addMemVar dv
     --   dv' <- solF dv
@@ -1244,7 +1350,8 @@ instance SolStmts DLStmt where
       let goBig i _ = dv' <> ei <+> "=" <+> x' <> ei <+> "^" <+> y' <+> ei <> semi
             where
               ei = ".elem" <> pretty i
-      return $ solBytesSplit bl goSmall goBig
+      fresh <- freshObject dv
+      return $ fresh <> solBytesSplit bl goSmall goBig
     DL_Let _ (DLV_Let _ dv) (DLE_PrimOp _ (BTOI_LAST8 True) [x]) -> do
       addMemVar dv
       dv' <- solF dv
@@ -1326,19 +1433,23 @@ instance SolStmts DLStmt where
           DLV_Let _ ans -> do
             addMemVars [ans]
             ans' <- solF ans
-            return $ \r' ->
-              [(solArrayRef ans' i') <+> "=" <+> r' <> semi]
+            fresh <- freshObject ans
+            return $
+              (,) fresh $ \r' ->
+                [(solArrayRef ans' i') <+> "=" <+> r' <> semi]
           _ ->
-            return $ const []
-      f' <- inLoop $ solS f
+            return $ ([], const [])
+      let (ans_fresh, recv_ans') = recv_ans
+      f' <- solS f
       r' <- solF r
       return $
-        [ "for" <+> parens ("uint256 " <> i' <> " = 0" <> semi <+> i' <> " <" <+> (pretty sz) <> semi <+> i' <> "++")
-            <> solBraces
-              (zipWith (\a x -> a <+> "=" <+> (solArrayRef x i') <> semi) as' xs'
-                 <> f'
-                 <> recv_ans r')
-        ]
+        ans_fresh
+          <> [ "for" <+> parens ("uint256 " <> i' <> " = 0" <> semi <+> i' <> " <" <+> (pretty sz) <> semi <+> i' <> "++")
+                 <> solBraces
+                   (zipWith (\a x -> a <+> "=" <+> (solArrayRef x i') <> semi) as' xs'
+                      <> f'
+                      <> recv_ans' r')
+             ]
     DL_ArrayReduce _ ans_lv xs z b as i (DLBlock _ _ f r) -> do
       addMemVars $ [vl2v b] <> (map vl2v as)
       let sz = arraysLength xs
@@ -1347,7 +1458,7 @@ instance SolStmts DLStmt where
       as' <- mapM solF $ map vl2v as
       b' <- solF $ vl2v b
       i' <- addVar' $ vl2v i
-      f' <- inLoop $ solS f
+      f' <- solS f
       r' <- solF r
       let start =
             [ b' <+> "=" <+> z' <> semi
@@ -1367,26 +1478,25 @@ instance SolStmts DLStmt where
       impossible $ "cannot inspect maps at runtime"
     DL_LocalDo _ _ t -> solS t
 
-inLoop :: App a -> App a
-inLoop = local (\e -> e {ctxt_inLoop = True})
+-- | Is a value of this type a pointer to a memory object (a struct or a
+-- static array) whose fields are written one at a time?
+isMemObject :: DLType -> Bool
+isMemObject t =
+  mustBeMem t
+    && case t of
+      T_BytesDyn -> False
+      T_StringDyn -> False
+      _ -> True
 
--- | A literal is written field by field into its variable's memory object.
--- In a loop body the variable is assigned again on every iteration, while an
--- array or the loop's accumulator may still hold a reference to the object
--- from the iteration before; so give it a new object first, or that earlier
--- value would be overwritten.
-freshInLoop :: DLVar -> App Docs
-freshInLoop dv = do
-  inl <- asks ctxt_inLoop
+-- | Give a frame variable a new, zeroed memory object, before its fields are
+-- written one at a time. The frame does not allocate one (see `solFrame`).
+-- It also keeps two assignments of the variable (as in a loop body, where an
+-- array or the loop's accumulator may still hold the object from the
+-- iteration before) from sharing an object.
+freshObject :: DLVar -> App Docs
+freshObject dv = do
   let t = varType dv
-  let aggregate = case t of
-        T_Array {} -> True
-        T_Tuple {} -> True
-        T_Object {} -> True
-        T_Struct {} -> True
-        T_Data {} -> True
-        _ -> False
-  case inl && aggregate && mustBeMem t of
+  case isMemObject t of
     False -> return []
     True -> do
       t' <- solType t
@@ -1401,16 +1511,52 @@ instance SolStmts DLTail where
     DT_Return _ -> return []
     DT_Com m k -> solScat m k
 
+-- | The frame `_f` holds a function's memory variables, one word per field.
+-- `_F memory _f;` would have Solidity allocate and zero a new object for
+-- every struct and array field, recursively, in code proportional to the
+-- whole tree of types. Instead the frame is one zeroed block: a struct or
+-- static array field starts as a null pointer and gets its object from
+-- `freshObject` where its fields are first written, or is assigned a whole
+-- value (every variable is assigned before it is read); a `bytes` or
+-- `string` field starts as Solidity's empty value, the pointer 0x60. The
+-- block is handed to Solidity through a one-element `_F[]`, whose element
+-- is read without allocating.
 solFrame :: S.Set DLVar -> App (Docs, Docs)
 solFrame sim = do
   let mk_field dv@(DLVar _ _ t _) = (,) (solRawVar dv) <$> (solType t)
   i <- allocVarIdx
-  fs <- mapM mk_field $ S.elems sim
+  let dvs = S.elems sim
+  fs <- mapM mk_field dvs
   let framei = "_F" <> pretty i
   case solStruct framei fs of
     Nothing -> return $ ([], [])
     Just frame_defp -> do
-      let frame_declp = [(framei <+> "memory _f") <> semi]
+      let size :: Integer = 32 * fromIntegral (length dvs)
+      let isDyn = \case
+            T_BytesDyn -> True
+            T_StringDyn -> True
+            _ -> False
+      let dyns =
+            [ solApply "mstore" [solApply "add" ["_reachFp", pretty (32 * k)], "0x60"]
+            | (k, dv) <- zip [0 :: Integer ..] dvs
+            , isDyn $ varType dv
+            ]
+      let asm =
+            [ "let _reachFp := mload(0x40)"
+            , solApply "calldatacopy" ["_reachFp", "calldatasize()", pretty size]
+            ]
+              <> dyns
+              <> [ "let _reachFa := add(_reachFp, " <> pretty size <> ")"
+                 , "mstore(_reachFa, 1)"
+                 , "mstore(add(_reachFa, 32), _reachFp)"
+                 , "mstore(0x40, add(_reachFa, 64))"
+                 , "_reachFrame := _reachFa"
+                 ]
+      let frame_declp =
+            [ (framei <> "[] memory _reachFrame") <> semi
+            , "assembly (\"memory-safe\")" <+> solBraces asm
+            , (framei <+> "memory _f = _reachFrame[0]") <> semi
+            ]
       return $ (frame_defp, frame_declp)
 
 solSF :: (SolStmts a) => a -> App (Docs, Docs)
@@ -1437,6 +1583,27 @@ solBytesInfo sz = (howMany, lastLen)
         False -> szRem
 
 -- `goSmall` handles the case where `bytes` is not a struct
+
+-- | `sha256` or `keccak256` of the concatenated bytes of `Bytes(n)`,
+-- `BytesDyn` and `Array(Bytes(32), m)` values. A `Bytes(n)` with n > 32 is a struct of chunks, the last
+-- of n mod 32 bytes; packing them gives its n bytes.
+solHashBytes :: Doc -> [(DLType, Doc)] -> Doc
+solHashBytes f = \case
+  [(T_BytesDyn, x)] -> solApply f [x]
+  xs ->
+    case concatMap pieces xs of
+      [] -> solApply f [solString ""]
+      ps -> solApply f [solApply "abi.encodePacked" ps]
+  where
+    pieces = \case
+      (T_BytesDyn, x) -> [x]
+      (T_Bytes 0, _) -> []
+      (T_Bytes sz, x) -> solBytesSplit sz (const x) (\i _ -> x <> ".elem" <> pretty i)
+      -- encodePacked pads array elements to 32 bytes: a bytes32[m] packs
+      -- to exactly its elements.
+      (T_Array (T_Bytes 32) _, x) -> [x]
+      _ -> impossible "solHashBytes: not bytes"
+
 solBytesSplit :: Integer -> (Integer -> a) -> (Integer -> Integer -> a) -> [a]
 solBytesSplit sz goSmall goBig =
   case lastOne of
@@ -1874,7 +2041,6 @@ solProg p = do
   ctxt_outputs <- newIORef mempty
   ctxt_which_msg <- newIORef mempty
   let ctxt_varidx = getCounter p
-  let ctxt_inLoop = False
   p' <- flip runReaderT (SolCtxt {..}) $ solS p
   -- XXX current_time should be part of CLike (AVM uses it too)
   let state_defn :: Docs =

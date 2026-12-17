@@ -9,7 +9,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 2;
+  const UInt.max = 18446744073709551615;
 
   const x/62 = <loop variable>;
   //    ^ could = [0, false ]
@@ -32,7 +32,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 2;
+  const UInt.max = 18446744073709551615;
 
   const x/62 = <loop variable>;
   //    ^ could = [0, false ]

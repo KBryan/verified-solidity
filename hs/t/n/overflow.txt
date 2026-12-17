@@ -10,10 +10,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 1;
+  const UInt.max = 18446744073709551615;
 
   const x/46 = protect<UInt>("A".interact.get());
-  //    ^ could = 1
+  //    ^ could = 18446744073709551615
   //      from: ./overflow.rsh:9:40:application
 
   // Theorem Formalization

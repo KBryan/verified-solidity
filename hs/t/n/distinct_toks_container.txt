@@ -10,6 +10,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const x/63 = "A".interact.x;
   //    ^ could = Array.const(Token, Token!val!0 )
   //      from: ./distinct_toks_container.rsh:5:6:property binding

@@ -233,13 +233,27 @@ updateLookup up = do
 forgettingMapWrites :: [DLTail] -> App a -> App a
 forgettingMapWrites ts m = do
   r <- m
-  let mvs = foldMap tailMapWrites ts
+  forgetMapReads $ foldMap tailMapWrites ts
+  return r
+
+-- | A loop body runs many times, so a map it writes may differ from the map
+-- before the loop at the start of any iteration but the first, and after the
+-- loop. Forget that map's reads before optimizing the body and again after.
+forgettingLoopMapWrites :: DLBlock -> App a -> App a
+forgettingLoopMapWrites (DLBlock _ _ t _) m = do
+  let mvs = tailMapWrites t
+  forgetMapReads mvs
+  r <- m
+  forgetMapReads mvs
+  return r
+
+forgetMapReads :: S.Set DLMVar -> App ()
+forgetMapReads mvs =
   unless (S.null mvs) $ do
     let keep = \case
           DLE_MapRef _ mv _ _ -> not $ S.member mv mvs
           _ -> True
     updateLookup $ \ce -> ce {cePrev = M.filterWithKey (\k _ -> keep k) $ cePrev ce}
-  return r
 
 tailMapWrites :: DLTail -> S.Set DLMVar
 tailMapWrites = \case
@@ -890,10 +904,10 @@ instance Optimize DLStmt where
       forgettingMapWrites (map sc_k $ M.elems csm_m) $
         optSwitch (DL_LocalDo at Nothing) DT_Com DL_LocalSwitch at ov csm
     DL_ArrayMap at ans xs as i f -> do
-      s' <- DL_ArrayMap at ans <$> opt xs <*> pure as <*> pure i <*> newScope (opt f)
+      s' <- forgettingLoopMapWrites f $ DL_ArrayMap at ans <$> opt xs <*> pure as <*> pure i <*> newScope (opt f)
       maybeUnroll s' xs $ return s'
     DL_ArrayReduce at ans xs z b as i f -> do
-      s' <- DL_ArrayReduce at ans <$> opt xs <*> opt z <*> (opt b) <*> (pure as) <*> pure i <*> newScope (opt f)
+      s' <- forgettingLoopMapWrites f $ DL_ArrayReduce at ans <$> opt xs <*> opt z <*> (opt b) <*> (pure as) <*> pure i <*> newScope (opt f)
       maybeUnroll s' xs $ return s'
     DL_MapReduce at mri ans x z b k a f -> do
       DL_MapReduce at mri ans x <$> opt z <*> pure b <*> pure k <*> pure a <*> newScope (opt f)
