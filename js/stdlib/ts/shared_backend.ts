@@ -219,12 +219,12 @@ export const bytesFromUInt = (x: num, n: number): string => {
   return ethers.utils.hexZeroPad(v.toHexString(), n);
 };
 
-// Bytes.toUInt: a Bytes(n) read as a big-endian UInt256.
 // Whether two Bytes(n) values have the same bytes, whatever their
 // representation (string, hex string or Uint8Array).
 export const bytesSame = (x: CBR_Bytes, y: CBR_Bytes): boolean =>
   ethers.utils.hexlify(canonicalToBytes(x)) === ethers.utils.hexlify(canonicalToBytes(y));
 
+// Bytes.toUInt: a Bytes(n) read as a big-endian UInt256.
 export const bytesToUInt256 = (x: CBR_Bytes): BigNumber =>
   bigNumberify(ethers.utils.hexlify(canonicalToBytes(x)));
 
