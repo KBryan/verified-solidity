@@ -2,14 +2,17 @@
 pragma solidity ^0.8.30;
 
 // Differential test: every scenario runs on the original PQAuthorityAccount and
-// on the Reach port (build/index.main.sol, which calls the LMS verifier
-// deployed from build/verifier.main.sol), with the same keys and nonces, and
-// checks that they accept and reject the same operations and end in the same
-// state. LMS signatures come from lms.py through the ffi cheatcode; lms.py is
+// on the Reach port, which calls the LMS verifier deployed from
+// build/verifier.main.sol, with the same keys and nonces, and checks that they
+// accept and reject the same operations and end in the same state.
+// PortTest runs them on the account to deploy (build/index.main.sol), and
+// PortInspectTest on its `inspect` build (build/index.inspect.sol), whose
+// extra views of the account's maps let the tests compare all of its state. LMS signatures come from lms.py through the ffi cheatcode; lms.py is
 // itself checked against the original LmsVerifier in testSignerMatchesOriginal.
 // No forge-std dependency: run.sh assembles an offline scratch project.
 
-import {ReachContract} from "../src/index.main.sol";
+import {ReachContract as AccountMain} from "../src/index.main.sol";
+import {ReachContract as AccountInspect} from "../src/index.inspect.sol";
 import {ReachContract as VerifierContract} from "../src/verifier.main.sol";
 import {PQAuthorityAccount} from "../src/original/PQAuthorityAccount.sol";
 import {LmsVerifier} from "../src/original/LmsVerifier.sol";
@@ -151,14 +154,19 @@ interface IPort {
     function epoch() external view returns (uint256);
     function nextGrantId() external view returns (uint256);
     function isValidSignature(bytes32 hash, bytes calldata signature) external view returns (bytes4);
-    function keyIdOf(PubKey calldata pk) external view returns (bytes32);
+    // Only in the `inspect` build.
     function isNonceUsed(bytes32 keyId, uint256 nonce) external view returns (bool);
     function getGrant(uint256 id) external view returns (Grant memory);
     function getApproval(bytes32 digest) external view returns (Approval memory);
     function isLive(uint256 id) external view returns (bool);
-    function domainSeparator() external view returns (bytes32);
-    function hashTypedData(bytes32 structHash) external view returns (bytes32);
-    function structHash(Op calldata op) external view returns (bytes32);
+}
+
+/// The original account's pure helpers, which the verifier offers.
+interface IHelpers {
+    function keyIdOf(IPort.PubKey calldata pk) external view returns (bytes32);
+    function structHash(IPort.Op calldata op) external view returns (bytes32);
+    function domainSeparator(address account) external view returns (bytes32);
+    function hashTypedData(address account, bytes32 structHash) external view returns (bytes32);
 }
 
 interface Vm {
@@ -188,7 +196,11 @@ contract LmsHarness {
     }
 }
 
-contract PortTest {
+abstract contract PortTestBase {
+    /// The creation code of the port, and whether it has the `inspect` views.
+    function portCode() internal pure virtual returns (bytes memory);
+    function inspectable() internal pure virtual returns (bool);
+
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     string constant LMS_PY = "lms.py";
 
@@ -220,7 +232,7 @@ contract PortTest {
         master = Key(ots, lms, keccak256(abi.encode("master", ots, lms)), 0);
         bytes32 mk = keyIdOfKey(master);
         orig = new PQAuthorityAccount(mk);
-        address a = deploy(abi.encodePacked(type(ReachContract).creationCode, abi.encode(uint256(0), mk, verifier())));
+        address a = deploy(abi.encodePacked(portCode(), abi.encode(uint256(0), mk, verifier())));
         require(a != address(0), "port deploy failed");
         port = IPort(a);
         target = new Target();
@@ -239,6 +251,10 @@ contract PortTest {
             require(lmsVerifier != address(0), "verifier deploy failed");
         }
         return lmsVerifier;
+    }
+
+    function helpers() internal view returns (IHelpers) {
+        return IHelpers(lmsVerifier);
     }
 
     function deploy(bytes memory code) internal returns (address a) {
@@ -388,7 +404,7 @@ contract PortTest {
     }
 
     function portDigest(bytes32 sh) internal view returns (bytes32) {
-        return keccak256(abi.encodePacked(hex"1901", port.domainSeparator(), sh));
+        return keccak256(abi.encodePacked(hex"1901", helpers().domainSeparator(address(port)), sh));
     }
 
     // ───────────────────────────── ops, on both accounts ─────────────────────────────
@@ -425,7 +441,7 @@ contract PortTest {
     {
         IPort.Op memory op = portExecute(r);
         bytes32 sh = execHash(r);
-        require(port.structHash(op) == sh, "Execute struct hash differs");
+        require(helpers().structHash(op) == sh, "Execute struct hash differs");
         (bytes memory pub, bytes memory sigO) = sign(k, r.nonce, orig.hashTypedData(sh));
         (, bytes memory sigP) = sign(k, r.nonce, portDigest(sh));
         o = callBoth(
@@ -450,7 +466,7 @@ contract PortTest {
         op._ApproveTyped =
             IPort.ApproveReq(r.grantId, r.nonce, r.domainSeparator, r.typeHash, r.encodedData, r.approvalExpiry, r.deadline);
         bytes32 sh = approveHash(r);
-        require(port.structHash(op) == sh, "ApproveTyped struct hash differs");
+        require(helpers().structHash(op) == sh, "ApproveTyped struct hash differs");
         (bytes memory pub, bytes memory sigO) = sign(k, r.nonce, orig.hashTypedData(sh));
         (, bytes memory sigP) = sign(k, r.nonce, portDigest(sh));
         o = callBoth(
@@ -483,7 +499,7 @@ contract PortTest {
             r.deadline
         );
         bytes32 sh = orig.grantStructHash(r);
-        require(port.structHash(op) == sh, "Grant struct hash differs");
+        require(helpers().structHash(op) == sh, "Grant struct hash differs");
         (bytes memory pub, bytes memory sigO) = sign(k, r.nonce, orig.hashTypedData(sh));
         (, bytes memory sigP) = sign(k, r.nonce, portDigest(sh));
         o = callBoth(
@@ -502,7 +518,7 @@ contract PortTest {
         op.which = 4;
         op._Revoke = IPort.RevokeReq(grantId, nonce, targetGrantId, FAR);
         bytes32 sh = revokeHash(grantId, nonce, targetGrantId, uint64(FAR));
-        require(port.structHash(op) == sh, "Revoke struct hash differs");
+        require(helpers().structHash(op) == sh, "Revoke struct hash differs");
         (bytes memory pub, bytes memory sigO) = sign(k, nonce, orig.hashTypedData(sh));
         (, bytes memory sigP) = sign(k, nonce, portDigest(sh));
         o = callBoth(
@@ -516,7 +532,7 @@ contract PortTest {
         op.which = 5;
         op._Rotate = IPort.RotateReq(grantId, nonce, newKeyId, FAR);
         bytes32 sh = rotateHash(grantId, nonce, newKeyId, uint64(FAR));
-        require(port.structHash(op) == sh, "Rotate struct hash differs");
+        require(helpers().structHash(op) == sh, "Rotate struct hash differs");
         (bytes memory pub, bytes memory sigO) = sign(k, nonce, orig.hashTypedData(sh));
         (, bytes memory sigP) = sign(k, nonce, portDigest(sh));
         o = callBoth(
@@ -530,7 +546,7 @@ contract PortTest {
         op.which = 3;
         op._Invalidate = IPort.InvalidateReq(grantId, nonce, abi.encodePacked(ns), FAR);
         bytes32 sh = invalidateHash(grantId, nonce, ns, uint64(FAR));
-        require(port.structHash(op) == sh, "Invalidate struct hash differs");
+        require(helpers().structHash(op) == sh, "Invalidate struct hash differs");
         (bytes memory pub, bytes memory sigO) = sign(k, nonce, orig.hashTypedData(sh));
         (, bytes memory sigP) = sign(k, nonce, portDigest(sh));
         o = callBoth(
@@ -541,7 +557,9 @@ contract PortTest {
 
     // ───────────────────────────── state comparison ─────────────────────────────
 
+    // The account's maps can be read only in the `inspect` build.
     function sameGrant(uint256 id) internal view {
+        if (!inspectable()) return;
         PQAuthorityAccount.Grant memory a = orig.getGrant(id);
         IPort.Grant memory b = port.getGrant(id);
         require(
@@ -558,7 +576,7 @@ contract PortTest {
         require(orig.masterKeyId() == port.masterKeyId(), "master key differs");
         require(orig.epoch() == port.epoch(), "epoch differs");
         require(orig.nextGrantId() == port.nextGrantId(), "next grant id differs");
-        for (uint256 i = 0; i < keys.length; i++) {
+        for (uint256 i = 0; i < keys.length && inspectable(); i++) {
             for (uint256 n = 0; n <= maxNonce; n++) {
                 require(orig.isNonceUsed(keys[i], n) == port.isNonceUsed(keys[i], n), "nonce state differs");
             }
@@ -844,7 +862,8 @@ contract PortTest {
         require(!revoke(master, 3, 1, 2).okOrig, "revoke of an ancestor accepted");
         master.seed = ks[0].seed;
         require(revoke(master, 1, 1, 3).okOrig, "revoke by an ancestor failed");
-        require(!port.isLive(4) && !orig.isLive(4), "descendant of a revoked grant is live");
+        require(!orig.isLive(4), "descendant of a revoked grant is live");
+        require(!inspectable() || !port.isLive(4), "port: descendant of a revoked grant is live");
         master = savedMaster;
         sameState(keys, 7, 5);
     }
@@ -884,16 +903,19 @@ contract PortTest {
         a.approvalExpiry = uint64(T0 + 1000);
         require(approve(master, a, one(pA)).okOrig, "approval after expiry failed");
         master = savedMaster;
-        IPort.Approval memory pa = port.getApproval(digest);
-        PQAuthorityAccount.Approval memory oa = orig.getApproval(digest);
-        require(pa.grantId == oa.grantId && pa.epoch == oa.epoch && pa.expiry == oa.expiry, "approval differs");
+        if (inspectable()) {
+            IPort.Approval memory pa = port.getApproval(digest);
+            PQAuthorityAccount.Approval memory oa = orig.getApproval(digest);
+            require(pa.grantId == oa.grantId && pa.epoch == oa.epoch && pa.expiry == oa.expiry, "approval differs");
+        }
         // Invalidate leaves of the master key, including one already used.
         uint256[] memory ns = new uint256[](3);
         ns[0] = 0;
         ns[1] = 5;
         ns[2] = 300;
         require(invalidate(master, 0, 2, ns).okOrig, "invalidate failed");
-        require(port.isNonceUsed(port.masterKeyId(), 300), "nonce 300 not invalidated");
+        require(orig.isNonceUsed(orig.masterKeyId(), 300), "nonce 300 not invalidated");
+        require(!inspectable() || port.isNonceUsed(port.masterKeyId(), 300), "port: nonce 300 not invalidated");
         require(!execute(master, plainSend(0, 5, 1), noProofs).okOrig, "invalidated nonce accepted");
         // Rotate: master only; bumps the epoch, which ends grants and approvals.
         master.seed = d.seed;
@@ -902,7 +924,8 @@ contract PortTest {
         Key memory nk = Key(4, 6, keccak256("new master"), 0);
         require(rotate(master, 0, 3, keyIdOfKey(nk)).okOrig, "rotate failed");
         require(port.isValidSignature(digest, "") == bytes4(0xffffffff), "port: approval survives rotation");
-        require(!port.isLive(1), "grant survives rotation");
+        require(!orig.isLive(1), "grant survives rotation");
+        require(!inspectable() || !port.isLive(1), "port: grant survives rotation");
         bytes32[] memory keys = new bytes32[](3);
         keys[0] = keyIdOfKey(savedMaster);
         keys[1] = keyIdOfKey(d);
@@ -916,7 +939,7 @@ contract PortTest {
     function testViews() public {
         setUpPair(4, 6);
         bytes memory pub = pubOf(master);
-        require(port.keyIdOf(toPub(pub)) == orig.keyIdOf(pub), "keyIdOf differs");
+        require(helpers().keyIdOf(toPub(pub)) == orig.keyIdOf(pub), "keyIdOf differs");
         bytes32 expected = keccak256(
             abi.encode(
                 keccak256("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"),
@@ -926,8 +949,38 @@ contract PortTest {
                 address(port)
             )
         );
-        require(port.domainSeparator() == expected, "domain separator");
-        require(port.hashTypedData(bytes32(uint256(7))) == portDigest(bytes32(uint256(7))), "hashTypedData");
+        require(helpers().domainSeparator(address(port)) == expected, "domain separator");
+        require(
+            helpers().hashTypedData(address(port), bytes32(uint256(7))) == portDigest(bytes32(uint256(7))),
+            "hashTypedData"
+        );
         require(orig.SCOPE_CALL() == keccak256("pqaa.scope.call"), "constants");
+    }
+}
+
+/// The account to deploy, which must fit EIP-170.
+contract PortTest is PortTestBase {
+    function portCode() internal pure override returns (bytes memory) {
+        return type(AccountMain).creationCode;
+    }
+
+    function inspectable() internal pure override returns (bool) {
+        return false;
+    }
+
+    function testFitsEip170() public {
+        setUpPair(1, 5);
+        require(address(port).code.length <= 24576, "port runtime code over EIP-170");
+    }
+}
+
+/// The `inspect` build, whose views of the maps let sameState compare them.
+contract PortInspectTest is PortTestBase {
+    function portCode() internal pure override returns (bytes memory) {
+        return type(AccountInspect).creationCode;
+    }
+
+    function inspectable() internal pure override returns (bool) {
+        return true;
     }
 }

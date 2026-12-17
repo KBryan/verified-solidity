@@ -13,9 +13,9 @@ if ! command -v forge >/dev/null 2>&1; then
   exit 0
 fi
 
-for f in index verifier; do
-  if [ ! -f build/$f.main.sol ]; then
-    echo "build/$f.main.sol missing; compile first (see README.md)" >&2
+for f in index.main index.inspect verifier.main; do
+  if [ ! -f build/$f.sol ]; then
+    echo "build/$f.sol missing; compile first (see README.md)" >&2
     exit 1
   fi
 done
@@ -23,7 +23,7 @@ done
 S=foundry-test/scratch
 rm -rf "$S/src" "$S/test"
 mkdir -p "$S/src/original" "$S/test" "$S/lib"
-cp build/index.main.sol build/verifier.main.sol "$S/src/"
+cp build/index.main.sol build/index.inspect.sol build/verifier.main.sol "$S/src/"
 cp foundry-test/original/*.sol "$S/src/original/"
 cp foundry-test/Port.t.sol "$S/test/"
 cp foundry-test/lms.py "$S/"

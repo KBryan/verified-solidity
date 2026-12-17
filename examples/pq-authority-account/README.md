@@ -13,7 +13,7 @@ It verifies single-level HSS signatures for every LM-OTS type (W1, W2, W4, W8) a
 
 ## What differs
 
-- **Two contracts.** The LMS verifier is a contract of its own, `verifier.rsh`, with one view, `verifySingleLevel(publicKey, signature, digest)`, which reverts unless the signature is valid.
+- **Two contracts.** The LMS verifier is a contract of its own, `verifier.rsh`, whose view `verifySingleLevel(publicKey, signature, digest)` reverts unless the signature is valid.
   The account calls it, and the deployer gives its address as the account's second constructor argument.
   The original links the verifier in as an internal library; one Reach contract holding both would be too big to deploy.
   The account trusts the verifier's answer, as it trusts the deployer's choice of master key.
@@ -24,11 +24,12 @@ It verifies single-level HSS signatures for every LM-OTS type (W1, W2, W4, W8) a
   `Invalidate` takes its nonces as the packed 32-byte words of the original's `uint256[]`, which is what the original hashes.
   `Port.t.sol` shows how to split the original's `bytes` into these fields.
 - **Limits.** A scope proof has at most 16 nodes (a scope of up to 65536 items), and one `Invalidate` covers at most 8 nonces.
-- **Size.** The verifier's runtime code (about 10.9 KB) fits the 24 KB limit of EIP-170, but the account's (about 31.7 KB) does not yet.
-  The Foundry tests still deploy and exercise it, but it cannot be deployed to a public network until it is smaller.
+- **Size.** Both fit the 24 KB limit of EIP-170 on runtime code: the account has about 24.1 KB and the verifier about 14.5 KB.
 - **Errors and events.** A failed check reverts with the original's error name as a message, rather than a custom error.
   Events carry the same values under the same names, but none of their fields are indexed.
-- **Views.** The original's public functions are views of the same names, except the constants, and `grantStructHash`, which is `structHash(op)` for every kind of operation.
+- **Views.** The account offers `masterKeyId`, `epoch`, `nextGrantId` and ERC-1271 `isValidSignature`.
+  The original's pure helpers are views of the verifier: `keyIdOf(publicKey)`, `structHash(op)` for every kind of operation (the original's `grantStructHash` covers only `Grant`), and `domainSeparator(account)` and `hashTypedData(account, structHash)`, which take the account's address.
+  The original's views of its maps, `isNonceUsed`, `getGrant`, `getApproval` and `isLive`, would put the account over the size limit, so they are only in the `inspect` build, for tests; their state is in the account's events.
 
 ## Compile
 
@@ -37,7 +38,9 @@ REACH_DOCKER=0 ../../reach sol verifier.rsh
 REACH_DOCKER=0 ../../reach sol index.rsh
 ```
 
-`lms.rsh` holds the LMS code and types that both use.
+`lms.rsh` holds the LMS code and types that both use, and `encoding.rsh` the operations and their EIP-712 encoding.
+`index.rsh` exports two builds of the account: `main`, to deploy, and `inspect`, which adds the views of its maps.
+The `inspect` build is over the size limit, so Reach warns that it compiles it without optimization.
 Verifying the account records the raw call of `Execute` as an assumption in `build/index.main.verify.json`.
 
 The contract rejects bad requests with `enforce`, not `check`.
@@ -46,7 +49,7 @@ A caller cannot know the block time, and a forged signature must fail, so no hon
 
 ## Test
 
-`foundry-test/run.sh` runs the original and the emitted contract side by side under Foundry's `forge` (skipped when `forge` is not installed).
+`foundry-test/run.sh` runs the original and the emitted contracts side by side under Foundry's `forge` (skipped when `forge` is not installed).
 It needs OpenZeppelin Contracts 5 for the original: set `OZ5_DIR` to a checkout, or it clones v5.5.0.
 
 ```sh
@@ -56,6 +59,8 @@ It needs OpenZeppelin Contracts 5 for the original: set `OZ5_DIR` to a checkout,
 LMS signatures come from `foundry-test/lms.py`, an RFC 8554 signer, through `forge`'s ffi cheatcode.
 The first test checks that the original accepts its signatures for every parameter set.
 The others perform the same operations on both contracts, with the same keys and leaves, and check that both accept or both reject each one, and that they end in the same state (keys, epoch, grants, nonces, approvals, balances).
+`PortTest` runs them on the `main` build, comparing what its views show, and checks that it fits EIP-170.
+`PortInspectTest` runs them on the `inspect` build, comparing all of the state.
 They cover:
 
 - the master's `Execute` for every LM-OTS type and several tree heights, and replays;
