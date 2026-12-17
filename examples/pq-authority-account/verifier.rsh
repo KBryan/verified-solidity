@@ -7,8 +7,13 @@
 //
 // `verifySingleLevel(pk, sig, digest)` is a view: it reverts unless `sig` is
 // a valid signature of `digest` under `pk`, and otherwise returns true.
+//
+// It also offers the original account's pure helpers, which the account
+// leaves out to fit the size limit: `keyIdOf`, `structHash`, and, for the
+// account at `account`, `domainSeparator` and `hashTypedData`.
 
 import { PubKey, Sig, lmsVerify } from './lms.rsh';
+import { Op, obj, keyIdOf, structHashOf, domainSeparatorOf, hashTypedDataOf } from './encoding.rsh';
 
 export const main = Reach.App(() => {
   setOptions({ connectors: [ETH] });
@@ -18,6 +23,10 @@ export const main = Reach.App(() => {
   });
   const V = View({
     verifySingleLevel: Fun([PubKey, Sig, Bytes(32)], Bool),
+    keyIdOf: Fun([PubKey], Bytes(32)),
+    structHash: Fun([Op], Bytes(32)),
+    domainSeparator: Fun([Address], Bytes(32)),
+    hashTypedData: Fun([Address, Bytes(32)], Bytes(32)),
   });
   init();
 
@@ -31,7 +40,12 @@ export const main = Reach.App(() => {
   { V.verifySingleLevel.set((pk, sig, msg) => {
       lmsVerify(Struct.toObject(pk), sig, msg);
       return true;
-    }); }
+    });
+    V.keyIdOf.set((pk) => keyIdOf(obj(pk)));
+    V.structHash.set((op) => structHashOf(op));
+    V.domainSeparator.set((account) => domainSeparatorOf(account));
+    V.hashTypedData.set((account, structHash) => hashTypedDataOf(account, structHash));
+  }
   invariant(balance() == 0 && alive);
   while (alive) {
     commit();

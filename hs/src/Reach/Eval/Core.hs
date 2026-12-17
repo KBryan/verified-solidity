@@ -2304,6 +2304,9 @@ evalPolyEq lvl x y =
         (T_Null, T_Null) -> retBool True
         (T_UInt lut, T_UInt rut) | lut == rut -> make_var $ PEQ lut
         (T_Digest, T_Digest) -> make_var DIGEST_EQ
+        -- Bytes that fit in a word are compared as they are, rather than by
+        -- their digests: a bytesN on Ethereum, a byte string on Algorand.
+        (T_Bytes ln, T_Bytes rn) | ln == rn && 1 <= ln && ln <= 32 -> make_var BYTES_EQ
         (T_Address, T_Address) -> make_var ADDRESS_EQ
         (T_Token, T_Token) -> make_var TOKEN_EQ
         (T_Bool, T_Bool) -> do
@@ -4159,7 +4162,18 @@ evalPrim p sargs =
       -- because the call is allowed to fail.
       when (isNothing ma && not (null $ pa_ks payAmt)) $
         expect_ $ Err_Remote_RawCall_Option "payment of non-network tokens"
-      tokenPay Nothing (pa_net payAmt) "balance sufficient for payment to remote object"
+      case ma of
+        -- A raw call is made whatever the balance. As with the EVM's CALL, one
+        -- the contract cannot pay fails and pays nothing; the backend computes
+        -- what arrived against this same amount.
+        Nothing -> do
+          amt_sv <- argToSV $ pa_net payAmt
+          bsv <- getBalanceOf Nothing
+          canPay <- evalPrimOp S_PLE [public amt_sv, bsv]
+          paid <- evalPrimOp S_IF_THEN_ELSE [canPay, public amt_sv, public $ SLV_Int at nn 0]
+          doBalanceUpdate Nothing (S_SUB $ Just PV_None) $ snd paid
+        Just _ ->
+          tokenPay Nothing (pa_net payAmt) "balance sufficient for payment to remote object"
       forM_ (pa_ks payAmt) $ \(a, t) -> do
         tokenPay (Just t) a "balance sufficient for payment to remote object"
       let dzero = argLitZero

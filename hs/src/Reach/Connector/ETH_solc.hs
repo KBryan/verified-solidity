@@ -20,8 +20,13 @@ import System.Exit
 import System.FilePath
 import System.Process.ByteString
 
+-- EIP-170: the most runtime code a contract may have.
 maxContractLen :: Int
 maxContractLen = 24576
+
+-- EIP-3860: the most initcode a creation may run.
+maxInitcodeLen :: Int
+maxInitcodeLen = 2 * maxContractLen
 
 newtype CompiledSolRecs = CompiledSolRecs CompiledSolRecsM
 
@@ -34,7 +39,10 @@ instance FromJSON CompiledSolRecs where
 
 data CompiledSolRec = CompiledSolRec
   { csrAbi :: T.Text
-  , csrCode :: T.Text
+  , -- | The creation code, which runs the constructor and returns the runtime code.
+    csrCode :: T.Text
+  , -- | The length of the runtime code, when solc gave it.
+    csrRuntimeLen :: Maybe Int
   }
 
 instance FromJSON CompiledSolRec where
@@ -48,10 +56,19 @@ instance FromJSON CompiledSolRec where
       Just a -> do
         b <- a .: "bytecode"
         csrCode <- b .: "object"
+        md <- a .:? "deployedBytecode"
+        csrRuntimeLen <- case md of
+          Just d -> Just . hexLen <$> d .: "object"
+          Nothing -> return Nothing
         return $ CompiledSolRec {..}
       Nothing -> do
         csrCode <- ctc .: "bin"
+        let csrRuntimeLen = Nothing
         return $ CompiledSolRec {..}
+
+-- | The number of bytes in hex-encoded code.
+hexLen :: T.Text -> Int
+hexLen t = T.length t `div` 2
 
 newtype SolOutputErrMsg = SolOutputErrMsg T.Text
 
@@ -246,6 +263,7 @@ try_compile_sol solf cn (OP {..}) = do
                               , array $
                                   ([ "abi"
                                    , "evm.bytecode.object"
+                                   , "evm.deployedBytecode.object"
                                    ]
                                    :: [String])
                               )
@@ -270,15 +288,24 @@ try_compile_sol solf cn (OP {..}) = do
     ExitFailure _ -> return $ Left $ bunpack show_output
     ExitSuccess -> return $ compile_sol_extract False solf cn stdout
 
+-- | EIP-170 limits the runtime code, and EIP-3860 the creation code, which
+-- also holds the constructor. Without the runtime code's length, the
+-- creation code is held to the runtime limit, which is stricter.
 checkLen :: E CompiledSolRec -> E CompiledSolRec
 checkLen = \case
   Left x -> Left x
   Right x@(CompiledSolRec {..}) ->
-    case len <= maxContractLen of
-      True -> Right x
-      False -> Left $ "The bytecode exceeds the maximum limit; it is " <> show len <> ", but the limit is " <> show maxContractLen
+    case csrRuntimeLen of
+      Just rlen
+        | rlen > maxContractLen -> tooBig "runtime code" rlen maxContractLen
+        | clen > maxInitcodeLen -> tooBig "creation code" clen maxInitcodeLen
+        | otherwise -> Right x
+      Nothing
+        | clen > maxContractLen -> tooBig "bytecode" clen maxContractLen
+        | otherwise -> Right x
     where
-      len :: Int = floor $ (((fromIntegral $ T.length csrCode) / 2) :: Double)
+      clen = hexLen csrCode
+      tooBig what len lim = Left $ "The " <> what <> " exceeds the maximum limit; it is " <> show len <> ", but the limit is " <> show lim
 
 compile_sol_ :: FilePath -> String -> IO (E CompiledSolRec)
 compile_sol_ solf cn = try Nothing policies

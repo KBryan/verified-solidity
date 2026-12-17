@@ -496,6 +496,7 @@ isAnEqual :: PrimOp -> Bool
 isAnEqual = \case
   PEQ _ -> True
   DIGEST_EQ -> True
+  BYTES_EQ -> True
   ADDRESS_EQ -> True
   TOKEN_EQ -> True
   _ -> False

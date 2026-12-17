@@ -18,6 +18,9 @@
 // + The LMS verifier is a contract of its own (verifier.rsh), whose address
 //   the deployer gives; the original links it in as a library. Together they
 //   are over the EIP-170 contract size limit.
+// + For the same reason, the original's pure helpers (keyIdOf, structHash,
+//   domainSeparator, hashTypedData) are views of the verifier, and its views
+//   of the account's maps are only in the `inspect` build, for tests.
 // + The public key and signature are given as typed fields rather than bytes,
 //   and each scope proof as a fixed-size array with a length.
 // + Invalidate takes its nonces as the packed 32-byte words of the original's
@@ -28,7 +31,8 @@
 // Limits the original does not have: a scope proof has at most MERKLE_DEPTH
 // nodes, and one Invalidate covers at most MAX_INVALIDATE nonces.
 
-import { PubKey, Sig, u32 } from './lms.rsh';
+import { PubKey, Sig } from './lms.rsh';
+import { EIP191_PREFIX, Op, obj, keyIdOf, structHashOf, hashTypedDataOf } from './encoding.rsh';
 
 const MAX_DEPTH = 4;
 const MERKLE_DEPTH = 16;
@@ -38,19 +42,11 @@ const U32_MAX = 4294967295;
 const U64_MAX = 18446744073709551615;
 
 // keccak256 constants from the original (see foundry-test for the check that they match).
+// The EIP-712 ones are in encoding.rsh.
 const SCOPE_CALL = Bytes.fromHex('0x65c3fbf400d9ef0eaa907ed8788f7f485564baa908bfbc6e24e2b760cbb8bc65');
 const SCOPE_TRANSFER = Bytes.fromHex('0x9164dd1567924d1ac92d44f774775b885f4029bddab10c5668b93669aed6c176');
 const SCOPE_APPROVE = Bytes.fromHex('0x2aecd801a87a4664f522e3e1699c7679a7c41b66f191d8bb56f964f555c799ec');
 const SCOPE_DELEGATE = Bytes.fromHex('0x1cc661747c989093767b2d15f2015434b1bcf6824156169a1efa4a11dab7d4b5');
-const EXECUTE_TYPEHASH = Bytes.fromHex('0x4a171d70259259f92d14151e9bf2dcf1050e141f56ff3b426205b7eec65abe3e');
-const APPROVE_TYPEHASH = Bytes.fromHex('0x22d7e201e0cfdf7772e65b7ffe7db43ac99ffe5f284687439609093c2493f067');
-const GRANT_TYPEHASH = Bytes.fromHex('0xd6d3f03291491979ded9e1be1b510f23beae8b4f7a3fba71d0dfadcd74123845');
-const REVOKE_TYPEHASH = Bytes.fromHex('0x4da29af8f17ab5a9ef2e61ba62675e50eb9657094c32de9ffdaea46e01df3268');
-const ROTATE_TYPEHASH = Bytes.fromHex('0xf9515b7bbaf2faebe29cdf2c93c413731e55aac204f6a5bd185ee719316b2d89');
-const INVALIDATE_TYPEHASH = Bytes.fromHex('0xf26300c3c3e49543a6d3cda0c4e0f3ce68e29a1d70fa690198ba99000dd0a836');
-const DOMAIN_TYPEHASH = Bytes.fromHex('0x8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f');
-const NAME_HASH = Bytes.fromHex('0x1e315a5bcfad6ec7257a425baa73570b845bc86fc59f65c0267e5eb771e8f0ea'); // "PQAA"
-const VERSION_HASH = Bytes.fromHex('0xc89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6'); // "1"
 
 // The `opType` of the Authorised event: the operation's name as a left-aligned bytes32.
 const OP_EXECUTE = Bytes.fromHex('0x4578656375746500000000000000000000000000000000000000000000000000');
@@ -62,8 +58,6 @@ const OP_INVALIDATE = Bytes.fromHex('0x496e76616c6964617465000000000000000000000
 
 const ZERO32 = Bytes.fromHex('0x0000000000000000000000000000000000000000000000000000000000000000');
 const ZERO28 = Bytes.fromHex('0x00000000000000000000000000000000000000000000000000000000');
-const ALG_LMS_SHA256 = Bytes.fromHex('0x01');
-const EIP191_PREFIX = Bytes.fromHex('0x1901');
 const ERC1271_MAGIC = Bytes.fromHex('0x1626ba7e');
 const ERC1271_FAIL = Bytes.fromHex('0xffffffff');
 
@@ -71,7 +65,7 @@ const ERC1271_FAIL = Bytes.fromHex('0xffffffff');
 
 // The types of the ABI are Structs, whose field order is the one given here.
 // The code reads them as objects, via Struct.toObject. PubKey and Sig, the
-// LMS key and signature, are in lms.rsh.
+// LMS key and signature, are in lms.rsh; the operations are in encoding.rsh.
 
 // A scope proof: the first `len` of `nodes`.
 const Proof = Struct([
@@ -87,70 +81,6 @@ const Auth = Struct([
   ['nProofs', UInt],
   ['proofs', Array(Proof, MAX_DEPTH)],
 ]);
-
-const ExecuteReq = Struct([
-  ['grantId', UInt],
-  ['nonce', UInt],
-  ['target', Address],
-  ['value', UInt],
-  ['data', BytesDyn],
-  ['callGas', UInt],
-  ['deadline', UInt],
-]);
-
-const ApproveReq = Struct([
-  ['grantId', UInt],
-  ['nonce', UInt],
-  ['domainSeparator', Bytes(32)],
-  ['typeHash', Bytes(32)],
-  ['encodedData', BytesDyn],
-  ['approvalExpiry', UInt],
-  ['deadline', UInt],
-]);
-
-const GrantReq = Struct([
-  ['grantId', UInt],
-  ['nonce', UInt],
-  ['delegateKeyId', Bytes(32)],
-  ['scopeRoot', Bytes(32)],
-  ['maxValuePerCall', UInt],
-  ['valueBudget', UInt],
-  ['maxUses', UInt],
-  ['validAfter', UInt],
-  ['validUntil', UInt],
-  ['deadline', UInt],
-]);
-
-const RevokeReq = Struct([
-  ['grantId', UInt],
-  ['nonce', UInt],
-  ['targetGrantId', UInt],
-  ['deadline', UInt],
-]);
-
-const RotateReq = Struct([
-  ['grantId', UInt],
-  ['nonce', UInt],
-  ['newKeyId', Bytes(32)],
-  ['deadline', UInt],
-]);
-
-// targetNonces: the nonces as packed 32-byte big-endian words.
-const InvalidateReq = Struct([
-  ['grantId', UInt],
-  ['nonce', UInt],
-  ['targetNonces', BytesDyn],
-  ['deadline', UInt],
-]);
-
-const Op = Data({
-  Execute: ExecuteReq,
-  ApproveTyped: ApproveReq,
-  Grant: GrantReq,
-  Revoke: RevokeReq,
-  Rotate: RotateReq,
-  Invalidate: InvalidateReq,
-});
 
 const Result = Data({
   Executed: Tuple(Bool, BytesDyn),
@@ -194,63 +124,13 @@ const zeroGrant = Grant.fromObject({
 });
 
 const zeroApproval = Approval.fromObject({ grantId: 0, epoch: 0, expiry: 0 });
-const obj = (x) => Struct.toObject(x);
 
 // ───────────────────────────── encoding ─────────────────────────────
-
-const u256 = (x) => Bytes.fromUInt(x, 32);
-
-const keyIdOf = (pk) =>
-  keccak256(ALG_LMS_SHA256, u32(pk.levels), u32(pk.lmsType), u32(pk.otsType), pk.I, pk.T1);
 
 // OpenZeppelin StandardMerkleTree leaf encoding: keccak(keccak(item)).
 const leafOf = (itemHash) => keccak256(itemHash);
 
-const structHashOf = (op) => {
-  switch (op) {
-    case Execute:
-      return keccak256(
-        EXECUTE_TYPEHASH, u256(obj(op).grantId), u256(obj(op).nonce), Bytes.fromAddress(obj(op).target),
-        u256(obj(op).value), keccak256(obj(op).data), u256(obj(op).callGas), u256(obj(op).deadline));
-    case ApproveTyped:
-      return keccak256(
-        APPROVE_TYPEHASH, u256(obj(op).grantId), u256(obj(op).nonce), obj(op).domainSeparator, obj(op).typeHash,
-        keccak256(obj(op).encodedData), u256(obj(op).approvalExpiry), u256(obj(op).deadline));
-    case Grant:
-      return keccak256(
-        GRANT_TYPEHASH, u256(obj(op).grantId), u256(obj(op).nonce), obj(op).delegateKeyId, obj(op).scopeRoot,
-        u256(obj(op).maxValuePerCall), u256(obj(op).valueBudget), u256(obj(op).maxUses),
-        u256(obj(op).validAfter), u256(obj(op).validUntil), u256(obj(op).deadline));
-    case Revoke:
-      return keccak256(
-        REVOKE_TYPEHASH, u256(obj(op).grantId), u256(obj(op).nonce), u256(obj(op).targetGrantId), u256(obj(op).deadline));
-    case Rotate:
-      return keccak256(
-        ROTATE_TYPEHASH, u256(obj(op).grantId), u256(obj(op).nonce), obj(op).newKeyId, u256(obj(op).deadline));
-    case Invalidate:
-      return keccak256(
-        INVALIDATE_TYPEHASH, u256(obj(op).grantId), u256(obj(op).nonce), keccak256(obj(op).targetNonces),
-        u256(obj(op).deadline));
-  }
-};
-
-// [grantId, nonce, deadline, opType] of an operation.
-const headerOf = (op) => {
-  switch (op) {
-    case Execute: return [obj(op).grantId, obj(op).nonce, obj(op).deadline, OP_EXECUTE];
-    case ApproveTyped: return [obj(op).grantId, obj(op).nonce, obj(op).deadline, OP_APPROVE];
-    case Grant: return [obj(op).grantId, obj(op).nonce, obj(op).deadline, OP_GRANT];
-    case Revoke: return [obj(op).grantId, obj(op).nonce, obj(op).deadline, OP_REVOKE];
-    case Rotate: return [obj(op).grantId, obj(op).nonce, obj(op).deadline, OP_ROTATE];
-    case Invalidate: return [obj(op).grantId, obj(op).nonce, obj(op).deadline, OP_INVALIDATE];
-  }
-};
-
-const domainSeparator = () =>
-  keccak256(DOMAIN_TYPEHASH, NAME_HASH, VERSION_HASH, u256(getChainId()), Bytes.fromAddress(getAddress()));
-
-const hashTypedData = (structHash) =>
-  keccak256(EIP191_PREFIX, domainSeparator(), structHash);
+const hashTypedData = (structHash) => hashTypedDataOf(getAddress(), structHash);
 
 // ───────────────────────────── Merkle proofs ─────────────────────────────
 
@@ -264,7 +144,11 @@ const merkleRoot = (proof, leaf) =>
 
 // ───────────────────────────── the account ─────────────────────────────
 
-export const main = Reach.App(() => {
+// `inspect` adds views of the account's maps (isNonceUsed, getGrant,
+// getApproval, isLive), for tests that compare its state with the
+// original's. `main`, the account to deploy, leaves them out: with them it
+// is over the EIP-170 size limit.
+const account = (inspect) => Reach.App(() => {
   setOptions({ connectors: [ETH] });
 
   const Deployer = Participant('Deployer', {
@@ -280,14 +164,12 @@ export const main = Reach.App(() => {
     epoch: UInt,
     nextGrantId: UInt,
     isValidSignature: Fun([Bytes(32), BytesDyn], Bytes(4)),
-    keyIdOf: Fun([PubKey], Bytes(32)),
-    isNonceUsed: Fun([Bytes(32), UInt], Bool),
-    getGrant: Fun([UInt], Grant),
-    getApproval: Fun([Bytes(32)], Approval),
-    isLive: Fun([UInt], Bool),
-    domainSeparator: Fun([], Bytes(32)),
-    hashTypedData: Fun([Bytes(32)], Bytes(32)),
-    structHash: Fun([Op], Bytes(32)),
+    ...(inspect ? {
+      isNonceUsed: Fun([Bytes(32), UInt], Bool),
+      getGrant: Fun([UInt], Grant),
+      getApproval: Fun([Bytes(32)], Approval),
+      isLive: Fun([UInt], Bool),
+    } : {}),
   });
   const E = Events({
     Authorised: [Bytes(32), UInt, UInt, Bytes(32)],
@@ -357,8 +239,7 @@ export const main = Reach.App(() => {
       && (a.grantId == 0 || isLiveAt(now, epoch, a.grantId));
 
   // Section 6.1: check the deadline, key and signature, then consume (keyId, nonce).
-  const authenticate = (now, masterKeyId, op, auth) => {
-    const [grantId, nonce, deadline, opType] = headerOf(op);
+  const authenticate = (now, masterKeyId, [grantId, nonce, deadline, opType, structHash], auth) => {
     enforce(now <= deadline, "Expired");
     const pk = obj(auth.publicKey);
     const keyId = keyIdOf(pk);
@@ -367,7 +248,7 @@ export const main = Reach.App(() => {
     enforce(keyId == expected, "WrongKey");
     enforce(!isNonceUsed(keyId, nonce), "NonceUsed");
     // The verifier reverts on a bad signature; it returns true otherwise.
-    const valid = lms.verifySingleLevel(auth.publicKey, auth.signature, hashTypedData(structHashOf(op)));
+    const valid = lms.verifySingleLevel(auth.publicKey, auth.signature, hashTypedData(structHash));
     enforce(valid, "BadSignature");
     enforce(obj(auth.signature).q == nonce, "BadSignature");
     markUsed(keyId, nonce);
@@ -447,9 +328,11 @@ export const main = Reach.App(() => {
     const len = BytesDyn.length(data);
     if (len == 0) {
       return leafOf(keccak256(SCOPE_TRANSFER, Bytes.fromAddress(target)));
-    } else {
-      enforce(len >= 4, "BadCalldata");
+    } else if (len >= 4) {
       return leafOf(keccak256(SCOPE_CALL, Bytes.fromAddress(target), BytesDyn.slice(data, 0, 4), ZERO28));
+    } else {
+      // `BadCalldata`: the caller checks it.
+      return ZERO32;
     }
   };
 
@@ -464,14 +347,12 @@ export const main = Reach.App(() => {
           void signature;
           return approvalValid(thisViewSecs(), epoch, approvalOf(hash)) ? ERC1271_MAGIC : ERC1271_FAIL;
         });
-        V.keyIdOf.set((pk) => keyIdOf(obj(pk)));
-        V.isNonceUsed.set((keyId, nonce) => isNonceUsed(keyId, nonce));
-        V.getGrant.set((id) => Grant.fromObject(grantOf(id)));
-        V.getApproval.set((d) => Approval.fromObject(approvalOf(d)));
-        V.isLive.set((id) => isLiveAt(thisViewSecs(), epoch, id));
-        V.domainSeparator.set(() => domainSeparator());
-        V.hashTypedData.set((structHash) => hashTypedData(structHash));
-        V.structHash.set((op) => structHashOf(op));
+        if (inspect) {
+          V.isNonceUsed.set((keyId, nonce) => isNonceUsed(keyId, nonce));
+          V.getGrant.set((id) => Grant.fromObject(grantOf(id)));
+          V.getApproval.set((d) => Approval.fromObject(approvalOf(d)));
+          V.isLive.set((id) => isLiveAt(thisViewSecs(), epoch, id));
+        }
       })
       .invariant(nextGrantId >= 1)
       .while(true)
@@ -489,61 +370,66 @@ export const main = Reach.App(() => {
           // `pre` and `req` become the request while `op` stays the whole operation.
           // First the checks the original makes before it authenticates: the
           // ranges its ABI decoder enforces, `MasterOnly`, and the nonce list.
-          const pre = op;
-          switch (pre) {
-            case Execute: {
-              enforce(obj(pre).deadline <= U64_MAX, "InvalidParameters");
-            }
-            case ApproveTyped: {
-              enforce(obj(pre).deadline <= U64_MAX, "InvalidParameters");
-              enforce(obj(pre).approvalExpiry <= U64_MAX, "InvalidParameters");
-            }
-            case Grant: {
-              const r = obj(pre);
-              enforce(r.deadline <= U64_MAX, "InvalidParameters");
-              enforce(r.maxUses <= U32_MAX, "InvalidParameters");
-              enforce(r.validAfter <= U64_MAX, "InvalidParameters");
-              enforce(r.validUntil <= U64_MAX, "InvalidParameters");
-            }
-            case Revoke: {
-              enforce(obj(pre).deadline <= U64_MAX, "InvalidParameters");
-            }
-            case Rotate: {
-              enforce(obj(pre).grantId == 0, "MasterOnly");
-              enforce(obj(pre).deadline <= U64_MAX, "InvalidParameters");
-            }
-            case Invalidate: {
-              const len = BytesDyn.length(obj(pre).targetNonces);
-              enforce(len != 0, "InvalidParameters");
-              enforce(len % 32 == 0, "InvalidParameters");
-              enforce(len <= 32 * MAX_INVALIDATE, "InvalidParameters");
-              enforce(obj(pre).deadline <= U64_MAX, "InvalidParameters");
-            }
-          }
-          // One call site, so the LMS verifier is compiled and verified once.
-          const keyId = authenticate(now, masterKeyId, op, auth);
-          // One call site for the grant walk too. Like the original, the leaf
-          // (and so `BadCalldata`) is computed only for a grant's operation.
-          const grantId = headerOf(op)[0];
-          if (grantId != 0) {
-            // [does the operation spend the grant's scope, leaf, value]
-            const [scoped, leaf, value] = (() => {
-              const sc = op;
-              switch (sc) {
-                case Execute:
-                  return [true, callLeaf(obj(sc).target, obj(sc).data), obj(sc).value];
-                case ApproveTyped:
-                  return [true, leafOf(keccak256(SCOPE_APPROVE, obj(sc).domainSeparator, obj(sc).typeHash)), 0];
-                case Grant:
-                  return [true, leafOf(keccak256(SCOPE_DELEGATE)), 0];
-                case Revoke: return [false, ZERO32, 0];
-                case Rotate: return [false, ZERO32, 0];
-                case Invalidate: return [false, ZERO32, 0];
+          // One pass over the operation before anything else: the checks the
+          // original makes before it authenticates (the ranges its ABI decoder
+          // enforces, `MasterOnly`, the nonce list), its header and struct
+          // hash, and, for a grant's operation, what it spends of the grant.
+          // [grantId, nonce, deadline, opType, structHash, scoped, leaf, value, calldataOk]
+          const [grantId, opNonce, deadline, opType, structHash, scoped, leaf, value, calldataOk] = (() => {
+            const pre = op;
+            switch (pre) {
+              case Execute: {
+                const r = obj(pre);
+                enforce(r.deadline <= U64_MAX, "InvalidParameters");
+                const len = BytesDyn.length(r.data);
+                return [r.grantId, r.nonce, r.deadline, OP_EXECUTE, structHashOf(op),
+                        true, callLeaf(r.target, r.data), r.value, len == 0 || len >= 4];
               }
-            })();
-            if (scoped) {
-              authorise(now, epoch, grantId, leaf, value, auth, noI, noG);
+              case ApproveTyped: {
+                const r = obj(pre);
+                enforce(r.deadline <= U64_MAX, "InvalidParameters");
+                enforce(r.approvalExpiry <= U64_MAX, "InvalidParameters");
+                return [r.grantId, r.nonce, r.deadline, OP_APPROVE, structHashOf(op),
+                        true, leafOf(keccak256(SCOPE_APPROVE, r.domainSeparator, r.typeHash)), 0, true];
+              }
+              case Grant: {
+                const r = obj(pre);
+                enforce(r.deadline <= U64_MAX, "InvalidParameters");
+                enforce(r.maxUses <= U32_MAX, "InvalidParameters");
+                enforce(r.validAfter <= U64_MAX, "InvalidParameters");
+                enforce(r.validUntil <= U64_MAX, "InvalidParameters");
+                return [r.grantId, r.nonce, r.deadline, OP_GRANT, structHashOf(op),
+                        true, leafOf(keccak256(SCOPE_DELEGATE)), 0, true];
+              }
+              case Revoke: {
+                const r = obj(pre);
+                enforce(r.deadline <= U64_MAX, "InvalidParameters");
+                return [r.grantId, r.nonce, r.deadline, OP_REVOKE, structHashOf(op), false, ZERO32, 0, true];
+              }
+              case Rotate: {
+                const r = obj(pre);
+                enforce(r.grantId == 0, "MasterOnly");
+                enforce(r.deadline <= U64_MAX, "InvalidParameters");
+                return [r.grantId, r.nonce, r.deadline, OP_ROTATE, structHashOf(op), false, ZERO32, 0, true];
+              }
+              case Invalidate: {
+                const r = obj(pre);
+                const len = BytesDyn.length(r.targetNonces);
+                enforce(len != 0, "InvalidParameters");
+                enforce(len % 32 == 0, "InvalidParameters");
+                enforce(len <= 32 * MAX_INVALIDATE, "InvalidParameters");
+                enforce(r.deadline <= U64_MAX, "InvalidParameters");
+                return [r.grantId, r.nonce, r.deadline, OP_INVALIDATE, structHashOf(op), false, ZERO32, 0, true];
+              }
             }
+          })();
+          // One call site, so the LMS verifier is compiled and verified once.
+          const keyId = authenticate(now, masterKeyId, [grantId, opNonce, deadline, opType, structHash], auth);
+          // One call site for the grant walk too. Like the original, `BadCalldata`
+          // is checked only for a grant's operation, after authentication.
+          if (grantId != 0 && scoped) {
+            enforce(calldataOk, "BadCalldata");
+            authorise(now, epoch, grantId, leaf, value, auth, noI, noG);
           }
           const req = op;
           switch (req) {
@@ -553,13 +439,7 @@ export const main = Reach.App(() => {
               const untracked = getUntrackedFunds();
               void untracked;
               // A call the account cannot pay for fails, as a CALL would.
-              const [ok, ret] = (() => {
-                if (r.value <= balance()) {
-                  return Contract.rawCall(r.target).pay(r.value)(r.data, r.callGas);
-                } else {
-                  return [false, BytesDyn('')];
-                }
-              })();
+              const [ok, ret] = Contract.rawCall(r.target).pay(r.value)(r.data, r.callGas);
               if (!ok && r.grantId != 0 && r.value != 0) {
                 refundValue(r.grantId, r.value, noI, noG);
               }
@@ -660,3 +540,6 @@ export const main = Reach.App(() => {
   commit();
   exit();
 });
+
+export const main = account(false);
+export const inspect = account(true);

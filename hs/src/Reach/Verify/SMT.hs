@@ -359,6 +359,7 @@ smtPrimOp at p dargs =
     BTOI_LAST8 True -> app "dtoiLast8"
     IF_THEN_ELSE -> app "ite"
     DIGEST_EQ -> app "="
+    BYTES_EQ -> app "="
     ADDRESS_EQ -> app "="
     TOKEN_EQ -> app "="
     (BYTES_ZPAD xtra) -> \args -> do

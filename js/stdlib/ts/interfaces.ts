@@ -48,6 +48,7 @@ export interface Stdlib_Backend_Shared_User<Ty> {
   le256: (n1: num, n2: num) => boolean,
   lt256: (n1: num, n2: num) => boolean,
   bytesEq: (s1: string, s2: string) => boolean,
+  bytesSame: (x: string | Uint8Array, y: string | Uint8Array) => boolean,
   digest_xor: (x: string, y:string) => string,
   bytes_xor: (x: string, y:string) => string,
   sha256: (...xs: (string | Uint8Array)[]) => string,

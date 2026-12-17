@@ -467,6 +467,7 @@ interpPrim at = \case
   (IF_THEN_ELSE, [V_Bool cond, cond_val, alt]) -> do
     return $ if cond then cond_val else alt
   (DIGEST_EQ, [V_Digest lhs, V_Digest rhs]) -> return $ V_Bool $ (==) lhs rhs
+  (BYTES_EQ, [V_Bytes lhs, V_Bytes rhs]) -> return $ V_Bool $ (==) lhs rhs
   (ADDRESS_EQ, [V_Address lhs, V_Address rhs]) -> return $ V_Bool $ (==) lhs rhs
   (TOKEN_EQ, [V_Token lhs, V_Token rhs]) -> return $ V_Bool $ (==) lhs rhs
   (SELF_ADDRESS _slpart _bool _int, _) -> do
