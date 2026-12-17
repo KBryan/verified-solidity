@@ -2521,8 +2521,9 @@ evalPrimOp sp sargs = do
     S_STRINGDYN_CONCAT -> make_var [T_StringDyn, T_StringDyn] T_StringDyn args
     S_BYTES_TO_UINT256 ->
       case args of
-        [SLV_Bytes _ bs] | 1 <= B.length bs && B.length bs <= 32 ->
-          static $ SLV_Int at (Just UI_256) $ foldl (\acc c -> acc * 256 + fromIntegral (fromEnum c)) 0 (B.unpack bs)
+        [SLV_Bytes _ bs]
+          | 1 <= B.length bs && B.length bs <= 32 ->
+            static $ SLV_Int at (Just UI_256) $ foldl (\acc c -> acc * 256 + fromIntegral (fromEnum c)) 0 (B.unpack bs)
         [x] -> do
           (l, ae) <- typeOfBytes x
           unless (1 <= l && l <= 32) $ expect_t x $ Err_Expected "Bytes(n) with n from 1 to 32"
@@ -3384,10 +3385,11 @@ evalPrim p sargs =
           -- anyways
           bm <- loopBounds xs a_dv i_dv size
           SLRes f_lifts _ (f_lvl, f_ty, f_da) <-
-            captureRes $ withBounds bm $ do
-              (f_lvl, f_v) <- f' a_dsv i_dsv
-              (f_ty, f_da) <- compileTypeOf f_v
-              return (f_lvl, f_ty, f_da)
+            captureRes $
+              withBounds bm $ do
+                (f_lvl, f_v) <- f' a_dsv i_dsv
+                (f_ty, f_da) <- compileTypeOf f_v
+                return (f_lvl, f_ty, f_da)
           shouldUnroll <- unrollLoop xs f_lifts
           case shouldUnroll of
             True -> do
@@ -3426,12 +3428,13 @@ evalPrim p sargs =
           -- anyways
           bm <- loopBounds xs a_dv i_dv rsize
           SLRes f_lifts _ f_da <-
-            captureRes $ withBounds bm $ do
-              (f_lvl, f_v) <- f' b_dsv a_dsv i_dsv
-              ensure_level lvl f_lvl
-              (f_ty, f_da) <- compileTypeOf f_v
-              typeEq z_ty f_ty (Just $ srclocOf z) (Just $ srclocOf f_v)
-              return $ f_da
+            captureRes $
+              withBounds bm $ do
+                (f_lvl, f_v) <- f' b_dsv a_dsv i_dsv
+                ensure_level lvl f_lvl
+                (f_ty, f_da) <- compileTypeOf f_v
+                typeEq z_ty f_ty (Just $ srclocOf z) (Just $ srclocOf f_v)
+                return $ f_da
           shouldUnroll <- unrollLoop xs f_lifts
           case shouldUnroll of
             True -> do

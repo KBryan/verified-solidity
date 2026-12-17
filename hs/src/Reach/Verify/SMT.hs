@@ -7,6 +7,7 @@ import Codec.Compression.GZip
 import qualified Control.Exception as Exn
 import Control.Monad
 import Control.Monad.Reader
+import Data.Bits (popCount)
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Char (isDigit)
@@ -15,7 +16,6 @@ import Data.Digest.CRC32
 import Data.Foldable
 import Data.Functor
 import Data.IORef
-import Data.Bits (popCount)
 import qualified Data.List as List
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
@@ -337,15 +337,15 @@ smtPrimOp at p dargs =
     -- stay uninterpreted.
     RSH
       | not use_bitvectors
-      , [_, DLA_Literal (DLL_Int _ _ k)] <- dargs
-      , k >= 0 ->
+        , [_, DLA_Literal (DLL_Int _ _ k)] <- dargs
+        , k >= 0 ->
         \case
           [x, _] -> return $ smtApply "div" [x, Atom $ show ((2 :: Integer) ^ k)]
           _ -> impossible "smtPrimOp: RSH args"
     RSH -> bvapp "bvlshr" "UInt_rsh"
     BAND _
       | not use_bitvectors
-      , Just (i, m) <- litMask dargs ->
+        , Just (i, m) <- litMask dargs ->
         \as -> case (i, as) of
           (0, [_, x]) -> return $ smtApply "mod" [x, Atom $ show (m + 1)]
           (1, [x, _]) -> return $ smtApply "mod" [x, Atom $ show (m + 1)]

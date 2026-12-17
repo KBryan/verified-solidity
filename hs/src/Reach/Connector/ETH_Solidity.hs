@@ -807,10 +807,11 @@ solExpr sp = \case
   -- The first n bytes of a bytes32 are the value's n bytes, big-endian.
   DLE_PrimOp _ BYTES_TO_UINT256 [x] -> do
     x' <- solF x
-    spa $ return $ case argTypeOf x of
-      T_Bytes 32 -> solApply "uint256" [x']
-      T_Bytes n -> parens $ solApply "uint256" [solApply "bytes32" [x']] <+> ">>" <+> pretty (256 - 8 * n)
-      _ -> impossible "BYTES_TO_UINT256: not Bytes(n)"
+    spa $
+      return $ case argTypeOf x of
+        T_Bytes 32 -> solApply "uint256" [x']
+        T_Bytes n -> parens $ solApply "uint256" [solApply "bytes32" [x']] <+> ">>" <+> pretty (256 - 8 * n)
+        _ -> impossible "BYTES_TO_UINT256: not Bytes(n)"
   DLE_PrimOp _ BYTES_KECCAK256 xs -> do
     xs' <- mapM solF xs
     spa $ return $ solHashBytes "keccak256" $ zip (map argTypeOf xs) xs'
@@ -1433,20 +1434,22 @@ instance SolStmts DLStmt where
             addMemVars [ans]
             ans' <- solF ans
             fresh <- freshObject ans
-            return $ (,) fresh $ \r' ->
-              [(solArrayRef ans' i') <+> "=" <+> r' <> semi]
+            return $
+              (,) fresh $ \r' ->
+                [(solArrayRef ans' i') <+> "=" <+> r' <> semi]
           _ ->
             return $ ([], const [])
       let (ans_fresh, recv_ans') = recv_ans
       f' <- solS f
       r' <- solF r
-      return $ ans_fresh <>
-        [ "for" <+> parens ("uint256 " <> i' <> " = 0" <> semi <+> i' <> " <" <+> (pretty sz) <> semi <+> i' <> "++")
-            <> solBraces
-              (zipWith (\a x -> a <+> "=" <+> (solArrayRef x i') <> semi) as' xs'
-                 <> f'
-                 <> recv_ans' r')
-        ]
+      return $
+        ans_fresh
+          <> [ "for" <+> parens ("uint256 " <> i' <> " = 0" <> semi <+> i' <> " <" <+> (pretty sz) <> semi <+> i' <> "++")
+                 <> solBraces
+                   (zipWith (\a x -> a <+> "=" <+> (solArrayRef x i') <> semi) as' xs'
+                      <> f'
+                      <> recv_ans' r')
+             ]
     DL_ArrayReduce _ ans_lv xs z b as i (DLBlock _ _ f r) -> do
       addMemVars $ [vl2v b] <> (map vl2v as)
       let sz = arraysLength xs
@@ -1580,6 +1583,7 @@ solBytesInfo sz = (howMany, lastLen)
         False -> szRem
 
 -- `goSmall` handles the case where `bytes` is not a struct
+
 -- | `sha256` or `keccak256` of the concatenated bytes of `Bytes(n)`,
 -- `BytesDyn` and `Array(Bytes(32), m)` values. A `Bytes(n)` with n > 32 is a struct of chunks, the last
 -- of n mod 32 bytes; packing them gives its n bytes.
