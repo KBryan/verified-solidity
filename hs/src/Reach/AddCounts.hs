@@ -97,11 +97,18 @@ isPure' de = do
     (_, DLE_PrimOp {}) -> return True
     (_, _) -> return $ isPure de
 
+-- | A map read must not be inlined at its use: the backends inline a value
+-- used once, and a map write between the read and the use would change it.
+isMapRef :: DLExpr -> Bool
+isMapRef = \case
+  DLE_MapRef {} -> True
+  _ -> False
+
 instance AC DLStmt where
   ac = \case
     DL_Nop at -> skip at
     DL_Let at x de -> do
-      x' <- ac_vdef (canDupe de) x
+      x' <- ac_vdef (canDupe de && not (isMapRef de)) x
       p <- isPure' de
       case (p, x') of
         (True, DLV_Eff) -> skip at
