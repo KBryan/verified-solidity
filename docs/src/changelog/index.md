@@ -10,6 +10,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/17: Fixed the Solidity backend reusing one memory object across loop iterations.
+  A loop body that built a tuple, object, struct, array or data value and stored it, for example in the array that `{!rsh} Array.map` returns, left every stored entry equal to the last one.
+  The contract was wrong even though the program verified.
+
 + 2026/12/11: Added a getting-started guide for verified Solidity and a curated set of examples that verify under `{!cmd} reach sol`: an escrow, ERC-20, ERC-721, an ENS-style name registry, rock-paper-scissors, tic-tac-toe, an atomic swap, a secured loan and a crowdfund.
   CI checks each of them with `scripts/check-verified-examples.sh`.
   See @{seclink("guide-verified-solidity-start")} and @{seclink("guide-verified-solidity-examples")}.

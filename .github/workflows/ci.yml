@@ -168,7 +168,8 @@ jobs:
             "verified-solidity:" \
             "verified-solidity-interop:" \
             "erc1155-companion:--companion-check off" \
-            "erc8001-atomic-swap:--companion-check off"; do
+            "erc8001-atomic-swap:--companion-check off" \
+            "sol-loop-aliasing:"; do
             ex="${spec%%:*}"
             flags="${spec#*:}"
             echo "::group::$ex"
