@@ -2160,6 +2160,7 @@ cprim = \case
     [] -> code "global" ["LatestTimestamp"]
     _ -> impossible "cprim: VIEW_SECS args"
   DIGEST_EQ -> call "=="
+  BYTES_EQ -> call "=="
   ADDRESS_EQ -> call "=="
   TOKEN_EQ -> call "=="
   BTOI_LAST8 {} -> \case

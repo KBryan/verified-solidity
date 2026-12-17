@@ -687,6 +687,8 @@ It differs from a call through a remote object in these ways:
   A `{!rsh} target` without code, such as an externally owned account, receives the payment and succeeds; give it `{!rsh} 0` gas.
 + It may be paid only network tokens, with `{!rsh} REMOTE_FUN.pay`.
   It may not be used with `{!rsh} REMOTE_FUN.bill`, `{!rsh} REMOTE_FUN.withBill`, or `{!rsh} REMOTE_FUN.ALGO`.
++ The amount need not be covered by the contract's balance.
+  As with the EVM's `CALL`, a call the contract cannot pay fails without running the callee: `{!rsh} ok` is `{!rsh} false`, `{!rsh} returnData` is empty, and nothing is paid.
 + The payment stays with the contract if the call fails, and the callee may send network tokens back, so the verification engine does not know the contract's balance after a raw call.
   The program must account for it, for example by transferring `{!rsh} balance()` away, before the balance is needed to be exact.
 

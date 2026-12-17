@@ -713,6 +713,7 @@ data PrimOp
   | UCAST UIntTy UIntTy Bool PrimVM
   | IF_THEN_ELSE
   | DIGEST_EQ
+  | BYTES_EQ
   | ADDRESS_EQ
   | TOKEN_EQ
   | SELF_ADDRESS SLPart Bool Int
@@ -784,6 +785,7 @@ instance Pretty PrimOp where
            in "cast" <> parens (uitp dom <> "," <> uitp rng <> mTruncMsg <> mVeriMsg)
     IF_THEN_ELSE -> "ite"
     DIGEST_EQ -> "=="
+    BYTES_EQ -> "=="
     ADDRESS_EQ -> "=="
     TOKEN_EQ -> "=="
     SELF_ADDRESS x y z -> "selfAddress" <> parens (render_das [pretty x, pretty y, pretty z])

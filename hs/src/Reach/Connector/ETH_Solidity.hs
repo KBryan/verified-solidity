@@ -605,6 +605,8 @@ solPrimApply at = \case
     [c, t, f] -> return $ c <+> "?" <+> t <+> ":" <+> f
     _ -> impossible $ "emitSol: ITE wrong args"
   DIGEST_EQ -> binOp "=="
+  -- Only for Bytes(n) with n <= 32, which are a bytesN.
+  BYTES_EQ -> binOp "=="
   ADDRESS_EQ -> binOp "=="
   TOKEN_EQ -> binOp "=="
   BYTES_ZPAD {} -> impossible "bytes concat"
@@ -1114,7 +1116,12 @@ instance SolStmts DLStmt where
               (_, T_Null) -> []
               _ -> [solSet res' $ solApply "abi.decode" [v_return, parens rng_ty'_]]
       e_data <- allocRawVar
-      e_before <- solPrimApply at (SUB UI_Word PV_Veri) [meBalance, netTokPaid]
+      -- A raw call the contract cannot pay fails and pays nothing (see the
+      -- evaluator), so what it paid is its amount only if the balance covered it.
+      let paidBefore = case mf of
+            Nothing -> parens $ netTokPaid <+> "<=" <+> meBalance <+> "?" <+> netTokPaid <+> ":" <+> "0"
+            Just _ -> netTokPaid
+      e_before <- solPrimApply at (SUB UI_Word PV_Veri) [meBalance, paidBefore]
       err_msg <- solRequireMsg $ show (at, fs, ("remote " <> f <> " failed"))
       -- A raw call forwards exactly `gas`, or reverts so that nothing it did is
       -- kept. EIP-150 forwards at most 63/64 of the gas left, so before the CALL

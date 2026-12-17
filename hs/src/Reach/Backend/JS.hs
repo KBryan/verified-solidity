@@ -336,6 +336,7 @@ jsPrimApply = \case
     _ -> impossible $ "emitJS: ITE called with wrong number of arguments"
   --  BYTES_EQ -> jsApply "stdlib.bytesEq"
   DIGEST_EQ -> r $ jsApply "stdlib.digestEq"
+  BYTES_EQ -> r $ jsApply "stdlib.bytesSame"
   ADDRESS_EQ -> r $ jsApply "stdlib.addressEq"
   TOKEN_EQ -> r $ jsApply "stdlib.tokenEq"
   BYTES_ZPAD xtra -> \args -> return $ jsApply "stdlib.bytesConcat" (args <> [jsBytes $ bytesZero xtra])

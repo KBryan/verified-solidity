@@ -10,6 +10,15 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/17: Comparing two `{!rsh} Bytes(n)` of at most 32 bytes with `{!rsh} ==` now compares their bytes, rather than their digests.
+  It costs one comparison instead of two hashes, on every connector.
+
++ 2026/12/17: Reach now checks a Solidity contract's runtime code against the EIP-170 limit of 24576 bytes, and its creation code against the EIP-3860 limit of 49152.
+  It used to hold the creation code, which also holds the constructor, to the runtime limit, so it rejected contracts that fit.
+
++ 2026/12/17: A `{!rsh} Contract.rawCall` whose amount the contract cannot pay now fails, as the EVM's `CALL` does, rather than being rejected by the verification engine.
+  Its `{!rsh} ok` is `{!rsh} false`, and nothing is paid.
+
 + 2026/12/17: Solidity contracts are smaller.
   A function's memory variables are now allocated as one zeroed block, and a struct or array gets its memory object only where it is first written, instead of every nested object being allocated and zeroed on entry.
 
