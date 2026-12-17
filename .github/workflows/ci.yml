@@ -171,6 +171,7 @@ jobs:
             "erc1155-companion:--companion-check off" \
             "erc8001-atomic-swap:--companion-check off" \
             "sol-loop-aliasing:" \
+            "sol-map-read-before-write:" \
             "sol-range-map-writes:"; do
             ex="${spec%%:*}"
             flags="${spec#*:}"
