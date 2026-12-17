@@ -2728,6 +2728,11 @@ const getTimeSecs = async (now_bn: BigNumber): Promise<BigNumber> => {
 const getNetworkSecs = async (): Promise<BigNumber> =>
   await getTimeSecs(await getNetworkTime());
 
+// Algorand has no EIP-155 chain ID; the compiler rejects getChainId there.
+const getChainId = async (): Promise<BigNumber> => {
+  throw Error(`getChainId is not supported on Algorand`);
+};
+
 const stepTime = async (target: BigNumber): Promise<BigNumber> => {
   while ( true ) {
     const now = await getNetworkTime();
@@ -2907,7 +2912,7 @@ const launchToken = async (accCreator: Account, name: string, sym: string, opts:
     appOptedIn: accountAppOptedIn,
     createAccount, newTestAccount, newTestAccounts, getDefaultAccount,
     newAccountFromMnemonic, newAccountFromSecret,
-    getNetworkTime, getTimeSecs, getNetworkSecs,
+    getNetworkTime, getTimeSecs, getNetworkSecs, getChainId,
     waitUntilTime, waitUntilSecs, wait, verifyContract,
     formatAddress, unsafeGetMnemonic, launchToken,
     parseCurrency, minimumBalance, formatCurrency,

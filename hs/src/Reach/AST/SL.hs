@@ -203,6 +203,7 @@ instance IsDynamic SLPrimitive where
     SLPrim_data_match -> False
     SLPrim_Array -> False
     SLPrim_Array_iota -> False
+    SLPrim_Array_range -> False
     SLPrim_array -> False
     SLPrim_array_elemType -> False
     SLPrim_array_length -> False
@@ -236,7 +237,11 @@ instance IsDynamic SLPrimitive where
     SLPrim_mod -> False
     SLPrim_toStringDyn -> False
     SLPrim_Bytes_fromHex -> False
+    SLPrim_Bytes_fromUInt -> False
+    SLPrim_BytesDyn_slice -> False
+    SLPrim_thisViewSecs -> False
     SLPrim_Contract_fromAddress -> False
+    SLPrim_Contract_rawCall -> False
     SLPrim_App_Delay {} -> False
     SLPrim_exit -> False
     SLPrim_exitted -> False
@@ -271,6 +276,7 @@ instance IsDynamic SLPrimitive where
     SLPrim_polyNeq -> False
     SLPrim_getContract -> False
     SLPrim_getAddress -> False
+    SLPrim_getChainId -> False
     SLPrim_getCompanion -> False
     SLPrim_EmitLog -> False
     SLPrim_Event -> False
@@ -848,6 +854,14 @@ data SPrimOp
   | S_BTOI_LAST8 Bool
   | S_BYTES_CONCAT
   | S_CTC_ADDR_EQ
+  | S_SHA256
+  | S_KECCAK256
+  | S_UINT_TO_BYTES Integer (Maybe PrimVM)
+  | S_BYTES_TO_UINT256
+  | S_ADDRESS_TO_BYTES
+  | S_BYTESDYN_LENGTH
+  | S_BYTESDYN_SLICE Integer (Maybe PrimVM)
+  | S_VIEW_SECS
   deriving (Eq, Generic, Ord, Show)
 
 sprimToPrim :: UIntTy -> UIntTy -> Bool -> SPrimOp -> PrimOp
@@ -880,6 +894,14 @@ sprimToPrim dom rng useVerifyArith = \case
   S_BTOI_LAST8 b -> BTOI_LAST8 b
   S_BYTES_CONCAT -> BYTES_CONCAT
   S_CTC_ADDR_EQ -> CTC_ADDR_EQ
+  S_SHA256 -> BYTES_SHA256
+  S_KECCAK256 -> BYTES_KECCAK256
+  S_UINT_TO_BYTES n mpv -> UINT_TO_BYTES dom n $ getPV mpv
+  S_BYTES_TO_UINT256 -> BYTES_TO_UINT256
+  S_ADDRESS_TO_BYTES -> ADDRESS_TO_BYTES
+  S_BYTESDYN_LENGTH -> BYTESDYN_LENGTH
+  S_BYTESDYN_SLICE n mpv -> BYTESDYN_SLICE n $ getPV mpv
+  S_VIEW_SECS -> VIEW_SECS
   S_STRINGDYN_CONCAT -> STRINGDYN_CONCAT
   S_UINT_TO_STRINGDYN _dom -> UINT_TO_STRINGDYN dom
   where
@@ -915,6 +937,7 @@ data SLPrimitive
   | SLPrim_data_match
   | SLPrim_Array
   | SLPrim_Array_iota
+  | SLPrim_Array_range
   | SLPrim_array
   | SLPrim_array_elemType
   | SLPrim_array_length
@@ -981,6 +1004,7 @@ data SLPrimitive
   | SLPrim_polyNeq
   | SLPrim_getContract
   | SLPrim_getAddress
+  | SLPrim_getChainId
   | SLPrim_getCompanion
   | SLPrim_EmitLog
   | SLPrim_Event
@@ -999,7 +1023,11 @@ data SLPrimitive
   | SLPrim_Contract_new_ctor DLContractNews
   | SLPrim_toStringDyn
   | SLPrim_Bytes_fromHex
+  | SLPrim_Bytes_fromUInt
+  | SLPrim_BytesDyn_slice
+  | SLPrim_thisViewSecs
   | SLPrim_Contract_fromAddress
+  | SLPrim_Contract_rawCall
   | SLPrim_ALGOBlockField ALGOBlockField
   deriving (Eq, Generic)
 

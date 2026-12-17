@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 5;
+  const UInt.max = 18446744073709551615;
 
   const toks/737 = protect<Array(Token, 5)>("A".interact.getTokens());
   //    ^ could = array(Token, [Token!val!0, Token!val!1, Token!val!3, Token!val!4, Token!val!2 ] )

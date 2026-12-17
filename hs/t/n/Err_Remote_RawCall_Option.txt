@@ -1,0 +1,8 @@
+reachc: error[RE0141]: `Contract.rawCall` does not support .bill. A raw call may only pay network tokens, with `.pay`.
+
+  ./Err_Remote_RawCall_Option.rsh:11:45:application
+
+  11|   const [ok, ret] = Contract.rawCall(c).bill(5)(BytesDyn(''), 1000);
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0141
+

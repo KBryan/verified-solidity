@@ -1016,6 +1016,10 @@ const getTimeSecs = async (now_bn: BigNumber): Promise<BigNumber> => {
 const getNetworkSecs = async (): Promise<BigNumber> =>
   await getTimeSecs(await getNetworkTime());
 
+// getChainId(): the EIP-155 chain ID of the network.
+const getChainId = async (): Promise<BigNumber> =>
+  bigNumberify((await (await getProvider()).getNetwork()).chainId);
+
 const stepTime = async (target: BigNumber): Promise<BigNumber> => {
   void(target);
   if ( isIsolatedNetwork() ) {
@@ -1238,6 +1242,7 @@ const ethLike = {
   waitUntilTime,
   wait,
   getNetworkSecs,
+  getChainId,
   waitUntilSecs,
   verifyContract,
   standardUnit,

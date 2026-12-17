@@ -170,6 +170,10 @@ data EvalError
   | Err_Invalid_Exponential_Form String
   | Err_BytesFromHex_Invalid
   | Err_Invalid_Universe SLVar
+  | Err_Remote_RawCall_Option String
+  | Err_Bytes_FromUInt_Size
+  | Err_BytesDyn_Slice_Size
+  | Err_ThisViewSecs_NotInView
   deriving (Eq, Generic)
 
 instance HasErrorCode EvalError where
@@ -321,6 +325,10 @@ instance HasErrorCode EvalError where
     Err_Invalid_Exponential_Form {} -> 138
     Err_BytesFromHex_Invalid {} -> 139
     Err_Invalid_Universe {} -> 140
+    Err_Remote_RawCall_Option {} -> 141
+    Err_Bytes_FromUInt_Size {} -> 142
+    Err_BytesDyn_Slice_Size {} -> 143
+    Err_ThisViewSecs_NotInView {} -> 144
 
 --- FIXME I think most of these things should be in Pretty
 
@@ -793,5 +801,13 @@ instance Show EvalError where
       "Bytes.fromHex received a string that does not contain valid hex characters"
     Err_Invalid_Universe v ->
       "Cannot reference " <> v <> " because it is the result of dynamic computation. A nested `Reach.App` can only reference statically computable values from outer scopes."
+    Err_Remote_RawCall_Option o ->
+      "`Contract.rawCall` does not support " <> o <> ". A raw call may only pay network tokens, with `.pay`."
+    Err_Bytes_FromUInt_Size ->
+      "The size given to `Bytes.fromUInt` must be an integer from 1 to 32 that is known at compile time."
+    Err_BytesDyn_Slice_Size ->
+      "The size given to `BytesDyn.slice` must be an integer from 1 to 32 that is known at compile time."
+    Err_ThisViewSecs_NotInView ->
+      "`thisViewSecs` may only be used in the body of a view function, where it is the time of the block in which the view is read."
     where
       displayPrim = drop (length ("SLPrim_" :: String)) . conNameOf

@@ -103,8 +103,8 @@ instance Contains DLStmt where
   has q = \case
     DL_Nop _ -> False
     DL_Let _ _ e -> q e
-    DL_ArrayMap {} -> False
-    DL_ArrayReduce {} -> False
+    DL_ArrayMap _ _ _ _ _ (DLBlock _ _ t _) -> has q t
+    DL_ArrayReduce _ _ _ _ _ _ _ (DLBlock _ _ t _) -> has q t
     DL_Var {} -> False
     DL_Set {} -> False
     DL_LocalDo _ _ t -> has q t

@@ -291,6 +291,17 @@ Alice.pay([[5, tok]]);
 commit();
 ```
 
+## {#RA0002} RA0002
+
+This error indicates that a program targeting the Algorand connector uses `{!rsh} Contract.rawCall`.
+Algorand has no raw calldata, so a raw call cannot be compiled for it.
+
+You can fix this error by calling the application through a remote object with `{!rsh} REMOTE_FUN.ALGO` and `{!rsh} rawCall: true`, or by compiling the program only for Ethereum-like connectors:
+
+```reach
+setOptions({ connectors: [ETH] });
+```
+
 ## {#RC0000} RC0000
 
 This error indicates that the program uses a number that is beyond the range of acceptable numbers for the given
@@ -2982,6 +2993,59 @@ const ctor = new Contract(Reach.App(() => {
 Since nested applications can only reference values that are known at compile time, this code is invalid.
 
 You can fix this error by removing the erroneous reference to a dynamic value.
+
+## {#RE0141} RE0141
+
+This error indicates that `{!rsh} Contract.rawCall` was used with an option that a raw call does not support.
+A raw call may only pay network tokens, with `{!rsh} REMOTE_FUN.pay`.
+It may not be used with `{!rsh} REMOTE_FUN.bill`, `{!rsh} REMOTE_FUN.withBill`, or `{!rsh} REMOTE_FUN.ALGO`, nor pay non-network tokens, because it cannot check that a non-network token approval was spent when the call is allowed to fail.
+
+For example, the code below erroneously bills a raw call:
+
+```reach
+const [ok, ret] = Contract.rawCall(c).bill(5)(BytesDyn(''), 1000);
+```
+
+You can fix this error by removing the option, and transferring any tokens in a separate step.
+
+## {#RE0142} RE0142
+
+This error indicates that the size given to `{!rsh} Bytes.fromUInt` is not an integer from 1 to 32 that is known at compile time.
+The size determines the type of the result, `{!rsh} Bytes(n)`, so it cannot be computed at run time.
+
+For example, the code below erroneously asks for more bytes than any `{!rsh} UInt` has:
+
+```reach
+const b = Bytes.fromUInt(x, 33);
+```
+
+You can fix this error by using a constant size from 1 to 32.
+
+## {#RE0143} RE0143
+
+This error indicates that the size given to `{!rsh} BytesDyn.slice` is not an integer from 1 to 32 that is known at compile time.
+The size determines the type of the result, `{!rsh} Bytes(n)`, so it cannot be computed at run time.
+
+For example, the code below erroneously asks for a size that is only known at run time:
+
+```reach
+const b = BytesDyn.slice(data, 0, len);
+```
+
+You can fix this error by using a constant size from 1 to 32, and taking longer pieces in several slices.
+
+## {#RE0144} RE0144
+
+This error indicates that `{!rsh} thisViewSecs` is used outside of the body of a view function.
+It is the time of the block in which a view is read, which only exists while a view is being read.
+
+For example, the code below erroneously uses it in a consensus step:
+
+```reach
+const t = thisViewSecs();
+```
+
+You can fix this error by using `{!rsh} thisConsensusSecs` or `{!rsh} lastConsensusSecs` there instead.
 
 ## {#RETH0001} RETH0001
 

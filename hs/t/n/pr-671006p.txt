@@ -9,7 +9,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 1;
+  const UInt.max = 18446744073709551615;
 
   const sum/188 = <loop variable>;
   //    ^ could = 0

@@ -78,6 +78,7 @@ export interface EthersLikeProvider {
   getLogs: (q: object) => Promise<Array<Log>>
   getTransaction: (h: string) => Promise<TransactionResponse>
   waitForTransaction: (h: string) => Promise<TransactionReceipt>
+  getNetwork: () => Promise<{ chainId: number }>
 }
 
 // like ethers.providers

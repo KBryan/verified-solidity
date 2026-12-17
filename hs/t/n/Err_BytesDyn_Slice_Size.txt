@@ -1,0 +1,8 @@
+reachc: error[RE0143]: The size given to `BytesDyn.slice` must be an integer from 1 to 32 that is known at compile time.
+
+  ./Err_BytesDyn_Slice_Size.rsh:12:27:application
+
+  12|   const b = BytesDyn.slice(d, 0, n);
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0143
+

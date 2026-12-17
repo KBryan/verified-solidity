@@ -9,6 +9,8 @@ Verification failed:
 
   // Violation Witness
 
+  const UInt.max = 18446744073709551615;
+
   const v53 = selfAddress("C", True, 23 )();
   //    ^ could = <abstract address 0>
   //      from: ./class_addr.rsh:12:13:application

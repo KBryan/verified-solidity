@@ -28,6 +28,11 @@
 (define-fun Bytes_toBytes ((b Bytes)) Bytes
   b)
 (declare-fun Bytes_xor (Bytes Bytes) Bytes)
+(declare-fun Bytes_sha256 (Bytes) Bytes)
+(declare-fun Bytes_keccak256 (Bytes) Bytes)
+(declare-fun UInt_toBytes (UInt Int) Bytes)
+(declare-fun Bytes_toUInt256 (Bytes) UInt)
+(declare-fun viewSecs () UInt)
 (declare-fun btoiLast8 (Bytes) UInt)
 
 (declare-fun bytesAppend (Bytes Bytes) Bytes)
@@ -44,6 +49,8 @@
 
 (declare-sort BytesDyn 0)
 (declare-fun BytesDyn_toBytes (BytesDyn) Bytes)
+(declare-fun BytesDyn_length (BytesDyn) UInt)
+(declare-fun BytesDyn_slice (BytesDyn UInt Int) Bytes)
 (declare-fun bytesDyn (Int) BytesDyn)
 (declare-fun Bytes_toBytesDyn (Bytes) BytesDyn)
 
@@ -79,6 +86,7 @@
 (declare-sort Address 0)
 
 (declare-fun Address_toBytes (Address) Bytes)
+(declare-fun Address_toBytes32 (Address) Bytes)
 ;; (assert
 ;;  (forall ((x Address) (y Address))
 ;;          (=> (not (= x y))

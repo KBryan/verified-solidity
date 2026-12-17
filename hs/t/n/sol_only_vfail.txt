@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 10;
+  const UInt.max = 18446744073709551615;
 
   const x/39 = "Alice".interact.x;
   //    ^ could = 10

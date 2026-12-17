@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 8856;
+  const UInt.max = 18446744073709551615;
 
   const tokenInfos/212 = <loop variable>;
   //    ^ could = Array.const(Tuple(UInt, UInt, Bool), [8855, 8856, false ] )

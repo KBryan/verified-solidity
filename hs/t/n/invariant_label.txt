@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 10;
+  const UInt.max = 18446744073709551615;
 
   const netBalance/98 = <loop variable>;
   //    ^ could = 0
@@ -30,7 +30,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 10;
+  const UInt.max = 18446744073709551615;
 
 
   // Theorem Formalization
@@ -48,7 +48,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 10;
+  const UInt.max = 18446744073709551615;
 
   const netBalance/98 = <loop variable>;
   //    ^ could = 0
@@ -68,7 +68,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 10;
+  const UInt.max = 18446744073709551615;
 
 
   // Theorem Formalization

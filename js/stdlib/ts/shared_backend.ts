@@ -3,9 +3,11 @@ import { ethers } from 'ethers';
 import {
   bigNumberify,
   bigNumberToNumber,
+  CBR_Bytes,
 } from './CBR';
 import {
   apiStateMismatchError,
+  canonicalToBytes,
   debug,
   j2s,
   MapRefT,
@@ -193,6 +195,54 @@ export const bytes_xor = (x: string, y: string): string => {
   return String.fromCharCode(...xors);
 }
 
+// The bytes of one or more Bytes or BytesDyn values, or arrays of Bytes(32),
+// concatenated in order.
+const hashInput = (xs: (CBR_Bytes | CBR_Bytes[])[]): Uint8Array =>
+  ethers.utils.concat(xs.flatMap((x) => Array.isArray(x) ? x : [x]).map(canonicalToBytes));
+
+// SHA-256 of the concatenated arguments, as the 32-byte hex string of a Bytes(32).
+export const sha256 = (...xs: (CBR_Bytes | CBR_Bytes[])[]): string =>
+  ethers.utils.sha256(hashInput(xs));
+
+// Keccak-256 (Ethereum's, not NIST SHA3-256) of the concatenated arguments,
+// as the 32-byte hex string of a Bytes(32).
+export const keccak256 = (...xs: (CBR_Bytes | CBR_Bytes[])[]): string =>
+  ethers.utils.keccak256(hashInput(xs));
+
+// Bytes.fromUInt: x as n big-endian bytes, as the hex string of a Bytes(n).
+// x must fit, as the contract requires.
+export const bytesFromUInt = (x: num, n: number): string => {
+  const v = bigNumberify(x);
+  if (v.isNegative() || v.gte(bigNumberify(2).pow(8 * n))) {
+    throw Error(`Bytes.fromUInt: ${v.toString()} does not fit in ${n} bytes`);
+  }
+  return ethers.utils.hexZeroPad(v.toHexString(), n);
+};
+
+// Bytes.toUInt: a Bytes(n) read as a big-endian UInt256.
+export const bytesToUInt256 = (x: CBR_Bytes): BigNumber =>
+  bigNumberify(ethers.utils.hexlify(canonicalToBytes(x)));
+
+// Bytes.fromAddress: an address left-padded to 32 bytes, as abi.encode gives
+// it on Ethereum; an Algorand address is already 32 bytes.
+// Bytes.fromAddress: the address left-padded to 32 bytes, as lowercase hex.
+export const addressToBytes32 = (a: string): string =>
+  ethers.utils.hexZeroPad(a, 32).toLowerCase();
+
+export const bytesDynLength = (x: CBR_Bytes): BigNumber =>
+  bigNumberify(canonicalToBytes(x).length);
+
+// BytesDyn.slice: n bytes from start, which must be in bounds.
+export const bytesDynSlice = (x: CBR_Bytes, start: num, n: number): string => {
+  const b = canonicalToBytes(x);
+  const s = bigNumberify(start);
+  if (s.add(n).gt(b.length)) {
+    throw Error(`BytesDyn.slice: ${s.toString()} + ${n} is past the end of ${b.length} bytes`);
+  }
+  const si = s.toNumber();
+  return ethers.utils.hexlify(b.slice(si, si + n));
+};
+
 export const btoiLast8 = (b: string): BigNumber => {
   const min = (b.length < 8) ? 0 : b.length - 8;
   const bb = Buffer.from(b);
@@ -274,9 +324,14 @@ export const mapRef = async <K, A, Ty extends AnyBackendTy>(m: LinearMap<K, A, T
   return await m.ref(kt, k, vt);
 };
 
+// One element at a time, in order: a loop body may read and write maps, so
+// iterations must not interleave at their awaits.
 export const Array_asyncMap = async <B>(as:any[][], f:(x:any[], i:number) => Promise<B>): Promise<B[]> => {
-  const fWrap = (_a:any, i:number) => f(as.map((a) => a[i]), i);
-  return Promise.all(as[0].map(fWrap));
+  const res: B[] = [];
+  for (let i = 0; i < as[0].length; i++) {
+    res.push(await f(as.map((a) => a[i]), i));
+  }
+  return res;
 };
 
 export const Array_asyncReduce = async <B>(as:any[][], b: B, f:((xs:any[], y:B, i:number) => Promise<B>)): Promise<B> => {

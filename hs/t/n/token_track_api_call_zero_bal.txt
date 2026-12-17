@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 1;
+  const UInt.max = 18446744073709551615;
 
 
   // Theorem Formalization

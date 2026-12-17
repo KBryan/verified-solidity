@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/17: Solidity contracts are smaller.
+  A function's memory variables are now allocated as one zeroed block, and a struct or array gets its memory object only where it is first written, instead of every nested object being allocated and zeroed on entry.
+
 + 2026/12/17: An `{!rsh} if` or `{!rsh} switch` in a consensus step whose branches only write to maps and emit events no longer copies the code after it into every branch.
   Such branches in a row, as in an unrolled loop over a map, used to grow the program exponentially: ten of them took minutes to verify, and the Algorand program grew too large to assemble.
   The verifier now applies a map write only on its branch's path, and the optimizer no longer reuses a map read from before such a branch.
@@ -17,6 +20,31 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/12/17: Fixed the Solidity backend reusing one memory object across loop iterations.
   A loop body that built a tuple, object, struct, array or data value and stored it, for example in the array that `{!rsh} Array.map` returns, left every stored entry equal to the last one.
   The contract was wrong even though the program verified.
+
++ 2026/12/16: Added `{!rsh} sha256`, which computes the SHA-256 hash of a `{!rsh} Bytes(n)` or `{!rsh} BytesDyn` on every connector.
+  Unlike `{!rsh} digest`, it hashes exactly the given bytes, so it can check hashes computed outside of Reach.
+  Programs that define their own `{!rsh} sha256` must rename it.
+
++ 2026/12/16: Added `{!rsh} keccak256`, which computes Ethereum's Keccak-256 hash of a `{!rsh} Bytes(n)` or `{!rsh} BytesDyn` on every connector, with no encoding added, as needed for EIP-712 hashes.
+  Both `{!rsh} keccak256` and `{!rsh} sha256` accept several values and hash their concatenated bytes, as `abi.encodePacked` does in Solidity, and an `{!rsh} Array(Bytes(32), m)` stands for its elements concatenated.
+  Programs that define their own `{!rsh} keccak256` must rename it.
+
++ 2026/12/16: Added `{!rsh} Bytes.fromUInt`, which encodes a `{!rsh} UInt` or `{!rsh} UInt256` as a big-endian `{!rsh} Bytes(n)`, for building the inputs of hash-based protocols.
+  A value that does not fit is rejected, never truncated: by the verification engine under `{!rsh} verifyArithmetic`, and otherwise at run time.
+
++ 2026/12/16: Added `{!rsh} Bytes.toUInt`, `{!rsh} Bytes.fromAddress`, `{!rsh} BytesDyn.length` and `{!rsh} BytesDyn.slice`, for reading and building byte strings in the formats Solidity uses.
+
++ 2026/12/16: Added `{!rsh} Array.range`, an array whose `{!rsh} map` and `{!rsh} reduce` compile to loops however long it is, so that a program can repeat a computation thousands of times without a contract to match.
+  In such a loop, the verification engine knows that the element and index are below the array's length.
+
++ 2026/12/16: Added `{!rsh} thisViewSecs`, the time at which a view is read, and `{!rsh} getChainId`, the EIP-155 chain ID on Ethereum-like connectors.
+
++ 2026/12/16: Added `{!rsh} Contract.rawCall`, for Ethereum-like connectors, which calls a contract or account with calldata built at run time, forwards exactly the requested gas, and returns whether the call succeeded instead of reverting.
+  See the `sha256-rawcall` example.
+
++ 2026/12/16: The verification engine now assumes that `{!rsh} UInt.max` is at least `2 ** 64 - 1` when it verifies for no particular connector, as every connector guarantees.
+  It also reasons exactly about a shift right by a constant and a bitwise and with a constant of the form `2 ** k - 1`, which it previously treated as arbitrary functions.
+  Some programs that previously failed to verify now verify.
 
 + 2026/12/11: Added a getting-started guide for verified Solidity and a curated set of examples that verify under `{!cmd} reach sol`: an escrow, ERC-20, ERC-721, an ENS-style name registry, rock-paper-scissors, tic-tac-toe, an atomic swap, a secured loan and a crowdfund.
   CI checks each of them with `scripts/check-verified-examples.sh`.

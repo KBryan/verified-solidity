@@ -67,6 +67,18 @@ contract Stdlib {
   function unsafeMod(uint256 x, uint256 y) internal pure returns (uint256 z) {
     unchecked { z = x % y; } }
 
+  // Bytes.fromUInt: x as n big-endian bytes, left-aligned in a bytes32.
+  function safeUIntToBytes(uint256 x, uint256 n) internal pure returns (bytes32) {
+    require(n == 32 || x >> (8 * n) == 0, "Bytes.fromUInt overflow");
+    return bytes32(x << (256 - 8 * n)); }
+
+  // BytesDyn.slice: n bytes of b from start, left-aligned in a bytes32.
+  // Unless check is set, the caller has proved that the range is in bounds.
+  function bytesDynSlice(bytes memory b, uint256 start, uint256 n, bool check) internal pure returns (bytes32 r) {
+    if (check) {
+      require(start <= b.length && n <= b.length - start, "BytesDyn.slice out of bounds"); }
+    assembly { r := mload(add(add(b, 32), start)) } }
+
   function safeSqrt(uint256 y) internal pure returns (uint256 z) {
     if (y > 3) {
       z = y;

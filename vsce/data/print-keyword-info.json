@@ -83,6 +83,9 @@
   "Array.product": {
     "CompletionItemKind": "Function"
   },
+  "Array.range": {
+    "CompletionItemKind": "Method"
+  },
   "Array.reduce": {
     "CompletionItemKind": "Method"
   },
@@ -119,11 +122,26 @@
   "Bytes.concat": {
     "CompletionItemKind": "Operator"
   },
+  "Bytes.fromAddress": {
+    "CompletionItemKind": "Operator"
+  },
   "Bytes.fromHex": {
     "CompletionItemKind": "Method"
   },
+  "Bytes.fromUInt": {
+    "CompletionItemKind": "Method"
+  },
+  "Bytes.toUInt": {
+    "CompletionItemKind": "Operator"
+  },
   "BytesDyn": {
     "CompletionItemKind": "TypeParameter"
+  },
+  "BytesDyn.length": {
+    "CompletionItemKind": "Operator"
+  },
+  "BytesDyn.slice": {
+    "CompletionItemKind": "Method"
   },
   "Closed": {
     "CompletionItemKind": "Constant"
@@ -139,6 +157,9 @@
   },
   "Contract.new": {
     "CompletionItemKind": "Function"
+  },
+  "Contract.rawCall": {
+    "CompletionItemKind": "Method"
   },
   "ContractCode": {
     "CompletionItemKind": "Constructor"
@@ -656,6 +677,9 @@
   "getAddress": {
     "CompletionItemKind": "Function"
   },
+  "getChainId": {
+    "CompletionItemKind": "Function"
+  },
   "getCompanion": {
     "CompletionItemKind": "Function"
   },
@@ -824,6 +848,9 @@
   "ite": {
     "CompletionItemKind": "Function"
   },
+  "keccak256": {
+    "CompletionItemKind": "Operator"
+  },
   "lastConsensusSecs": {
     "CompletionItemKind": "Function"
   },
@@ -950,6 +977,9 @@
   "setOptions": {
     "CompletionItemKind": "Function"
   },
+  "sha256": {
+    "CompletionItemKind": "Operator"
+  },
   "sqrt": {
     "CompletionItemKind": "Operator"
   },
@@ -972,6 +1002,9 @@
     "CompletionItemKind": "Function"
   },
   "thisConsensusTime": {
+    "CompletionItemKind": "Function"
+  },
+  "thisViewSecs": {
     "CompletionItemKind": "Function"
   },
   "throw": {

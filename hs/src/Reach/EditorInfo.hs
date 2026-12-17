@@ -107,6 +107,7 @@ completionKind v =
         SLPrim_data_match -> Just CK_Method
         SLPrim_Array -> Just CK_TypeParameter
         SLPrim_Array_iota -> Just CK_Method
+        SLPrim_Array_range -> Just CK_Method
         SLPrim_array -> Just CK_Function
         SLPrim_array_elemType -> Just CK_Method
         SLPrim_array_length -> Just CK_Method
@@ -176,6 +177,7 @@ completionKind v =
         SLPrim_getCompanion -> Just CK_Function
         SLPrim_getContract -> Just CK_Function
         SLPrim_getAddress -> Just CK_Function
+        SLPrim_getChainId -> Just CK_Function
         SLPrim_EmitLog -> Nothing
         SLPrim_Event -> Just CK_Constructor
         SLPrim_event_is _ _ _ -> Just CK_Method
@@ -193,7 +195,11 @@ completionKind v =
         SLPrim_Contract_new_ctor {} -> Just CK_Function
         SLPrim_toStringDyn -> Just CK_Function
         SLPrim_Bytes_fromHex -> Just CK_Method
+        SLPrim_Bytes_fromUInt -> Just CK_Method
+        SLPrim_BytesDyn_slice -> Just CK_Method
+        SLPrim_thisViewSecs -> Just CK_Function
         SLPrim_Contract_fromAddress -> Just CK_Method
+        SLPrim_Contract_rawCall -> Just CK_Method
         SLPrim_ALGOBlockField {} -> Just CK_Function
     SLV_Form slf ->
       case slf of

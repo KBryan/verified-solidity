@@ -10,10 +10,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 1;
+  const UInt.max = 18446744073709551619;
 
   const x/48 = "A".interact.x;
-  //    ^ could = 1
+  //    ^ could = 3689348814741910324
   //      from: ./veriMul.rsh:4:33:property binding
 
   // Theorem Formalization
