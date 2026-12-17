@@ -324,7 +324,9 @@ closeOnces xs = do
     fixedPoint_ xs $ \_ xs0 -> do
       let xtra = mconcat $ M.elems $ M.restrictKeys o xs0
       return $ xs0 <> xtra
-  return $ S.difference xs' $ M.keysSet o
+  -- Not `S.difference xs' (M.keysSet o)`: that builds the set of every
+  -- once-variable so far at each statement, quadratic in a long program.
+  return $ S.filter (\x -> not (M.member x o)) xs'
 
 data IGseq a b = IGseq a b
 
@@ -334,7 +336,8 @@ instance (IG a, IG b) => IG (IGseq a b) where
 data IGpar a b = IGpar a b
 
 instance (IG a, IG b) => IG (IGpar a b) where
-  ig ls (IGpar x y) = do
+  ig ls0 (IGpar x y) = do
+    ls <- shareCont ls0
     x' <- ig ls x
     y' <- ig ls y
     return $ S.union x' y'
@@ -547,7 +550,26 @@ instance (IG a, Foldable t) => IG (Seq (t a)) where
   ig ls (Seq m) = igList ls $ toList m
 
 instance (IG a, Traversable t) => IG (Par (t a)) where
-  ig ls (Par m) = foldr S.union mempty <$> mapM (ig ls) m
+  ig ls (Par m) = do
+    ls' <- shareCont ls
+    foldr S.union mempty <$> mapM (ig ls') m
+
+-- | Run the code after a branch once, however many branches flow into it.
+-- `ls` analyses everything after the branch; running it once per branch is
+-- exponential in the number of branches in a row. Its result does not depend
+-- on which branch runs it: the only difference is the branch's own variables
+-- in `eOnces` and `eSpecials`, which the code after it cannot use, and the
+-- edges it records go into a set.
+shareCont :: App DLVarS -> App (App DLVarS)
+shareCont ls = do
+  r <- liftIO $ newIORef Nothing
+  return $
+    (liftIO $ readIORef r) >>= \case
+      Just x -> return x
+      Nothing -> do
+        x <- ls
+        liftIO $ writeIORef r $ Just x
+        return x
 
 instance IG CLProg where
   ig ls (CLProg {..}) = ig ls (IGpar (Par clp_funs) (Par clp_api))
