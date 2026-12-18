@@ -269,13 +269,22 @@ data DLSBlock
 
 -- | Can this `if` or `switch` stay a local branch, with the code after it
 -- emitted once, rather than having that code copied into every branch?
--- It can when its branches hold only `effectsInPlace` code.
+-- It can when its branches hold only `effectsInPlace` code or transfers.
 -- Copying is exponential in the number of such branches in a row.
+--
+-- A transfer updates the balance, a fluid variable (for a non-network token,
+-- with `tokenMetaSet`), which `defluid` merges out of a local branch; a loop would have to carry it between iterations,
+-- so transfers are allowed in branches but not in `effectsInPlace` loops.
 branchStaysLocal :: DLSStmt -> Bool
-branchStaysLocal = \case
-  DLS_If _ _ _ _ t f -> all effectsInPlace t && all effectsInPlace f
-  DLS_Switch _ _ _ (SwitchCases csm) -> all (all effectsInPlace . sc_k) $ M.elems csm
+branchStaysLocal = branchStaysLocal_ True
+
+branchStaysLocal_ :: Bool -> DLSStmt -> Bool
+branchStaysLocal_ transfers = \case
+  DLS_If _ _ _ _ t f -> all ok t && all ok f
+  DLS_Switch _ _ _ (SwitchCases csm) -> all (all ok . sc_k) $ M.elems csm
   _ -> False
+  where
+    ok = effectsInPlace_ transfers
 
 -- | Is this statement local code, or code whose only effects are map writes
 -- and user events, which never leaves its block by `return` or `throw`?
@@ -284,10 +293,14 @@ branchStaysLocal = \case
 -- unrolls loops and guards a map write with its path condition, and the
 -- optimizer forgets the map reads that a branch or loop may have changed.
 effectsInPlace :: DLSStmt -> Bool
-effectsInPlace = \case
+effectsInPlace = effectsInPlace_ False
+
+-- | `effectsInPlace`, also allowing transfers when the flag is set.
+effectsInPlace_ :: Bool -> DLSStmt -> Bool
+effectsInPlace_ transfers = \case
   DLS_Let _ _ e -> isLocal e || inPlace e
-  s@(DLS_If {}) -> branchStaysLocal s
-  s@(DLS_Switch {}) -> branchStaysLocal s
+  s@(DLS_If {}) -> branchStaysLocal_ transfers s
+  s@(DLS_Switch {}) -> branchStaysLocal_ transfers s
   DLS_ArrayMap _ _ _ _ _ (DLSBlock _ _ ss _) -> all effectsInPlace ss
   DLS_ArrayReduce _ _ _ _ _ _ _ (DLSBlock _ _ ss _) -> all effectsInPlace ss
   -- A local prompt returns to itself.
@@ -295,16 +308,20 @@ effectsInPlace = \case
   -- An effectful function call: its own `return` may come only last.
   DLS_Prompt _ (DLVar _ _ _ ret) _ ss ->
     case Seq.viewr ss of
-      body Seq.:> DLS_Return _ ret' _ | ret' == ret -> all effectsInPlace body
-      _ -> all effectsInPlace ss
+      body Seq.:> DLS_Return _ ret' _ | ret' == ret -> all rec body
+      _ -> all rec ss
+  -- A transfer of a non-network token records its new balance.
+  DLS_TokenMetaSet _ _ _ _ _ False -> transfers
   DLS_Return {} -> False
   DLS_Throw {} -> False
   DLS_Try {} -> False
   s -> isLocal s
   where
+    rec = effectsInPlace_ transfers
     inPlace = \case
       DLE_MapSet {} -> True
       DLE_EmitLog _ (L_Event {}) _ -> True
+      DLE_Transfer {} -> transfers
       _ -> False
 
 instance Pretty DLSBlock where
