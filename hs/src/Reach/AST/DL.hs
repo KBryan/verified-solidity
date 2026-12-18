@@ -307,11 +307,15 @@ effectsInPlace_ transfers = \case
   DLS_ArrayReduce _ _ _ _ _ _ _ (DLSBlock _ _ ss _) -> all effectsInPlace ss
   -- A local prompt returns to itself.
   DLS_Prompt _ _ a _ | isLocal a -> True
-  -- An effectful function call: its own `return` may come only last.
-  DLS_Prompt _ (DLVar _ _ _ ret) _ ss ->
-    case Seq.viewr ss of
-      body Seq.:> DLS_Return _ ret' _ | ret' == ret -> all rec body
-      _ -> all rec ss
+  -- An effectful function call. In a branch it may return from inside its
+  -- own branches (see `promptStaysLocal`); in a loop its `return` may come
+  -- only last.
+  DLS_Prompt _ (DLVar _ _ _ ret) _ ss
+    | transfers -> all (returnsIn ret) ss
+    | otherwise ->
+      case Seq.viewr ss of
+        body Seq.:> DLS_Return _ ret' _ | ret' == ret -> all rec body
+        _ -> all rec ss
   -- A transfer of a non-network token records its new balance.
   DLS_TokenMetaSet _ _ _ _ _ False -> transfers
   DLS_Return {} -> False
@@ -330,6 +334,28 @@ effectsInPlace_ transfers = \case
       DLE_Remote {} -> transfers
       DLE_EmitLog _ L_Internal _ -> transfers
       _ -> False
+
+-- | Can this effectful function call be emitted in place, as a local block
+-- that sets its result where it returns, with the code after the call
+-- emitted once, rather than having that code copied to every `return`?
+-- It can when its code is `effectsInPlace` (with transfers) apart from
+-- returns to the call itself, which may sit in its branches: a branch with
+-- a `return` must have one on both sides, so each `return` ends the call.
+-- Copying is exponential in the number of such calls in a row.
+promptStaysLocal :: DLSStmt -> Bool
+promptStaysLocal = \case
+  DLS_Prompt _ (DLVar _ _ _ ret) _ ss -> all (returnsIn ret) ss
+  _ -> False
+
+-- | `effectsInPlace` (with transfers), also allowing returns to `ret`.
+returnsIn :: Int -> DLSStmt -> Bool
+returnsIn ret = \case
+  DLS_Return _ ret' _ -> ret' == ret
+  DLS_If _ _ _ _ t f -> all rec t && all rec f
+  DLS_Switch _ _ _ (SwitchCases csm) -> all (all rec . sc_k) $ M.elems csm
+  s -> effectsInPlace_ True s
+  where
+    rec = returnsIn ret
 
 instance Pretty DLSBlock where
   pretty (DLSBlock _at _ ss da) = prettyBlock (render_dls ss) da
