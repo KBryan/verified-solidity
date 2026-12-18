@@ -1,0 +1,18 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "Bytes.fromUInt overflow"
+  at ./sol_only_range_index.rsh:20:55:application
+  at ./sol_only_range_index.rsh:20:33:application call to [unknown function] (defined at: ./sol_only_range_index.rsh:20:38:function exp)
+
+  assert(false);
+
+  Verifying when NO participants are honest
+Checked 5 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+Artifacts: sol_only_range_index.main.verify.json

@@ -123,6 +123,10 @@ data Env = Env
     e_varBounds :: M.Map DLVar Integer
   , -- The `Array.range(n)` arrays made so far, with their n.
     e_rangeArrays :: IORef (M.Map DLVar Integer)
+  , -- Ranges known for the results of arithmetic, from the ranges of their
+    -- arguments (see `argRange`). A variable is bound once, so its range
+    -- holds wherever it is used.
+    e_varRanges :: IORef (M.Map DLVar ArgRange)
   }
 
 instance HasCounter Env where
@@ -2634,6 +2638,10 @@ evalPrimOp sp sargs = do
       let uit_rng = uintTyOf rng
       usesVerifyArithmetic <- readDlo dlo_verifyArithmetic
       let p = sprimToPrim uit_dom uit_rng usesVerifyArithmetic sp
+      -- When the arguments' ranges prove that the operation cannot overflow
+      -- or wrap around, its claims hold and are not made.
+      mrng <- primRange p <$> mapM argRange dargs
+      let proved = isJust mrng
       let lim_maxUInt_a = uintTyMax uit_rng
       let chkDiv t denom = do
             ca <- doCmp (PGT t) [denom, DLA_Literal $ DLL_Int sb t 0]
@@ -2676,7 +2684,7 @@ evalPrimOp sp sargs = do
       let shouldVerifyArith = \case
             PV_Veri -> True
             _ -> False
-      let whenShouldVerifyArith pv = when $ shouldVerifyArith pv
+      let whenShouldVerifyArith pv = when $ shouldVerifyArith pv && not proved
       case p of
         ADD t pv -> whenShouldVerifyArith pv $ verifyAdd t
         SUB t pv -> whenShouldVerifyArith pv $ verifySub t
@@ -2710,6 +2718,11 @@ evalPrimOp sp sargs = do
           dopClaim ca "BytesDyn.slice out of bounds"
         _ -> return $ mempty
       dv <- ctxt_lift_expr (DLVar at Nothing rng) (DLE_PrimOp at p dargs)
+      case (mrng, rng) of
+        (Just r, T_UInt _) -> do
+          vr <- asks e_varRanges
+          liftIO $ modifyIORef vr $ M.insert dv r
+        _ -> return ()
       let da = DLA_Var dv
       let chkMul t = do
             ca <- doCmp (PLE t) [da, lim_maxUInt_a]
@@ -2939,13 +2952,88 @@ loopBounds xs a_dvs i_dv size = do
 withBounds :: M.Map DLVar Integer -> App a -> App a
 withBounds m = local (\e -> e {e_varBounds = M.union m (e_varBounds e)})
 
+-- | An inclusive range of a UInt: its least value, and its greatest, if
+-- one is known.
+data ArgRange = ArgRange Integer (Maybe Integer)
+
+-- | The least value of `UInt.max` on any connector the verifier allows
+-- (it assumes only this), and of `UInt256.max`. A bound proved against
+-- these holds on every connector.
+staticUIntMax :: UIntTy -> Integer
+staticUIntMax = \case
+  UI_Word -> 2 ^ (64 :: Integer) - 1
+  UI_256 -> uint256_Max
+
+-- | What is statically known of a UInt argument's value: a literal is
+-- itself; a loop variable is below its bound; the result of arithmetic has
+-- the range recorded for it; any other UInt is at least zero.
+argRange :: DLArg -> App ArgRange
+argRange = \case
+  DLA_Literal (DLL_Int _ _ i) -> return $ ArgRange i (Just i)
+  DLA_Var v -> do
+    mb <- M.lookup v <$> asks e_varBounds
+    case mb of
+      Just b -> return $ ArgRange 0 (Just $ b - 1)
+      Nothing -> do
+        mr <- M.lookup v <$> (liftIO . readIORef =<< asks e_varRanges)
+        return $ fromMaybe unknownRange mr
+  DLA_Constant DLC_UInt_max -> return $ ArgRange (staticUIntMax UI_Word) Nothing
+  _ -> return unknownRange
+  where
+    unknownRange = ArgRange 0 Nothing
+
 -- | Whether the argument is statically known to be below the limit.
 knownBelow :: DLArg -> Integer -> App Bool
-knownBelow a lim =
-  case a of
-    DLA_Var v -> maybe False (<= lim) . M.lookup v <$> asks e_varBounds
-    DLA_Literal (DLL_Int _ _ i) -> return $ 0 <= i && i < lim
-    _ -> return False
+knownBelow a lim = do
+  ArgRange lo mhi <- argRange a
+  return $ 0 <= lo && maybe False (< lim) mhi
+
+-- | The range of a primitive's result, when its arguments' ranges prove
+-- that it cannot overflow or wrap around (so its value is the
+-- mathematical one), and whether they prove its arithmetic claims.
+primRange :: PrimOp -> [ArgRange] -> Maybe ArgRange
+primRange p rs =
+  case (p, rs) of
+    (ADD t _, [ArgRange la ha, ArgRange lb hb]) -> do
+      h <- (+) <$> ha <*> hb
+      fits t h
+      return $ ArgRange (la + lb) (Just h)
+    (SUB _ _, [ArgRange la ha, ArgRange lb hb]) -> do
+      hb' <- hb
+      unless (la >= hb') Nothing
+      return $ ArgRange (la - hb') (subtract lb <$> ha)
+    (MUL t _, [ArgRange la ha, ArgRange lb hb]) -> do
+      h <- (*) <$> ha <*> hb
+      fits t h
+      return $ ArgRange (la * lb) (Just h)
+    (DIV _ _, [ArgRange la ha, ArgRange lb hb]) -> do
+      unless (lb > 0) Nothing
+      return $ ArgRange (maybe 0 (la `div`) hb) ((`div` lb) <$> ha)
+    (MOD _ _, [ArgRange _ ha, ArgRange lb hb]) -> do
+      unless (lb > 0) Nothing
+      return $ ArgRange 0 (minMaybe ha (subtract 1 <$> hb))
+    (UCAST _ to _ _, [ArgRange la ha]) -> do
+      h <- ha
+      fits to h
+      return $ ArgRange la (Just h)
+    (UINT_TO_BYTES _ n _, [ArgRange _ ha]) -> do
+      h <- ha
+      unless (h < 2 ^ (8 * n)) Nothing
+      return $ ArgRange 0 Nothing
+    (BAND _, [ArgRange _ ha, ArgRange _ hb]) -> do
+      h <- minMaybe ha hb
+      return $ ArgRange 0 (Just h)
+    (RSH, [ArgRange _ ha, _]) ->
+      return $ ArgRange 0 ha
+    (IF_THEN_ELSE, [_, ArgRange lt ht, ArgRange lf hf]) ->
+      return $ ArgRange (min lt lf) (max <$> ht <*> hf)
+    _ -> Nothing
+  where
+    fits t h = unless (h <= staticUIntMax t) Nothing
+    minMaybe a b = case (a, b) of
+      (Just x, Just y) -> Just $ min x y
+      (Just x, Nothing) -> Just x
+      (Nothing, y) -> y
 
 doArrayBoundsCheck :: Integer -> SLVal -> App ()
 doArrayBoundsCheck sz idxv = do

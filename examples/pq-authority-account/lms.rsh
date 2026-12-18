@@ -51,8 +51,10 @@ const otsCandidate = (w, p, ls) => (I, qb, Q, y) => {
   const Qn = Bytes.toUInt(Q);
   // coef(Q, i, w): digits are read most-significant first.
   const qDigit = (i) => UInt((Qn >> UInt256(256 - w * (i + 1))) & UInt256(mask));
-  // Section 4.4: the checksum, shifted left by ls, fills 16 bits.
-  const cksm = UInt256(Array.range(n).reduce(0, (acc, i) => acc + (mask - qDigit(i))) * (1 << ls));
+  // Section 4.4: the checksum, shifted left by ls, fills 16 bits. The sum is
+  // at most n * mask <= 8160, so `acc % 65536` is `acc`; it tells the compiler
+  // that the sum cannot overflow, which it then needs no solver to prove.
+  const cksm = UInt256(Array.range(n).reduce(0, (acc, i) => (acc % 65536) + (mask - qDigit(i))) * (1 << ls));
   const cDigit = (k) => UInt((cksm >> UInt256(16 - w * (k + 1))) & UInt256(mask));
   const js = Array.range(mask);
   // Finish chain i from step a: tmp = H(I || u32 q || u16 i || u8 j || tmp) for j in [a, mask).
