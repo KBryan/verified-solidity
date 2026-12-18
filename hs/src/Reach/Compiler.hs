@@ -40,6 +40,7 @@ import Reach.InterferenceGraph
 import Reach.Linearize
 import Reach.OutputUtil
 import Reach.Parser (gatherDeps_top)
+import Reach.RematConsts
 import Reach.StateDiagram
 import Reach.Texty
 import Reach.UnsafeUtil
@@ -359,6 +360,9 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
       -- Maybe we should stick this in Linearize
       --
       p <- showp "flap" =<< floatAPI p
+      -- Constants used in a later consensus step are recomputed there
+      -- instead of being saved as contract state.
+      p <- showp "rc" =<< rematConsts p
       -- This is the end-point projection pass.
       --
       -- The basic idea of end-point projection is to turn
