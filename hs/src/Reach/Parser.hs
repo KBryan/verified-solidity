@@ -19,8 +19,8 @@ import qualified Data.ByteString.Char8 as B
 import qualified Data.Graph as G
 import Data.IORef
 import Data.List (isPrefixOf)
-import Data.Maybe (fromMaybe)
 import qualified Data.Map.Strict as M
+import Data.Maybe (fromMaybe)
 import GHC.IO.Encoding
 import GHC.Stack (HasCallStack)
 import Generics.Deriving (Generic, conNameOf)
