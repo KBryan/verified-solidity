@@ -3375,6 +3375,23 @@ You can fix this error by removing the unnecessary trailing comma:
 const x = f(1, 2, 3);
 ```
 
+## {#RP0013} RP0013
+
+This error indicates that there is a syntax error in a `.rmo` program.
+The error points at the line and column of the problem and says what was expected there.
+
+For example, `.rmo` rejects `/` because `UInt` division truncates:
+
+```
+let half = total / 2
+```
+
+You can fix this error by writing integer division explicitly:
+
+```
+let half = total // 2
+```
+
 ## {#RX0000} RX0000
 
 This error indicates that you are trying to inspect or use the value produced from `{!rsh} forall`

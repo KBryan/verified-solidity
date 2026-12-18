@@ -20,6 +20,7 @@ import qualified Data.Graph as G
 import Data.IORef
 import Data.List (isPrefixOf)
 import qualified Data.Map.Strict as M
+import Data.Maybe (fromMaybe)
 import GHC.IO.Encoding
 import GHC.Stack (HasCallStack)
 import Generics.Deriving (Generic, conNameOf)
@@ -30,6 +31,7 @@ import Reach.AST.Base
 import Reach.EmbeddedFiles
 import Reach.JSUtil
 import Reach.PackageImport
+import Reach.Rmo (RmoError (..), isRmoPath, lowerRmo)
 import Reach.Texty
 import Reach.Util
 import System.Directory
@@ -66,6 +68,7 @@ data ParserError
   | Err_Parse_NotCallLike JSExpression
   | Err_Parse_JSIdentNone
   | Err_Parse_Syntax String
+  | Err_Parse_Rmo String
   deriving (Generic, Eq, ErrorMessageForJson, ErrorSuggestions)
 
 instance HasErrorCode ParserError where
@@ -89,6 +92,7 @@ instance HasErrorCode ParserError where
     Err_Parse_NotCallLike {} -> 10
     Err_Parse_JSIdentNone {} -> 11
     Err_Parse_Syntax {} -> 12
+    Err_Parse_Rmo {} -> 13
 
 --- FIXME implement a custom show that is useful
 instance Show ParserError where
@@ -117,6 +121,7 @@ instance Show ParserError where
   show (Err_Parse_NotModule ast) =
     "Not a module: " <> (take 256 $ show ast)
   show (Err_Parse_Syntax s) = "Unexpected token: " <> s
+  show (Err_Parse_Rmo s) = s
 
 --- Helpers
 parseIdent :: SrcLoc -> JSIdent -> (SrcLoc, String)
@@ -312,7 +317,16 @@ gatherDeps_file gctxt raw = do
           let e' = e {e_at = srcloc_src src}
           liftIO $ do
             setLocaleEncoding utf8
-            content <- readFile src_abs
+            src_text <- readFile src_abs
+            -- .rmo files are lowered to .rsh text with the same line numbers
+            content <-
+              case isRmoPath src_abs of
+                False -> return src_text
+                True -> case lowerRmo src_abs src_text of
+                  Right js -> return js
+                  Left (RmoError l mc msg) ->
+                    expect_thrown (SrcLoc Nothing (Just (TokenPn 0 l (fromMaybe 1 mc))) (Just src)) $
+                      Err_Parse_Rmo msg
             withCurrentDirectory
               (takeDirectory src_abs)
               (flip runReaderT e' (gatherDeps_ast_rewriteErr content))

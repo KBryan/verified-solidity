@@ -1,0 +1,4 @@
+reach 0.1
+
+let r = f(fn(a):
+    return a

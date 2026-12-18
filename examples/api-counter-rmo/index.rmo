@@ -1,0 +1,29 @@
+reach 0.1
+# examples/parallelReduce-api-counter in .rmo syntax: the four-callback .api form.
+
+app main:
+    participant Admin:
+        max: UInt
+        launched: Fun([Contract], Null)
+    let B = API({
+        countUp: Fun([], UInt),
+    })
+    init()
+    only Admin:
+        let max = declassify(interact.max)
+    Admin.publish(max)
+    Admin.interact.launched(getContract())
+
+    let count = parallelReduce(0)
+        .invariant(balance() == 0, "network token balance wrong")
+        .while(count < max)
+        .api(B.countUp,
+            fn():
+                pass
+            , lambda: 0,
+            fn(ret):
+                ret(count)
+                return count + 1
+        )
+    commit()
+    exit()

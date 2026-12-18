@@ -1,0 +1,22 @@
+reach 0.1
+# The failure must be reported at this file's line 8, inside the lambda body.
+
+let bump = fn(n):
+    let m = n + 1
+    # an unprovable assertion
+
+    assert(m == 2)
+    return m
+
+export fn use(n):
+    return bump(n)
+
+app main:
+    participant A:
+        n: UInt
+    init()
+    only A:
+        let n = declassify(interact.n)
+    A.publish(n)
+    let r = use(n)
+    commit()

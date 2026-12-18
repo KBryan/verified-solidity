@@ -1,0 +1,8 @@
+reachc: error[RP0013]: '/' is not supported; UInt division truncates, so write '//'
+
+  ./Err_Parse_Rmo.rmo:4:20
+
+  4| let half = total / 2
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0013
+

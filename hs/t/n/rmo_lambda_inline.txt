@@ -1,0 +1,8 @@
+reachc: error[RP0013]: unexpected ":"; expecting a line break after `fn(...):` (the body goes on the following lines, indented)
+
+  ./rmo_lambda_inline.rmo:3:14
+
+  3| let f = fn(a): a + 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0013
+
