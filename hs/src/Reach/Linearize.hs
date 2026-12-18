@@ -491,11 +491,11 @@ df_com mkk back = \case
     mkk <$> (pure $ DL_Let at (DLV_Let DVC_Many dv) (DLE_Arg at' da)) <*> back k
   DK_Com (DKC_LocalIf at mans c t f) k
     | fvs <- fluidsSetIn t <> fluidsSetIn f
-    , not (S.null fvs) ->
+      , not (S.null fvs) ->
       df_merging mkk back at fvs (\fin -> DL_LocalIf at mans c <$> fin t <*> fin f) k
   DK_Com (DKC_LocalSwitch at ov csm@(SwitchCases m)) k
     | fvs <- foldMap (fluidsSetIn . sc_k) m
-    , not (S.null fvs) ->
+      , not (S.null fvs) ->
       df_merging mkk back at fvs (\fin -> DL_LocalSwitch at ov <$> df_csm fin csm) k
   DK_Com (DKC_TokenMetaGet meta at res tok mpos) k -> do
     let asn = assign at
