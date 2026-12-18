@@ -269,8 +269,8 @@ data DLSBlock
 
 -- | Can this `if` or `switch` stay a local branch, with the code after it
 -- emitted once, rather than having that code copied into every branch?
--- It can when its branches hold only `effectsInPlace` code, transfers or
--- remote calls.
+-- It can when its branches hold only `effectsInPlace` code, transfers,
+-- remote calls, or token burns and destroys.
 -- Copying is exponential in the number of such branches in a row.
 --
 -- A transfer updates the balance, a fluid variable (for a non-network token,
@@ -296,8 +296,8 @@ branchStaysLocal_ transfers = \case
 effectsInPlace :: DLSStmt -> Bool
 effectsInPlace = effectsInPlace_ False
 
--- | `effectsInPlace`, also allowing transfers and remote calls when the flag
--- is set.
+-- | `effectsInPlace`, also allowing transfers, remote calls, and token burns
+-- and destroys when the flag is set.
 effectsInPlace_ :: Bool -> DLSStmt -> Bool
 effectsInPlace_ transfers = \case
   DLS_Let _ _ e -> isLocal e || inPlace e
@@ -336,6 +336,10 @@ effectsInPlace_ transfers = \case
       -- An API's result, recorded for its caller. `APICut` checks that every
       -- path through the API's code records one.
       DLE_EmitLog _ (L_Api _) _ -> transfers
+      -- Burning and destroying a token. Like a transfer, they change the
+      -- token's balance, supply or destroyed flag, which are fluids.
+      DLE_TokenBurn {} -> transfers
+      DLE_TokenDestroy {} -> transfers
       _ -> False
 
 -- | Can this effectful function call be emitted in place, as a local block

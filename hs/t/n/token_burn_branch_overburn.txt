@@ -1,0 +1,28 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "Token.burn"
+  at ./token_burn_branch_overburn.rsh:14:18:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const tokenInfos/166 = <function return>;
+  //    ^ could = array(Tuple(UInt, UInt, Bool), [[4, 4, false ] ] )
+  //      from: ./token_burn_branch_overburn.rsh:13:3:if
+
+  // Theorem Formalization
+
+  const v185 = 6 <= tokenInfos/166[0][0];
+  //    ^ would be false
+  assert(v185);
+
+  Verifying when NO participants are honest
+Checked 19 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
