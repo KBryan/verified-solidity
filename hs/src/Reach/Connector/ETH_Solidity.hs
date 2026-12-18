@@ -1287,8 +1287,8 @@ instance SolStmts DLStmt where
             _
               -- When x is Bytes(<= 32), assign all of x to the first element of dv
               | i == 0 && 1 == xHowMany -> dv' <> ".elem0" <+> "=" <+> x' <> semi
-              -- When x is Bytes(> 32) and we have yet to assign all of x to dv
-              | xIsStruct && i <= xHowMany -> dv' <> ei <+> "=" <+> x' <> ei <> semi
+              -- When x is Bytes(> 32), copy its chunks elem0 .. elem(xHowMany - 1)
+              | xIsStruct && i < xHowMany -> dv' <> ei <+> "=" <+> x' <> ei <> semi
               -- Nothing left to take from x, no more assignments, rest of bytes will be null
               | otherwise -> ""
             where
