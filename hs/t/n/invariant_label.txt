@@ -18,9 +18,9 @@ Verification failed:
 
   // Theorem Formalization
 
-  const v162 = (netBalance/98 + 1) == 0;
+  const v203 = (netBalance/98 + 1) == 0;
   //    ^ would be false
-  assert(v162);
+  assert(v203);
 
 Verification failed:
   when ALL participants are honest
@@ -35,9 +35,9 @@ Verification failed:
 
   // Theorem Formalization
 
-  const v169 = 4 == 0;
+  const v210 = 4 == 0;
   //    ^ would be false
-  assert(v169);
+  assert(v210);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -56,9 +56,9 @@ Verification failed:
 
   // Theorem Formalization
 
-  const v203 = (netBalance/98 + 1) == 0;
+  const v162 = (netBalance/98 + 1) == 0;
   //    ^ would be false
-  assert(v203);
+  assert(v162);
 
 Verification failed:
   when NO participants are honest
@@ -73,9 +73,9 @@ Verification failed:
 
   // Theorem Formalization
 
-  const v210 = 4 == 0;
+  const v169 = 4 == 0;
   //    ^ would be false
-  assert(v210);
+  assert(v169);
 
 Checked 20 theorems; 4 failures :'(
 

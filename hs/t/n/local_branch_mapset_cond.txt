@@ -17,11 +17,11 @@ Verification failed:
 
   // Theorem Formalization
 
-  const map0_1/65 = new Map()[k/45 <- Some 10];
+  const map0_1/72 = new Map()[k/45 <- Some 10];
   //    ^ would be <map: (None(null ))>[0 <- Some(10 )]
-  const map0_2/66 = map0_1/65[k/45 <- Some 11];
+  const map0_2/73 = map0_1/72[k/45 <- Some 11];
   //    ^ would be <map: (None(null ))>[0 <- Some(10 )]
-  const v56 = fromSome(map0_2/66[k/45], 0 ) == 11;
+  const v56 = fromSome(map0_2/73[k/45], 0 ) == 11;
   //    ^ would be false
   assert(v56);
 

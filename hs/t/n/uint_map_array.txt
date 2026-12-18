@@ -18,11 +18,11 @@ Verification failed:
 
   // Theorem Formalization
 
-  const map0_1/104 = new Map()[0 <- Some v73[0]];
+  const map0_1/111 = new Map()[0 <- Some v73[0]];
   //    ^ would be <map: (None(null ))>[0 <- Some(2 )]
-  const map0_2/105 = map0_1/104[1 <- Some v73[1]];
+  const map0_2/112 = map0_1/111[1 <- Some v73[1]];
   //    ^ would be <map: (None(null ))>[0 <- Some(2 )][1 <- Some(8855 )]
-  const v94 = digest(map0_2/105[v73[0]] ) == digest(<Some v73[1]> );
+  const v94 = digest(map0_2/112[v73[0]] ) == digest(<Some v73[1]> );
   //    ^ would be false
   require(v94);
 
