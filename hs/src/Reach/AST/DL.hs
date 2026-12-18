@@ -269,7 +269,8 @@ data DLSBlock
 
 -- | Can this `if` or `switch` stay a local branch, with the code after it
 -- emitted once, rather than having that code copied into every branch?
--- It can when its branches hold only `effectsInPlace` code or transfers.
+-- It can when its branches hold only `effectsInPlace` code, transfers or
+-- remote calls.
 -- Copying is exponential in the number of such branches in a row.
 --
 -- A transfer updates the balance, a fluid variable (for a non-network token,
@@ -295,7 +296,8 @@ branchStaysLocal_ transfers = \case
 effectsInPlace :: DLSStmt -> Bool
 effectsInPlace = effectsInPlace_ False
 
--- | `effectsInPlace`, also allowing transfers when the flag is set.
+-- | `effectsInPlace`, also allowing transfers and remote calls when the flag
+-- is set.
 effectsInPlace_ :: Bool -> DLSStmt -> Bool
 effectsInPlace_ transfers = \case
   DLS_Let _ _ e -> isLocal e || inPlace e
@@ -322,6 +324,11 @@ effectsInPlace_ transfers = \case
       DLE_MapSet {} -> True
       DLE_EmitLog _ (L_Event {}) _ -> True
       DLE_Transfer {} -> transfers
+      -- A remote call, and the internal log that records its result for the
+      -- frontend. Like a transfer, it moves the balance, through a fluid; its
+      -- result is havocked, so verification needs nothing else from it.
+      DLE_Remote {} -> transfers
+      DLE_EmitLog _ L_Internal _ -> transfers
       _ -> False
 
 instance Pretty DLSBlock where
