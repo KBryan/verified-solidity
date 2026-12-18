@@ -15,15 +15,15 @@ Verification failed:
   const howMany/739 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1121 = <map reduction>;
+  const v1294 = <map reduction>;
   //    ^ could = 1
   //      from: reach standard library:170:21:application
 
   // Theorem Formalization
 
-  const v1129 = v1121 == (howMany/739 - 1);
+  const v1302 = v1294 == (howMany/739 - 1);
   //    ^ would be false
-  assert(v1129);
+  assert(v1302);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -39,15 +39,15 @@ Verification failed:
   const howMany/739 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1213 = <map reduction>;
+  const v1026 = <map reduction>;
   //    ^ could = 1
   //      from: reach standard library:170:21:application
 
   // Theorem Formalization
 
-  const v1221 = v1213 == (howMany/739 - 1);
+  const v1034 = v1026 == (howMany/739 - 1);
   //    ^ would be false
-  assert(v1221);
+  assert(v1034);
 
 Verification failed:
   when NO participants are honest
@@ -62,15 +62,15 @@ Verification failed:
   const howMany/739 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1294 = <map reduction>;
+  const v1107 = <map reduction>;
   //    ^ could = 1
   //      from: reach standard library:170:21:application
 
   // Theorem Formalization
 
-  const v1302 = v1294 == (howMany/739 - 1);
+  const v1115 = v1107 == (howMany/739 - 1);
   //    ^ would be false
-  assert(v1302);
+  assert(v1115);
 
 Checked 48 theorems; 3 failures :'(
 

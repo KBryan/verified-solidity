@@ -15,7 +15,7 @@ Verification failed:
   //    ^ could = 2
   //      from: ./smtSortEq.rsh:9:27:while
   const v171 = <map reduction>;
-  //    ^ could = 3
+  //    ^ could = 0
   //      from: reach standard library:147:18:application
 
   // Theorem Formalization

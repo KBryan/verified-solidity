@@ -204,7 +204,41 @@ data SMTCtxt = SMTCtxt
   , ctxt_pay_amt :: Maybe (SExpr, SExpr)
   , ctxt_smt_trace :: IORef [SMTLet]
   , ctxt_map_vars :: IORef (S.Set String)
+  , -- | Inside a participant's local code, which only the honest mode checks
+    ctxt_in_local :: Bool
+  , ctxt_shared :: SharedChecks
+  , -- | The sender (or timeout) of each `publish` on the way here
+    ctxt_site :: [String]
+  , -- | Failures held back to be shown after the honest mode's
+    ctxt_fail_buf :: Maybe (IORef (Seq.Seq HeldFailure))
   }
+
+-- | The checks outside local code (other than `require`, which only the
+-- honest mode checks) are the same in both modes, in the same order, and
+-- the honest mode's context is the dishonest mode's with more assumptions
+-- (it binds published values and runs local code). So a claim the
+-- dishonest mode proves also holds in the honest mode at the same point.
+-- The dishonest mode runs first and records each such check with whether it
+-- was proved; the honest mode replays the record and skips a check that was
+-- proved, provided it is the same check (senders, location, frames, kind,
+-- claim and path). On any mismatch it stops skipping: the honest mode can
+-- skip a sender whose `when` cannot hold, which the dishonest mode checks.
+--
+-- Skipping cannot hide a failure: the dishonest mode checks every such
+-- point itself, and a claim false in the honest context is false in the
+-- weaker dishonest one. The match only decides which mode's counterexample
+-- is shown first, as before.
+data SharedChecks
+  = SC_None
+  | SC_Record (IORef (Seq.Seq (String, Bool)))
+  | SC_Replay (IORef (Maybe (Seq.Seq (String, Bool))))
+
+-- | A failure of the dishonest mode: the claim, whether it timed out, and
+-- its rendered message and report entry.
+type HeldFailure = (SExpr, Bool, RenderedFailure)
+
+-- | A failure's message, the same as a JSON error, and its report entry.
+type RenderedFailure = (String, String, VerifyFailure)
 
 instance HasCounter SMTCtxt where
   getCounter = ctxt_idx
@@ -685,8 +719,8 @@ instance HasErrorCode SMTError where
 instance ErrorMessageForJson SMTError where
   errorMessageForJson (SMTError msg) = msg
 
-display_fail :: SrcLoc -> [SLCtxtFrame] -> TheoremKind -> Maybe B.ByteString -> Maybe ResultDesc -> Maybe DLVar -> Bool -> App ()
-display_fail tat f tk mmsg mrd mdv timeout = do
+render_fail :: SrcLoc -> [SLCtxtFrame] -> TheoremKind -> Maybe B.ByteString -> Maybe ResultDesc -> Maybe DLVar -> Bool -> App RenderedFailure
+render_fail tat f tk mmsg mrd mdv timeout = do
   messageRef <- liftIO $ newIORef ""
   let putLine s = liftIO $ modifyIORef messageRef (++ s ++ "\n")
   cwd <- liftIO $ getCurrentDirectory
@@ -737,23 +771,31 @@ display_fail tat f tk mmsg mrd mdv timeout = do
             []
             (M.toList pm_str_val)
       putLine $ show $ showTrace pm_dv_val smtTrace
+  finishedMessage <- liftIO $ readIORef messageRef
+  return
+    ( finishedMessage
+    , makeErrorJson tat (SMTError finishedMessage) (topOfStackTrace f)
+    , VerifyFailure
+        { vf_mode = T.pack $ show $ pretty mode
+        , vf_theorem = T.pack $ show $ pretty tk
+        , vf_msg = fmap (T.pack . B.unpack) mmsg
+        , vf_at = T.pack $ redactAbsStr cwd $ show tat
+        , vf_timeout = timeout
+        , vf_witness = T.pack finishedMessage
+        }
+    )
+
+-- | Show a failure rendered by `render_fail`.
+emit_fail :: RenderedFailure -> App ()
+emit_fail (finishedMessage, errJson, vf) = do
+  VerifyOpts {..} <- (vst_vo . ctxt_vst) <$> ask
   liftIO $ do
-    finishedMessage <- readIORef messageRef
     case unsafeIsErrorFormatJson of
-      True -> hPutStrLn stderr $ "error: " ++ makeErrorJson tat (SMTError finishedMessage) (topOfStackTrace f)
+      True -> hPutStrLn stderr $ "error: " ++ errJson
       False -> do
         putStr finishedMessage
     forM_ vo_report $ \vrr ->
-      modifyIORef vrr $
-        vraAddFailure $
-          VerifyFailure
-            { vf_mode = T.pack $ show $ pretty mode
-            , vf_theorem = T.pack $ show $ pretty tk
-            , vf_msg = fmap (T.pack . B.unpack) mmsg
-            , vf_at = T.pack $ redactAbsStr cwd $ show tat
-            , vf_timeout = timeout
-            , vf_witness = T.pack finishedMessage
-            }
+      modifyIORef vrr $ vraAddFailure vf
     when vo_first_fail_quit $
       exitWith $ ExitFailure 1
 
@@ -817,11 +859,41 @@ checkUsing tk = do
   fromSExpr <$> (liftIO $ SMT.command smt $ List [Atom "reachCheckUsing", toSExpr $ isPossible tk])
 
 verify1 :: SrcLoc -> [SLCtxtFrame] -> TheoremKind -> SExpr -> Maybe B.ByteString -> App ()
-verify1 at mf tk se mmsg = smtNewScope $ do
-  flip forM_ smtAssert =<< (ctxt_path_constraint <$> ask)
-  smtAssert $ if isPossible tk then se else smtNot se
-  r <- checkUsing tk
-  verify1r at mf tk se mmsg r
+verify1 at mf tk se mmsg = do
+  pc <- ctxt_path_constraint <$> ask
+  inLocal <- ctxt_in_local <$> ask
+  sc <- ctxt_shared <$> ask
+  -- `require` is checked only in the honest mode.
+  let shared = not inLocal && tk /= TClaim CT_Require
+  site <- ctxt_site <$> ask
+  let key = show (site, at, mf, tk, se, pc)
+  proved <-
+    case (shared, sc) of
+      (True, SC_Replay ref) ->
+        liftIO $
+          readIORef ref >>= \case
+            Just ((k, p) Seq.:<| rest)
+              | k == key -> do
+                writeIORef ref $ Just rest
+                return p
+            _ -> do
+              writeIORef ref Nothing
+              return False
+      _ -> return False
+  case proved of
+    True -> void $ (liftIO . incCounter . vst_res_succ) =<< (ctxt_vst <$> ask)
+    False -> do
+      r <- smtNewScope $ do
+        flip forM_ smtAssert pc
+        smtAssert $ if isPossible tk then se else smtNot se
+        checkUsing tk
+      case (shared, sc) of
+        (True, SC_Record ref) -> do
+          -- A `possible` claim is not implied by a weaker context.
+          let p = not (isPossible tk) && fst r == Unsat
+          liftIO $ modifyIORef ref (Seq.|> (key, p))
+        _ -> return ()
+      verify1r at mf tk se mmsg r
 
 verify1r :: SrcLoc -> [SLCtxtFrame] -> TheoremKind -> SExpr -> Maybe B.ByteString -> SResult -> App ()
 verify1r at mf tk se mmsg r = do
@@ -840,22 +912,35 @@ verify1r at mf tk se mmsg r = do
     good = void $ (liftIO . incCounter . vst_res_succ) =<< (ctxt_vst <$> ask)
     badn = bad_ False
     bady = bad_ True
-    bad_ timeout mm = do
-      dr <- ctxt_displayed <$> ask
-      dspd <- liftIO $ readIORef dr
-      mdv <-
-        case se of
-          Atom id' -> sv2dv id'
-          _ -> return Nothing
-      let repeated = elem se dspd
-      case repeated of
-        True ->
-          void $ (liftIO . incCounter . vst_res_reps) =<< (ctxt_vst <$> ask)
-        False ->
-          display_fail at mf tk mmsg mm mdv timeout
-      liftIO $ modifyIORef dr $ S.insert se
-      let which = if timeout then vst_res_time else vst_res_fail
-      void $ (liftIO . incCounter . which) =<< (ctxt_vst <$> ask)
+    bad_ timeout mm =
+      (ctxt_fail_buf <$> ask) >>= \case
+        Just buf -> do
+          mdv <- failVar
+          m <- render_fail at mf tk mmsg mm mdv timeout
+          liftIO $ modifyIORef buf (Seq.|> (se, timeout, m))
+        Nothing -> show_ timeout mm
+    failVar =
+      case se of
+        Atom id' -> sv2dv id'
+        _ -> return Nothing
+    show_ timeout mm = do
+      mdv <- failVar
+      noteFailure se timeout $ render_fail at mf tk mmsg mm mdv timeout
+
+-- | Count a failure of the claim `se`, and show it unless the same claim
+-- failed before.
+noteFailure :: SExpr -> Bool -> App RenderedFailure -> App ()
+noteFailure se timeout mkMsg = do
+  dr <- ctxt_displayed <$> ask
+  dspd <- liftIO $ readIORef dr
+  case S.member se dspd of
+    True ->
+      void $ (liftIO . incCounter . vst_res_reps) =<< (ctxt_vst <$> ask)
+    False ->
+      emit_fail =<< mkMsg
+  liftIO $ modifyIORef dr $ S.insert se
+  let which = if timeout then vst_res_time else vst_res_fail
+  void $ (liftIO . incCounter . which) =<< (ctxt_vst <$> ask)
 
 isPossible :: TheoremKind -> Bool
 isPossible = \case
@@ -1461,7 +1546,7 @@ smt_l = \case
 smt_lm :: SLPart -> DLTail -> App ()
 smt_lm who l =
   shouldSimulate who >>= \case
-    True -> smt_l l
+    True -> local (\e -> e {ctxt_in_local = True}) $ smt_l l
     False -> mempty
 
 data BlockMode
@@ -1578,16 +1663,17 @@ smt_s = \case
   LLS_Stop _at -> mempty
   LLS_ToConsensus at _ send recv mtime -> do
     let DLRecv whov msgvs timev secsv didSendv next_n = recv
+    let atSite x = local (\e -> e {ctxt_site = x : ctxt_site e})
     let timeout = case mtime of
           Nothing -> mempty
-          Just (_delay_a, delay_s) -> smt_s delay_s
+          Just (_delay_a, delay_s) -> atSite "timeout" $ smt_s delay_s
     let bind_time = do
           let publishOrig = Just $ SMTModel O_Publish
           -- XXX technically, didSend is guaranteed to be true if send has one
           -- thing in it
           void $ traverse (flip (pathAddUnbound at) publishOrig . Just) [timev, secsv, didSendv]
     let after = freshAddrs $ bind_time <> smt_n next_n
-    let go (from, DLSend isClass msgas amta whena) = do
+    let go (from, DLSend isClass msgas amta whena) = atSite (bunpack from) $ do
           should <- shouldSimulate from
           let maybe_pathAdd v mde se = do
                 case should of
@@ -1859,6 +1945,10 @@ _verify_smt mc ctxt_vst smt lp = do
   let ctxt_smt = smt
   let ctxt_idx = llo_counter
   let ctxt_pay_amt = Nothing
+  let ctxt_in_local = False
+  let ctxt_shared = SC_None
+  let ctxt_site = []
+  let ctxt_fail_buf = Nothing
   ctxt_smt_trace <- newIORef mempty
   ctxt_map_vars <- newIORef mempty
   flip runReaderT (SMTCtxt {..}) $ do
@@ -1891,16 +1981,27 @@ _verify_smt mc ctxt_vst smt lp = do
           pathAddUnbound_v (smtAddress who) T_Address Nothing
           mapM_ (defineIE who) $ M.toList iem
     mapM_ definePIE $ M.toList pies_m
-    let smt_s_top mode = do
-          liftIO $ putStrLn $ "  Verifying when " <> show (pretty mode)
-          liftIO $
-            forM_ (vo_report $ vst_vo ctxt_vst) $ \vrr ->
-              modifyIORef vrr $ vraAddMode $ mcs <> ": " <> (T.pack $ show $ pretty mode)
-          local (\e -> e {ctxt_modem = Just mode}) $ do
+    let announce mode = liftIO $ do
+          putStrLn $ "  Verifying when " <> show (pretty mode)
+          forM_ (vo_report $ vst_vo ctxt_vst) $ \vrr ->
+            modifyIORef vrr $ vraAddMode $ mcs <> ": " <> (T.pack $ show $ pretty mode)
+    let run mode sc mbuf =
+          local (\e -> e {ctxt_modem = Just mode, ctxt_shared = sc, ctxt_fail_buf = mbuf}) $ do
             forM_ dex smt_eb
             ctxtNewScope $ freshAddrs $ smt_s s
-    let ms = [VM_Honest, VM_Dishonest RoleContract] -- <> (map (VM_Dishonest . RolePart) $ M.keys pies_m)
-    mapM_ smt_s_top ms
+    -- The dishonest mode runs first, so that the honest mode can skip the
+    -- claims it proves (see `SharedChecks`), but its failures are held back
+    -- and shown after the honest mode's, as if it ran second.
+    let dishonest = VM_Dishonest RoleContract
+    shared <- liftIO $ newIORef mempty
+    held <- liftIO $ newIORef mempty
+    run dishonest (SC_Record shared) (Just held)
+    announce VM_Honest
+    replay <- liftIO $ newIORef . Just =<< readIORef shared
+    run VM_Honest (SC_Replay replay) Nothing
+    announce dishonest
+    local (\e -> e {ctxt_modem = Just dishonest}) $
+      mapM_ (\(se, timeout, m) -> noteFailure se timeout $ return m) =<< liftIO (readIORef held)
 
 hPutStrLn' :: Handle -> String -> IO ()
 hPutStrLn' h s = do
@@ -1975,13 +2076,18 @@ ssSort raw = (ds, a)
 newSolverSet :: VerifyOpts -> String -> [String] -> (String -> IO (IO (), Maybe Logger)) -> IO Solver
 newSolverSet (VerifyOpts {..}) p a mkl = do
   -- Each theorem is first tried in the incremental solver, which already
-  -- holds the context. Only if that gives up is the whole context sorted,
-  -- hashed for the cache and replayed in a fresh solver with the full
-  -- timeout, which costs time in proportion to the context's size. On a
-  -- large context (thousands of unrolled loop iterations) 10 ms was too
-  -- short for even trivial theorems, so nearly every theorem paid for the
-  -- replay.
+  -- holds the context. If that gives up, the whole context is sorted and
+  -- hashed for the cache; on a miss the theorem is tried again in the
+  -- incremental solver with a longer timeout, and only if that also gives
+  -- up is the context replayed in a fresh solver with the full timeout,
+  -- which costs time in proportion to the context's size. On a large
+  -- context (thousands of unrolled loop iterations) 10 ms was too short for
+  -- even trivial theorems, so nearly every theorem paid for the replay; with
+  -- 1 s, about a third of the PQ verifier's theorems still did, and nearly
+  -- all of them are decided by the 10 s incremental retry instead.
   let short_a = Atom $ show $ min 1000 vo_timeout
+  let mid_t = min 10000 vo_timeout
+  let mid_a = Atom $ show mid_t
   let long_a = Atom $ show $ vo_timeout
   let t_bin o x y = List [Atom o, x, y]
   let t_timeout = t_bin "try-for"
@@ -2031,18 +2137,27 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
               let cfile = cdir </> show h
               let after__ = return . Atom
               let w f = BL.unpack . f . BL.pack
+              let save x = do
+                    createDirectoryIfMissing True cdir
+                    writeFile cfile $ (w compress) x
+                    after__ x
+              let replay = do
+                    (slc, sl) <- mkl $ show sn
+                    Solver sc se <- SMT.newSolver p a sl
+                    r <- doSS sc
+                    x <- after_ sc r
+                    void $ doClose slc se
+                    save x
               doesFileExist cfile >>= \case
                 True -> do
                   (w decompress <$> readFile cfile) >>= after__
-                False -> do
-                  (slc, sl) <- mkl $ show sn
-                  Solver sc se <- SMT.newSolver p a sl
-                  r <- doSS sc
-                  x <- after_ sc r
-                  void $ doClose slc se
-                  createDirectoryIfMissing True cdir
-                  writeFile cfile $ (w compress) x
-                  after__ x
+                False ->
+                  case mid_t > 1000 of
+                    False -> replay
+                    True ->
+                      tc (reachCheckUsing mid_a) >>= \case
+                        Atom "unknown" -> replay
+                        r -> save =<< after_ tc r
             r -> after tc r
         s@(List [Atom "push", Atom "1"]) -> do
           modifyIORef rib $ seqPush mempty
