@@ -1,0 +1,27 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  at ./return_branch_result.rsh:19:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const a/63 = <function return>;
+  //    ^ could = 0
+  //      from: ./return_branch_result.rsh:10:19:block app
+
+  // Theorem Formalization
+
+  const v71 = a/63 == 1;
+  //    ^ would be false
+  assert(v71);
+
+  Verifying when NO participants are honest
+Checked 9 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

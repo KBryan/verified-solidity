@@ -68,13 +68,15 @@ data DKBranchMode
 
 getDKBM :: IsLocal a => a -> DKApp DKBranchMode
 getDKBM x =
-  case isLocal x of
-    False -> return $ DKBM_Con
-    True -> do
-      asks eRet >>= \case
-        Nothing -> return $ DKBM_Do
-        Just (_, (_, True, _)) -> return $ DKBM_Con
-        Just (_, (_, False, _)) -> return $ DKBM_Do
+  asks eRet >>= \case
+    -- Inside a prompt kept in place (`promptStaysLocal`) every branch is
+    -- local, as in a local prompt.
+    Just (_, (_, False, _)) -> return $ DKBM_Do
+    Just (_, (_, True, _)) -> return $ DKBM_Con
+    Nothing ->
+      case isLocal x of
+        False -> return $ DKBM_Con
+        True -> return $ DKBM_Do
 
 dk_block :: SrcLoc -> DLSBlock -> DKApp DKBlock
 dk_block _ (DLSBlock at fs l a) =
@@ -145,16 +147,8 @@ dk1 k s =
                   return $ DK_Com (DKC_Let at (DLV_Let DVC_Many dv) $ DLE_Arg at da) rk
                 False ->
                   return $ DK_Com (DKC_Set at dv da) rk
-    DLS_Prompt at dv@(DLVar _ _ _ ret) _ ss ->
-      case isLocal s of
-        True -> do
-          ss' <- withReturn ret (dv, False, DK_Stop at) $ dk_top at ss
-          return $ DK_Com (DKC_Var at dv) $ DK_Com (DKC_LocalDo at (Just dv) ss') k
-        False ->
-          withReturn ret (dv, True, k) $
-            case turnVarIntoLet of
-              True -> dk_ k ss
-              False -> DK_Com (DKC_Var at dv) <$> dk_ k ss
+    DLS_Prompt at dv _ ss ->
+      dk_prompt (isLocal s || promptStaysLocal s) k at dv ss
     DLS_Stop at -> return $ DK_Stop at
     DLS_Unreachable at fs m -> return $ DK_Unreachable at fs m
     DLS_ToConsensus at send recv mtime -> do
@@ -168,7 +162,14 @@ dk1 k s =
                 where
                   go x = x {sa_local = False}
               _ -> cs0
-      cs' <- dk_ k cs
+      cs' <-
+        case cs of
+          -- The forced prompt stays in CPS, even if it could be kept in place.
+          DLS_Prompt pa pdv _ pss@((Seq.:<|) (DLS_Switch _ _ sa _) Seq.Empty) Seq.:<| r
+            | not (sa_local sa) -> do
+              k' <- dk_ k r
+              dk_prompt False k' pa pdv pss
+          _ -> dk_ k cs
       let recv' = recv {dr_k = cs'}
       let go (ta, time_ss) = (,) ta <$> dk_ k time_ss
       DK_ToConsensus at send recv' <$> mapM go mtime
@@ -207,6 +208,22 @@ dk1 k s =
     com' m = com =<< m
     com'' :: DKCommon -> DKTail -> DKApp DKTail
     com'' m k' = return $ DK_Com m k'
+
+-- | Translate a prompt (a function call that may `return`), followed by `k`.
+-- In place, it is a local block that sets the result where it returns,
+-- followed by `k`; otherwise every `return` is followed by its own copy of
+-- `k`.
+dk_prompt :: Bool -> DKTail -> SrcLoc -> DLVar -> DLStmts -> DKApp DKTail
+dk_prompt inPlace k at dv@(DLVar _ _ _ ret) ss =
+  case inPlace of
+    True -> do
+      ss' <- withReturn ret (dv, False, DK_Stop at) $ dk_top at ss
+      return $ DK_Com (DKC_Var at dv) $ DK_Com (DKC_LocalDo at (Just dv) ss') k
+    False ->
+      withReturn ret (dv, True, k) $
+        case turnVarIntoLet of
+          True -> dk_ k ss
+          False -> DK_Com (DKC_Var at dv) <$> dk_ k ss
 
 dk_ :: DKTail -> DLStmts -> DKApp DKTail
 dk_ k = \case
@@ -497,6 +514,10 @@ df_com mkk back = \case
     | fvs <- foldMap (fluidsSetIn . sc_k) m
       , not (S.null fvs) ->
       df_merging mkk back at fvs (\fin -> DL_LocalSwitch at ov <$> df_csm fin csm) k
+  DK_Com (DKC_LocalDo at mans t) k
+    | fvs <- fluidsSetIn t
+      , not (S.null fvs) ->
+      df_merging mkk back at fvs (\fin -> DL_LocalDo at mans <$> fin t) k
   DK_Com (DKC_TokenMetaGet meta at res tok mpos) k -> do
     let asn = assign at
     (_, tokA) <- fluidRef at FV_tokens
@@ -583,11 +604,13 @@ fluidsSetIn = \case
         S.fromList $ FV_tokenInfos : [FV_tokens | initTok]
       DKC_LocalIf _ _ _ t f -> fluidsSetIn t <> fluidsSetIn f
       DKC_LocalSwitch _ _ (SwitchCases m) -> foldMap (fluidsSetIn . sc_k) m
+      DKC_LocalDo _ _ t -> fluidsSetIn t
       _ -> mempty
 
--- | Translate a local branch whose code sets the fluid variables `fvs` (as a
--- transfer sets the balance). Fluid bindings are scoped, so a value set in a
--- branch would be lost after it; instead each such fluid becomes a mutable
+-- | Translate a local branch, or a local block (a prompt kept in place),
+-- whose code sets the fluid variables `fvs` (as a transfer sets the
+-- balance). Fluid bindings are scoped, so a value set in a branch would be
+-- lost after it; instead each such fluid becomes a mutable
 -- variable, declared before the branch, set to the fluid's value at the end
 -- of every path through it, and the fluid's value after it.
 df_merging :: (DLStmt -> a -> a) -> (DKTail -> DFApp a) -> SrcLoc -> S.Set FluidVar -> ((DKTail -> DFApp DLTail) -> DFApp DLStmt) -> DKTail -> DFApp a
