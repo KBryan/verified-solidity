@@ -1,9 +1,9 @@
 module Reach.Optimize (optimize_, optimize, optimizeUnrolled, opt_sim, Optimize) where
 
 import Control.Monad
-import Data.Bits (popCount)
 import Control.Monad.Reader
 import qualified Data.Aeson as AS
+import Data.Bits (popCount)
 import qualified Data.ByteString as B
 import Data.IORef
 import qualified Data.Map.Strict as M
@@ -50,8 +50,8 @@ data CommonEnv = CommonEnv
   , ceNots :: M.Map DLVar DLArg
   , ceKnownLargeArgs :: M.Map DLVar DLLargeArg
   , ceExpr :: M.Map DLVar DLExpr
-  , ceBounds :: M.Map DLVar Bounds
-  -- ^ Memoized `uintBounds`, scoped like `ceExpr`, which they come from
+  , -- | Memoized `uintBounds`, scoped like `ceExpr`, which they come from
+    ceBounds :: M.Map DLVar Bounds
   }
 
 instance Show CommonEnv where
@@ -86,10 +86,10 @@ data Env = Env
   , eSvs :: S.Set DLVar
   , eVarsSet :: IORef (M.Map DLVar Int)
   , eFusionCases :: IORef FuseEnv
-  , eBounds :: Bool
-  -- ^ Whether comparisons that the bounds of UInts decide are folded, and
-  -- what checking claims imply is learned. Only the verifier enables this,
-  -- on the program after its loops are unrolled.
+  , -- | Whether comparisons that the bounds of UInts decide are folded, and
+    -- what checking claims imply is learned. Only the verifier enables this,
+    -- on the program after its loops are unrolled.
+    eBounds :: Bool
   }
 
 instance HasCounter Env where
@@ -805,11 +805,12 @@ uintBounds :: DLArg -> App Bounds
 uintBounds = go (8 :: Int)
   where
     go fuel = \case
-      DLA_Var v | fuel > 0 ->
-        rewrittenp v >>= \case
-          Just (_, Just a) | a /= DLA_Var v -> go (fuel - 1) a
-          Just (v', Nothing) | v' /= v -> go (fuel - 1) $ DLA_Var v'
-          _ -> defBounds $ DLA_Var v
+      DLA_Var v
+        | fuel > 0 ->
+          rewrittenp v >>= \case
+            Just (_, Just a) | a /= DLA_Var v -> go (fuel - 1) a
+            Just (v', Nothing) | v' /= v -> go (fuel - 1) $ DLA_Var v'
+            _ -> defBounds $ DLA_Var v
       a -> defBounds a
 
 defBounds :: DLArg -> App Bounds

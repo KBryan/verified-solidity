@@ -28,11 +28,11 @@ type Lifts = Seq.Seq DLStmt
 data Env = Env
   { eCounter :: Counter
   , emLifts :: Maybe (IORef Lifts)
-  , eArrays :: IORef (M.Map DLVar [DLArg])
-  -- ^ Arrays bound to a literal list of elements (such as `Array.range`).
-  -- Variables are bound once, so exploding one of these can use its
-  -- elements directly instead of `arr[i]`, which lets the verifier see the
-  -- elements' values.
+  , -- | Arrays bound to a literal list of elements (such as `Array.range`).
+    -- Variables are bound once, so exploding one of these can use its
+    -- elements directly instead of `arr[i]`, which lets the verifier see the
+    -- elements' values.
+    eArrays :: IORef (M.Map DLVar [DLArg])
   }
 
 instance HasCounter Env where
