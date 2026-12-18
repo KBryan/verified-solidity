@@ -33,6 +33,7 @@ import Reach.Connector
 import Reach.Counter
 import Reach.EmbeddedFiles
 import Reach.Freshen
+import Reach.Optimize
 import Reach.OutputUtil
 import Reach.Pretty
 import Reach.Texty
@@ -1973,7 +1974,14 @@ ssSort raw = (ds, a)
 
 newSolverSet :: VerifyOpts -> String -> [String] -> (String -> IO (IO (), Maybe Logger)) -> IO Solver
 newSolverSet (VerifyOpts {..}) p a mkl = do
-  let short_a = Atom $ "10"
+  -- Each theorem is first tried in the incremental solver, which already
+  -- holds the context. Only if that gives up is the whole context sorted,
+  -- hashed for the cache and replayed in a fresh solver with the full
+  -- timeout, which costs time in proportion to the context's size. On a
+  -- large context (thousands of unrolled loop iterations) 10 ms was too
+  -- short for even trivial theorems, so nearly every theorem paid for the
+  -- replay.
+  let short_a = Atom $ show $ min 1000 vo_timeout
   let long_a = Atom $ show $ vo_timeout
   let t_bin o x y = List [Atom o, x, y]
   let t_timeout = t_bin "try-for"
@@ -2052,7 +2060,11 @@ verify_smt :: VerifySt -> LLProg -> String -> [String] -> IO ExitCode
 verify_smt vst lp prog args = do
   let vo@VerifyOpts {..} = vst_vo vst
   let vo_out' = wrapOutput "smt" vo_out
-  ulp <- unrollLoops lp
+  -- Unrolling turns loop indices into literals, so optimize again: checks
+  -- that they decide (most of the arithmetic-overflow claims in an unrolled
+  -- loop) fold to `true` and are dropped instead of each being a theorem for
+  -- the solver.
+  ulp <- optimizeUnrolled =<< unrollLoops lp
   mayOutput (vo_out' False ".ulp") $ flip LTIO.writeFile $ render $ pretty ulp
   let mkLogger t = do
         let (shouldWrite, logp) = vo_out' False $ T.pack t

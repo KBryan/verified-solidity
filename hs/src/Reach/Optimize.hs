@@ -1,6 +1,7 @@
-module Reach.Optimize (optimize_, optimize, opt_sim, Optimize) where
+module Reach.Optimize (optimize_, optimize, optimizeUnrolled, opt_sim, Optimize) where
 
 import Control.Monad
+import Data.Bits (popCount)
 import Control.Monad.Reader
 import qualified Data.Aeson as AS
 import qualified Data.ByteString as B
@@ -49,6 +50,8 @@ data CommonEnv = CommonEnv
   , ceNots :: M.Map DLVar DLArg
   , ceKnownLargeArgs :: M.Map DLVar DLLargeArg
   , ceExpr :: M.Map DLVar DLExpr
+  , ceBounds :: M.Map DLVar Bounds
+  -- ^ Memoized `uintBounds`, scoped like `ceExpr`, which they come from
   }
 
 instance Show CommonEnv where
@@ -62,12 +65,13 @@ instance Semigroup CommonEnv where
       , ceNots = g ceNots
       , ceKnownLargeArgs = g ceKnownLargeArgs
       , ceExpr = g ceExpr
+      , ceBounds = g ceBounds
       }
     where
       g f = f x <> f y
 
 instance Monoid CommonEnv where
-  mempty = CommonEnv mempty mempty mempty mempty mempty
+  mempty = CommonEnv mempty mempty mempty mempty mempty mempty
 
 type FuseEnv = M.Map DLVar (SwitchCases DLTail)
 
@@ -82,6 +86,10 @@ data Env = Env
   , eSvs :: S.Set DLVar
   , eVarsSet :: IORef (M.Map DLVar Int)
   , eFusionCases :: IORef FuseEnv
+  , eBounds :: Bool
+  -- ^ Whether comparisons that the bounds of UInts decide are folded, and
+  -- what checking claims imply is learned. Only the verifier enables this,
+  -- on the program after its loops are unrolled.
   }
 
 instance HasCounter Env where
@@ -281,6 +289,7 @@ mkEnv0 eCounter eDroppedAsserts eConst eParts eSimulate eSvs = do
   eEnvsR <- liftIO $ newIORef eEnvs
   eVarsSet <- liftIO $ newIORef mempty
   eFusionCases <- liftIO $ newIORef mempty
+  let eBounds = False
   return $ Env {..}
 
 opt_v2p :: DLVar -> App (DLVar, DLArg)
@@ -523,6 +532,16 @@ instance Optimize DLExpr where
       let zero t = DLA_Literal $ DLL_Int at t 0
       let staticN t n = return $ DLE_Arg at $ DLA_Literal $ DLL_Int at t n
       let staticB b = return $ DLE_Arg at $ DLA_Literal $ DLL_Bool b
+      -- `below l r d` folds to true when l + d <= r for all values
+      let below l r d =
+            asks eBounds >>= \case
+              False -> meh
+              True -> do
+                (_, lhi) <- uintBounds l
+                (rlo, _) <- uintBounds r
+                case lhi of
+                  Just h | h + d <= rlo -> staticB True
+                  _ -> meh
       case (p, as') of
         (ADD t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticN t $ (+) lhs rhs
         (SUB t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticN t $ (-) lhs rhs
@@ -534,6 +553,12 @@ instance Optimize DLExpr where
         (PEQ _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticB $ (==) lhs rhs
         (PGE _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticB $ (>=) lhs rhs
         (PGT _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticB $ (>) lhs rhs
+        -- Comparisons that the operands' bounds decide, such as an overflow
+        -- check `x <= UInt.max - 1` once `x` is a literal.
+        (PLE _, [lhs, rhs]) -> below lhs rhs 0
+        (PLT _, [lhs, rhs]) -> below lhs rhs 1
+        (PGE _, [lhs, rhs]) -> below rhs lhs 0
+        (PGT _, [lhs, rhs]) -> below rhs lhs 1
         (ADD _ _, [(DLA_Literal (DLL_Int _ _ 0)), rhs]) ->
           return $ DLE_Arg at rhs
         (ADD _ _, [lhs, (DLA_Literal (DLL_Int _ _ 0))]) ->
@@ -614,7 +639,19 @@ instance Optimize DLExpr where
           void $ liftIO $ incCounter eDroppedAsserts
           nop at
         (_, DLA_Var dv, _) -> do
-          void $ rememberVarIsArg at dv $ DLA_Literal $ DLL_Bool True
+          -- After the checking claims, the verifier assumes them for the
+          -- rest of the program, so when optimizing for it, learn what
+          -- follows from them as `optIf` does from a condition.
+          checking <- asks eBounds
+          let assumedAfter = case t of
+                CT_Assert -> True
+                CT_Assume -> True
+                CT_Enforce -> True
+                CT_Require -> True
+                _ -> False
+          case checking && assumedAfter of
+            True -> recLearn dv $ DLA_Literal $ DLL_Bool True
+            False -> void $ rememberVarIsArg at dv $ DLA_Literal $ DLL_Bool True
           meh
         _ -> meh
     DLE_Transfer at t a m -> do
@@ -750,6 +787,78 @@ instance Learn DLExpr where
       isBool = \case
         DLA_Literal (DLL_Bool {}) -> True
         _ -> False
+
+-- Bounds on the value of a UInt: a lower bound and, if known, an upper one.
+type Bounds = (Integer, Maybe Integer)
+
+-- The bounds of a UInt, from the definitions of the variables it depends on.
+-- They hold in the verifier's model: UInts are non-negative integers no larger
+-- than their maximum, arithmetic is exact (whether it overflows is a separate
+-- claim), casts are the identity, a shift right by a literal k divides by 2^k
+-- and an and with a mask 2^k - 1 is the remainder mod 2^k. Every connector's
+-- UInt.max is at least 2^64 - 1 (Algorand's is exactly that, Ethereum's is
+-- 2^256 - 1), which the connector-generic verifier also assumes.
+--
+-- What the current scope has learned about the argument itself (such as that
+-- it equals a literal, inside an `if` on it) is used first.
+uintBounds :: DLArg -> App Bounds
+uintBounds = go (8 :: Int)
+  where
+    go fuel = \case
+      DLA_Var v | fuel > 0 ->
+        rewrittenp v >>= \case
+          Just (_, Just a) | a /= DLA_Var v -> go (fuel - 1) a
+          Just (v', Nothing) | v' /= v -> go (fuel - 1) $ DLA_Var v'
+          _ -> defBounds $ DLA_Var v
+      a -> defBounds a
+
+defBounds :: DLArg -> App Bounds
+defBounds = \case
+  DLA_Literal (DLL_Int _ _ n) -> return (n, Just n)
+  DLA_Constant DLC_UInt_max -> return (2 ^ (64 :: Integer) - 1, Nothing)
+  DLA_Var v ->
+    lookupCommon ceBounds v >>= \case
+      Just b -> return b
+      Nothing -> do
+        b <- maybe (return unknown) exprBounds =<< lookupCommon ceExpr v
+        updateLookup (\cenv -> cenv {ceBounds = M.insert v b $ ceBounds cenv})
+        return b
+  _ -> return unknown
+  where
+    unknown = (0, Nothing)
+    lit = \case
+      DLA_Literal (DLL_Int _ _ k) -> Just k
+      _ -> Nothing
+    exprBounds = \case
+      DLE_Arg _ a -> defBounds a
+      DLE_PrimOp _ p as ->
+        case (p, as) of
+          (ADD _ _, [x, y]) -> do
+            (xl, xh) <- defBounds x
+            (yl, yh) <- defBounds y
+            return (xl + yl, (+) <$> xh <*> yh)
+          (SUB _ _, [x, y]) -> do
+            (xl, xh) <- defBounds x
+            (yl, yh) <- defBounds y
+            return (maybe 0 (max 0 . (xl -)) yh, subtract yl <$> xh)
+          (MUL _ _, [x, y]) -> do
+            (xl, xh) <- defBounds x
+            (yl, yh) <- defBounds y
+            return (xl * yl, (*) <$> xh <*> yh)
+          (DIV _ _, [x, y]) | Just k <- lit y, k > 0 -> divBy k <$> defBounds x
+          (MOD _ _, [_, y]) | Just k <- lit y, k > 0 -> return (0, Just $ k - 1)
+          (RSH, [x, y]) | Just k <- lit y, k >= 0 -> divBy (2 ^ k) <$> defBounds x
+          (BAND _, [_, y]) | Just m <- lit y, isMask m -> return (0, Just m)
+          (BAND _, [y, _]) | Just m <- lit y, isMask m -> return (0, Just m)
+          (UCAST _ _ _ _, [x]) -> defBounds x
+          (IF_THEN_ELSE, [_, x, y]) -> do
+            (xl, xh) <- defBounds x
+            (yl, yh) <- defBounds y
+            return (min xl yl, max <$> xh <*> yh)
+          _ -> return unknown
+      _ -> return unknown
+    divBy k (l, h) = (l `div` k, (`div` k) <$> h)
+    isMask m = m >= 0 && popCount (m + 1) == 1
 
 -- Record what we know about v if it is the same as vIs
 recLearn :: DLVar -> DLArg -> App ()
@@ -1142,8 +1251,14 @@ instance Optimize LLProg where
   opt (LLProg llp_at llp_opts llp_parts@SLParts {..} llp_init llp_exports llp_views llp_apis llp_aliases llp_events llp_step) = do
     let psl = M.keys sps_ies
     cs <- asks eConst
-    env0 <- liftIO $ mkEnv0 (getCounter llp_opts) (llo_droppedAsserts llp_opts) cs psl False mempty
-    local (const env0) $
+    eBounds <- asks eBounds
+    -- The program's count of dropped claims is reported as theorems checked,
+    -- so the verifier's own pass after unrolling keeps a count of its own.
+    dac <- case eBounds of
+      True -> asks eDroppedAsserts
+      False -> return $ llo_droppedAsserts llp_opts
+    env0 <- liftIO $ mkEnv0 (getCounter llp_opts) dac cs psl False mempty
+    local (const $ env0 {eBounds}) $
       focus_ctor $
         LLProg llp_at llp_opts llp_parts <$> opt llp_init <*> opt llp_exports <*> pure llp_views
           <*> pure llp_apis
@@ -1277,3 +1392,19 @@ opt_sim c t = optimize_ c True mempty t
 
 optimize :: (HasCounter a, Optimize a) => a -> IO a
 optimize t = optimize_ (getCounter t) False mempty t
+
+-- Optimize a program whose loops the verifier has unrolled, also folding the
+-- comparisons that bounds on UInts decide (see `uintBounds`). Unrolling turns
+-- loop indices into literals, so most arithmetic-overflow claims in an
+-- unrolled loop become decidable this way.
+optimizeUnrolled :: (HasCounter a, Optimize a) => a -> IO a
+optimizeUnrolled t = do
+  let c = getCounter t
+  eConstR <- newIORef $ mempty
+  flip runReaderT (ConstEnv {..}) $ gcs t
+  cs <- readIORef eConstR
+  let csvs = M.keysSet $ M.filter (\x -> x < 2) cs
+  dac <- newCounter 0
+  env0 <- mkEnv0 c dac csvs [] False mempty
+  flip runReaderT (env0 {eBounds = True}) $
+    opt t

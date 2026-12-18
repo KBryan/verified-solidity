@@ -31,11 +31,11 @@ Verification failed:
   //    ^ would be array(Token, [Token!val!0, Token!val!1 ] )
   const payTok/422 = data_id/412[0];
   //    ^ would be Token!val!3
-  const searchIdx/568 = [false, 0 ][1];
-  //    ^ would be 0
-  const searchIdx/579 = (([false, 0 ][0] ? true : (tokens'/292[0] == payTok/422)) ? [true, searchIdx/568 ] : [false, (searchIdx/568 + 1) ])[1];
+  const bl/574 = ((tokens'/292[0] == payTok/422) ? [true, 0 ] : [false, 1 ]);
+  //    ^ would be [false, 1 ]
+  const searchIdx/579 = bl/574[1];
   //    ^ would be 1
-  const isFound'/449 = (((([false, 0 ][0] ? true : (tokens'/292[0] == payTok/422)) ? [true, searchIdx/568 ] : [false, (searchIdx/568 + 1) ])[0] ? true : (tokens'/292[1] == payTok/422)) ? [true, searchIdx/579 ] : [false, (searchIdx/579 + 1) ])[0];
+  const isFound'/449 = ((bl/574[0] ? true : (tokens'/292[1] == payTok/422)) ? [true, searchIdx/579 ] : [false, (searchIdx/579 + 1) ])[0];
   //    ^ would be false
   assert(isFound'/449);
 

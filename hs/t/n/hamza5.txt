@@ -12,21 +12,20 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
+  const v156 = "Alice".interact.tokenParams;
+  //    ^ could = {decimals: 2437, metadata: "Bytes!val!4", name: "Bytes!val!5", supply: 8855, symbol: "Bytes!val!6", url: "Bytes!val!7" }
+  //      from: ./hamza5.rsh:15:16:property binding
   const tokenInfos/212 = <loop variable>;
   //    ^ could = Array.const(Tuple(UInt, UInt, Bool), [8855, 8856, false ] )
   //      from: ./hamza5.rsh:31:3:while
 
   // Theorem Formalization
 
-  const tokInfo/233 = tokenInfos/212[0];
-  //    ^ would be [8855, 8856, false ]
-  const v234 = tokInfo/233[0];
-  //    ^ would be 8855
-  const tokInfos'/246 = Array.set(tokenInfos/212, 0, Tuple.set(tokInfo/233, 0, (v234 - v234) ) );
+  const tokInfos'/246 = Array.set(tokenInfos/212, 0, Tuple.set(tokenInfos/212[0], 0, (v156.supply - v156.supply) ) );
   //    ^ would be array(Tuple(UInt, UInt, Bool), [[0, 8856, false ] ] )
   const tokInfo/247 = tokInfos'/246[0];
   //    ^ would be [0, 8856, false ]
-  const v261 = 0 == Array.set(tokInfos'/246, 0, Tuple.set(tokInfo/247, 1, (tokInfo/247[1] - v234) ) )[0][1];
+  const v261 = 0 == Array.set(tokInfos'/246, 0, Tuple.set(tokInfo/247, 1, (tokInfo/247[1] - v156.supply) ) )[0][1];
   //    ^ would be false
   assert(v261);
 
