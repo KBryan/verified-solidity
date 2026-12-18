@@ -1,0 +1,28 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "balance sufficient for transfer"
+  at ./transfer_branch_overdraw.rsh:12:34:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const netBalance/74 = <function return>;
+  //    ^ could = 0
+  //      from: ./transfer_branch_overdraw.rsh:11:3:if
+
+  // Theorem Formalization
+
+  const v83 = 1 <= netBalance/74;
+  //    ^ would be false
+  assert(v83);
+
+  Verifying when NO participants are honest
+Checked 11 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

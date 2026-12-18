@@ -8,6 +8,7 @@ import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.Monoid
 import qualified Data.Sequence as Seq
+import qualified Data.Set as S
 import qualified Data.Text as T
 import Data.Tuple.Extra
 import GHC.Stack (HasCallStack)
@@ -488,6 +489,14 @@ df_com mkk back = \case
   DK_Com (DKC_FluidRef at dv fv) k -> do
     (at', da) <- fluidRef at fv
     mkk <$> (pure $ DL_Let at (DLV_Let DVC_Many dv) (DLE_Arg at' da)) <*> back k
+  DK_Com (DKC_LocalIf at mans c t f) k
+    | fvs <- fluidsSetIn t <> fluidsSetIn f
+    , not (S.null fvs) ->
+      df_merging mkk back at fvs (\fin -> DL_LocalIf at mans c <$> fin t <*> fin f) k
+  DK_Com (DKC_LocalSwitch at ov csm@(SwitchCases m)) k
+    | fvs <- foldMap (fluidsSetIn . sc_k) m
+    , not (S.null fvs) ->
+      df_merging mkk back at fvs (\fin -> DL_LocalSwitch at ov <$> df_csm fin csm) k
   DK_Com (DKC_TokenMetaGet meta at res tok mpos) k -> do
     let asn = assign at
     (_, tokA) <- fluidRef at FV_tokens
@@ -562,6 +571,53 @@ df_com mkk back = \case
   where
     rec = df_com mkk back
 
+-- | The fluid variables that code in a local branch sets.
+fluidsSetIn :: DKTail -> S.Set FluidVar
+fluidsSetIn = \case
+  DK_Com m k -> c m <> fluidsSetIn k
+  _ -> mempty
+  where
+    c = \case
+      DKC_FluidSet _ fv _ -> S.singleton fv
+      DKC_TokenMetaSet _ _ _ _ _ initTok ->
+        S.fromList $ FV_tokenInfos : [FV_tokens | initTok]
+      DKC_LocalIf _ _ _ t f -> fluidsSetIn t <> fluidsSetIn f
+      DKC_LocalSwitch _ _ (SwitchCases m) -> foldMap (fluidsSetIn . sc_k) m
+      _ -> mempty
+
+-- | Translate a local branch whose code sets the fluid variables `fvs` (as a
+-- transfer sets the balance). Fluid bindings are scoped, so a value set in a
+-- branch would be lost after it; instead each such fluid becomes a mutable
+-- variable, declared before the branch, set to the fluid's value at the end
+-- of every path through it, and the fluid's value after it.
+df_merging :: (DLStmt -> a -> a) -> (DKTail -> DFApp a) -> SrcLoc -> S.Set FluidVar -> ((DKTail -> DFApp DLTail) -> DFApp DLStmt) -> DKTail -> DFApp a
+df_merging mkk back at fvs mk k = do
+  ms <- forM (S.toList fvs) $ \fv -> do
+    fluidRefm fv >>= \case
+      Nothing -> impossible $ "fluid set in a local branch is unbound before it: " <> show fv
+      Just _ -> return ()
+    ty <- fluidType fv
+    dv <- DLVar at (Just (sb, show $ pretty fv)) ty <$> allocVarIdx
+    return (fv, dv)
+  branch <- mk $ df_branchEnd ms
+  rest <- foldr (\(fv, dv) -> fluidSet fv (at, DLA_Var dv)) (back k) ms
+  return $ foldr mkk rest $ map (DL_Var at . snd) ms <> [branch]
+
+-- | Translate a path through a local branch, ending it by recording the
+-- merged fluids' values.
+df_branchEnd :: [(FluidVar, DLVar)] -> DKTail -> DFApp DLTail
+df_branchEnd ms = \case
+  DK_Stop at -> do
+    sets <- forM ms $ \(fv, dv) -> DL_Set at dv . snd <$> fluidRef at fv
+    return $ foldr DT_Com (DT_Return at) sets
+  x -> df_com (mkCom DT_Com) (df_branchEnd ms) x
+
+fluidType :: FluidVar -> DFApp DLType
+fluidType = \case
+  FV_tokenInfos -> tokenInfoType
+  FV_tokens -> tokenArrType
+  fv -> return $ fluidVarType fv
+
 df_bl :: DKBlock -> DFApp DLBlock
 df_bl (DKBlock at fs t a) =
   DLBlock at fs <$> df_t t <*> pure a
@@ -588,10 +644,7 @@ df_con = \case
           case r of
             Nothing -> return $ Nothing
             Just _ -> do
-              ty <- case fv of
-                FV_tokenInfos -> tokenInfoType
-                FV_tokens -> tokenArrType
-                _ -> return $ fluidVarType fv
+              ty <- fluidType fv
               dv <- DLVar at (Just (sb, show $ pretty fv)) ty <$> allocVarIdx
               return $ Just (fv, dv)
     fvm <- M.fromList <$> catMaybes <$> mapM go fvs
