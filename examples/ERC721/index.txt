@@ -3,10 +3,10 @@ Verifying knowledge assertions
 Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
-Checked 406 theorems; No failures!
+Checked 378 theorems; No failures!
 Compiling `testTokenReceiver`...
 Verifying knowledge assertions
 Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
-Checked 26 theorems; No failures!
+Checked 22 theorems; No failures!

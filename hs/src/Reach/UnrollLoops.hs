@@ -28,6 +28,11 @@ type Lifts = Seq.Seq DLStmt
 data Env = Env
   { eCounter :: Counter
   , emLifts :: Maybe (IORef Lifts)
+  , -- | Arrays bound to a literal list of elements (such as `Array.range`).
+    -- Variables are bound once, so exploding one of these can use its
+    -- elements directly instead of `arr[i]`, which lets the verifier see the
+    -- elements' values.
+    eArrays :: IORef (M.Map DLVar [DLArg])
   }
 
 instance HasCounter Env where
@@ -49,12 +54,20 @@ collectLifts m = do
 
 liftCommon :: HasCallStack => DLStmt -> App ()
 liftCommon m = do
+  noteArray m
   Env {..} <- ask
   case emLifts of
     Just r ->
       liftIO $ modifyIORef r (flip (Seq.|>) m)
     Nothing ->
       impossible "no lifts"
+
+noteArray :: DLStmt -> App ()
+noteArray = \case
+  DL_Let _ (DLV_Let _ v) (DLE_LArg _ (DLLA_Array _ as)) -> do
+    r <- asks eArrays
+    liftIO $ modifyIORef r $ M.insert v as
+  _ -> return ()
 
 liftLocal :: HasCallStack => DLTail -> App ()
 liftLocal = \case
@@ -77,7 +90,11 @@ liftArray at ty as = do
 ul_explode :: SrcLoc -> DLArg -> App (DLType, [DLArg])
 ul_explode at a =
   case a of
-    DLA_Var (DLVar _ _ (T_Array t sz) _) -> do_explode t sz
+    DLA_Var v@(DLVar _ _ (T_Array t sz) _) -> do
+      known <- liftIO . readIORef =<< asks eArrays
+      case M.lookup v known of
+        Just as | fromIntegral (length as) == sz -> return (t, as)
+        _ -> do_explode t sz
     DLA_Interact _ _ (T_Array t sz) -> do_explode t sz
     _ -> impossible "explode not array"
   where
@@ -144,6 +161,7 @@ instance Unroll DLStmt where
 ul_m :: Unroll a => (DLStmt -> a -> a) -> DLStmt -> AppT a
 ul_m mkk m k = do
   (lifts, m') <- collectLifts $ ul m
+  noteArray m'
   let lifts' = lifts <> (return $ m')
   k' <- ul k
   return $ addLifts mkk lifts' k'
@@ -246,4 +264,5 @@ unrollLoops :: (HasCounter a, Unroll a) => a -> IO a
 unrollLoops x = do
   let eCounter = getCounter x
   let emLifts = Nothing
+  eArrays <- newIORef mempty
   flip runReaderT (Env {..}) $ ul x

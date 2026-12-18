@@ -3,7 +3,7 @@ Verifying knowledge assertions
 Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
-Checked 206 theorems; No failures!
+Checked 194 theorems; No failures!
 warning[RW0000]: The `untrustworthyMaps` option is deprecated. All maps are now trustworthy.
 
   ./gh-1183.rsh:70:22:property binding

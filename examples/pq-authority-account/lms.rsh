@@ -42,6 +42,10 @@ const obj = (x) => Struct.toObject(x);
 // (bits per digit), p chains and checksum left shift ls, all known at compile
 // time. Q is the message digest; y holds the p chain values.
 const otsCandidate = (w, p, ls) => (I, qb, Q, y) => {
+  // lmsVerify enforces this before choosing p; stating it here, where p is
+  // known, lets the verifier settle every slice of y below without a solver.
+  // An assertion is only checked statically, so this adds no runtime code.
+  assert(BytesDyn.length(y) == 32 * p);
   const n = 256 / w; // digits of Q; the other p - n come from the checksum
   const mask = (1 << w) - 1;
   const Qn = Bytes.toUInt(Q);
