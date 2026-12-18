@@ -250,12 +250,29 @@ clipAtFrom = \case
   where
     r = clipAtFrom
 
+-- | Does every path through this consensus statement call `interact.out`?
+-- A local branch or block (an API's code kept in place, see
+-- `promptStaysLocal`) does only if every path through it does; any other
+-- statement, such as the API's `only` block, if it calls it at all.
+alwaysOut :: DLStmt -> Bool
+alwaysOut = \case
+  DL_LocalIf _ _ _ t f -> tailAlwaysOut t && tailAlwaysOut f
+  DL_LocalSwitch _ _ (SwitchCases m) -> all (tailAlwaysOut . sc_k) m
+  DL_LocalDo _ _ t -> tailAlwaysOut t
+  s -> has interactOut s
+  where
+    tailAlwaysOut = \case
+      DT_Com s k -> alwaysOut s || tailAlwaysOut k
+      DT_Return _ -> False
+
 -- NOTE It really sucks how similar this function is to seek
 slurp :: ETail -> App (Maybe ETail)
 slurp = \case
   ET_Com c k -> do
     let m = fmap (ET_Com c) <$> slurp k
-    case has interactOut c of
+    -- A local branch that calls `interact.out` on only some of its paths does
+    -- not count: the code after it must call it, or the API is rejected.
+    case alwaysOut c of
       False -> m
       True -> do
         Env {..} <- ask

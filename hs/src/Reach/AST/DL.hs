@@ -333,6 +333,9 @@ effectsInPlace_ transfers = \case
       -- result is havocked, so verification needs nothing else from it.
       DLE_Remote {} -> transfers
       DLE_EmitLog _ L_Internal _ -> transfers
+      -- An API's result, recorded for its caller. `APICut` checks that every
+      -- path through the API's code records one.
+      DLE_EmitLog _ (L_Api _) _ -> transfers
       _ -> False
 
 -- | Can this effectful function call be emitted in place, as a local block
