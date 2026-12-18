@@ -1,0 +1,8 @@
+reach 0.1
+# Imported by rmo_syntax.rmo and rmo_from_rsh.rsh.
+
+export fn double(n):
+    return n * 2
+
+export interface Base:
+    seeTotal: Fun([UInt], Null)

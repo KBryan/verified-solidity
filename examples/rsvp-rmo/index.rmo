@@ -1,0 +1,61 @@
+reach 0.1
+'use strict'
+# examples/rsvp in .rmo syntax: parallelReduce with API calls and a timeout.
+
+app main:
+    setOptions({ ALGOExitMode: 'DeleteAndCloseOutASAs' })
+    participant Admin:
+        price: UInt
+        deadline: UInt
+        ready: Fun([], Null)
+    let A = API('Attendee', {
+        iWillGo: Fun([], Bool),
+    })
+    let C = API('Checkin', {
+        theyCame: Fun([Address], Bool),
+        timesUp: Fun([], Bool),
+    })
+    init()
+
+    only Admin:
+        let price = declassify(interact.price)
+        let deadline = declassify(interact.deadline)
+    Admin.publish(price, deadline)
+    commit()
+    Admin.publish()
+    Admin.interact.ready()
+
+    let deadlineBlock = relativeTime(deadline)
+    let RSVPs = new Set()
+
+    let keepGoing, howMany = parallelReduce([True, 0])
+        .invariant(balance() == howMany * price)
+        .invariant(RSVPs.Map.size() == howMany)
+        .while(keepGoing)
+        .api_(A.iWillGo, fn():
+            check(not RSVPs.member(this), "not yet")
+            return [price, fn(k):
+                k(True)
+                RSVPs.insert(this)
+                return [keepGoing, howMany + 1]
+            ]
+        )
+        .api_(C.theyCame, fn(who):
+            check(this == Admin, "you are the boss")
+            check(RSVPs.member(who), "yep")
+            return [0, fn(k):
+                k(True)
+                transfer(price).to(who)
+                RSVPs.remove(who)
+                return [keepGoing, howMany - 1]
+            ]
+        )
+        .timeout(deadlineBlock, fn():
+            let [[], k] = call(C.timesUp)
+            k(True)
+            return [False, howMany]
+        )
+    let leftovers = howMany
+    transfer(leftovers * price).to(Admin)
+    commit()
+    exit()

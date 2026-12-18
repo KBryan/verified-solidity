@@ -1,0 +1,76 @@
+reach 0.1
+# Exercises the .rmo syntax. Several asserts hold only under Python's
+# precedence, so a wrong lowering fails verification instead of passing.
+from "./rmo_lib.rmo" import double, Base
+import "./rmo_lib.rmo" as lib
+
+let a, b = 7, 2
+assert(a // b == 3)
+assert(not a == b)
+assert((a if a > b else b) == 7)
+assert((1 if False else 2 if False else 3) == 3)
+assert(1_000 + 0xff == 1255)
+assert(a << 1 == 14 and (a & 3) == 3 and (a | 8) == 15 and (a ^ 1) == 6)
+assert(not (a < b) or False)
+assert(a - b - 1 == 4)
+let [x, [y, z]] = [1, [2, 3]]
+assert(x + y + z == 6)
+let {p, q} = { p: 1, q: 2 }
+assert(p < q)
+let t = (a,)
+assert(t[0] == 7 and lib.double(a) == double(a))
+let s = 'it\'s "quoted"\n'
+
+fn classify(n):
+    if n < 3:
+        return 0
+    elif n < 6:
+        return 1
+    else:
+        return 2
+
+assert(classify(1) == 0 and classify(4) == 1 and classify(9) == 2)
+
+let applyTwice = fn(f, v):
+    let once = f(v)
+    return f(once)
+
+assert(applyTwice(lambda v: v + 1, 0) == 2)
+assert(applyTwice(fn(v):
+    return double(v)
+, 1) == 4)
+
+app main:
+    participant Alice:
+        include Base
+        amt: UInt
+    let U = API({ add: Fun([UInt], UInt) })
+    init()
+
+    only Alice:
+        let amt = declassify(interact.amt)
+    Alice.publish(amt) \
+        .pay(amt)
+    let m = new Map(UInt)
+
+    let total = parallelReduce(amt)
+        .invariant(balance() == total)
+        .while(total < 100)
+        .api_(U.add, fn(n):
+            check(n > 0, "positive")
+            return [n, fn(k):
+                k(total + n)
+                m[this] = n
+                return total + n
+            ]
+        )
+        .timeout(relativeTime(10), fn():
+            Anybody.publish()
+            return total
+        )
+    del m[Alice]
+    transfer(total).to(Alice)
+    commit()
+
+    each [Alice]:
+        interact.seeTotal(total)

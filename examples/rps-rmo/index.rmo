@@ -1,0 +1,87 @@
+reach 0.1
+# Rock-paper-scissors with rematches on a draw: examples/rps-7-loops in .rmo syntax.
+
+let isHand, ROCK, PAPER, SCISSORS = makeEnum(3)
+let isOutcome, B_WINS, DRAW, A_WINS = makeEnum(3)
+
+fn winner(handAlice, handBob):
+    return (handAlice + (4 - handBob)) % 3
+
+assert(winner(ROCK, PAPER) == B_WINS)
+assert(winner(PAPER, ROCK) == A_WINS)
+assert(winner(ROCK, ROCK) == DRAW)
+
+forall(UInt, lambda handAlice:
+  forall(UInt, lambda handBob:
+    assert(isOutcome(winner(handAlice, handBob)))))
+
+forall(UInt, lambda hand: assert(winner(hand, hand) == DRAW))
+
+interface Player:
+    include hasRandom
+    getHand: Fun([], UInt)
+    seeOutcome: Fun([UInt], Null)
+    informTimeout: Fun([], Null)
+
+app main:
+    participant Alice:
+        include Player
+        wager: UInt     # atomic units of currency
+        deadline: UInt  # time delta (blocks/rounds)
+    participant Bob:
+        include Player
+        acceptWager: Fun([UInt], Null)
+    init()
+
+    fn informTimeout():
+        each [Alice, Bob]:
+            interact.informTimeout()
+
+    only Alice:
+        let wager = declassify(interact.wager)
+        let deadline = declassify(interact.deadline)
+    Alice.publish(wager, deadline)
+        .pay(wager)
+    commit()
+
+    only Bob:
+        interact.acceptWager(wager)
+    Bob.pay(wager)
+        .timeout(relativeTime(deadline), lambda: closeTo(Alice, informTimeout))
+
+    var outcome = DRAW
+    invariant(balance() == 2 * wager and isOutcome(outcome))
+    while outcome == DRAW:
+        commit()
+
+        only Alice:
+            let _handAlice = interact.getHand()
+            let _commitAlice, _saltAlice = makeCommitment(interact, _handAlice)
+            let commitAlice = declassify(_commitAlice)
+        Alice.publish(commitAlice)
+            .timeout(relativeTime(deadline), lambda: closeTo(Bob, informTimeout))
+        commit()
+
+        unknowable(Bob, Alice(_handAlice, _saltAlice))
+        only Bob:
+            let handBob = declassify(interact.getHand())
+        Bob.publish(handBob)
+            .timeout(relativeTime(deadline), lambda: closeTo(Alice, informTimeout))
+        commit()
+
+        only Alice:
+            let saltAlice = declassify(_saltAlice)
+            let handAlice = declassify(_handAlice)
+        Alice.publish(saltAlice, handAlice)
+            .timeout(relativeTime(deadline), lambda: closeTo(Bob, informTimeout))
+        checkCommitment(commitAlice, saltAlice, handAlice)
+
+        outcome = winner(handAlice, handBob)
+        continue
+
+    assert(outcome == A_WINS or outcome == B_WINS)
+    transfer(2 * wager).to(Alice if outcome == A_WINS else Bob)
+    commit()
+
+    each [Alice, Bob]:
+        interact.seeOutcome(outcome)

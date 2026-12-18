@@ -22,7 +22,7 @@ mkSpecExamplesCoverStrs strs ext subdir = describe subdir $
     curDir <- getCurrentDirectory
     let dir = curDir </> "t" </> subdir
     doesDirectoryExist dir `shouldReturn` True
-    sources <- findByExtension [ext] dir
+    sources <- findByExtension [ext, ".rmo"] dir
     let missing = strs \\ map takeBaseName sources
     missing `shouldBe` []
 
