@@ -12,6 +12,7 @@ module Reach.CommandLine
   )
 where
 
+import Control.Monad (mfilter)
 import Data.Char
 import Options.Applicative
 import System.Environment
@@ -131,6 +132,7 @@ data CompilerToolEnv = CompilerToolEnv
   , cte_GITHUB_ACTIONS :: Maybe String -- Github Actions
   , cte_TF_BUILD :: Maybe String -- Azure Pipelines
   , cte_REACH_DEBUG :: Bool
+  , cte_REACH_SMT_CACHE :: Maybe String
   , cte_REACH_ACCURSED_UNUTTERABLE_DISABLE_VERIFICATION_AND_LOSE_ALL_YOUR_MONEY_AND_YOUR_USERS_MONEY :: Bool
   }
 
@@ -142,6 +144,7 @@ getCompilerEnv = do
   cte_GITHUB_ACTIONS <- lookupEnv "GITHUB_ACTIONS"
   cte_TF_BUILD <- lookupEnv "TF_BUILD"
   cte_REACH_DEBUG <- truthyEnv <$> lookupEnv "REACH_DEBUG"
+  cte_REACH_SMT_CACHE <- mfilter (not . null) <$> lookupEnv "REACH_SMT_CACHE"
   cte_REACH_ACCURSED_UNUTTERABLE_DISABLE_VERIFICATION_AND_LOSE_ALL_YOUR_MONEY_AND_YOUR_USERS_MONEY <- truthyEnv <$> lookupEnv "REACH_ACCURSED_UNUTTERABLE_DISABLE_VERIFICATION_AND_LOSE_ALL_YOUR_MONEY_AND_YOUR_USERS_MONEY"
   return CompilerToolEnv {..}
 

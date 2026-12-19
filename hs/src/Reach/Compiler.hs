@@ -55,6 +55,7 @@ import System.IO
 data CompilerConfig = CompilerConfig
   { ccOutput :: Outputer
   , ccDotReachDir :: FilePath
+  , ccSmtCacheDir :: FilePath
   , ccSource :: FilePath
   , ccInstallPkgs :: Bool
   , ccTops :: Maybe (S.Set String)
@@ -288,7 +289,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           let vo_out = ccOutput'
           let vo_mvcs = doIf dlo_connectors' dlo_verifyPerConnector
           let vo_timeout = ccVerifyTimeout
-          let vo_dir = ccDotReachDir
+          let vo_smt_cache = ccSmtCacheDir
           let vo_first_fail_quit = ccVerifyFirstFailQuit
           vo_report <-
             case ccSolOnly || ccVerifyReport of
