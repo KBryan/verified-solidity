@@ -65,7 +65,7 @@ When you compile this program, Reach detects the problem and produces a lot of o
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 2-2
 ```
 
@@ -74,19 +74,19 @@ This program does not have a violation of knowledge assertions, so there is no m
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 3-3
 ```
 
 Next, Reach begins checking the body of your code.
 Normally, it performs this check abstractly with a "generic" network.
 The generic network is more abstract (and thus more strict) than any particular connector.
-For example, the value of `{!rsh} UInt.max` could be anything.
+For example, the value of `{!rsh} UInt.max` could be anything that is at least 2^64 - 1.
 If you want to check with the actual connectors you will use, then you can use the `{!rsh} verifyPerConnector` option in `{!rsh} setOptions`.
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 4-4
 ```
 
@@ -100,7 +100,7 @@ You will get extra errors in this mode if you include an `{!rsh} assume`, but fo
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 5-9
 ```
 
@@ -116,7 +116,7 @@ In this case, the error says that at the end of the program ("application exit")
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 11-11
 ```
 
@@ -127,18 +127,18 @@ Reach can synthesize example inputs to provide evidence that the violation is po
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 13-13
 ```
 
 Reach will report the values of all the variables that are unconstrained by your program; that is, the ones that are input.
-In this case, since we are checking with a generic connector, it first tells us that the maximum value of numbers on this connector is 2.
-This is a ridiculously small number.
-You should rarely read too much into this number... effectively, Reach is telling you that it didn't need to do a lot of numeric exploration to find this problem, since your program uses so few numbers.
+In this case, since we are checking with a generic connector, it first tells us the maximum value of numbers on this connector: 18446744073709551615, which is 2^64 - 1.
+This is the smallest maximum that Reach allows a generic connector to have.
+You should rarely read too much into this number, unless the problem is about arithmetic that overflows.
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 15-17
 ```
 
@@ -159,7 +159,7 @@ This variable is free, because Alice can choose anything she wants for the wager
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 18-23
 ```
 
@@ -171,7 +171,7 @@ This information is in your program in the definition of `getHand`, but we can't
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 25
 ```
 
@@ -182,7 +182,7 @@ This section looks like the witness section, except that the phrase `could` is g
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 27-28
 ```
 
@@ -191,7 +191,7 @@ It also reports the definition of the variable, so we can remind ourselves of th
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 29-30
 ```
 
@@ -201,7 +201,7 @@ Since the program doesn't give this variable a name, Reach can't show a name and
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 31-33
 ```
 
@@ -228,7 +228,7 @@ Basically, we've been shown that there would be 1 atomic network unit left in th
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 35-38
 ```
 
