@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/19: Added a programming guide for verified Solidity, with three new examples: an escrow with a deadline, a bank with an account per depositor, and a fee splitter.
+  See @{seclink("guide-verified-solidity-programming")}.
+
 + 2026/12/17: Comparing two `{!rsh} Bytes(n)` of at most 32 bytes with `{!rsh} ==` now compares their bytes, rather than their digests.
   It costs one comparison instead of two hashes, on every connector.
 

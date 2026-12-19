@@ -1,0 +1,483 @@
+# {#guide-verified-solidity-programming} Programming guide for verified Solidity
+
+This guide teaches you to write your own contracts for `reach sol`.
+It is for developers who know Solidity, and it assumes you have [set up the compiler and verified the escrow](##guide-verified-solidity-start).
+
+It covers how to structure a program, how to get a proof through, and what to do about the things a proof does not cover.
+That last part matters most: a contract can verify and still let someone take all the money, and this guide shows one that does.
+
+The complete programs are `examples/verified-escrow-deadline`, `examples/verified-bank` and `examples/verified-fee-splitter`.
+
+## What a proof covers
+
+| | Examples |
+|---|---|
+| **Proved, always** | Every transfer is covered by the contract's balance. The balance is zero at `exit()`. Arithmetic never overflows, underflows or divides by zero. |
+| **Proved, if you state it** | Every `assert` and every loop `invariant`, apart from the [map invariants described below](##vsp-map-invariants). |
+| **Checked when the contract runs** | Every `check` and `enforce`, the order of the steps, the deadlines and the amounts paid in. |
+| **Neither** | That the right person is paid. That per-account records add up. That anyone will act. That a payout can be received. That another contract behaves. |
+
+Write the last row at the top of your review notes.
+Everything in it needs an `assert`, a test or a design decision from you.
+
+## From Solidity to Reach
+
+You do not write functions that each check which state the contract is in.
+You write the contract's life as one program, from deployment to `exit()`, and the compiler derives the states, the storage and the functions.
+
+| In Solidity | In Reach |
+|---|---|
+| `constructor` | The first `publish`, by a `Participant` |
+| External function | An `API` function, named `<API>_<function>` in the ABI |
+| `view` function | A `View`, given a value with `.set` |
+| `event` and `emit` | `Events`, emitted by calling them: `Log.Deposited(this, amt)` |
+| State enum and `require(state == ...)` | The position in the program |
+| `msg.sender` | `this` |
+| `msg.value` | The amount in `.pay(...)`, or the first item an `.api_` case returns. It must be exact. |
+| `require(cond, "msg")` | `check(cond, "msg")` or `enforce(cond, "msg")` |
+| `mapping(address => uint256)` | `new Map(UInt)`; a lookup gives a `Maybe`, so read it with `fromSome(m[k], 0)` |
+| `immutable` or storage set once | A `const` |
+| Storage that changes | A loop variable, or a `Map` |
+| `block.timestamp`, `block.number` | `thisConsensusSecs()`, `thisConsensusTime()` |
+| `payable(to).transfer(x)` | `transfer(x).to(to)` |
+| `token.transfer(to, x)` | `transfer(x, token).to(to)` |
+
+There is no inheritance, no owner, no pause and no upgrade path unless you write one.
+
+## A complete contract
+
+The escrow in the getting-started guide can lock its funds forever if the buyer goes silent.
+This one has a deadline.
+
+### Declare the interface
+
+```reach
+load: /examples/verified-escrow-deadline/index.rsh
+md5: 1f6739e4caa667c1a3a768be2a2f2fc1
+range: 6 - 21
+```
+
+Use a `Participant` for the deployer and an `API` for every function that people or contracts will call later.
+A `Participant`'s later steps appear in the ABI only under generated names such as `_reachp_1`, which are awkward to call from Solidity tooling.
+
+### Deploy
+
+```reach
+load: /examples/verified-escrow-deadline/index.rsh
+md5: 1f6739e4caa667c1a3a768be2a2f2fc1
+range: 23 - 34
+```
+
+`Seller.only` runs on the Seller's own machine, and `declassify` marks a value as fit to make public.
+`publish` sends the values to the chain, which for the first `publish` means deploying the contract with them.
+Everything up to `commit()` then runs inside that transaction.
+
+The line `check(window <= UInt.max, ...)` looks pointless, and at runtime it is.
+It is there for the verifier, which checks the program once for honest participants and once for dishonest ones.
+In the second case it does not assume that a published `UInt` is at most `UInt.max`.
+
+### Take the deposit
+
+```reach
+load: /examples/verified-escrow-deadline/index.rsh
+md5: 1f6739e4caa667c1a3a768be2a2f2fc1
+range: 36 - 42
+```
+
+`call` waits for someone to call that API function.
+It returns the arguments and a function, here `kDeposit`, that you call once with the return value.
+`this` is the caller, so save it under a name before the next step changes it.
+
+### Settle or time out
+
+```reach
+load: /examples/verified-escrow-deadline/index.rsh
+md5: 1f6739e4caa667c1a3a768be2a2f2fc1
+range: 44 - 58
+```
+
+Before the deadline only `Buyer_release` is accepted, and from the deadline on only `Anyone_refund` is.
+Anyone may trigger the refund, so the money does not depend on one particular party being online.
+
+The `assert` repeats the `check` on purpose.
+See [Assert who may act](##vsp-assert-access).
+
+## Choose the right claim
+
+| Claim | What it does | Use it when |
+|---|---|---|
+| `assert(c)` | Must be proved. No runtime code. | It should follow from the program. |
+| `invariant(c)` | Must be proved before the loop and after every iteration. | It should hold every time around a loop. |
+| `check(c)` | Rejects the transaction if false. Assumed afterwards. | It depends on the caller or their arguments. |
+| `enforce(c)` | Rejects the transaction if false. Assumed afterwards. | Only the chain can evaluate it, such as a block time, or you know it holds but the verifier cannot see why. |
+
+Reach for `assert` first.
+If it does not verify, ask whether the claim is false, in which case you have found a bug, or true for a reason the verifier cannot see.
+Only in the second case turn it into an `enforce`, with a comment that gives the reason.
+
+An `enforce` silences the verifier whether or not you are right.
+If the condition can fail in a legitimate run, you have replaced a compile error with a transaction that reverts, possibly forever, with funds behind it.
+
+## Make arithmetic verify
+
+Under `reach sol`, every operation must be proved safe.
+This fee calculation looks harmless:
+
+```reach
+load: /examples/verified-fee-splitter/index.rsh
+md5: d279a1f1cb708d0e83eee8cec90413dc
+range: 6 - 8
+```
+
+Without a bound on `amt` it fails with `mul overflow`.
+One check at the edge fixes it:
+
+```reach
+load: /examples/verified-fee-splitter/index.rsh
+md5: d279a1f1cb708d0e83eee8cec90413dc
+range: 21 - 30
+```
+
+The habits that make most arithmetic verify:
+
++ **Bound inputs where they enter**, at `publish` or in the API's `check`, rather than at each use.
++ **Write the bound so that it cannot overflow itself.**
+  Use `a <= UInt.max - b`, not `a + b <= UInt.max`.
++ **Multiply before you divide**, and bound the product by dividing the limit: `amt <= UInt.max / BPS`.
++ **Pay the remainder, not a second calculation.**
+  `amt - fee` always adds up to `amt`. Two separately rounded shares may not, and the program will not verify.
++ **Keep to `UInt` arithmetic.**
+  `muldiv` is not a way around the bound: wide arithmetic is supported only on Algorand.
+
+## Loops and invariants
+
+Any contract that accepts calls repeatedly is a `parallelReduce`.
+Its variables are the contract's changing state, and each `.api_` case returns their next values.
+
+Here is a bank with an account per depositor, written the obvious way:
+
+```reach
+const [ total ] =
+  parallelReduce([ 0 ])
+    .invariant(balance() == total, "balance is the total saved")
+    .while(true)
+    .api_(Saver.deposit, (amt) => {
+      check(amt > 0, "empty deposit");
+      return [ amt, (k) => {
+        const now = savedBy(this) + amt;
+        saved[this] = now;
+        k(now);
+        return [ total + amt ];
+      } ];
+    })
+    .api_(Saver.withdraw, (amt) => {
+      return [ (k) => {
+        const now = savedBy(this) - amt;
+        saved[this] = now;
+        transfer(amt).to(this);
+        k(now);
+        return [ total - amt ];
+      } ];
+    });
+```
+
+It fails with three errors, and each needs a different response:
+
+1. **`sub wraparound`** at `savedBy(this) - amt`.
+   This is a real bug: nothing stops you withdrawing more than you saved.
+   Add `check(amt <= savedBy(this), "more than you saved")`.
+2. **`add overflow`** at `savedBy(this) + amt`.
+   This cannot happen, because an account never exceeds what the bank holds.
+   The verifier cannot sum a `Map` to see that, so state it with `enforce`.
+3. **`balance sufficient for transfer`**.
+   Your account is covered by the bank's balance for the same reason, and the same remedy applies.
+
+```reach
+load: /examples/verified-bank/index.rsh
+md5: 4114c0808f3a07d5a41d14615f093d26
+range: 33 - 63
+```
+
+### Find the invariant
+
+Start with the balance: one equation for the network token and one for each other token, in terms of the loop variables.
+If you cannot write the equation, you are missing a loop variable.
+Leave out the balance invariant and the verifier forgets the balance at the top of the loop, so every transfer fails.
+
+Then add whatever the code after the loop, or a later iteration, relies on.
+[Finding and using loop invariants](##guide-loop-invs) explains the method.
+
+### {#vsp-map-invariants} Map invariants: use fixed bounds only
+
+`m.all((v) => ...)` states a property of every entry in a `Map`.
+The property may mention the entry, literals, and values that were fixed before the loop.
+
+:::note
+**Known soundness gap.**
+Do not mention a loop variable inside the property.
+If the variable changes in an iteration, the verifier wrongly assumes that the property still holds for the entries that iteration did not touch.
+:::
+
+This invariant verifies, and it is false:
+
+```reach
+const [ cap ] = parallelReduce([ 1000 ])
+  .invariant(balance() == 0)
+  .invariant(m.all((s) => s <= cap), "all below cap")   // not really checked
+  .while(true)
+  .api_(U.put, (v) => {
+    check(v <= cap, "v fits");
+    return [ (k) => { m[this] = v; k(null); return [ cap ]; } ];
+  })
+  .api_(U.lower, (c) => {
+    check(c <= cap, "only lower");
+    return [ (k) => { k(null); return [ c ]; } ];
+  });
+```
+
+After `put(5)` and `lower(0)`, the map holds 5 and the cap is 0.
+Any `assert` that relies on the invariant also verifies, including the one that a transfer is covered.
+
+Until this is fixed, treat such an invariant as an assumption: use one only where you can argue that the variable never moves the wrong way, and prefer an `enforce` at the point of use, as the bank does.
+`examples/verified-crowdfund` has one, `pledges.all((p) => p <= raised)`; it is true because `raised` never falls during that loop.
+
+## Deadlines
+
+Use absolute deadlines.
+Compute the deadline in the step that starts the clock, guard the sum, and pass it to the timeout:
+
+```reach
+enforce(thisConsensusSecs() <= UInt.max - window, "deadline overflows");
+const deadline = thisConsensusSecs() + window;
+```
+
++ `absoluteSecs` and `thisConsensusSecs` use `block.timestamp`.
+  `absoluteTime` and `thisConsensusTime` use `block.number`.
+  Do not mix them.
++ Using seconds gives warning `RW0006`, because a block's timestamp is only loosely tied to real time. Choose windows much longer than a block.
++ A view cannot call `thisConsensusSecs()`. Use `thisViewSecs()`, or return the deadline and let the caller compare.
+
+For every step, ask what happens if nobody takes it.
+If the answer is that funds stay locked, add a timeout that **anyone** can trigger and that pays a fixed address.
+
+## Moving money
+
+These are properties of the emitted Solidity.
+The verifier does not report them.
+
+### Ether payouts forward 2300 gas
+
+`transfer(x).to(addr)` becomes Solidity's `.transfer`.
+A recipient contract whose `receive` function does more than a trivial amount of work, as some smart-contract wallets do, cannot be paid, and the whole transaction reverts.
+
++ **Let recipients withdraw** rather than paying several in one step, so that one who cannot be paid blocks only themselves.
++ If the only way forward is a payment to a fixed address, that address can block the contract. Choose it carefully.
+
+### Stray ether is accepted and lost
+
+The emitted contract has empty `receive` and `fallback` functions, both `payable`.
+Ether sent without calling a function is accepted, is not part of `balance()`, and stays in the contract.
+A call to a function that does not exist also **succeeds**, and keeps any ether sent with it.
+
+So a misspelled function name in a script, or a call through the wrong ABI, looks like it worked.
+Call through the generated ABI, and check for the effect rather than for success.
+If you need to recover stray funds, see `{!rsh} getUntrackedFunds`.
+
+### Choose tokens carefully
+
+The verifier assumes that a token moves exactly the amount asked, and does nothing else.
+
+| Kind of token | What happens |
+|---|---|
+| Returns no value from `transfer`, as USDT does on Ethereum | Every transfer reverts. |
+| Takes a fee on transfer | The contract receives less than it recorded. The deposit succeeds and the last payout reverts. |
+| Rebases | The balance drifts from the recorded amount. |
+| Calls the recipient, as ERC-777 does | **Unsafe.** The recipient can call back into your contract before the loop variables are updated. |
+
+The last one defeats proofs.
+The emitted contract locks itself against re-entry during a `remote` call, but not during a token transfer.
+In a test, a contract proved to allow at most three claims paid out eight.
+
+If users can choose the token, the deployer should publish a list of allowed ones, or the interface should warn about anything unknown.
+
+Callers must `approve` your contract before any call that pays it tokens.
+
+## Getting access control right
+
+### {#vsp-assert-access} Assert who may act
+
+The verifier does not know who is supposed to call a function.
+Delete the `check(this == buyer)` from the first escrow, which has no `assert`, and nothing complains.
+
+State the rule a second time, as an `assert` where the privileged action happens:
+
+```reach
+load: /examples/verified-escrow-deadline/index.rsh
+md5: 1f6739e4caa667c1a3a768be2a2f2fc1
+range: 45 - 50
+```
+
+Now deleting the `check` is a compile error, `only the buyer releases`.
+The `check` enforces the rule and the `assert` makes sure the `check` stays.
+
+### Record who, not just how much
+
+Save the caller's address when they earn a right, as `const buyer = this` does, and compare against it later.
+Do not take the address as an argument and trust it.
+
+When anyone may trigger an action for someone else, pay the recorded address and not `this`.
+
+## Calling other contracts
+
+A `remote` call returns a value that the verifier treats as arbitrary, so your proofs hold whatever the other contract returns.
+Narrow the result with a `Refine` postcondition or an `enforce`, not with a comment.
+
+Every such call is listed in `vr_assumptions` in `verify.json`.
+Read that list in review: it is where your proof ends and your trust begins.
+[The interop guide](##guide-verified-solidity-interop) shows how to have solc's SMTChecker check a companion contract that you wrote yourself.
+
+`digest`, `sha256` and `keccak256` are arbitrary functions to the verifier, and are not listed.
+
+## Read a failure
+
+Each failure names a theorem, a message and a line, then gives values that break it.
+Start with the message:
+
+| Message | Usual cause | Usual fix |
+|---|---|---|
+| `add overflow`, `mul overflow` | An unbounded input | Bound it where it enters |
+| `sub wraparound` | No check that there is enough | `check(b <= a)`: often a real bug |
+| `balance sufficient for transfer` | A missing balance invariant, or an amount read from a `Map` | Add the invariant, or `enforce(amt <= total)` |
+| `balance zero at application exit` | A path that forgets to pay, or a rounding remainder | Pay out the rest |
+| `while invariant after loop` | A case returns the wrong next value, or the invariant is false | Compare each `return` with the payments in its case |
+
+Values in the witness such as `UInt.max = 1` are normal: the verifier picks small numbers.
+See [how to read verification failures](##how-to-read-verification-failures) for the format.
+
+While you iterate, `reachc --sol --verify-fail-once index.rsh` stops at the first failure.
+If a theorem times out rather than failing, simplify it before you raise `--verify-timeout`: nonlinear arithmetic, such as multiplying two variables, is the usual cause.
+
+## {#vsp-mutate} Test the proof by breaking the program
+
+"No failures" tells you that your claims hold, not that you claimed enough.
+To find out, break the program on purpose and see whether the compiler notices.
+
+These are real results for the guide's three examples:
+
+| Change | Result |
+|---|---|
+| Escrow: delete the refund's `transfer` | Caught: `balance zero at application exit` |
+| Escrow: pay the Seller `price - 1` | Caught: `balance zero at application exit` |
+| Escrow: delete `check(this == buyer)` | Caught, only because of the `assert` |
+| Escrow: send the refund to the **Seller** | **Verifies** |
+| Bank: delete the check on withdrawals | Caught: `sub wraparound` |
+| Bank: return `total` unchanged after a withdrawal | Caught: `balance is the total saved` |
+| Bank: pay withdrawals to the **Deployer** | **Verifies** |
+| Bank: never **debit the account** | **Verifies** |
+| Fee splitter: allow a 200% fee | Caught: `the fee never exceeds the payment` |
+| Fee splitter: subtract the fee twice | Caught: `holds no funds` |
+
+Look at the bank that never debits an account.
+One saver can withdraw their deposit over and over until the bank is empty.
+Every theorem still holds: each withdrawal is covered, and the balance always equals `total`.
+
+The pattern is general.
+The verifier follows the total, and it does not follow whose money it is.
+For each mutation that survives, add an `assert` if the property can be stated, and a test if it cannot.
+
+## Test the emitted contract
+
+Use Foundry for what the proof leaves out: payees, per-account records, deadlines from the caller's side, and real tokens.
+
+This is the core of `examples/verified-bank/foundry-test/Deploy.t.sol`, after two savers have deposited random amounts:
+
+```solidity
+vm.prank(alice);
+require(bank.Saver_withdraw(out) == dA - out, "returned balance");
+require(bank.Bank_savedBy(alice) == dA - out, "alice is debited");
+require(bank.Bank_savedBy(bob) == dB, "bob is untouched");
+require(alice.balance == out, "alice is paid");
+require(address(bank).balance == bank.Bank_total(), "total");
+
+vm.prank(alice);
+(bool ok,) = address(bank).call(abi.encodeWithSignature("Saver_withdraw(uint256)", dA - out + 1));
+require(!ok, "no withdrawal beyond the account");
+```
+
+It fails on the bank that never debits an account.
+
+**Constructor arguments.**
+The constructor takes one tuple: a time check, for which `0` means none, and then the first `publish`'s values in order.
+The escrow's is `T4(0, price, window)`.
+The fields have no names in the ABI, so two `UInt`s in the wrong order will deploy without complaint: read the values back through a `View`.
+Struct names such as `T4` are generated and can change when you edit the program.
+
+**Reverts.**
+Failures revert with `ReachError(uint256)`, not with your message.
+The number identifies a line in the emitted source, where your message is in a comment:
+
+```cmd
+$ grep -o "uint256(22) /\*.*\*/" build/index.main.sol
+```
+
+For the bank, that prints a comment ending in `Just "more than the bank holds"`.
+
+Frontends should decode the number with a table made from the same build, because the numbers change between builds.
+
+**After `exit()`** every API function and view reverts, so do not rely on a view to show a finished contract's result.
+Emit an event instead.
+
+## Build and deploy
+
+1. Compile with the pinned tools, and commit or archive `index.main.sol`, `index.main.abi.json` and `index.main.verify.json` together.
+2. Gate the pipeline on the report, not only on the exit status:
+
+   ```cmd
+   $ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount > 0 and (.vr_assumptions | length == 0)' build/index.main.verify.json
+   ```
+
+   Drop the last condition if you call other contracts, and review the list instead.
+3. Use the same settings in your own tooling: solc 0.8.26, `evm_version = "paris"`, and the optimizer on. Large contracts exceed the 24 KB limit without it.
+4. Run the Foundry tests against the exact `.sol` you will deploy.
+5. Deploy to a testnet, read every `View`, and take every path to `exit()`, including the timeouts.
+6. Never edit the emitted `.sol`. The proof is about the program it came from.
+
+If several programs or checkouts share work, set `REACH_SMT_CACHE` to a directory to reuse the solver's answers.
+The compiler trusts what it finds there, so do not use a shared or downloaded cache for a release build.
+
+## Review checklist
+
+**Claims**
+
++ Is there a balance invariant for every token in every loop?
++ Does every `enforce` have a comment saying why it cannot fail in a legitimate run?
++ Does any map invariant mention a loop variable?
++ Is every access rule stated as both a `check` and an `assert`?
++ Which mutations survive, and which test catches each one?
+
+**Money**
+
++ Is every payee the one you intend, on every path?
++ Can any single recipient, by refusing payment, block someone else?
++ Which tokens are allowed, and does any of them charge fees, rebase, return nothing or call recipients?
+
+**Liveness**
+
++ For each step, what happens if nobody takes it?
++ Can anyone trigger each timeout?
++ Is every path to `exit()` tested?
+
+**Trust**
+
++ Is every entry in `vr_assumptions` understood?
++ What can the deployer choose, and what could a malicious deployer do with it?
+
+A proof does not replace an audit.
+It lets the auditor spend their time on this list instead of on overflow and unpaid balances.
+
+## Where to go next
+
++ [Verified Solidity examples](##guide-verified-solidity-examples): tokens, games, a registry and DeFi contracts to adapt.
++ [Verified Solidity output](##guide-verified-solidity): the report format and the compiler's guarantees.
++ [Verified Solidity interop](##guide-verified-solidity-interop): companion contracts in Solidity.
++ [The language reference](##ref-programs): every statement and expression.
