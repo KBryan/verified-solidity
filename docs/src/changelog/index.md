@@ -10,6 +10,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/19: Fixed a soundness bug in verification: a loop invariant that reduces a `{!rsh} Map` with a function that mentions a loop variable, like `{!rsh} m.all((v) => v <= cap)`, could verify when it was false.
+  If an iteration changed the variable but not the map, the verifier assumed that the result of the reduction had not changed.
+  Programs with such invariants should be compiled again.
+  One that is true can now fail to verify if the verifier cannot show that the change preserves it.
+
 + 2026/12/17: Comparing two `{!rsh} Bytes(n)` of at most 32 bytes with `{!rsh} ==` now compares their bytes, rather than their digests.
   It costs one comparison instead of two hashes, on every connector.
 
