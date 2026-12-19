@@ -88,6 +88,8 @@ main = do
   let ccCompanionNoSolver = co_companionNoSolver
   let ccShouldVerify = not cte_REACH_ACCURSED_UNUTTERABLE_DISABLE_VERIFICATION_AND_LOSE_ALL_YOUR_MONEY_AND_YOUR_USERS_MONEY
   ccDotReachDir <- makeAbsolute $ fromMaybe (takeDirectory co_source </> ".reach") co_mdirDotReach
+  -- REACH_SMT_CACHE lets programs and checkouts share one solver cache.
+  ccSmtCacheDir <- makeAbsolute $ fromMaybe (ccDotReachDir </> "smt-cache") cte_REACH_SMT_CACHE
   let outd = fromMaybe (takeDirectory co_source </> "build") co_moutputDir
   createDirectoryIfMissing True outd
   let ccTops = if null co_topl then Nothing else Just (S.fromList co_topl)
