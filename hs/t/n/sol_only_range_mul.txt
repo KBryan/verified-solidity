@@ -1,0 +1,29 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "mul overflow"
+  at ./sol_only_range_mul.rsh:21:44:application
+  at ./sol_only_range_mul.rsh:21:31:application call to [unknown function] (defined at: ./sol_only_range_mul.rsh:21:36:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+
+  // Theorem Formalization
+
+  const v97 = cast(,b, PV_Veri)2;
+  //    ^ would be 2
+  const v101 = ((0 b== v97) ? true : (57896044618658097711785492504343953926634992332820282019728792003956564819968 b<= (115792089237316195423570985008687907853269984665640564039457584007913129639935 b/ v97)));
+  //    ^ would be false
+  assert(v101);
+
+  Verifying when NO participants are honest
+Checked 11 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+Artifacts: sol_only_range_mul.main.verify.json

@@ -174,6 +174,7 @@ makeEnv e_forceVerifyArithmetic cns idC uniC = do
   let e_inView = False
   let e_varBounds = mempty
   e_rangeArrays <- newIORef mempty
+  e_varRanges <- newIORef mempty
   return (Env {..})
 
 checkUnusedVars :: App a -> App a

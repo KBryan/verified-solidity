@@ -1,0 +1,18 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "sub wraparound"
+  at ./sol_only_range_sub.rsh:20:44:application
+  at ./sol_only_range_sub.rsh:20:32:application call to [unknown function] (defined at: ./sol_only_range_sub.rsh:20:37:function exp)
+
+  assert(false);
+
+  Verifying when NO participants are honest
+Checked 5 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+Artifacts: sol_only_range_sub.main.verify.json
