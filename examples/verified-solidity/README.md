@@ -27,6 +27,11 @@ If verification fails, the compile exits nonzero and no `.sol` is emitted.
 ./foundry-test/run.sh
 ```
 
+## Cross-check on Algorand
+
+`cross-check/run.sh` is an optional check that the emitted Solidity, the same Solidity compiled to TEAL by puya-sol, and the ALGO connector's TEAL behave the same; see [its README](cross-check/README.md).
+Its first run is slow, because it builds puya-sol.
+
 ## CI consumption
 
 ```sh
