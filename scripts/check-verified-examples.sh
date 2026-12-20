@@ -8,8 +8,8 @@
 # With no arguments, checks every example listed below. Each one is
 # documented in docs/src/guide/verified-solidity-examples/index.md; keep the
 # two lists in step. The examples with Foundry tests and companion contracts
-# (verified-solidity, verified-solidity-interop, erc1155-companion,
-# erc8001-atomic-swap) are checked by CI's Foundry step instead.
+# (verified-solidity, verified-solidity-interop, verified-escrow-deadline,
+# verified-bank, erc1155-companion, erc8001-atomic-swap) are checked by CI's Foundry step instead.
 #
 # Uses `reachc` from PATH, or from `stack exec` in hs/ if it is not on PATH.
 # Needs `z3` and `solc` on PATH at the versions pinned in DEPS.
@@ -28,7 +28,8 @@ if [ "$#" -eq 0 ]; then
     verified-tictactoe \
     verified-atomic-swap \
     verified-secured-loan \
-    verified-crowdfund
+    verified-crowdfund \
+    verified-fee-splitter
 fi
 
 if command -v reachc >/dev/null 2>&1; then
