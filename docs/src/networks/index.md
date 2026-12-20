@@ -41,6 +41,19 @@ The names of boxes are either:
 Reach makes no attempt to ensure that when the application ends, all boxes are freed.
 You should read about the `{!rsh} ALGOExitMode` option for `{!rsh} setOptions` for more information about the issues this poses.
 
+On Algorand, a payment is a separate transaction from the application call that it accompanies, and anyone can pay the contract account without calling the application.
+This means that the contract cannot reject every unexpected payment.
+In particular, if a publication's pay amount is statically zero, then the contract does not check for a payment, so an extra payment grouped with the publication is accepted.
+In contrast, on Ethereum, the same publication fails if it is sent with any network tokens.
+
+These extra funds are not included in `{!rsh} balance()` and do not affect the amounts that the program transfers.
+By default, when the application ends, its account is closed out to the deployer, who receives any extra funds that remain.
+If someone else should receive them, use `{!rsh} getUntrackedFunds` before the program exits:
+```reach
+const extra = getUntrackedFunds();
+transfer(extra).to(Depositor);
+```
+
 In Algorand, network time corresponds to round numbers.
 Each round is assigned a Unix timestamp, but when you look at the timestamp in code executing in round N+1, you read the timestamp assigned to round N.
 Ensure that you read @{seclink("RW0006")} if you use network seconds.
