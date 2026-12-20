@@ -20,9 +20,8 @@ Each target runs 12 deposit and withdrawal scenarios, including wrong amounts, w
 It needs Docker, `git`, `uv`, `curl`, `solc`, `z3`, Foundry's `anvil`, and a built `reachc`.
 It uses `$REACHC`, then `reachc` on `PATH`, then the newest build under `hs/.stack-work`.
 
-The first run clones and builds puya-sol, including solc's libraries, so it is slow and needs about 6 GB of disk.
+The first run clones and builds puya-sol, including solc's libraries, so it is slow and needs about 5 GB of disk.
 Later runs reuse that build.
-Reach's TEAL is assembled with the `goal` from Reach's devnet image, because `reachc` cannot read the source maps that `goal` 5.1.2 writes.
 The networks are private, listen only on loopback, and are removed at the end.
 
 - `CROSS_CHECK_DIR` is where the checkout and logs go; the default is `~/.cache/verified-solidity/cross-check`.
