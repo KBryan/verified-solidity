@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/20: Fixed compiling for Algorand with recent versions of `goal`, such as 5.1.2, which failed with `key "mapping" not found`.
+  They write source maps with only the standard `mappings` key, and Reach read only the older `mapping` key.
+
 + 2026/12/19: Fixed a soundness bug in verification: a loop invariant that reduces a `{!rsh} Map` with a function that mentions a loop variable, like `{!rsh} m.all((v) => v <= cap)`, could verify when it was false.
   If an iteration changed the variable but not the map, the verifier assumed that the result of the reduction had not changed.
   Programs with such invariants should be compiled again.
