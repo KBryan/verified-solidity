@@ -133,6 +133,9 @@ REACH_DOCKER=0 ./reach sol examples/verified-solidity/index.rsh
 # Foundry deploy test against the emitted .sol (forge installed locally)
 examples/verified-solidity/foundry-test/run.sh
 
+# Optional: compare the emitted Solidity, puya-sol's TEAL and the ALGO connector's TEAL (Docker; first run is slow)
+examples/verified-solidity/cross-check/run.sh
+
 # Companion-Solidity interop example (hand-written Vault.sol + SMTChecker)
 REACH_DOCKER=0 ./reach sol examples/verified-solidity-interop/index.rsh
 examples/verified-solidity-interop/foundry-test/run.sh

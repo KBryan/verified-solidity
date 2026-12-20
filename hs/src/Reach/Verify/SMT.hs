@@ -7,12 +7,13 @@ import Codec.Compression.GZip
 import qualified Control.Exception as Exn
 import Control.Monad
 import Control.Monad.Reader
+import Crypto.Hash (SHA256 (..), hashFinalize, hashInitWith, hashUpdate)
 import Data.Bits (popCount)
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Char (isDigit)
 import Data.Containers.ListUtils (nubOrd)
-import Data.Digest.CRC32
+import Data.Digest.CRC32 (crc32)
 import Data.Foldable
 import Data.Functor
 import Data.IORef
@@ -2102,6 +2103,8 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
         return x
   (tlc, tl) <- mkl ""
   Solver tc te <- SMT.newSolver p a tl
+  -- Part of the cache key: a cached answer is reused only by the same solver.
+  solverVersion <- tc $ List [Atom "get-info", Atom ":version"]
   let c = \case
         List [Atom "reachCheckUsing", iptks] -> do
           let iptk :: Bool = fromSExpr iptks
@@ -2129,18 +2132,42 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
                     mapM_ f ssDefs
                     void $ f ssAssert
                     f (reachCheckUsing long_a)
-              hr <- newIORef $ crc32 ("" :: B.ByteString)
+              -- The key is a SHA-256 hash of the solver's version and the
+              -- whole query, including the final check and its timeout. The
+              -- cache may be shared by many programs (REACH_SMT_CACHE), so a
+              -- collision must be infeasible: it would hand one query
+              -- another's answer, and a cached `unsat` proves a theorem.
+              hr <- newIORef $ flip hashUpdate (bpack $ show solverVersion) $ hashInitWith SHA256
               doSS $ \s -> do
-                modifyIORef hr $ flip crc32Update (bpack $ show s)
-              h <- readIORef hr
-              let cdir = vo_dir </> "smt-cache"
+                modifyIORef hr $ flip hashUpdate (bpack $ show s <> "\n")
+              h <- hashFinalize <$> readIORef hr
+              let cdir = vo_smt_cache
               let cfile = cdir </> show h
               let after__ = return . Atom
-              let w f = BL.unpack . f . BL.pack
+              -- Write to a temporary file and rename it into place, so that
+              -- another compiler sharing the directory never reads a
+              -- partial entry.
               let save x = do
                     createDirectoryIfMissing True cdir
-                    writeFile cfile $ (w compress) x
+                    (tmp, th) <- openBinaryTempFile cdir "entry.tmp"
+                    BL.hPut th $ compress $ BL.pack x
+                    hClose th
+                    renameFile tmp cfile
                     after__ x
+              -- A missing entry, or one that cannot be read or decoded, is a
+              -- miss: the theorem is solved again and the entry overwritten.
+              -- Interrupts are not misses.
+              let load = do
+                    er <- Exn.try $ do
+                      x <- BL.unpack . decompress <$> BL.readFile cfile
+                      void $ Exn.evaluate $ length x
+                      return x
+                    case er of
+                      Left e
+                        | Just (_ :: Exn.SomeAsyncException) <- Exn.fromException e -> Exn.throwIO e
+                        | otherwise -> return Nothing
+                      Right x ->
+                        return $ x <$ (readMaybe x :: Maybe (Result, Maybe ResultDesc))
               let replay = do
                     (slc, sl) <- mkl $ show sn
                     Solver sc se <- SMT.newSolver p a sl
@@ -2148,10 +2175,9 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
                     x <- after_ sc r
                     void $ doClose slc se
                     save x
-              doesFileExist cfile >>= \case
-                True -> do
-                  (w decompress <$> readFile cfile) >>= after__
-                False ->
+              load >>= \case
+                Just x -> after__ x
+                Nothing ->
                   case mid_t > 1000 of
                     False -> replay
                     True ->
