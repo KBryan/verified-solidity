@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/20: Fixed compiling for Algorand with recent versions of `goal`, such as 5.1.2, which failed with `key "mapping" not found`.
+  They write source maps with only the standard `mappings` key, and Reach read only the older `mapping` key.
+
 + 2026/12/17: Comparing two `{!rsh} Bytes(n)` of at most 32 bytes with `{!rsh} ==` now compares their bytes, rather than their digests.
   It costs one comparison instead of two hashes, on every connector.
 
