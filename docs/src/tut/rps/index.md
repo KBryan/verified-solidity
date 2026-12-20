@@ -625,12 +625,11 @@ But now, it prints out
 
 ```
 load: /examples/rps-4-attack/index.txt
-md5: 110e527c76781aa90248cd73afb2d87a
+md5: 8aaa3f19adb6d3b009a2582d728232a5
 range: 3-8
 ```
 
-+ Line 7 is different and shows that more theorems have been proven about our program.
-It prints out five more, rather than one more, because the theorem is proved differently in the different verification modes.
++ Line 7 is different and shows that one more theorem has been proven about our program.
 
 ---
 
@@ -685,7 +684,7 @@ When we run `./reach compile rps-4-attack/index-bad.rsh`, it gives details about
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: f3e303f988d9e814893c783592a61280
+md5: df1782f4e0e219811c199d6d6edc4851
 range: 5-32
 ```
 

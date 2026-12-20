@@ -6,6 +6,7 @@ The examples on this page do: each one verifies under `reach sol`, and CI checks
 Each directory has an `index.rsh`, a `README.md` that says what is proved, which runtime guards were added and why, and what is not proved, and a `Makefile` whose default target runs `reach sol`.
 
 If you are new to `reach sol`, start with [Getting started with verified Solidity](##guide-verified-solidity-start).
+To write your own contract, read [the programming guide](##guide-verified-solidity-programming).
 
 ## The examples
 
@@ -13,6 +14,9 @@ If you are new to `reach sol`, start with [Getting started with verified Solidit
 
 + `examples/verified-escrow`: the one-shot escrow from the getting-started guide.
   A buyer deposits a price, then releases it to the seller or takes a refund.
++ `examples/verified-escrow-deadline`: the same escrow with a deadline, after which anyone can return the deposit, and a Foundry test of who is paid.
++ `examples/verified-bank`: a pool of ether with one balance per account, and a Foundry test of the accounts.
++ `examples/verified-fee-splitter`: forwards payments less a fee in basis points.
 + `examples/verified-solidity`: a payable deposit that only the depositor can withdraw, with a Foundry deployment test.
 
 ### Tokens
@@ -81,7 +85,7 @@ The registry checks `term <= UInt.max`, which is always true at runtime but lets
 
 ### Absolute deadlines
 
-`relativeTime` and `relativeSecs` do not verify under `reach sol`: they add the delay to the time of the last consensus step, which the verifier cannot bound, so the addition cannot be proved free of overflow.
+`relativeTime` and `relativeSecs` do not verify under `reach sol` on their own: they add the delay to the time of the last consensus step, which the verifier cannot bound, so the addition cannot be proved free of overflow unless the program has already guarded the same sum.
 The game and DeFi examples instead compute each step's deadline in the previous consensus step, guard the addition with `enforce`, and pass the result to `absoluteTime`.
 
 ## Checking all of them

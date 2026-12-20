@@ -167,6 +167,8 @@ jobs:
           for spec in \
             "verified-solidity:" \
             "verified-solidity-interop:" \
+            "verified-escrow-deadline:" \
+            "verified-bank:" \
             "sha256-rawcall:" \
             "erc1155-companion:--companion-check off" \
             "erc8001-atomic-swap:--companion-check off" \
