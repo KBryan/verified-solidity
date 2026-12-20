@@ -85,6 +85,7 @@ validation:
 run:
   compile-sol-example: "REACH_DOCKER=0 ./reach sol examples/verified-solidity/index.rsh"  # emits .sol + .abi.json + .verify.json into build/
   foundry-test: "examples/verified-solidity/foundry-test/run.sh"  # deploy test against the emitted .sol (forge installed)
+  cross-check: "examples/verified-solidity/cross-check/run.sh"  # optional: compare the emitted .sol, puya-sol's TEAL and the ALGO connector's TEAL (Docker; slow first run)
   compile-interop-example: "REACH_DOCKER=0 ./reach sol examples/verified-solidity-interop/index.rsh"  # companion Solidity (ContractCode) + SMTChecker; adds .companion.<Contract>.sol
   foundry-test-interop: "examples/verified-solidity-interop/foundry-test/run.sh"
   check-verified-examples: "scripts/check-verified-examples.sh"  # curated examples/verified-*: --sol, require vr_verified, build .sol with solc
