@@ -17,7 +17,6 @@ import Data.Digest.CRC32 (crc32)
 import Data.Foldable
 import Data.Functor
 import Data.IORef
-import qualified Data.List as List
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
 import qualified Data.Sequence as Seq
@@ -161,8 +160,7 @@ data SMTMapInfo = SMTMapInfo
   }
 
 data SMTMapRecordReduce = SMR_Reduce
-  { smr_mri :: Int
-  , smr_ans :: DLVar
+  { smr_ans :: DLVar
   , smr_z :: DLArg
   , smr_b :: DLVar
   , smr_k :: DLVar
@@ -172,7 +170,7 @@ data SMTMapRecordReduce = SMR_Reduce
 
 instance Pretty SMTMapRecordReduce where
   pretty = \case
-    SMR_Reduce _mri ans z b k a f ->
+    SMR_Reduce ans z b k a f ->
       prettyReduce ans ("map" :: String) z b a k f
 
 data SMTMapRecordUpdate
@@ -1129,20 +1127,20 @@ smtMapReviewRecordRef at x fse res = do
   rs <- smtMapReviewRecord x sm_rs
   res' <- smt_v at res
   add_us_constraints $
-    forM_ rs $ \(SMR_Reduce _ ans _ b k a f) -> do
+    forM_ rs $ \(SMR_Reduce ans _ b k a f) -> do
       ans' <- smt_v at ans
       (_, _k', a', f') <- smtMapReduceApply at b k a f
       smtAssertCtxt $ smtEq a' res'
       fres' <- f'
       smtAssertCtxt $ smtEq ans' fres'
 
-smtMapReviewRecordReduce :: SrcLoc -> Int -> DLVar -> DLMVar -> DLArg -> DLVar -> DLVar -> DLVar -> DLBlock -> App ()
-smtMapReviewRecordReduce at mri ans x z b k a f = do
+smtMapReviewRecordReduce :: SrcLoc -> DLVar -> DLMVar -> DLArg -> DLVar -> DLVar -> DLVar -> DLBlock -> App ()
+smtMapReviewRecordReduce at ans x z b k a f = do
   z' <- smt_a at z
-  (me_rs, other_rs) <- List.partition ((==) mri . smr_mri) <$> smtMapReviewRecord x sm_rs
+  rs <- smtMapReviewRecord x sm_rs
   let go_fresh ans_x (SMR_Reduce {..}) = do
-        -- We doing one map reduce `m.sum()` and there was a different map
-        -- reduce in the past `m.product()` and we are trying to learn if the
+        -- We are doing one map reduce `m.sum()`, and there was a map reduce in
+        -- the past, like `m.product()`, and we are trying to learn if the
         -- result of that map reduce says anything about ours.
         --
         -- We can't look at the actual values, because it is a fresh map, so
@@ -1152,9 +1150,17 @@ smtMapReviewRecordReduce at mri ans x z b k a f = do
         -- ans_x = fold f_x z_x m
         -- ans_y = fold f_y z_y m
         --
-        -- For now, we're going to the simplest dumbest thing: just check if
-        -- f_x and f_y are exactly the same and if they are, then learn the
-        -- ans_x and ans_y are the same.
+        -- This includes the case where both are the same reduction in the
+        -- program, as when a loop invariant is assumed and then proved again.
+        -- They can still be different functions, because f and z can mention
+        -- loop variables (and other maps) that have changed in between.
+        --
+        -- The first rule is that if f_x and f_y are exactly the same, and z_x
+        -- and z_y are too, then ans_x and ans_y are the same.
+        --
+        -- The arguments of f_x and f_y are unconstrained constants, so the
+        -- solver may pick any point where they differ, in which case it learns
+        -- nothing. So the rule only helps if they agree everywhere.
         --
         -- This can only happen if the types are
         -- the same. We know they are the same if the accumulators are the
@@ -1173,22 +1179,33 @@ smtMapReviewRecordReduce at mri ans x z b k a f = do
           smtAssert $ smtEq k_x k_y
           smtAssert $ smtEq a_x a_y
           smtAssert $ smtImplies (smtAnd (smtEq z_x z_y) (smtEq f_x f_y)) (smtEq ans_x ans_y)
+          -- The second rule is for predicates, like `m.all(v => v <= cap)`,
+          -- where f_x can be weaker than f_y, because `cap` went up. By
+          -- induction on the fold, if
+          --   z_y => z_x, and
+          --   (b_y => b_x) => (f_y b_y k a => f_x b_x k a), for all b_y b_x k a
+          -- then ans_y => ans_x. As above, the arguments are unconstrained,
+          -- but here the accumulators are not assumed to be equal.
+          when (varType b == T_Bool) $ do
+            (b_x', k_x', a_x', mkf_x') <- smtMapReduceApply at b k a f
+            (b_y', k_y', a_y', mkf_y') <- smtMapReduceApply at smr_b smr_k smr_a smr_f
+            f_x' <- mkf_x'
+            f_y' <- mkf_y'
+            smtAssert $ smtEq k_x' k_y'
+            smtAssert $ smtEq a_x' a_y'
+            let step = smtImplies (smtImplies b_y' b_x') (smtImplies f_y' f_x')
+            smtAssert $ smtImplies (smtAnd (smtImplies z_y z_x) step) (smtImplies ans_y ans_x)
   let go = \case
         SMR_New -> do
           -- We know that the map is empty, so it must equal to initial value
           return z'
         SMR_Fresh -> do
-          case map smr_ans me_rs of
-            (oa : _) ->
-              -- It is fresh, so it could equal one of the past reductions
-              smt_v at oa
-            [] -> do
-              -- Or, it could be related to a different reduction
-              ans'_dv <- freshenVar ans
-              pathAddUnbound at (Just ans'_dv) $ Just $ SMTModel O_ReduceVar
-              ans' <- smt_v at ans'_dv
-              mapM_ (go_fresh ans') other_rs
-              return ans'
+          -- It could be related to a past reduction, including this same one
+          ans'_dv <- freshenVar ans
+          pathAddUnbound at (Just ans'_dv) $ Just $ SMTModel O_ReduceVar
+          ans' <- smt_v at ans'_dv
+          mapM_ (go_fresh ans') rs
+          return ans'
         SMR_Update ma fa' na' prev -> do
           -- We go through each one of the updates and inline the computation
           -- of the reduction function back to the last known value, which is
@@ -1521,7 +1538,7 @@ smt_m = \case
     with_t (smt_l t) <> with_f (smt_l f)
   DL_LocalSwitch at ov csm ->
     smtSwitch SM_Local at ov csm smt_l
-  DL_MapReduce at mri ans_lv x z b' k' a' f -> do
+  DL_MapReduce at _mri ans_lv x z b' k' a' f -> do
     case ans_lv of
       DLV_Eff -> return ()
       DLV_Let _ ans -> do
@@ -1531,9 +1548,9 @@ smt_m = \case
         pathAddUnbound at (Just ans) $ Just $ SMTModel O_ReduceVar
         (ctxt_inv_mode <$> ask) >>= \case
           B_Assume _ -> do
-            smtMapRecordReduce x $ SMR_Reduce mri ans z b k a f
+            smtMapRecordReduce x $ SMR_Reduce ans z b k a f
           B_Prove _ ->
-            smtMapReviewRecordReduce at mri ans x z b k a f
+            smtMapReviewRecordReduce at ans x z b k a f
           _ -> impossible $ "Map.reduce outside invariant"
   DL_Only _at (Left who) loc -> smt_lm who loc
   DL_Only {} -> impossible $ "right only before EPP"

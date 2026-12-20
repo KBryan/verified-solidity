@@ -1,0 +1,63 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "all below cap"
+  at ./sol_only_map_capture.rsh:19:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const v676 = <map reduction>;
+  //    ^ could = false
+  //      from: reach standard library:134:21:application
+
+  // Theorem Formalization
+
+  assert(v676);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "all below cap"
+  at ./sol_only_map_capture.rsh:19:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const v407 = <map reduction>;
+  //    ^ could = false
+  //      from: reach standard library:134:21:application
+
+  // Theorem Formalization
+
+  assert(v407);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "all below cap"
+  at ./sol_only_map_capture.rsh:19:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const v536 = <map reduction>;
+  //    ^ could = false
+  //      from: reach standard library:134:21:application
+
+  // Theorem Formalization
+
+  assert(v536);
+
+Checked 32 theorems; 3 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+Artifacts: sol_only_map_capture.main.verify.json
