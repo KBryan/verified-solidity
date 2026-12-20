@@ -2,6 +2,7 @@
 
 module Reach.Connector.ALGO_SourceMap where
 
+import Control.Applicative ((<|>))
 import Control.Monad.Extra
 import Data.Aeson ((.:))
 import qualified Data.Aeson as AS
@@ -20,7 +21,9 @@ data SourceMapV3 = SourceMapV3
 
 instance AS.FromJSON SourceMapV3 where
   parseJSON = AS.withObject "SourceMapV3" $ \o -> do
-    sm_mappings <- o .: "mapping"
+    -- `goal` used to write this data as `mapping`, then under both names, and
+    -- now only under the standard one.
+    sm_mappings <- o .: "mapping" <|> o .: "mappings"
     return $ SourceMapV3 {..}
 
 type SourceMap = M.Map Integer Integer

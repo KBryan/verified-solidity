@@ -108,7 +108,7 @@ jobs:
         env:
           # Passed via tasty's env var: stack does not strip single quotes
           # inside --test-arguments, so a quoted -p pattern fails to parse.
-          TASTY_PATTERN: /sol_only/ || /sol_companion/ || /solCheck/ || /companion-check/ || /VerifyReport/ || /reachc --sol/
+          TASTY_PATTERN: /algoSourceMap/ || /sol_only/ || /sol_companion/ || /solCheck/ || /companion-check/ || /VerifyReport/ || /reachc --sol/
           TASTY_NO_CREATE: "true"
         run: stack test --fast reach:test:reach-test
 
