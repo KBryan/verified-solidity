@@ -12,9 +12,6 @@ ROOT="$(cd "$HERE/../../.." && pwd -P)"
 PUYA_SOL_REPO=https://github.com/algorandfoundation/puya-sol.git
 PUYA_SOL_COMMIT=8285292d4197c786ec7d5c4c5635bb8f69b29cbc
 ALGOD_IMAGE=algorand/algod@sha256:6b42341b5b426cf68083a7292fd17e95dd4d14026918d6b8703c4f980018d0d5 # 5.1.2
-# reachc reads the "mapping" key of goal's source maps, which goal 5.1.2 no
-# longer writes, so Reach's TEAL is assembled with the Reach devnet's goal.
-GOAL_IMAGE=reachsh/devnet-algo@sha256:59f7bb94f529472e45ddde3774e857e5b36dfb79648f9b710f403b289f533f89
 
 # Not under the repository: Docker Desktop on macOS cannot read ~/Documents.
 CACHE="${CROSS_CHECK_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/verified-solidity/cross-check}"
@@ -100,7 +97,7 @@ docker run -d --name "$ID-algod" -p 127.0.0.1::8080 \
 # The ALGO connector runs `goal clerk compile` in its output directory.
 cat >"$WORK/bin/goal" <<SH
 #!/bin/sh
-exec docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:$WORK" -w "\$(pwd -P)" --entrypoint /bin/goal "$GOAL_IMAGE" "\$@"
+exec docker run --rm --user "$(id -u):$(id -g)" -v "$WORK:$WORK" -w "\$(pwd -P)" --entrypoint /node/bin/goal "$ALGOD_IMAGE" "\$@"
 SH
 chmod +x "$WORK/bin/goal"
 
