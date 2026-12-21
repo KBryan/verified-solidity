@@ -21,6 +21,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Programs with such invariants should be compiled again.
   One that is true can now fail to verify if the verifier cannot show that the change preserves it.
 
++ 2026/12/17: Added the `pq-authority-account` example, a port from Solidity of an ERC-1271 smart account whose authority is held by post-quantum LMS keys (RFC 8554).
+  It accepts the same keys, EIP-712 messages and signatures as the original, and its LMS verifier is a contract of its own, so that each contract fits under the EIP-170 limit.
+
 + 2026/12/17: Comparing two `{!rsh} Bytes(n)` of at most 32 bytes with `{!rsh} ==` now compares their bytes, rather than their digests.
   It costs one comparison instead of two hashes, on every connector.
 
