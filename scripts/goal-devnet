@@ -1,11 +1,47 @@
-#!/bin/sh
-tmp="${TMPDIR:-/tmp}"
+#!/usr/bin/env bash
+# goal-devnet: run Algorand's `goal` from the reachsh/devnet-algo image.
+# Put it on PATH as `goal` for the ALGO golden tests (reachc runs
+# `goal clerk compile -m FILE.teal -o FILE.bc`).
+#
+# reachc passes absolute paths and paths outside the working directory
+# (../examples/...), so the working directory, TMPDIR and the directory of
+# every path argument are mounted at the same path inside the container.
+#
+# On macOS, Docker Desktop cannot read ~/Documents (privacy controls), so a
+# checkout there needs a staging copy instead; see AGENTS.md.
+set -euo pipefail
+
+# The image the goldens were made with (also published as :latest and
+# :0.1.13-rc.3). Override with REACH_GOAL_IMAGE.
+image="${REACH_GOAL_IMAGE:-reachsh/devnet-algo@sha256:59f7bb94f529472e45ddde3774e857e5b36dfb79648f9b710f403b289f533f89}"
+
+wd="$(pwd -P)"
+mounts=()
+seen=":"
+mount_dir() {
+  local d
+  d="$(cd "$1" 2>/dev/null && pwd -P)" || return 0
+  case "$seen" in
+    *":$d:"*) return 0 ;;
+  esac
+  seen="$seen$d:"
+  mounts+=(--volume "$d:$d")
+}
+
+mount_dir "$wd"
+mount_dir "${TMPDIR:-/tmp}"
+for a in "$@"; do
+  case "$a" in
+    -*) ;;
+    */*) mount_dir "$(dirname -- "$a")" ;;
+  esac
+done
+
 exec docker run \
   --rm \
   -u "$(id -ru):$(id -rg)" \
-  --volume "${PWD}:/app" \
-  --volume "${tmp}:${tmp}" \
-  --workdir /app \
+  "${mounts[@]}" \
+  --workdir "$wd" \
   --entrypoint /bin/goal \
-  reachsh/devnet-algo \
+  "$image" \
   "$@"
