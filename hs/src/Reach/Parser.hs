@@ -33,8 +33,8 @@ import Reach.JSUtil
 import Reach.PackageImport
 import Reach.Rmo (RmoError (..), isRmoPath, lowerRmo)
 import Reach.Texty
-import Reach.Verum (VerumError (..), isVerumPath, lowerVerum)
 import Reach.Util
+import Reach.Verum (VerumError (..), isVerumPath, lowerVerum)
 import System.Directory
 import System.FilePath
 import Text.Read (readMaybe)

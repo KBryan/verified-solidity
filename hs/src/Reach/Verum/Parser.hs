@@ -200,9 +200,8 @@ importP :: Pos -> P Item
 importP p = do
   s <- str
   Item p
-    <$> ( (IImportAs s <$> (ckw "as" *> name))
-            <|> (IImportList s <$> between (sym "(") (sym ")") (name `sepBy1` sym ","))
-        )
+    <$> ((IImportAs s <$> (ckw "as" *> name))
+           <|> (IImportList s <$> between (sym "(") (sym ")") (name `sepBy1` sym ",")))
 
 letP :: Bool -> P ItemK
 letP ex = do
@@ -337,7 +336,6 @@ fieldBlock = do
     field = do
       p <- posP
       (FInclude p <$> (sym ".." *> expr)) <|> (Field p <$> name <* sym ":" <*> typeP')
-
 
 --- Protocols
 

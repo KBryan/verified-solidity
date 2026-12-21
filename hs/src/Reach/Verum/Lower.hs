@@ -25,8 +25,8 @@ where
 
 import Control.Monad
 import Control.Monad.State.Strict
-import Data.List (intercalate, intersperse)
 import qualified Data.IntMap.Strict as IM
+import Data.List (intercalate, intersperse)
 import qualified Data.Set as S
 import Numeric (showHex)
 import Reach.Verum.Syntax
@@ -178,9 +178,24 @@ typeItem ex p t d = do
 -- | Built-in Reach types: none of them is refined.
 builtinTypes :: [String]
 builtinTypes =
-  [ "UInt", "UInt256", "Bool", "Address", "Null", "Bytes", "BytesDyn", "StringDyn"
-  , "Digest", "Token", "Contract", "Array", "Tuple", "Object", "Struct", "Data"
-  , "Maybe", "Either"
+  [ "UInt"
+  , "UInt256"
+  , "Bool"
+  , "Address"
+  , "Null"
+  , "Bytes"
+  , "BytesDyn"
+  , "StringDyn"
+  , "Digest"
+  , "Token"
+  , "Contract"
+  , "Array"
+  , "Tuple"
+  , "Object"
+  , "Struct"
+  , "Data"
+  , "Maybe"
+  , "Either"
   ]
 
 -- | Might a type contain a refinement, directly or through an alias? A type
@@ -232,9 +247,10 @@ fnItem top ex p f ps r b = do
   at p
   when (S.member f (namesBody b)) $
     failAt p $ "`" <> f <> "` calls itself: recursion is not part of Verum; write a `loop` or unroll it"
-  when top $ forM_ ps $ \(Param pp x mt) -> case mt of
-    Nothing -> failAt pp $ "parameter `" <> x <> "` of a module-level function needs a type, as in `" <> x <> ": UInt`"
-    Just _ -> return ()
+  when top $
+    forM_ ps $ \(Param pp x mt) -> case mt of
+      Nothing -> failAt pp $ "parameter `" <> x <> "` of a module-level function needs a type, as in `" <> x <> ": UInt`"
+      Just _ -> return ()
   bind p f
   txt $ expo ex <> "const " <> f <> " = "
   lambdaBody ps r b
@@ -697,48 +713,49 @@ pPostTarget e@(Expr _ k) = case k of
   _ -> pE e
 
 pE :: Expr -> L ()
-pE (Expr p k) = at p >> case k of
-  EName x -> txt x
-  ENum n -> txt n
-  EStr s -> txt $ jsStr s
-  EBool b -> txt $ if b then "true" else "false"
-  EUnit -> txt "null"
-  ETuple es -> txt "[" >> commaSep pE es >> txt "]"
-  EArr as -> txt "[" >> commaSep pArg as >> txt "]"
-  ERec [] -> txt "{}"
-  ERec fs -> txt "{ " >> commaSep pRF fs >> txt " }"
-  ECtorRec c fs -> txt (c <> "({ ") >> commaSep pRF fs >> txt " })"
-  EBin o a b -> txt "(" >> pE a >> txt (" " <> o <> " ") >> pE b >> txt ")"
-  ENot a -> txt "(!" >> pE a >> txt ")"
-  ECall (Expr _ (EName "reveal")) as -> txt "declassify(" >> commaSep pArg as >> txt ")"
-  ECall (Expr _ (EDot (Expr _ (EName c)) "new")) as
-    | c `elem` ["Map", "Set"] -> txt ("new " <> c <> "(") >> commaSep pArg as >> txt ")"
-  ECall f as -> pPostTarget f >> txt "(" >> commaSep pArg as >> txt ")"
-  EDot a f -> pPostTarget a >> txt ("." <> f)
-  EIndex a i -> pPostTarget a >> txt "[" >> pE i >> txt "]"
-  ELam ps b -> txt "(" >> lambdaBody ps Nothing b >> txt ")"
-  EIf c t e -> do
-    txt "("
-    pE c
-    txt " ? "
-    valueBlock t
-    txt " : "
-    valueBlock e
-    txt ")"
-  EMatch e arms -> do
-    n <- gets ls_match
-    modify $ \o -> o {ls_match = n + 1}
-    let m = "m$" <> show n
-    txt $ "(() => { const " <> m <> " = "
-    pE e
-    txt $ "; return " <> m <> ".match({ "
-    commaSep arm arms
-    txt " }); })()"
-  EPipe x f@(Expr fp fk) -> case fk of
-    ECall g as -> pPostTarget g >> txt "(" >> commaSep pArg (AExpr x : as) >> txt ")"
-    EName _ -> pE f >> txt "(" >> pE x >> txt ")"
-    EDot {} -> pE f >> txt "(" >> pE x >> txt ")"
-    _ -> failAt fp "the right side of `|>` must be a function or a call, as in `xs |> Array.map(f)`"
+pE (Expr p k) =
+  at p >> case k of
+    EName x -> txt x
+    ENum n -> txt n
+    EStr s -> txt $ jsStr s
+    EBool b -> txt $ if b then "true" else "false"
+    EUnit -> txt "null"
+    ETuple es -> txt "[" >> commaSep pE es >> txt "]"
+    EArr as -> txt "[" >> commaSep pArg as >> txt "]"
+    ERec [] -> txt "{}"
+    ERec fs -> txt "{ " >> commaSep pRF fs >> txt " }"
+    ECtorRec c fs -> txt (c <> "({ ") >> commaSep pRF fs >> txt " })"
+    EBin o a b -> txt "(" >> pE a >> txt (" " <> o <> " ") >> pE b >> txt ")"
+    ENot a -> txt "(!" >> pE a >> txt ")"
+    ECall (Expr _ (EName "reveal")) as -> txt "declassify(" >> commaSep pArg as >> txt ")"
+    ECall (Expr _ (EDot (Expr _ (EName c)) "new")) as
+      | c `elem` ["Map", "Set"] -> txt ("new " <> c <> "(") >> commaSep pArg as >> txt ")"
+    ECall f as -> pPostTarget f >> txt "(" >> commaSep pArg as >> txt ")"
+    EDot a f -> pPostTarget a >> txt ("." <> f)
+    EIndex a i -> pPostTarget a >> txt "[" >> pE i >> txt "]"
+    ELam ps b -> txt "(" >> lambdaBody ps Nothing b >> txt ")"
+    EIf c t e -> do
+      txt "("
+      pE c
+      txt " ? "
+      valueBlock t
+      txt " : "
+      valueBlock e
+      txt ")"
+    EMatch e arms -> do
+      n <- gets ls_match
+      modify $ \o -> o {ls_match = n + 1}
+      let m = "m$" <> show n
+      txt $ "(() => { const " <> m <> " = "
+      pE e
+      txt $ "; return " <> m <> ".match({ "
+      commaSep arm arms
+      txt " }); })()"
+    EPipe x f@(Expr fp fk) -> case fk of
+      ECall g as -> pPostTarget g >> txt "(" >> commaSep pArg (AExpr x : as) >> txt ")"
+      EName _ -> pE f >> txt "(" >> pE x >> txt ")"
+      EDot {} -> pE f >> txt "(" >> pE x >> txt ")"
+      _ -> failAt fp "the right side of `|>` must be a function or a call, as in `xs |> Array.map(f)`"
   where
     pArg = \case
       ASpread e -> txt "..." >> pE e

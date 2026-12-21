@@ -67,7 +67,8 @@ spec_verumLowering = describe "Verum lowering" $ do
       `shouldBe` Right ["'reach 0.1';", "const g = (x$arg) => { const x = is(x$arg, UInt);", " return (", "h(x));", " };"]
   it "refuses a program whose meaning would differ, before evaluation" $ do
     let refused s = either (const True) (const False) (lowerVerum "x.verum" ("verum 0.1\n" <> s <> "\n"))
-    mapM_ (\s -> (s, refused s) `shouldBe` (s, True))
+    mapM_
+      (\s -> (s, refused s) `shouldBe` (s, True))
       [ "let x = 1\nx = 2"
       , "let a = 1 < 2 < 3"
       , "let a = -1"
