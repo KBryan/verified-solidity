@@ -1,0 +1,8 @@
+reachc: error[RP0014]: values are immutable: a name cannot be reassigned; thread state with `loop ... next`
+
+  ./Err_Parse_Verum.verum:4:1
+
+  4| x = x + 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

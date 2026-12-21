@@ -1,0 +1,8 @@
+reachc: error[RP0014]: constructor `Two` is already defined in this module
+
+  ./verum_ctor_dup.verum:3:10
+
+  3| type B = Two | Three
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -34,6 +34,7 @@ import Reach.PackageImport
 import Reach.Rmo (RmoError (..), isRmoPath, lowerRmo)
 import Reach.Texty
 import Reach.Util
+import Reach.Verum (VerumError (..), isVerumPath, lowerVerum)
 import System.Directory
 import System.FilePath
 import Text.Read (readMaybe)
@@ -69,6 +70,7 @@ data ParserError
   | Err_Parse_JSIdentNone
   | Err_Parse_Syntax String
   | Err_Parse_Rmo String
+  | Err_Parse_Verum String
   deriving (Generic, Eq, ErrorMessageForJson, ErrorSuggestions)
 
 instance HasErrorCode ParserError where
@@ -93,6 +95,7 @@ instance HasErrorCode ParserError where
     Err_Parse_JSIdentNone {} -> 11
     Err_Parse_Syntax {} -> 12
     Err_Parse_Rmo {} -> 13
+    Err_Parse_Verum {} -> 14
 
 --- FIXME implement a custom show that is useful
 instance Show ParserError where
@@ -122,6 +125,7 @@ instance Show ParserError where
     "Not a module: " <> (take 256 $ show ast)
   show (Err_Parse_Syntax s) = "Unexpected token: " <> s
   show (Err_Parse_Rmo s) = s
+  show (Err_Parse_Verum s) = s
 
 --- Helpers
 parseIdent :: SrcLoc -> JSIdent -> (SrcLoc, String)
@@ -320,13 +324,19 @@ gatherDeps_file gctxt raw = do
             src_text <- readFile src_abs
             -- .rmo files are lowered to .rsh text with the same line numbers
             content <-
-              case isRmoPath src_abs of
-                False -> return src_text
-                True -> case lowerRmo src_abs src_text of
+              case (isRmoPath src_abs, isVerumPath src_abs) of
+                (True, _) -> case lowerRmo src_abs src_text of
                   Right js -> return js
                   Left (RmoError l mc msg) ->
                     expect_thrown (SrcLoc Nothing (Just (TokenPn 0 l (fromMaybe 1 mc))) (Just src)) $
                       Err_Parse_Rmo msg
+                -- .verum files are lowered the same way, also line-preserving
+                (_, True) -> case lowerVerum src_abs src_text of
+                  Right js -> return js
+                  Left (VerumError l mc msg) ->
+                    expect_thrown (SrcLoc Nothing (Just (TokenPn 0 l (fromMaybe 1 mc))) (Just src)) $
+                      Err_Parse_Verum msg
+                _ -> return src_text
             withCurrentDirectory
               (takeDirectory src_abs)
               (flip runReaderT e' (gatherDeps_ast_rewriteErr content))

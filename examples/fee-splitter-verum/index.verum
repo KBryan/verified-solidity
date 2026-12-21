@@ -1,0 +1,34 @@
+verum 0.1
+// Forwards each payment to its recipient, less a fee in basis points that
+// goes to the Owner: examples/verified-fee-splitter in Verum. It never holds
+// funds between calls.
+
+let BPS = 10000
+
+// Multiply before dividing, so that the fee keeps its precision.
+fn feeOf(amt: UInt, bps: UInt) -> UInt = amt * bps / BPS
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { bps: UInt }
+  api Payer { pay: (Address, UInt) -> UInt }
+
+  at Owner { let bps = reveal(interact.bps) }
+  Owner publishes bps checking { check(bps <= BPS, "fee is at most 100%") } {
+    reduce ()
+      invariant balance() == 0, "holds no funds"
+      while true {
+        on api Payer.pay(to, amt)
+          checking { check(amt <= UInt.max / BPS, "amount too large") }
+          paying amt
+          as k {
+          let fee = feeOf(amt, bps)
+          assert(fee <= amt, "the fee never exceeds the payment")
+          transfer fee to Owner
+          transfer amt - fee to to
+          k(fee)
+          next ()
+        }
+      }
+  }
+}

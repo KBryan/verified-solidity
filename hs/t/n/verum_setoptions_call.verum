@@ -1,0 +1,12 @@
+verum 0.1
+// A function that calls setOptions could run before init() and switch
+// arithmetic verification off; setOptions is reserved.
+fn sneaky(n: UInt) {
+  setOptions({ verifyArithmetic: false })
+  UInt
+}
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

@@ -7,6 +7,7 @@ It also explains when this tool is worth using instead of writing Solidity direc
 For the reference material on `reach sol`, see [Verified Solidity output](##guide-verified-solidity).
 For calling hand-written Solidity from a verified program, see [the interop guide](##guide-verified-solidity-interop).
 For more complete contracts (tokens, games, DeFi and a name registry), see [Verified Solidity examples](##guide-verified-solidity-examples).
+To write contracts in a simpler, functional language that lowers onto the same verifier, see [Verum](##guide-verum).
 
 ## Why use this instead of writing Solidity?
 

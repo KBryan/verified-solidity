@@ -1,0 +1,296 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NoOverloadedStrings #-}
+
+-- | Tokens for @.verum@ source. See "Reach.Verum" for the grammar.
+--
+-- Newlines are significant: they separate items. A newline is dropped
+-- (the line continues) inside @(...)@ and @[...]@, after a token that cannot
+-- end an item (a binary operator, @,@, @=@, @=>@, @->@, @|>@, @(@, @[@,
+-- @{@), and before a token that cannot start one (@|>@, @.@, @)@, @]@,
+-- @{@, and the clause keywords listed in 'contStart').
+module Reach.Verum.Lexer
+  ( Tok (..)
+  , TokK (..)
+  , lexVerum
+  , jsReserved
+  , hardKeywords
+  )
+where
+
+import Data.Char (isAlpha, isAlphaNum, isDigit, isHexDigit, isSpace)
+import Data.List (isInfixOf)
+import Reach.Verum.Syntax (Pos (..), VerumError (..))
+
+data TokK
+  = TIdent String
+  | TKw String
+  | TNum String
+  | TStr String
+  | TVersion String
+  | TSym String
+  | TNL
+  | TEOF
+  deriving (Eq, Show)
+
+data Tok = Tok
+  { tok_pos :: Pos
+  , tok_k :: TokK
+  }
+  deriving (Show)
+
+hardKeywords :: [String]
+hardKeywords =
+  [ "verum"
+  , "import"
+  , "pub"
+  , "let"
+  , "fn"
+  , "type"
+  , "interface"
+  , "protocol"
+  , "participant"
+  , "api"
+  , "publishes"
+  , "pays"
+  , "loop"
+  , "reduce"
+  , "next"
+  , "transfer"
+  , "if"
+  , "else"
+  , "match"
+  , "and"
+  , "or"
+  , "not"
+  , "true"
+  , "false"
+  ]
+
+-- | JavaScript reserved words, which would lower to different syntax if
+-- used as names. @this@ is not here: Reach binds it (the caller of an API).
+jsReserved :: [String]
+jsReserved =
+  [ "break"
+  , "case"
+  , "catch"
+  , "class"
+  , "const"
+  , "continue"
+  , "debugger"
+  , "default"
+  , "delete"
+  , "do"
+  , "export"
+  , "extends"
+  , "finally"
+  , "for"
+  , "function"
+  , "in"
+  , "instanceof"
+  , "new"
+  , "return"
+  , "super"
+  , "switch"
+  , "throw"
+  , "try"
+  , "typeof"
+  , "var"
+  , "void"
+  , "while"
+  , "with"
+  , "yield"
+  , "static"
+  , "enum"
+  , "await"
+  , "implements"
+  , "package"
+  , "protected"
+  , "private"
+  , "public"
+  , "null"
+  , "undefined"
+  , "arguments"
+  , "eval"
+  ]
+
+-- | Symbols, longest first.
+symbols :: [String]
+symbols =
+  [ ".."
+  , "=>"
+  , "->"
+  , "|>"
+  , "=="
+  , "!="
+  , "<="
+  , ">="
+  , "&&"
+  , "||"
+  , "<<"
+  , ">>"
+  , "+="
+  , "-="
+  , "*="
+  , "/="
+  , "%="
+  , "("
+  , ")"
+  , "["
+  , "]"
+  , "{"
+  , "}"
+  , ","
+  , ":"
+  , ";"
+  , "."
+  , "="
+  , "+"
+  , "-"
+  , "*"
+  , "/"
+  , "%"
+  , "<"
+  , ">"
+  , "|"
+  , "!"
+  , "&"
+  , "^"
+  , "~"
+  , "?"
+  ]
+
+-- | A symbol that is never part of the language, with the explanation.
+badSymbol :: String -> Maybe String
+badSymbol = \case
+  "&&" -> Just "write `and` instead of `&&`"
+  "||" -> Just "write `or` instead of `||`"
+  "!" -> Just "write `not` instead of `!`"
+  "&" -> Just bitwise
+  "^" -> Just bitwise
+  "~" -> Just bitwise
+  "<<" -> Just bitwise
+  ">>" -> Just bitwise
+  "?" -> Just "write `if c { a } else { b }` instead of `c ? a : b`"
+  s
+    | s `elem` ["+=", "-=", "*=", "/=", "%="] ->
+      Just "values are immutable: there is no compound assignment; thread state with `loop ... next`"
+  _ -> Nothing
+  where
+    bitwise = "bitwise operators are not part of Verum"
+
+lexVerum :: String -> Either VerumError [Tok]
+lexVerum src = do
+  raw <- go 1 1 src
+  return $ layout raw
+  where
+    err l c m = Left $ VerumError l (Just c) m
+    go :: Int -> Int -> String -> Either VerumError [Tok]
+    go l c = \case
+      [] -> Right [Tok (Pos l c) TEOF]
+      '\r' : '\n' : r -> (Tok (Pos l c) TNL :) <$> go (l + 1) 1 r
+      '\n' : r -> (Tok (Pos l c) TNL :) <$> go (l + 1) 1 r
+      '/' : '/' : r -> go l c (dropWhile (/= '\n') r)
+      '/' : '*' : _ -> err l c "block comments are not part of Verum; use `//`"
+      ch : r | isSpace ch -> go l (c + 1) r
+      '"' : r -> str l c (c + 1) [] r
+      s@(ch : _)
+        | isDigit ch -> number l c s
+        | isAlpha ch || ch == '_' -> ident l c s
+        | ch == '$' -> err l c "`$` may not appear in names: it is reserved for the compiler"
+      s -> case [x | x <- symbols, take (length x) s == x] of
+        x : _ -> case badSymbol x of
+          Just m -> err l c m
+          Nothing -> (Tok (Pos l c) (TSym x) :) <$> go l (c + length x) (drop (length x) s)
+        [] -> err l c $ "unexpected character " <> show (take 1 s)
+    str l c0 c acc = \case
+      [] -> err l c0 "unterminated string"
+      '\n' : _ -> err l c0 "unterminated string"
+      '"' : r -> (Tok (Pos l c0) (TStr (reverse acc)) :) <$> go l (c + 1) r
+      '\\' : e : r -> case lookup e [('\\', '\\'), ('"', '"'), ('n', '\n'), ('t', '\t')] of
+        Just x -> str l c0 (c + 2) (x : acc) r
+        Nothing -> err l c $ "unknown escape \\" <> [e]
+      ch : r -> str l c0 (c + 1) (ch : acc) r
+    number l c s = case s of
+      '0' : x : r
+        | x `elem` "xX" ->
+          let (ds, rest) = span (\d -> isHexDigit d || d == '_') r
+           in finish (2 + length ds) "0x" ds rest
+      _ ->
+        let (ds, rest) = span (\d -> isDigit d || d == '_') s
+         in finish (length ds) "" ds rest
+      where
+        -- Underscores separate digit groups and are removed; the number is
+        -- emitted in a form JavaScript reads with the same value.
+        finish w pre ds rest
+          | null digits = err l c "a hexadecimal number needs digits after `0x`"
+          | head ds == '_' || last ds == '_' || "__" `isInfixOf` ds =
+            err l c "`_` may only separate digits, one at a time"
+          | null pre && length digits > 1 && head digits == '0' =
+            err l c "a decimal number may not start with 0 (JavaScript would read it as octal)"
+          | otherwise = case rest of
+            '.' : d : _ | isDigit d -> err l c "float literals are not part of Verum: numbers are unsigned integers"
+            ch : _ | isAlpha ch || ch == '_' -> err l c "a number may not have a suffix"
+            _ -> (Tok (Pos l c) (TNum (pre <> digits)) :) <$> go l (c + w) rest
+          where
+            digits = filter (/= '_') ds
+    ident l c s =
+      let (w, rest) = span (\x -> isAlphaNum x || x == '_') s
+          c' = c + length w
+       in case rest of
+            '$' : _ -> err l c' "`$` may not appear in names: it is reserved for the compiler"
+            _
+              | w == "verum" -> version l c' rest
+              | w `elem` hardKeywords -> (Tok (Pos l c) (TKw w) :) <$> go l c' rest
+              | otherwise -> (Tok (Pos l c) (TIdent w) :) <$> go l c' rest
+      where
+        version vl vc r =
+          let (sp, r1) = span (== ' ') r
+              (v, r2) = span (\x -> isDigit x || x == '.') r1
+           in case v of
+                [] -> (Tok (Pos l c) (TKw "verum") :) <$> go vl vc r
+                _ ->
+                  ([Tok (Pos l c) (TKw "verum"), Tok (Pos vl (vc + length sp)) (TVersion v)] <>)
+                    <$> go vl (vc + length sp + length v) r2
+
+-- | Drop newlines that do not separate items.
+layout :: [Tok] -> [Tok]
+layout = go [] Nothing
+  where
+    -- The stack holds the open brackets; newlines inside ( ) and [ ] are
+    -- dropped, newlines directly inside { } separate items.
+    go :: [String] -> Maybe TokK -> [Tok] -> [Tok]
+    go _ _ [] = []
+    go stk prev (t : ts) = case tok_k t of
+      TNL
+        | inParens stk -> go stk prev ts
+        | maybe True contEnd prev -> go stk prev ts
+        | otherwise -> case nextReal ts of
+          Just n | contStart n -> go stk prev ts
+          _ -> case prev of
+            Just TNL -> go stk prev ts
+            _ -> t : go stk (Just TNL) ts
+      TSym s
+        | s `elem` ["(", "[", "{"] -> t : go (s : stk) (Just (tok_k t)) ts
+        | s `elem` [")", "]", "}"] -> t : go (drop 1 stk) (Just (tok_k t)) ts
+      _ -> t : go stk (Just (tok_k t)) ts
+    inParens = \case
+      s : _ -> s /= "{"
+      [] -> False
+    nextReal = \case
+      [] -> Nothing
+      t : r -> case tok_k t of
+        TNL -> nextReal r
+        k -> Just k
+    contEnd = \case
+      TSym s -> s `elem` ["(", "[", "{", ",", "=", "=>", "->", "|>", "+", "-", "*", "/", "%", "==", "!=", "<", "<=", ">", ">=", ":", "|", ".", ".."]
+      TKw k -> k `elem` ["and", "or", "not", "else"]
+      TNL -> True
+      _ -> False
+
+-- | A token that continues the previous line.
+contStart :: TokK -> Bool
+contStart = \case
+  TSym s -> s `elem` ["|>", ".", ")", "]", "{", "|"]
+  TKw k -> k `elem` ["else", "and", "or"]
+  TIdent w -> w `elem` ["paying", "within", "checking", "invariant", "while", "as"]
+  _ -> False

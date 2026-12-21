@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `loop` body must end with `next` in its last consensus block
+
+  ./verum_loop_no_next.verum:12:7
+
+  12|       }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

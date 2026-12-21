@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `next` may only end the last consensus block of a `loop` body or a `reduce` case
+
+  ./verum_next_outside.verum:7:5
+
+  7|     next x
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

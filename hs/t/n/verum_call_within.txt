@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `call` has no `within`: an API call waits until it is made
+
+  ./verum_call_within.verum:8:34
+
+  8|   call U.go() within absoluteTime(10) else closeTo(A, fn() { }) as k {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

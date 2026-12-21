@@ -1,0 +1,2 @@
+verum 0.1
+fn inc(n) = n + 1

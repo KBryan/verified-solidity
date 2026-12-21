@@ -1,0 +1,8 @@
+reachc: error[RP0014]: parameter `n` of a module-level function needs a type, as in `n: UInt`
+
+  ./verum_annot_missing.verum:2:8
+
+  2| fn inc(n) = n + 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

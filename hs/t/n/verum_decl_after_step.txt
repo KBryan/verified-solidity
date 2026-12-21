@@ -1,0 +1,8 @@
+reachc: error[RP0014]: declarations (`participant`, `api`, `setOptions`) must come before the first step of a protocol
+
+  ./verum_decl_after_step.verum:6:3
+
+  6|   participant B { z: UInt }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

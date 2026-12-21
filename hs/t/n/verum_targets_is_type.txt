@@ -1,0 +1,13 @@
+reachc: error[RE0088]: These types are mismatched:
+  expected: UInt from <builtin>
+       got: Bool from ./verum_targets_is_type.rsh:5:13:literal
+
+  ./verum_targets_is_type.rsh:4:36:application
+
+  4| const f = (a$arg) => { const a = is(a$arg, UInt); return a; };
+
+Trace:
+  in "f" from (./verum_targets_is_type.rsh:4:19:function exp) at (./verum_targets_is_type.rsh:5:12:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+

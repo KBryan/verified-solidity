@@ -1,0 +1,13 @@
+reachc: error[RE0088]: These types are mismatched:
+  expected: UInt from <builtin>
+       got: Bool from ./verum_annot_wrong.verum:4:15:literal
+
+  ./verum_annot_wrong.verum:3:38:application
+
+  3| fn inc(n: UInt) -> UInt = n + 1
+
+Trace:
+  in "inc" from (./verum_annot_wrong.verum:3:21:function exp) at (./verum_annot_wrong.verum:4:14:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+

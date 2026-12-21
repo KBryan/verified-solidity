@@ -1,0 +1,19 @@
+verum 0.1
+// A failing assertion inside a match arm in a consensus block is reported
+// at its .verum line.
+type Mood = Happy | Sad(UInt)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, y: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let m = Sad(x)
+    let v = match m {
+      Happy => 0
+      Sad(n) => {
+        assert(n == 7)
+        n
+      }
+    }
+  }
+}

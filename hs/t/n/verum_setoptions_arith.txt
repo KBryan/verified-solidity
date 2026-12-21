@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `verifyArithmetic` is fixed by Verum: arithmetic is always verified
+
+  ./verum_setoptions_arith.verum:3:3
+
+  3|   setOptions({ connectors: [ETH], verifyArithmetic: false })
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

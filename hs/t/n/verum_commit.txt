@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `commit` is inserted by the compiler from the protocol's structure; do not write it
+
+  ./verum_commit.verum:7:3
+
+  7|   commit()
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

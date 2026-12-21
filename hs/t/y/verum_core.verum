@@ -1,0 +1,56 @@
+verum 0.1
+// The expression language: bindings, tuples, records, lambdas, pipelines,
+// `if` expressions and operator precedence.
+
+let (a, b) = (2, 3)
+let point = { x: 1, y: 2 }
+let moved = { ..point, x: 5 }
+let { x, y } = moved
+
+// Precedence: these hold only under Verum's rules, which the lowering
+// enforces with full parentheses.
+assert(not 1 == 2)              // not (1 == 2)
+assert(1 + 2 * 3 == 7)
+assert(10 - 4 - 3 == 3)         // left-associative
+assert(20 / 2 / 5 == 2)
+assert(true or false and false) // and binds tighter than or
+assert(7 % 4 == 3)
+
+fn double(n: UInt) -> UInt = n * 2
+fn addTo(n: UInt, m: UInt) -> UInt { let s = n + m
+  s }
+
+assert(double(a) == 4)
+assert((a |> addTo(b)) == 5)          // a |> addTo(b) is addTo(a, b)
+assert((b |> double) == 6)
+assert(x == 5 and y == 2)
+
+let pick = fn(c) => if c { a } else { b }
+assert(pick(true) == 2 and pick(false) == 3)
+
+let longer = fn(c) {
+  let base = 10
+  if c {
+    let extra = 1
+    base + extra
+  } else { base }
+}
+assert(longer(true) == 11)
+
+let xs = array(UInt, [1, 2, 3])   // `[...]` alone is a tuple, as in Reach
+assert(Array.sum(xs) == 6)
+assert((xs |> Array.map(double) |> Array.sum) == 12)
+
+forall(UInt, fn(n) => assert(n * 0 == 0))
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { n: UInt }
+  at A { let n = reveal(interact.n) }
+  A publishes n checking { check(n < 1000) } {
+    let m = Map.new(UInt)
+    m[A] = n
+    assert(fromSome(m[A], 0) == n)
+    delete m[A]
+  }
+}

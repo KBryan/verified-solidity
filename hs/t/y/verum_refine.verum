@@ -1,0 +1,24 @@
+verum 0.1
+// Refinement types: proof obligations at every call and every return.
+
+type Positive = { n: UInt | n > 0 }
+
+fn pred(n: Positive) -> UInt = n - 1
+
+fn clamp(v: UInt, hi: UInt) -> { r: UInt | r <= hi } =
+  if v > hi { hi } else { v }
+
+assert(pred(1) == 0)
+assert(clamp(9, 5) == 5)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { v: UInt }
+  at A { let v = reveal(interact.v) }
+  // `check` makes `v > 0` known in consensus, so `pred(v)` is proved safe.
+  A publishes v checking { check(v > 0) } {
+    let w = pred(v)
+    assert(w < v)
+    assert(clamp(v, 100) <= 100)
+  }
+}

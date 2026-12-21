@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a consensus block may not contain another step: close it first (its `}` commits)
+
+  ./verum_publish_in_if.verum:8:7
+
+  8|       A publishes ()
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

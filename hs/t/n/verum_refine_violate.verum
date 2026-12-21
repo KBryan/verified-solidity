@@ -1,0 +1,12 @@
+verum 0.1
+// The refinement on the parameter is proved at the call: x may be 0.
+type Positive = { n: UInt | n > 0 }
+fn pred(n: Positive) -> UInt = n - 1
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, y: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let p = pred(x)
+  }
+}

@@ -1,0 +1,9 @@
+verum 0.1
+// A type Verum cannot see (bound by let, or imported) might be a refinement,
+// which Reach would assume in an interface; restate it with `type`.
+let Amount = UInt
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { amount: Amount }
+  A publishes ()
+}

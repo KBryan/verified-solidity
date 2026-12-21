@@ -49,6 +49,10 @@ components:
     path: "docs/"
     entry: "docs/src"
     what: "Documentation site source"
+  verum:
+    path: "hs/src/Reach/Verum/"
+    entry: "hs/src/Reach/Verum.hs"
+    what: "Verum (.verum) language frontend, lowered line-preservingly to .rsh; normative grammar in hs/grammar/Verum.g4 (checked by scripts/check-verum-grammar.sh); guide in docs/src/guide/verum/. High risk: it decides what the verifier sees"
   specs:
     path: "specs/"
     entry: "specs/verified-solidity-compiler.md"

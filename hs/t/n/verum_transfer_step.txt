@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `transfer` may only appear in a consensus block
+
+  ./verum_transfer_step.verum:6:3
+
+  6|   transfer 1 to A
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

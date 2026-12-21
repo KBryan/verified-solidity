@@ -1,0 +1,58 @@
+verum 0.1
+// A three-party escrow written to show Verum's functional side: an
+// algebraic data type for the arbiter's decision, exhaustive `match`, a
+// refinement type proved at every call, a record and a pipeline.
+//
+// The Seller names a price, the Buyer pays it into escrow, and the Arbiter
+// decides: release everything to the Seller, refund the Buyer, or split.
+
+type Decision =
+  | Release
+  | Refund
+  | Split { toSeller: UInt }
+
+// A price the verifier knows is positive wherever a `Price` is expected.
+type Price = { p: UInt | p > 0 }
+
+// A decision is valid when a split pays the seller no more than the price.
+fn validFor(d: Decision, price: UInt) -> Bool =
+  match d {
+    Split { toSeller } => toSeller <= price
+    _ => true
+  }
+
+// The seller's share. The result type is a proof obligation: the share never
+// exceeds the price, on every path through the `match`.
+fn sellerPayout(d: Decision, price: Price) -> { r: UInt | r <= price } =
+  match d {
+    Release => price
+    Refund => 0
+    Split { toSeller } => toSeller
+  }
+
+interface Party { seeOutcome: (UInt, UInt) -> () }
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { ..Party, price: UInt }
+  participant Buyer { ..Party, confirm: (UInt) -> () }
+  participant Arbiter { ..Party, decide: (UInt) -> Decision }
+
+  at Seller { let price = reveal(interact.price) }
+  Seller publishes price checking { check(price > 0, "free goods need no escrow") }
+
+  at Buyer { interact.confirm(price) }
+  Buyer pays price
+
+  at Arbiter {
+    let decision = reveal(interact.decide(price))
+    check(validFor(decision, price))
+  }
+  Arbiter publishes decision checking { check(validFor(decision, price), "split exceeds the price") } {
+    let terms = { price, toSeller: decision |> sellerPayout(price) }
+    transfer terms.toSeller to Seller
+    transfer terms.price - terms.toSeller to Buyer
+  }
+
+  each [Seller, Buyer, Arbiter] { interact.seeOutcome(terms.toSeller, terms.price - terms.toSeller) }
+}

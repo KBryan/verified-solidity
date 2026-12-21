@@ -1,0 +1,8 @@
+reachc: error[RP0014]: float literals are not part of Verum: numbers are unsigned integers
+
+  ./verum_float.verum:2:9
+
+  2| let x = 1.5
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

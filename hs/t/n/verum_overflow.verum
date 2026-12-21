@@ -1,0 +1,13 @@
+verum 0.1
+// Arithmetic is always verified: x * y may overflow.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, y: UInt }
+  at A {
+    let x = reveal(interact.x)
+    let y = reveal(interact.y)
+  }
+  A publishes (x, y) {
+    let z = x * y
+  }
+}

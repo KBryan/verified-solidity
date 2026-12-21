@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `assume` is not part of Verum: write `check`, which the honest frontend enforces in `at` blocks and the contract enforces in consensus
+
+  ./verum_assume.verum:6:10
+
+  6|   at A { assume(x > 0) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

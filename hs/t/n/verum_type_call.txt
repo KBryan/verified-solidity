@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `T` is not a type constructor: only built-in types take arguments in a type (Array, Bytes, Data, Either, Maybe, Object, Struct, Tuple)
+
+  ./verum_type_call.verum:7:22
+
+  7|   participant A { x: T(1) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -1,0 +1,11 @@
+verum 0.1
+// Names in a type are checked like any other name: assume is refused there too.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A {
+    let x = reveal(interact.x)
+    let g = fn(v: Maybe(assume(x < 10))) => v
+  }
+  A publishes ()
+}

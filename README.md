@@ -31,6 +31,10 @@ setup with the pinned toolchain, a first contract from failing verification to
 emitted Solidity, and when this tool is (and is not) a better choice than
 writing Solidity directly.
 
+Prefer a smaller, functional language? [Verum](docs/src/guide/verum/index.md)
+(`.verum`) lowers onto the same verifier, with arithmetic verification always
+on, checked type annotations and refinement types, and exhaustive `match`.
+
 The full Reach platform (JS runtime, Algorand backend, dockerized devnets,
 ~255 example DApps) remains in-tree and functional.
 

@@ -1,0 +1,3 @@
+verum 0.1
+type A = One | Two
+type B = Two | Three

@@ -1,0 +1,11 @@
+verum 0.1
+// Reach's `call` has no timeout, so `within` on a call is refused.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {}
+  api U { go: () -> () }
+  A publishes ()
+  call U.go() within absoluteTime(10) else closeTo(A, fn() { }) as k {
+    k(())
+  }
+}

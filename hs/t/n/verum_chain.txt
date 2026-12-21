@@ -1,0 +1,8 @@
+reachc: error[RP0014]: comparisons do not chain: write `a < b and b < c`
+
+  ./verum_chain.verum:2:16
+
+  2| let ok = 1 < 2 < 3
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

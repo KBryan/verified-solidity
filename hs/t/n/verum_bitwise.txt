@@ -1,0 +1,8 @@
+reachc: error[RP0014]: bitwise operators are not part of Verum
+
+  ./verum_bitwise.verum:2:11
+
+  2| let x = 6 & 3
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

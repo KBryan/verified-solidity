@@ -1,0 +1,20 @@
+verum 0.1
+// A Verum library: it imports a .rsh module and is imported by
+// verum_from_rsh.rsh.
+import "verum_helper.rsh" (triple)
+
+pub type Coin = Heads | Tails
+
+pub fn flip(c: Coin) -> Coin =
+  match c {
+    Heads => Tails
+    Tails => Heads
+  }
+
+pub fn ninefold(n: UInt) -> UInt = triple(triple(n))
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {}
+  A publishes ()
+}

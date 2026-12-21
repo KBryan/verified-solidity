@@ -1,0 +1,7 @@
+verum 0.1
+type Box = Full(UInt) | Hollow
+fn f(b: Box) -> UInt =
+  match b {
+    Full(n) if n > 1 => n
+    _ => 0
+  }

@@ -1,0 +1,7 @@
+verum 0.1
+// Step builders are reached only through Verum's step syntax.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A.publish()
+}

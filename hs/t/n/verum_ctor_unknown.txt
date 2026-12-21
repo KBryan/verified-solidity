@@ -1,0 +1,8 @@
+reachc: error[RE0042]: Invalid unbound identifier in expression: Edge. Did you mean: ["fxge","ge","ige","ETH","Neg"]
+
+  ./verum_ctor_unknown.verum:4:11:id ref
+
+  4| let c = Edge
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0042
+

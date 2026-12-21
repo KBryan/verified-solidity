@@ -1,0 +1,26 @@
+verum 0.1
+// `loop` is a fold: state is threaded by `next`; the body starts in
+// consensus and its first step commits.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Counter { rounds: UInt, show: (UInt) -> () }
+  participant Player { go: () -> Bool }
+
+  at Counter { let rounds = reveal(interact.rounds) }
+  Counter publishes rounds checking { check(rounds < 10) }
+  Player publishes () {
+    loop (i = 0, total = 0)
+      invariant balance() == 0 and i <= rounds
+      invariant total == i, "total counts the rounds"
+      while i < rounds {
+        let j = i + 1
+        at Player { let go = reveal(interact.go()) }
+        Player publishes go {
+          next (j, j)
+        }
+      }
+    assert(total == rounds)
+  }
+  at Counter { interact.show(total) }
+}

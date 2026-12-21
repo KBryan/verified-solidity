@@ -1,0 +1,227 @@
+# {#guide-verum} Verum: a simple, functional, verified contract language
+
+Verum is a small contract language built on this compiler's verified core.
+A `.verum` file is lowered to Reach and then verified and compiled like any `.rsh` program, so it gets every proof Reach makes: token linearity, sufficient balances, and honest assertions under both participant models.
+Verum adds rules of its own on top:
+
+- **Simple.**
+  Protocol structure is part of the syntax.
+  The compiler inserts `init()`, `commit()` and `exit()` from that structure, so they cannot be forgotten or misplaced.
+- **Functional.**
+  Everything is an expression and every value is immutable.
+  The language has algebraic data types with exhaustive `match`, records, lambdas and pipelines, and loops are folds.
+- **Safe.**
+  Arithmetic verification is always on: overflow, underflow and division by zero are proved impossible on every compile.
+  Type annotations are checked, and refinement types are proof obligations.
+
+`reachc`, `reach compile` and `reach sol` accept `.verum` files directly.
+`.verum`, `.rsh` and `.rmo` files can import each other.
+The normative grammar is `hs/grammar/Verum.g4`.
+
+## A first program
+
+```
+verum 0.1
+
+fn feeOf(amt: UInt, bps: UInt) -> UInt = amt * bps / 10000
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { bps: UInt }
+  api Payer { pay: (Address, UInt) -> UInt }
+
+  at Owner { let bps = reveal(interact.bps) }
+  Owner publishes bps checking { check(bps <= 10000, "fee is at most 100%") } {
+    reduce ()
+      invariant balance() == 0, "holds no funds"
+      while true {
+        on api Payer.pay(to, amt)
+          checking { check(amt <= UInt.max / 10000, "amount too large") }
+          paying amt
+          as k {
+          let fee = feeOf(amt, bps)
+          transfer fee to Owner
+          transfer amt - fee to to
+          k(fee)
+          next ()
+        }
+      }
+  }
+}
+```
+
+This is `examples/fee-splitter-verum`, a port of `examples/verified-fee-splitter`.
+Its ABI is the same as the original's, and it checks the same 26 theorems under `reach sol`.
+`examples/rps-verum`, `examples/escrow-verum` and `examples/arbiter-escrow-verum` are larger examples.
+
+## The expression language
+
+Items are separated by newlines (or `;`).
+A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`).
+Comments start with `//`.
+
+- `let x = e` binds a value.
+  Patterns can be tuples `(a, b)`, records `{ a, b }` or `_`.
+  A name is never reassigned and never shadowed.
+- `fn f(a: UInt, b: UInt) -> UInt = e`, or a block whose last expression is the result.
+  Parameters of module-level functions need types.
+  A function may not call itself.
+- `fn(a) => e` and `fn(a) { ... }` are lambdas.
+- `if c { a } else { b }` is an expression.
+- `x |> f(a)` is `f(x, a)`: the piped value is the first argument, which matches Reach's collection-first library (`xs |> Array.map(f)`).
+- The operators are `or`, `and` and `not`; the comparisons `==`, `!=`, `<`, `<=`, `>` and `>=`, which do not chain; `+` and `-`; and `*`, `/` and `%`.
+  `/` is unsigned integer division and truncates.
+- `(a, b)` and `[a, b]` are tuples, as in Reach.
+  Arrays are built with `array(UInt, [1, 2, 3])`.
+- `{ x: 1, y }` is a record, and `{ ..r, x: 2 }` is a copy of `r` with `x` changed.
+  After `=>`, a `{` opens a block, so a lambda that returns a record is written `fn(x) => ({ a: x })`.
+- `Map.new(UInt)` and `Set.new()` create a map and a set.
+
+### Algebraic data types and `match`
+
+```
+type Shape =
+  | Circle { r: UInt }
+  | Square(UInt)
+  | Empty
+
+fn area(s: Shape) -> UInt =
+  match s {
+    Circle { r } => 3 * r * r
+    Square(side) => side * side
+    Empty => 0
+  }
+```
+
+A data type is Reach's `Data`, and its constructors are ordinary bindings: `Circle { r: 2 }`, `Square(3)`, `Empty`.
+Constructors from another module are called as functions: `Circle({ r: 2 })`.
+`match` is Reach's `.match`, so it must cover every variant (or end with `_`).
+Nested patterns and guards are not supported yet.
+
+### Checked annotations and refinement types
+
+A parameter annotation `n: UInt` is checked at every call, and a result annotation `-> UInt` on every return.
+A refinement type adds a condition that the verifier must prove:
+
+```
+type Positive = { n: UInt | n > 0 }
+
+fn pred(n: Positive) -> UInt = n - 1
+
+fn clamp(v: UInt, hi: UInt) -> { r: UInt | r <= hi } =
+  if v > hi { hi } else { v }
+```
+
+Every call to `pred` must be proved to pass a positive number, and every return from `clamp` must be proved to be at most `hi`.
+A program that cannot prove it fails verification at the call or the return.
+
+Refinements are allowed only in function parameters, function results and type aliases used there.
+Reach *assumes* a refinement that appears inside an interface, a function type or a constructor payload, rather than proving it.
+So Verum refuses refinements in those positions.
+In those positions a type that Verum cannot see, one bound by `let` or imported, counts as possibly refined and is refused too; restate it with `type`.
+To constrain a value that a participant supplies, `check` it where it is received.
+
+## Protocols
+
+```
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { wager: UInt, deadline: UInt }
+  participant Bob { acceptWager: (UInt) -> () }
+  api Buyer { deposit: () -> () }
+
+  at Alice { let wager = reveal(interact.wager) }
+  Alice publishes wager paying wager { ... }
+  ...
+}
+```
+
+Declarations (`participant`, `api`, `setOptions`) come first, and the compiler inserts `init()` after them.
+After them come the steps:
+
+- `at P { ... }` runs local code for one participant (Reach's `P.only`).
+  `reveal(e)` makes a private value public (Reach's `declassify`).
+  `check(c)` in an `at` block is enforced by the honest participant's frontend.
+- `each [P, Q] { ... }` runs local code for several participants.
+- `P publishes x` or `P publishes (x, y)` publishes values.
+  The clauses come in this order, and each is optional:
+  - `checking { check(...) }` is enforced by the contract as well as assumed of an honest publisher (Reach's `.check`).
+  - `paying e` pays into the contract.
+  - `within t else h` gives a time limit and its handler, where `t` is a time argument such as `absoluteTime(deadline)` and `h` is an expression such as `closeTo(Bob, informTimeout)`.
+- `P pays e` pays without publishing.
+- `call A.f(x, y) checking { ... } paying e as k { ... }` waits for an API call.
+  Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.
+
+The braces after a step are its **consensus block**, where the contract runs: `transfer e to who`, map updates (`m[k] = v`, `delete m[k]`), `if` statements, and `loop` and `reduce`.
+The closing brace commits.
+A step without a block commits at once.
+The compiler inserts `exit()` at the end of the protocol.
+
+Consensus blocks and `at` blocks are *phases, not scopes*: names bound in them stay visible afterwards, as in Reach.
+Function, lambda, `if` and `match` bodies are scopes.
+
+### Loops are folds
+
+```
+loop (i = 0, total = 0)
+  invariant balance() == 0
+  while i < rounds {
+    let j = i + 1                 // the body starts in consensus
+    at Player { let go = reveal(interact.go()) }   // its first step commits
+    Player publishes go {
+      next (j, j)                 // the new state
+    }
+  }
+```
+
+A `loop` appears in a consensus block.
+Its state names are bound after the loop.
+The body must end with `next` in its last consensus block.
+
+`reduce (s = e) invariant ... while ... { on api A.f(x) ... as k { ...; next s2 } }` is Reach's `parallelReduce` with `.api_` cases.
+
+## What Verum refuses, and why
+
+Each of these is error `RP0014`, raised before evaluation or verification:
+
+| Construct | Why |
+|---|---|
+| reassignment, `var`, `+=` | values are immutable; thread state with `loop ... next` |
+| shadowing a name | one name means one thing in a scope |
+| a function that calls itself | recursion is not part of the language |
+| `commit`, `exit`, `init` | inserted from the protocol's structure |
+| `assume`, `fail()` | write `check`, which is enforced |
+| `setOptions({ verifyArithmetic: ... })`, `setOptions` anywhere but a protocol declaration | arithmetic is always verified |
+| `.publish`, `.pay`, `.only`, `.timeout` and the other step builders | write steps with Verum's step syntax |
+| a user function applied in a type, such as `x: T(1)` | only built-in types take arguments, so no user code runs while a type is evaluated |
+| `Refine(...)`, `Fun(...)` | write `{ x: T \| c }` and `(T) -> R` |
+| redefining `reveal` | it is built in |
+| a decimal number with a leading `0` | JavaScript would read `010` as 8 |
+| `paying`, `within`, `checking`, `invariant`, `as` as names | a line starting with one continues the line before |
+| a refinement in an interface, function type or payload | Reach would assume it, not prove it |
+| unary minus, float literals | numbers are unsigned integers |
+| `&`, `^`, `<<`, `&&`, `!`, `?:` | use `and`, `or`, `not`, `if` |
+| `a < b < c` | comparisons do not chain |
+| nested patterns, guards | not supported yet |
+| steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
+| `within` on `call` | Reach's `call` has no time limit |
+| names containing `$`, JavaScript reserved words | reserved for the compiler |
+
+A `{` directly after the condition of `if`, the state of `while`, a `match` subject, or the participant of a step opens a block.
+To write a constructor record there, put it in parentheses: `if s == (Busy { n: 1 }) { ... }`.
+
+Importing a `.rsh` module is an escape hatch: its code is Reach, so none of these refusals apply inside it.
+
+## Reading errors and counterexamples
+
+The lowering keeps every construct on the line where it was written.
+Compiler errors, verification failures and their counterexamples therefore name the `.verum` file and line.
+Columns may differ.
+
+## Roadmap
+
+- Nested and guarded patterns, `fork` (racing participants), views and events, and timeouts on `reduce`.
+- An editor parser generated from `Verum.g4` for the VS Code extension.
+- Lowering straight into the evaluator instead of `.rsh` text.
+
+Until then, anything Verum does not cover can be written in an `.rsh` module and imported.
