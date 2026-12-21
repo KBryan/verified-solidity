@@ -1,0 +1,11 @@
+verum 0.1
+// reveal lowers to declassify; a user definition would be silently skipped.
+fn reveal(n: UInt) -> UInt {
+  assert(n > 100)
+  declassify(n)
+}
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

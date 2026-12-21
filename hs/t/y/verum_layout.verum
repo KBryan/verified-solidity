@@ -1,0 +1,27 @@
+verum 0.1
+// A pipe continued on the next line after a function's last expression, digit
+// separators and escapes in strings.
+fn check_pos(x: UInt) -> UInt {
+  check(x > 0, "must be positive")
+  x
+}
+fn positive(x: UInt) -> UInt {
+  x
+    |> check_pos
+}
+let million = 1_000_000
+let mask = 0xff_ff
+let note = "tab\there\\ \"quoted\""
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A {
+    let x = reveal(interact.x)
+    check(x > 0)
+  }
+  A publishes x {
+    let y = positive(x)
+    assert(million == 1000000)
+    assert(mask == 65535)
+  }
+}

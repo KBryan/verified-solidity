@@ -1,0 +1,8 @@
+reachc: error[RP0014]: values are immutable: there is no `var`; thread state with `loop ... next`
+
+  ./verum_var.verum:2:5
+
+  2| let var = 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

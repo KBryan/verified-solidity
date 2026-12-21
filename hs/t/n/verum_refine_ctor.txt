@@ -1,0 +1,8 @@
+reachc: error[RP0014]: write a refinement type as `{ x: T | condition }`
+
+  ./verum_refine_ctor.verum:3:11
+
+  3| let Big = Refine(UInt, fn(v) => v > 5)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

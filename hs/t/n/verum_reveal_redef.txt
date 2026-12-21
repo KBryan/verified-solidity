@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `reveal` is built in (it lowers to `declassify`) and may not be redefined
+
+  ./verum_reveal_redef.verum:3:1
+
+  3| fn reveal(n: UInt) -> UInt {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

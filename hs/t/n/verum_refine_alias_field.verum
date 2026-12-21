@@ -1,0 +1,6 @@
+verum 0.1
+type Positive = { n: UInt | n > 0 }
+protocol main {
+  participant A { amount: Positive }
+  A publishes ()
+}

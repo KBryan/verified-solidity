@@ -1,0 +1,11 @@
+verum 0.1
+// stdlib fail() is assume(false).
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A {
+    let x = reveal(interact.x)
+    if x > 5 { fail() }
+  }
+  A publishes ()
+}

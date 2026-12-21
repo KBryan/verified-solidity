@@ -1,0 +1,37 @@
+verum 0.1
+// Protocol structure: participants and APIs, `at`/`each`, `publishes`,
+// `pays` and `call`, consensus blocks, and phases that do not scope.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Host { fee: UInt, ready: () -> (), see: (UInt) -> () }
+  participant Guest { agree: (UInt) -> () }
+  api Visitor { tip: (UInt) -> Bool }
+
+  at Host { let fee = reveal(interact.fee) }
+  Host publishes fee checking { check(fee < 1000000) } {
+    Host.interact.ready()
+    let doubled = 2 * fee
+  }
+
+  at Guest { interact.agree(fee) }
+  Guest pays fee {
+    transfer fee to Host
+  }
+
+  call Visitor.tip(amt) checking { check(amt < 1000000) } paying amt as k {
+    check(amt < 1000000)
+    let tipper = this
+    if amt > 0 {
+      transfer amt to Host
+    } else {
+      transfer amt to tipper
+    }
+    k(true)
+  }
+
+  // `doubled` and `tipper` were bound in consensus blocks that have ended:
+  // blocks are phases, not scopes.
+  each [Host, Guest] { assert(doubled == 2 * fee) }
+  at Host { interact.see(doubled) }
+}

@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `setOptions` may only be written as a protocol declaration
+
+  ./verum_setoptions_call.verum:5:3
+
+  5|   setOptions({ verifyArithmetic: false })
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

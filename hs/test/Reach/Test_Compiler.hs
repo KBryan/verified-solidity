@@ -126,8 +126,8 @@ testCompileOut cwd afp = do
 goldenTests :: FilePath -> (FilePath -> Expect) -> IO TestTree
 goldenTests subdir expect =
   withCurrentDirectory subdir $ do
-    -- .rmo programs are lowered to .rsh by the parser, so they share the goldens.
-    fs <- findByExtension [".rsh", ".rmo"] "."
+    -- .rmo and .verum programs are lowered to .rsh by the parser, so they share the goldens.
+    fs <- findByExtension [".rsh", ".rmo", ".verum"] "."
     let fs' = filter (not . (".reach" `isInfixOf`)) fs
     cwd <- getCurrentDirectory
     let cmd r n = ["diff", "-u", r, n]

@@ -26,6 +26,8 @@
 | `hs/src/Reach/` | module | Compiler pipeline (parse → eval → linearize → EPP → verify → backends) | `hs/src/Reach/Compiler.hs` |
 | `hs/src/Reach/Connector/` | module | Blockchain backends (ETH/Solidity, ALGO/TEAL) | `hs/src/Reach/Connector.hs` |
 | `hs/src/Reach/Verify/` | module | Formal verification via Z3 SMT | — |
+| `hs/src/Reach/Verum/` | module | Verum (`.verum`) frontend: lexer, parser, lowering to `.rsh` (keeps lines; enforces Verum's safety rules) | `hs/src/Reach/Verum.hs` |
+| `hs/grammar/` | spec | Normative ANTLR 4 grammar of Verum, checked against the corpus by `scripts/check-verum-grammar.sh` | `hs/grammar/Verum.g4` |
 | `hs/app/reach/` | cli | The `reach` CLI tool (Haskell) | `hs/app/reach/Main.hs` |
 | `hs/rsh/` | stdlib | Reach language standard library | `hs/rsh/stdlib.rsh` |
 | `hs/sol/` | stdlib | Solidity runtime support (includes vendored OpenZeppelin) | `hs/sol/stdlib_reach.sol` |
@@ -194,6 +196,7 @@ cd hs && make watch-reachc     # or watch, watch-reach-cli
 | `hs/src/Reach/Verify/`, `hs/smt2/` | High | Formal verification core — soundness bugs silently void safety guarantees |
 | `hs/sol/`, `hs/rsh/stdlib.rsh` | High | Language/contract runtime stdlib shipped into every compiled DApp |
 | `js/stdlib/` | High | Runtime that handles accounts, keys, and transaction signing |
+| `hs/src/Reach/Verum.hs`, `hs/src/Reach/Verum/`, `hs/grammar/` | High | Verum lowering decides what program the verifier sees: a lowering bug verifies a different contract than the author wrote; it also enforces always-on arithmetic verification and no `assume` |
 | `hs/src/Reach/Eval/`, `EPP.hs`, `Linearize.hs` | Medium | Core compiler semantics — changes ripple into all backends |
 | `VERSION`, `DEPS`, `hs/stack.yaml`, Dockerfiles | Medium | Release and reproducibility surface |
 | `reach`, `hs/app/reach/`, `scripts/reach-sol` | Medium | User-facing CLI |

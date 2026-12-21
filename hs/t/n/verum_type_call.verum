@@ -1,0 +1,9 @@
+verum 0.1
+// Only built-in type constructors take arguments in a type, so no user code
+// runs while a type is evaluated.
+fn T(n: UInt) { UInt }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: T(1) }
+  A publishes ()
+}

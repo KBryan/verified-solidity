@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `function` is reserved and may not be used as a name
+
+  ./verum_reserved.verum:2:5
+
+  2| let function = 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

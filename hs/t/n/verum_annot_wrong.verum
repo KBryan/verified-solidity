@@ -1,0 +1,4 @@
+verum 0.1
+// A parameter annotation is checked: true is not a UInt.
+fn inc(n: UInt) -> UInt = n + 1
+let y = inc(true)

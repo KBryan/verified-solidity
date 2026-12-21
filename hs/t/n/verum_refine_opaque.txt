@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a refinement type may not appear in an interface, participant or api field: Reach would assume it rather than prove it; check the value with `check` where it is received. A type declared outside this module counts as possibly refined here: restate it with `type`
+
+  ./verum_refine_opaque.verum:7:19
+
+  7|   participant A { amount: Amount }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

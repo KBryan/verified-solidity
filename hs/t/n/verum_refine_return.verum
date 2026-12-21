@@ -1,0 +1,11 @@
+verum 0.1
+// The result refinement is an assert on the returned value, never an assume.
+fn big(n: UInt) -> { r: UInt | r > 10 } = 5
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, y: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let b = big(x)
+  }
+}

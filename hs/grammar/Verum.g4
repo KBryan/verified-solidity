@@ -1,0 +1,133 @@
+// Verum.g4: the normative grammar of Verum (.verum), for ANTLR 4.
+//
+// The production parser is hs/src/Reach/Verum/Parser.hs; scripts/
+// check-verum-grammar.sh checks that this grammar and that parser agree on
+// the whole test corpus.
+//
+// LAYOUT RULE. Newlines (NL) separate items. Like Python's INDENT/DEDENT,
+// the newline tokens the parser sees are the output of a layout pass over
+// the lexer's tokens (Reach.Verum.Lexer.layout; the check script implements
+// the same rule). The pass drops a newline when:
+//   * the innermost open bracket is ( or [ (newlines directly inside { }
+//     are kept: they separate items);
+//   * the previous token cannot end an item: one of
+//       ( [ { , = => -> |> + - * / % == != < <= > >= : | . ..
+//       and or not else
+//     or there is no previous token;
+//   * the next non-newline token continues the line: one of
+//       |> . ) ] { |  else and or
+//       checking paying within invariant while as
+//   * the previous kept token is already a newline.
+//
+// Semantic rules (shadowing, recursion, where steps may appear, refinements
+// outside value annotations, reserved names, setOptions keys) are checked
+// after parsing and are not part of this grammar.
+
+grammar Verum;
+
+module_     : sep* 'verum' VERSION (sep+ topItem)* sep* EOF ;
+
+sep         : NL | ';' ;
+
+topItem     : 'import' STRING ( 'as' ident | '(' ident (',' ident)* ')' )
+            | 'pub'? letItem
+            | 'pub'? fnItem
+            | 'pub'? typeItem
+            | 'pub'? interfaceItem
+            | protocol
+            | expr
+            ;
+
+letItem     : 'let' pattern '=' expr ;
+pattern     : ident | '_' | '(' (pattern (',' pattern)*)? ')' | '{' fsep* ident (fsep+ ident)* fsep* '}' ;
+fnItem      : 'fn' ident params ('->' type)? ( '=' expr | block ) ;
+params      : '(' (param (',' param)*)? ')' ;
+param       : ident (':' type)? ;
+block       : '{' sep* (stmt (sep+ stmt)*)? sep* '}' ;
+fsep        : NL | ',' ;
+
+typeItem    : 'type' ident '=' ( '|'? variant ('|' variant)+ | '|' variant | type ) ;
+variant     : ident ( '{' fsep* tfield (fsep+ tfield)* fsep* '}' | '(' type ')' )? ;
+tfield      : ident ':' type ;
+type        : '(' ')' ('->' type)?
+            | '(' type (',' type)* ')' ('->' type)?
+            | '{' NL* ident ':' type '|' expr NL* '}'
+            | '{' fsep* tfield (fsep+ tfield)* fsep* '}'
+            | ident ('.' ident)* ('(' targ (',' targ)* ')')?
+            ;
+targ        : NUMBER | type ;
+
+interfaceItem : 'interface' ident fieldBlock ;
+fieldBlock  : '{' fsep* (field (fsep+ field)*)? fsep* '}' ;
+field       : '..' expr | ident ':' type ;
+
+protocol    : 'protocol' ident '{' sep* (decl sep+)* (stmt (sep+ stmt)*)? sep* '}' ;
+decl        : 'participant' ident fieldBlock
+            | 'api' ident fieldBlock
+            | SETOPTIONS '(' expr ')'
+            ;
+
+stmt        : letItem
+            | fnItem
+            | ifStmt
+            | 'transfer' expr 'to' expr
+            | 'next' expr
+            | 'loop' state invariant+ 'while' expr block
+            | 'reduce' state invariant+ 'while' expr '{' sep* (handler (sep+ handler)*)? sep* '}'
+            | 'at' expr block
+            | 'each' expr block
+            | 'call' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block?
+            | 'delete' expr
+            | expr 'publishes' ( ident | '(' (ident (',' ident)*)? ')' ) clauses block?
+            | expr 'pays' expr clauses block?
+            | postfix '[' expr ']' '=' expr
+            | expr
+            ;
+ifStmt      : 'if' expr block ('else' (ifStmt | block))? ;
+clauses     : ('checking' block)? ('paying' expr)? ('within' expr 'else' (block | expr))? ;
+apiFun      : ident '.' ident ;
+state       : '(' (ident '=' expr (',' ident '=' expr)*)? ')' ;
+invariant   : 'invariant' expr (',' expr)* ;
+handler     : 'on' 'api' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block ;
+
+expr        : 'fn' params ( block | '=>' body ) | pipe ;
+body        : block | expr ;
+pipe        : orE ('|>' orE)* ;
+orE         : andE ('or' andE)* ;
+andE        : notE ('and' notE)* ;
+notE        : 'not' notE | cmpE ;
+cmpE        : addE (('==' | '!=' | '<=' | '>=' | '<' | '>') addE)? ;   // comparisons do not chain
+addE        : mulE (('+' | '-') mulE)* ;
+mulE        : postfix (('*' | '/' | '%') postfix)* ;                // no unary minus
+postfix     : atom ( '.' ident | args | '[' expr ']' )* ;
+args        : '(' (arg (',' arg)* ','?)? ')' ;
+arg         : '..' expr | expr ;
+atom        : NUMBER
+            | STRING
+            | 'true' | 'false'
+            | '(' ')'
+            | '(' expr (',' expr)* ','? ')'
+            | '[' (arg (',' arg)* ','?)? ']'
+            | record
+            | ident record                  // a constructor with record fields
+            | 'if' expr block 'else' ('if' expr block 'else')* block
+            | 'match' expr '{' fsep* arm (fsep+ arm)* fsep* '}'
+            | ident
+            ;
+record      : '{' fsep* (rfield (fsep+ rfield)*)? fsep* '}' ;
+rfield      : '..' expr | ident ':' expr | ident ;
+arm         : mpat '=>' body ;
+mpat        : '_' | ident ( '(' ident ')' | '{' fsep* ident (fsep+ ident)* fsep* '}' )? ;
+
+// Contextual keywords are names everywhere else.
+ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' | 'paying'
+            | 'within' | 'invariant' | 'while' | 'delete' | SETOPTIONS ;
+
+SETOPTIONS  : 'setOptions' ;
+VERSION     : [0-9]+ ('.' [0-9]+)+ ;      // only after `verum`; elsewhere a float, which no rule accepts
+NUMBER      : '0' [xX] [0-9a-fA-F_]+ | [0-9] [0-9_]* ;
+STRING      : '"' ( '\\' [\\"nt] | ~["\\\r\n] )* '"' ;
+IDENT       : [A-Za-z_] [A-Za-z0-9_]* ;
+NL          : '\r'? '\n' ;
+COMMENT     : '//' ~[\r\n]* -> skip ;
+WS          : [ \t]+ -> skip ;

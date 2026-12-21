@@ -3392,6 +3392,31 @@ You can fix this error by writing integer division explicitly:
 let half = total // 2
 ```
 
+## {#RP0014} RP0014
+
+This error indicates that a `.verum` program has a syntax error, or uses a construct that Verum refuses because it would mean something different, or be less safe, once lowered to Reach.
+The error points at the line and column of the problem and names the alternative.
+
+For example, Verum values are immutable, so a name cannot be reassigned:
+
+```
+let count = 0
+count = count + 1
+```
+
+You can fix this error by threading the changing value through a loop's state:
+
+```
+loop (count = 0)
+  invariant count <= limit
+  while count < limit {
+    ...
+    next count + 1
+  }
+```
+
+The [Verum guide](##guide-verum) lists every refused construct and the reason for it.
+
 ## {#RX0000} RX0000
 
 This error indicates that you are trying to inspect or use the value produced from `{!rsh} forall`

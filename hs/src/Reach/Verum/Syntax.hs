@@ -1,0 +1,174 @@
+{-# LANGUAGE NoOverloadedStrings #-}
+
+-- | The abstract syntax of @.verum@. Every node carries the source position
+-- where it starts, so the lowering can print it on the same line.
+--
+-- Some invalid programs cannot be represented: a protocol holds its
+-- declarations and its steps in separate lists, so no declaration can follow
+-- a step; an `if`/`match` expression has no place for a protocol step.
+module Reach.Verum.Syntax
+  ( Pos (..)
+  , VerumError (..)
+  , Module (..)
+  , Item (..)
+  , ItemK (..)
+  , Decl (..)
+  , Field (..)
+  , Clauses (..)
+  , Else (..)
+  , Block (..)
+  , Handler (..)
+  , Expr (..)
+  , ExprK (..)
+  , Arg (..)
+  , RField (..)
+  , Body (..)
+  , Arm (..)
+  , MPat (..)
+  , MBind (..)
+  , Param (..)
+  , Type (..)
+  , TypeK (..)
+  , TArg (..)
+  , TypeDef (..)
+  , Payload (..)
+  , Pat (..)
+  , noClauses
+  )
+where
+
+data Pos = Pos
+  { p_line :: Int
+  , p_col :: Int
+  }
+  deriving (Eq, Show)
+
+-- | A syntax error or a refusal, at a line and (when known) column.
+data VerumError = VerumError
+  { ve_line :: Int
+  , ve_col :: Maybe Int
+  , ve_msg :: String
+  }
+  deriving (Eq, Show)
+
+data Module = Module
+  { m_versionPos :: Pos
+  , m_version :: String
+  , m_items :: [Item]
+  }
+
+data Item = Item Pos ItemK
+
+data ItemK
+  = IImportList String [String]
+  | IImportAs String String
+  | ILet Bool Pat Expr
+  | IFn Bool String [Param] (Maybe Type) Body
+  | IType Bool String TypeDef
+  | IInterface Bool String [Field] Pos
+  | -- | name, declarations, steps, position of the closing brace
+    IProtocol String [Decl] [Item] Pos
+  | IExpr Expr
+  | IAt Expr Block
+  | IEach Expr Block
+  | -- | who, published names, clauses, consensus block
+    IPublish Expr [String] Clauses (Maybe Block)
+  | IPays Expr Expr Clauses (Maybe Block)
+  | -- | api function, parameters, clauses, continuation name, consensus block
+    ICall Expr [String] Clauses String (Maybe Block)
+  | ITransfer Expr Expr
+  | -- | state, invariants (each a list of arguments), condition, body
+    ILoop [(String, Expr)] [[Expr]] Expr Block
+  | IReduce [(String, Expr)] [[Expr]] Expr [Handler] Pos
+  | INext Expr
+  | IMapSet Expr Expr Expr
+  | IMapDel Expr Expr
+  | IIf Expr Block (Maybe (Either Item Block))
+
+data Decl
+  = DParticipant Pos String [Field] Pos
+  | DApi Pos String [Field] Pos
+  | DOptions Pos Expr
+
+data Field
+  = Field Pos String Type
+  | FInclude Pos Expr
+
+data Clauses = Clauses
+  { c_check :: Maybe Block
+  , c_pay :: Maybe Expr
+  , c_within :: Maybe (Expr, Else)
+  }
+
+noClauses :: Clauses
+noClauses = Clauses Nothing Nothing Nothing
+
+data Else
+  = ElseExpr Expr
+  | ElseBlock Block
+
+-- | Items and the position of the closing brace.
+data Block = Block [Item] Pos
+
+-- | @on api A.f(params) clauses as k { ... }@ inside @reduce@.
+data Handler = Handler Pos Expr [String] Clauses String Block
+
+data Expr = Expr Pos ExprK
+
+data ExprK
+  = EName String
+  | ENum String
+  | EStr String
+  | EBool Bool
+  | EUnit
+  | ETuple [Expr]
+  | EArr [Arg]
+  | ERec [RField]
+  | ECtorRec String [RField]
+  | EBin String Expr Expr
+  | ENot Expr
+  | ECall Expr [Arg]
+  | EDot Expr String
+  | EIndex Expr Expr
+  | ELam [Param] Body
+  | EIf Expr Block Block
+  | EMatch Expr [Arm]
+  | EPipe Expr Expr
+
+data Arg = ASpread Expr | AExpr Expr
+
+data RField = RSpread Expr | RKV String Expr | RShort String
+
+data Body = BodyExpr Expr | BodyBlock Block
+
+data Arm = Arm Pos MPat Body
+
+data MPat = MWild | MCtor String MBind
+
+data MBind = MBNone | MBVar String | MBRec [String]
+
+data Param = Param Pos String (Maybe Type)
+
+data Type = Type Pos TypeK
+
+data TypeK
+  = TName String [TArg]
+  | TUnit
+  | TFun [Type] Type
+  | TRec [(String, Type)]
+  | TRefine String Type Expr
+  | TTuple [Type]
+
+data TArg = TAType Type | TANum String
+
+data TypeDef
+  = TDAlias Type
+  | TDData [(Pos, String, Payload)]
+
+data Payload = PNone | PType Type | PlRec [(String, Type)]
+
+data Pat
+  = PName String
+  | PWild
+  | PTuple [Pat]
+  | PRec [String]

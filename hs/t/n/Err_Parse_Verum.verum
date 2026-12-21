@@ -1,0 +1,4 @@
+verum 0.1
+// RP0014: values are immutable.
+let x = 1
+x = x + 1

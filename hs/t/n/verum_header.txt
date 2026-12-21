@@ -1,0 +1,8 @@
+reachc: error[RP0014]: the first line must be `verum 0.1`
+
+  ./verum_header.verum:1:1
+
+  1| let x = 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

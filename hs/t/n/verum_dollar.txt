@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `$` may not appear in names: it is reserved for the compiler
+
+  ./verum_dollar.verum:2:6
+
+  2| let a$b = 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

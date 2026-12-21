@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `fact` calls itself: recursion is not part of Verum; write a `loop` or unroll it
+
+  ./verum_recursion.verum:2:1
+
+  2| fn fact(n: UInt) -> UInt = if n == 0 { 1 } else { n * fact(n - 1) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

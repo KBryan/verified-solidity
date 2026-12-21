@@ -108,7 +108,9 @@ jobs:
         env:
           # Passed via tasty's env var: stack does not strip single quotes
           # inside --test-arguments, so a quoted -p pattern fails to parse.
-          TASTY_PATTERN: /algoSourceMap/ || /sol_only/ || /sol_companion/ || /solCheck/ || /companion-check/ || /VerifyReport/ || /reachc --sol/
+          # /verum/ and /Verum/ select the Verum goldens (all ETH-only), its
+          # examples, and the lowering spec.
+          TASTY_PATTERN: /algoSourceMap/ || /sol_only/ || /sol_companion/ || /solCheck/ || /companion-check/ || /VerifyReport/ || /reachc --sol/ || /verum/ || /Verum/
           TASTY_NO_CREATE: "true"
         run: stack test --fast reach:test:reach-test
 
@@ -130,7 +132,7 @@ jobs:
         if: ${{ !cancelled() && (steps.sol-tests.outcome == 'failure' || steps.example-tests.outcome == 'failure') }}
         working-directory: hs
         env:
-          TASTY_PATTERN: /sol_only/ || /sol_companion/ || ((/verified-/ || /erc1155-companion/ || /erc8001-atomic-swap/ || /sha256-rawcall/ || /Err_Remote_RawCall_Option/ || /Err_Sha256_NotBytes/ || /Err_Keccak256_NotBytes/ || /Err_Bytes_FromUInt_Size/ || /Err_BytesDyn_Slice_Size/ || /Err_ThisViewSecs_NotInView/) && !/erc1155.rsh/)
+          TASTY_PATTERN: /sol_only/ || /sol_companion/ || /verum/ || ((/verified-/ || /erc1155-companion/ || /erc8001-atomic-swap/ || /sha256-rawcall/ || /Err_Remote_RawCall_Option/ || /Err_Sha256_NotBytes/ || /Err_Keccak256_NotBytes/ || /Err_Bytes_FromUInt_Size/ || /Err_BytesDyn_Slice_Size/ || /Err_ThisViewSecs_NotInView/) && !/erc1155.rsh/)
           TASTY_ACCEPT: "true"
         run: |
           stack test --fast reach:test:reach-test || true
@@ -241,3 +243,22 @@ jobs:
           name: ormolu-patch
           path: ormolu.patch
           if-no-files-found: ignore
+
+  verum-grammar:
+    name: Verum grammar conformance (ANTLR)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Check hs/grammar/Verum.g4 against the .verum corpus
+        run: scripts/check-verum-grammar.sh

@@ -1,0 +1,4 @@
+verum 0.1
+// An unknown constructor is an unbound name, which Reach reports.
+type Coin = Heads | Tails
+let c = Edge

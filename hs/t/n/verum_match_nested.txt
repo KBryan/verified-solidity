@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `Two` is not a type constructor: only built-in types take arguments in a type (Array, Bytes, Data, Either, Maybe, Object, Struct, Tuple)
+
+  ./verum_match_nested.verum:3:13
+
+  3| type Pair = Two(Box)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

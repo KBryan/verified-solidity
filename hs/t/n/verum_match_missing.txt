@@ -1,0 +1,13 @@
+reachc: error[RE0074]: Switch missing cases: ["Blue"]
+
+  ./verum_match_missing.verum:5:53:switch
+
+  5|   match c {
+
+Trace:
+  in [unknown function] from (./verum_match_missing.verum:5:53:function exp) at (./verum_match_missing.verum:5:53:application)
+  in [unknown function] from (./verum_match_missing.verum:5:17:function exp) at (./verum_match_missing.verum:7:41:application)
+  in "warm" from (./verum_match_missing.verum:4:22:function exp) at (./verum_match_missing.verum:14:12:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0074
+

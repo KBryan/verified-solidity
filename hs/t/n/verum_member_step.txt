@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `.publish` is a protocol step; write it with Verum's step syntax (`publishes`, `pays`, `at`, `within`, `checking`, `reduce`)
+
+  ./verum_member_step.verum:6:5
+
+  6|   A.publish()
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

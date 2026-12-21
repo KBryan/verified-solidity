@@ -1,0 +1,14 @@
+# hs/t/n files that Verum.g4 must reject: errors of syntax, not of meaning.
+# Semantic refusals (shadowing, recursion, reserved names, where a step may
+# appear, refinements in interfaces, setOptions keys) are not listed.
+Err_Parse_Verum.verum
+verum_bitwise.verum
+verum_chain.verum
+verum_decl_after_step.verum
+verum_dollar.verum
+verum_float.verum
+verum_header.verum
+verum_match_guard.verum
+verum_match_nested.verum
+verum_neg.verum
+verum_toplevel_step.verum

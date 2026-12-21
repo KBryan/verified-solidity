@@ -1,0 +1,6 @@
+verum 0.1
+protocol main {
+  setOptions({ connectors: [ETH], verifyArithmetic: false })
+  participant A { x: UInt }
+  A publishes ()
+}
