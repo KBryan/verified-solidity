@@ -3,8 +3,8 @@
 # deploys the verified-Solidity examples under Foundry.
 #
 # The full golden suite is not run here: ~450 ALGO tests shell out to
-# Algorand's `goal`, which needs the Docker-backed shim described in
-# AGENTS.md. Tests selected below are ETH-only.
+# Algorand's `goal`. Tests selected below are ETH-only, except the .rmo
+# goldens, which run `goal` through the Docker shim scripts/goal-devnet.
 name: CI
 
 on:
@@ -126,13 +126,35 @@ jobs:
           TASTY_NO_CREATE: "true"
         run: stack test --fast reach:test:reach-test
 
+      # The .rmo goldens compile for Algorand too, so they need `goal`:
+      # scripts/goal-devnet runs it from the pinned reachsh/devnet-algo image.
+      # `goal --version` fails this step, before any test, if Docker or the
+      # image is unavailable (a broken goal would otherwise turn into golden
+      # output in the accept run below).
+      - name: Install goal (Docker shim)
+        id: goal
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: |
+          ln -s "$GITHUB_WORKSPACE/scripts/goal-devnet" "$HOME/.local/bin/goal"
+          goal --version
+
+      - name: Rmo goldens (ETH + ALGO)
+        id: rmo-tests
+        if: ${{ !cancelled() && steps.goal.outcome == 'success' }}
+        working-directory: hs
+        env:
+          TASTY_PATTERN: /rmo/ || /Rmo/
+          TASTY_NO_CREATE: "true"
+        run: stack test --fast reach:test:reach-test
+
       # The CI equivalent of `make hs-test-accept` over the patterns above:
       # never committed automatically, only uploaded for human review.
       - name: Propose goldens (accept run)
-        if: ${{ !cancelled() && (steps.sol-tests.outcome == 'failure' || steps.example-tests.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.sol-tests.outcome == 'failure' || steps.example-tests.outcome == 'failure' || steps.rmo-tests.outcome == 'failure') }}
         working-directory: hs
         env:
-          TASTY_PATTERN: /sol_only/ || /sol_companion/ || /verum/ || ((/verified-/ || /erc1155-companion/ || /erc8001-atomic-swap/ || /sha256-rawcall/ || /Err_Remote_RawCall_Option/ || /Err_Sha256_NotBytes/ || /Err_Keccak256_NotBytes/ || /Err_Bytes_FromUInt_Size/ || /Err_BytesDyn_Slice_Size/ || /Err_ThisViewSecs_NotInView/) && !/erc1155.rsh/)
+          # The .rmo goldens are proposed only when goal works.
+          TASTY_PATTERN: ${{ steps.goal.outcome == 'success' && '/rmo/ || /Rmo/ || ' || '' }}/sol_only/ || /sol_companion/ || /verum/ || ((/verified-/ || /erc1155-companion/ || /erc8001-atomic-swap/ || /sha256-rawcall/ || /Err_Remote_RawCall_Option/ || /Err_Sha256_NotBytes/ || /Err_Keccak256_NotBytes/ || /Err_Bytes_FromUInt_Size/ || /Err_BytesDyn_Slice_Size/ || /Err_ThisViewSecs_NotInView/) && !/erc1155.rsh/)
           TASTY_ACCEPT: "true"
         run: |
           stack test --fast reach:test:reach-test || true
@@ -145,7 +167,7 @@ jobs:
           echo "--- new goldens:"; cat proposed-goldens/new-files.txt
 
       - name: Upload proposed goldens
-        if: ${{ !cancelled() && (steps.sol-tests.outcome == 'failure' || steps.example-tests.outcome == 'failure') }}
+        if: ${{ !cancelled() && (steps.sol-tests.outcome == 'failure' || steps.example-tests.outcome == 'failure' || steps.rmo-tests.outcome == 'failure') }}
         uses: actions/upload-artifact@v6
         with:
           name: proposed-goldens
