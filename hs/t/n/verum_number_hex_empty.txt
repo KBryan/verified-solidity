@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a hexadecimal number needs digits after `0x`
+
+  ./verum_number_hex_empty.verum:3:9
+
+  3| let x = 0x_
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

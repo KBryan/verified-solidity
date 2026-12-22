@@ -1,0 +1,9 @@
+verum	0.1
+// Lexical forms the compiler and Verum.g4 agree on: a tab after `verum`,
+// number forms, and a protocol on one line, its declarations and steps
+// separated by `;` (a declaration may end right before `}`).
+let zero = 0
+let mask = 0xff_FF
+let big = 1_000_000
+protocol main { setOptions({ connectors: [ETH] }); participant A { x: UInt }; A publishes () { assert(mask == 65535 and big > zero) } }
+protocol other { setOptions({ connectors: [ETH] }); participant B { y: UInt } }

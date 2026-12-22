@@ -17,8 +17,9 @@ module Reach.Verum.Lexer
   )
 where
 
-import Data.Char (isAlpha, isAlphaNum, isDigit, isHexDigit, isSpace)
+import Data.Char (isAlpha, isAscii, isDigit, isHexDigit, isSpace, ord, toUpper)
 import Data.List (isInfixOf)
+import Numeric (showHex)
 import Reach.Verum.Syntax (Pos (..), VerumError (..))
 
 data TokK
@@ -189,22 +190,39 @@ lexVerum src = do
       [] -> Right [Tok (Pos l c) TEOF]
       '\r' : '\n' : r -> (Tok (Pos l c) TNL :) <$> go (l + 1) 1 r
       '\n' : r -> (Tok (Pos l c) TNL :) <$> go (l + 1) 1 r
-      '/' : '/' : r -> go l c (dropWhile (/= '\n') r)
+      '/' : '/' : r -> comment l (c + 2) r
       '/' : '*' : _ -> err l c "block comments are not part of Verum; use `//`"
-      ch : r | isSpace ch -> go l (c + 1) r
+      -- Only spaces and tabs separate tokens, as in Verum.g4: other
+      -- whitespace is invisible in an editor or a review.
+      ch : r | ch == ' ' || ch == '\t' -> go l (c + 1) r
+      '\r' : _ -> err l c "a carriage return must be followed by a newline"
+      ch : _ | isSpace ch -> err l c $ "only spaces and tabs may separate tokens; found " <> codePoint ch
       '"' : r -> str l c (c + 1) [] r
       s@(ch : _)
         | isDigit ch -> number l c s
-        | isAlpha ch || ch == '_' -> ident l c s
+        | nameStart ch -> ident l c s
+        | isAlpha ch -> err l c $ nonAscii ch
         | ch == '$' -> err l c "`$` may not appear in names: it is reserved for the compiler"
       s -> case [x | x <- symbols, take (length x) s == x] of
         x : _ -> case badSymbol x of
           Just m -> err l c m
           Nothing -> (Tok (Pos l c) (TSym x) :) <$> go l (c + length x) (drop (length x) s)
         [] -> err l c $ "unexpected character " <> show (take 1 s)
+    -- A comment runs to the newline. Characters that an editor shows as a
+    -- line break or a change of direction are refused: the rest of the line
+    -- would look like code, or reorder, while being part of the comment.
+    comment l c = \case
+      r@('\r' : '\n' : _) -> go l c r
+      r@('\n' : _) -> go l c r
+      '\r' : _ -> err l c "a carriage return in a comment must be followed by a newline: an editor shows it as a line break, so the rest of the comment would look like code"
+      ch : _ | hidden ch -> err l c $ hiddenWhy ch
+      _ : r -> comment l (c + 1) r
+      [] -> go l c []
     str l c0 c acc = \case
       [] -> err l c0 "unterminated string"
       '\n' : _ -> err l c0 "unterminated string"
+      '\r' : _ -> err l c "a string may not contain a carriage return"
+      ch : _ | hidden ch -> err l c $ hiddenWhy ch
       '"' : r -> (Tok (Pos l c0) (TStr (reverse acc)) :) <$> go l (c + 1) r
       '\\' : e : r -> case lookup e [('\\', '\\'), ('"', '"'), ('n', '\n'), ('t', '\t')] of
         Just x -> str l c0 (c + 2) (x : acc) r
@@ -234,7 +252,7 @@ lexVerum src = do
           where
             digits = filter (/= '_') ds
     ident l c s =
-      let (w, rest) = span (\x -> isAlphaNum x || x == '_') s
+      let (w, rest) = span nameChar s
           c' = c + length w
        in case rest of
             '$' : _ -> err l c' "`$` may not appear in names: it is reserved for the compiler"
@@ -243,14 +261,39 @@ lexVerum src = do
               | w `elem` hardKeywords -> (Tok (Pos l c) (TKw w) :) <$> go l c' rest
               | otherwise -> (Tok (Pos l c) (TIdent w) :) <$> go l c' rest
       where
+        -- As Verum.g4's VERSION: digits, then one or more `.digits`.
         version vl vc r =
-          let (sp, r1) = span (== ' ') r
+          let (sp, r1) = span (`elem` [' ', '\t']) r
               (v, r2) = span (\x -> isDigit x || x == '.') r1
+              vc' = vc + length sp
            in case v of
                 [] -> (Tok (Pos l c) (TKw "verum") :) <$> go vl vc r
-                _ ->
-                  ([Tok (Pos l c) (TKw "verum"), Tok (Pos vl (vc + length sp)) (TVersion v)] <>)
-                    <$> go vl (vc + length sp + length v) r2
+                _
+                  | not (validVersion v) -> err vl vc' "the version must be numbers separated by dots, as in `verum 0.1`"
+                  | otherwise ->
+                    ([Tok (Pos l c) (TKw "verum"), Tok (Pos vl vc') (TVersion v)] <>)
+                      <$> go vl (vc' + length v) r2
+        validVersion v = case splitDots v of
+          ds@(_ : _ : _) -> all (\d -> not (null d) && all isDigit d) ds
+          _ -> False
+        splitDots v = case break (== '.') v of
+          (d, []) -> [d]
+          (d, _ : r) -> d : splitDots r
+    -- Names are ASCII, as in Verum.g4: a look-alike letter from another
+    -- script would make two different names read the same.
+    -- Line and paragraph separators, and the bidirectional controls of the
+    -- "Trojan Source" attack (CVE-2021-42574), as in Verum.g4's COMMENT and
+    -- STRING.
+    hidden ch =
+      ch `elem` ['\x2028', '\x2029', '\x061C']
+        || (ch >= '\x202A' && ch <= '\x202E')
+        || (ch >= '\x2066' && ch <= '\x2069')
+    hiddenWhy ch = codePoint ch <> " may not appear in a comment or a string: an editor shows it as a line break or a change of direction, so the code would read differently from what it does"
+    nameStart ch = isAscii ch && (isAlpha ch || ch == '_')
+    nameChar ch = isAscii ch && (isAlpha ch || isDigit ch || ch == '_')
+    nonAscii ch = "names may only use ASCII letters, digits and `_` (a look-alike letter from another script would hide a different name); found `" <> [ch] <> "` (" <> codePoint ch <> ")"
+    codePoint ch = "U+" <> pad (map toUpper (showHex (ord ch) ""))
+    pad h = replicate (4 - length h) '0' <> h
 
 -- | Drop newlines that do not separate items.
 layout :: [Tok] -> [Tok]

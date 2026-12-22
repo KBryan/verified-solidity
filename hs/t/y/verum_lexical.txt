@@ -1,0 +1,20 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 4 theorems; No failures!
+Compiling `other`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 1 theorems; No failures!
+warning[RW0004]: There are no publications in the application.
+
+  ./verum_lexical.verum:9:31:application
+
+  9| protocol other { setOptions({ connectors: [ETH] }); participant B { y: UInt } }
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0004
+

@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a carriage return must be followed by a newline
+
+  ./verum_lone_cr.verum:3:10
+
+  3| let x = 1let y = 2
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

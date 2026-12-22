@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a decimal number may not start with 0 (JavaScript would read it as octal)
+
+  ./verum_number_leading_zero.verum:3:9
+
+  3| let x = 01
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

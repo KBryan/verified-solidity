@@ -1,0 +1,10 @@
+verum 0.1
+// `delete` takes a map entry.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes () {
+    let m = 1
+    delete m
+  }
+}

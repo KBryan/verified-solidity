@@ -1,0 +1,8 @@
+reachc: error[RP0014]: U+202E may not appear in a comment or a string: an editor shows it as a line break or a change of direction, so the code would read differently from what it does
+
+  ./verum_string_bidi.verum:3:15
+
+  3| let s = "admin‮"
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

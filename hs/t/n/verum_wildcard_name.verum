@@ -1,0 +1,4 @@
+verum 0.1
+// `_` is only a pattern: it matches anything and is not a name.
+let _ = 1
+let x = _

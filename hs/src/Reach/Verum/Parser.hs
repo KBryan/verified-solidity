@@ -115,8 +115,19 @@ fieldsP p = skipMany sepC *> (p `sepEndBy` skipMany1 sepC)
   where
     sepC = nl <|> sym ","
 
+-- | The next token is a name (without consuming or checking it).
+nameTok :: P ()
+nameTok = tokP (\case TIdent _ -> Just (); _ -> Nothing)
+
+-- | Any name but `_`, which is only a pattern or a parameter (as in
+-- Verum.g4, where it is not an `ident`); those parsers try it first.
 rawName :: P String
-rawName = tokP (\case TIdent x -> Just x; _ -> Nothing) <?> "name"
+rawName = do
+  p <- posP
+  x <- tokP (\case TIdent x -> Just x; _ -> Nothing) <?> "name"
+  when (x == "_") $
+    refuse p "`_` is not a name: it ignores a value as a whole pattern (`let _ = e`, a `match` arm, a tuple element) or as a parameter, and cannot be read or name a field"
+  return x
 
 -- | A name that is not a JavaScript reserved word or a word the compiler
 -- inserts itself.
@@ -128,10 +139,10 @@ name = do
   return x
 
 checkName :: Pos -> String -> P ()
-checkName (Pos l c) x =
+checkName p x =
   case reservedWhy x of
     Nothing -> return ()
-    Just why -> setPosition (newPos "" l c) >> fail why
+    Just why -> refuse p why
 
 reservedWhy :: String -> Maybe String
 reservedWhy x
@@ -166,7 +177,9 @@ str :: P String
 str = tokP (\case TStr x -> Just x; _ -> Nothing) <?> "string"
 
 refuse :: Pos -> String -> P a
-refuse (Pos l c) m = setPosition (newPos "" l c) >> fail m
+-- The source name is kept: Parsec compares it too, and with another one a
+-- refusal would lose to any parse error at the same line and column.
+refuse p m = getPosition >>= \sp -> setPosition (setP sp p) >> fail m
 
 --- Module
 
@@ -238,7 +251,9 @@ paramsP = between (sym "(") (sym ")") (param `sepBy` sym ",")
   where
     param = do
       p <- posP
-      Param p <$> name <*> optionMaybe (sym ":" *> typeP')
+      -- `_` ignores an argument, as in `fn(_) => 0`
+      x <- ("_" <$ tokP (\case TIdent "_" -> Just (); _ -> Nothing)) <|> name
+      Param p x <$> optionMaybe (sym ":" *> typeP')
 
 blockP :: P Block
 blockP = do
@@ -347,12 +362,21 @@ protocolP = do
   n <- name
   sym "{"
   skipMany sep
-  ds <- many (declP <* skipMany sep)
-  ss <- itemsP blockItem
+  -- As in Verum.g4: declarations, then steps, each separated from the next
+  -- by a newline or `;`.
+  ds <- option [] $ (:) <$> declP <*> many (try (skipMany1 sep *> lookAhead declStart) *> declP)
+  ss <- if null ds then itemsP blockItem else (skipMany1 sep *> itemsP blockItem) <|> return []
   p <- posP
   sym "}" <?> "`}`"
   return $ IProtocol n ds ss p
   where
+    declStart =
+      choice
+        [ kw "participant"
+        , kw "api"
+        , try ((ckw "view" <|> ckw "events") *> name *> sym "{")
+        , try (ckw "setOptions" *> sym "(")
+        ]
     declP = do
       p <- posP
       choice
@@ -396,11 +420,15 @@ blockItem = do
     , kw "reduce" *> (Item p <$> reduceP)
     , (kw "participant" <|> kw "api" <|> try ((ckw "view" <|> ckw "events") *> lookAhead (name *> sym "{")))
         *> refuse p "declarations (`participant`, `api`, `view`, `events`, `setOptions`) must come before the first step of a protocol"
-    , try (ckw "at" *> notFollowedBy (sym "(")) *> (Item p <$> (IAt <$> noRec expr <*> blockP))
-    , try (ckw "each" *> lookAhead (sym "[")) *> (Item p <$> (IEach <$> noRec expr <*> blockP))
-    , try (ckw "call" *> notFollowedBy (sym "(")) *> (Item p <$> callP)
+    , -- As in Verum.g4: `at`, `call` and `delete` start a step only before a
+      -- name (`at A`, `call A.f(...)`, `delete m[k]`), `each` only before `[`;
+      -- otherwise the word is a name. Their operand is a name or a list with
+      -- members, calls and indexes, not a wider expression.
+      try (ckw "at" *> lookAhead nameTok) *> (Item p <$> (IAt <$> noRec postfixE <*> blockP))
+    , try (ckw "each" *> lookAhead (sym "[")) *> (Item p <$> (IEach <$> noRec postfixE <*> blockP))
+    , try (ckw "call" *> lookAhead nameTok) *> (Item p <$> callP)
     , try (ckw "fork" *> lookAhead (sym "{")) *> (Item p <$> forkP)
-    , try (ckw "delete" *> notFollowedBy (sym "(")) *> (Item p <$> delP p)
+    , try (ckw "delete" *> lookAhead nameTok) *> (Item p <$> delP p)
     , exprItem p
     ]
 
@@ -416,10 +444,14 @@ ifItem p = do
   return $ Item p $ IIf c t e
 
 delP :: Pos -> P ItemK
-delP p =
-  expr >>= \case
+delP _ = do
+  e <- noRec postfixE
+  -- Refused where the expression ends: an error at an earlier position would
+  -- lose to the expression parser's "expecting" message.
+  q <- posP
+  case e of
     Expr _ (EIndex m k) -> return $ IMapDel m k
-    _ -> refuse p "`delete` takes a map entry, as in `delete m[k]`"
+    _ -> refuse q "`delete` takes a map entry, as in `delete m[k]`"
 
 exprItem :: Pos -> P Item
 exprItem p = do

@@ -21,6 +21,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
   `fork { ... }` races its cases once, as Reach's `fork`; a case can continue with `then { ... }` and end the program.
   Protocols can declare views and events.
   The VS Code extension highlights `.verum` files and marks syntax errors as you type, with a parser generated from Verum's grammar.
+  The compiler and the grammar agree, which refuses some programs that compiled before: names are ASCII; only spaces and tabs separate tokens; a protocol's declarations are separated by newlines or `;`; `_` is not a name (it may still ignore a parameter); the version after `verum` is numbers separated by dots; comments and strings may not contain a carriage return without a newline, U+2028, U+2029 or a bidirectional control; and `at`, `each` and `delete` take a name or list followed by members, calls and indexes.
 
 + 2026/12/20: Fixed compiling for Algorand with recent versions of `goal`, such as 5.1.2, which failed with `key "mapping" not found`.
   They write source maps with only the standard `mappings` key, and Reach read only the older `mapping` key.

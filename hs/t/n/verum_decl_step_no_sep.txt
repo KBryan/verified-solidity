@@ -1,0 +1,8 @@
+reachc: error[RP0014]: unexpected name "A"; expecting end of line, `;` or `}`
+
+  ./verum_decl_step_no_sep.verum:5:29
+
+  5|   participant A { x: UInt } A publishes ()
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

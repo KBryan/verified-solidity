@@ -52,13 +52,13 @@
                     "captures": { "1": { "name": "storage.type.verum" }, "2": { "name": "entity.name.type.verum" } }
                 },
                 {
-                    "comment": "contextual: a declaration only at the start of a line, followed by a name and `{`",
-                    "match": "^\\s*(view|events)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(\\{|$))",
+                    "comment": "contextual: a declaration only at the start of a line or after `{` or `;`, followed by a name and `{`",
+                    "match": "(?:^|(?<=[{;]))\\s*(view|events)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(\\{|$))",
                     "captures": { "1": { "name": "storage.type.verum" }, "2": { "name": "entity.name.type.verum" } }
                 },
                 {
                     "comment": "contextual: setOptions as a declaration",
-                    "match": "^\\s*(setOptions)(?=\\s*\\()",
+                    "match": "(?:^|(?<=[{;]))\\s*(setOptions)(?=\\s*\\()",
                     "captures": { "1": { "name": "keyword.other.verum" } }
                 }
             ]

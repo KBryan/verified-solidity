@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a carriage return in a comment must be followed by a newline: an editor shows it as a line break, so the rest of the comment would look like code
+
+  ./verum_comment_cr.verum:3:60
+
+  3| // a lone carriage return here would look like a line breakassert(false)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

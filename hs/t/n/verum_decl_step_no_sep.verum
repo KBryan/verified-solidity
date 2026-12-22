@@ -1,0 +1,6 @@
+verum 0.1
+// The last declaration and the first step are separated by a newline or `;`.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt } A publishes ()
+}
