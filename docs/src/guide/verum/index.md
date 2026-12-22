@@ -163,6 +163,8 @@ After them come the steps:
 
     The block starts and ends in step mode, like a protocol body; Verum inserts its `commit()`s and the final `exit()`.
     It cannot continue a loop with `next`.
+    Unlike consensus and `at` blocks, it is a scope: names bound in it are not visible after it, and the value the timed-out step would have published is not available in it.
+    An empty block, `else { }`, ends the program at once; verification then fails if funds would remain in the contract.
 - `P pays e` pays without publishing.
 - `call A.f(x, y) checking { ... } paying e as k { ... }` waits for an API call.
   Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.
