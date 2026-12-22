@@ -2,6 +2,7 @@ import { setTimeout } from 'timers/promises';
 import CleanCss from 'clean-css';
 import { createHash } from 'crypto';
 import fs from 'fs-extra';
+import { readFileSync } from 'fs';
 import * as htmlMinify from 'html-minifier';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -68,6 +69,14 @@ const languages = [
     // XXX customize this
     path: 'languages/javascript.tmLanguage.json',
     aliases: ['rsh'],
+  },
+  // The VS Code extension's grammar, so code blocks and loaded `.verum`
+  // files are highlighted as in the editor.
+  {
+    id: 'verum',
+    scopeName: 'source.verum',
+    grammar: JSON.parse(readFileSync(new URL('../../vsce/syntaxes/verum.tmLanguage.json', import.meta.url), 'utf8')),
+    aliases: [],
   },
 ];
 const languageNormalizeDict = { "txt": "txt" };

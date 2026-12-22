@@ -1,6 +1,8 @@
 # {#tuts} Tutorials
 
-There are seven tutorials:
+There are eight tutorials.
+The first is in [Verum](##guide-verum), the recommended language for new contracts; the others are in Reach, the language Verum lowers to.
+1. [Rock, Paper, Scissors in Verum](##tut-verum)
 1. [Overview](##overview)
 1. [Wisdom For Sale](##wfs)
 1. [Rock, Paper, Scissors!](##tut)

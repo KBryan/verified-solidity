@@ -18,9 +18,12 @@ Verum adds rules of its own on top:
 `.verum`, `.rsh` and `.rmo` files can import each other.
 The normative grammar is `hs/grammar/Verum.g4`.
 
+New to Verum?
+The [tutorial](##tut-verum) builds a game step by step, and the [reference](##guide-verum-reference) lists every form, type and built-in function.
+
 ## A first program
 
-```
+```verum
 verum 0.1
 
 fn feeOf(amt: UInt, bps: UInt) -> UInt = amt * bps / 10000
@@ -91,7 +94,7 @@ Comments start with `//`.
 
 ### Algebraic data types and `match`
 
-```
+```verum
 type Shape =
   | Circle { r: UInt }
   | Square(UInt)
@@ -111,7 +114,7 @@ Constructors from another module are called as functions: `Circle({ r: 2 })`.
 
 Patterns nest, match tuples, and take guards; the first arm that matches wins:
 
-```
+```verum
 fn larger(a: Maybe(UInt), b: Maybe(UInt)) -> UInt =
   match (a, b) {
     (Some(x), Some(y)) if x > y => x
@@ -146,7 +149,7 @@ Errors about which values no arm covers point at that closing line.
 A parameter annotation `n: UInt` is checked at every call, and a result annotation `-> UInt` on every return.
 A refinement type adds a condition that the verifier must prove:
 
-```
+```verum
 type Positive = { n: UInt | n > 0 }
 
 fn pred(n: Positive) -> UInt = n - 1
@@ -166,7 +169,7 @@ To constrain a value that a participant supplies, `check` it where it is receive
 
 ## Protocols
 
-```
+```verum
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Alice { wager: UInt, deadline: UInt }
@@ -193,7 +196,7 @@ After them come the steps:
   - `within t else h` gives a time limit and its handler, where `t` is a time argument such as `absoluteTime(deadline)` and `h` is an expression such as `closeTo(Bob, informTimeout)`.
     The handler can also be a block of steps, which ends the program, as `closeTo` does:
 
-    ```
+    ```verum
     Bob pays wager within absoluteTime(deadline) else {
       each [Alice, Bob] { interact.informTimeout() }
       Alice publishes () {
@@ -222,7 +225,7 @@ Function, lambda, `if` and `match` bodies are scopes.
 
 ### Loops are folds
 
-```
+```verum
 loop (i = 0, total = 0)
   invariant balance() == 0
   while i < rounds {
@@ -240,7 +243,7 @@ The body must end with `next` in its last consensus block.
 
 `reduce` is Reach's `parallelReduce`: a fold whose steps are races between its cases.
 
-```
+```verum
 reduce (leader = Seller, highest = reserve, bid = false, open = true)
   invariant balance() == (if bid { highest } else { 0 })
   while open {
@@ -277,7 +280,7 @@ reduce (leader = Seller, highest = reserve, bid = false, open = true)
 `fork` is Reach's `fork`: its cases race once, the first to publish (or an API call) wins, and its block runs.
 Then all cases rejoin, and the protocol continues after the `fork`.
 
-```
+```verum
 fork {
   on Alice { let w = reveal(interact.withdraw()) } publishes () when w {
     transfer deposit to Alice
@@ -308,7 +311,7 @@ Alice publishes () { transfer balance() to Alice }
   The case's block commits, the steps run, and the program ends, as after a `within t else { ... }` block; the steps see the names the case published or bound.
   A case that ends does not rejoin, so its participant may publish for the first time in it:
 
-  ```
+  ```verum
   fork {
     on Seller { let c = reveal(interact.cancel()) } publishes () when c { }
     on Buyer publishes () paying price {      // Buyer's first step
@@ -330,7 +333,7 @@ Alice publishes () { transfer balance() to Alice }
 
 ### Views and events
 
-```
+```verum
 view Info { price: UInt, sold: Bool, quote: (UInt) -> UInt }
 events Log { listed(UInt), sold(Address, UInt), closed() }
 ...

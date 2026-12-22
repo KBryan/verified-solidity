@@ -1,0 +1,22 @@
+verum 0.1
+// Rock, paper, scissors in Verum, step 1: the shape of the game. Alice
+// deploys and stakes the wager, Bob matches it, and for now Alice takes
+// both stakes back.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice {
+    wager: UInt     // wei
+  }
+  participant Bob {
+    acceptWager: (UInt) -> ()
+  }
+
+  at Alice { let wager = reveal(interact.wager) }
+  Alice publishes wager paying wager
+
+  at Bob { interact.acceptWager(wager) }
+  Bob pays wager {
+    transfer 2 * wager to Alice
+  }
+}

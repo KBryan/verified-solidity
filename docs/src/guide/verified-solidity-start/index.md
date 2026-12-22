@@ -382,7 +382,9 @@ To make the pipeline fail on any unreviewed trust boundary, add `and (.vr_assump
 
 ## Next steps
 
++ [Rock, Paper, Scissors in Verum](##tut-verum): a tutorial that builds a game in five verified steps.
 + [Verum](##guide-verum): the language guide, from expressions and data types to protocols, loops, races, views and events.
++ [Verum reference](##guide-verum-reference): every form, type and built-in function in one place.
 + [Programming guide for verified Solidity](##guide-verified-solidity-programming): write your own contract, and learn what the proofs do not cover.
 + [Verified Solidity examples](##guide-verified-solidity-examples): tokens, games, DeFi and a name registry, each verified under `reach sol`.
 + [Verified Solidity output](##guide-verified-solidity): the full reference for `reach sol` and the report format.

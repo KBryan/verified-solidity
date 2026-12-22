@@ -1,0 +1,110 @@
+verum 0.1
+// Rock, paper, scissors in Verum, step 5: play until someone wins. Each
+// round Alice commits to a hand, Bob plays a hand in the clear, and Alice
+// reveals. A draw replays the round. The winner takes both stakes. A player
+// who stops responding forfeits everything after `deadline`.
+
+let (isHand, ROCK, PAPER, SCISSORS) = makeEnum(3)
+let (isOutcome, B_WINS, DRAW, A_WINS) = makeEnum(3)
+
+// Paper beats rock, scissors beats paper, rock beats scissors.
+fn beats(x: UInt, y: UInt) -> Bool =
+  (x == PAPER and y == ROCK) or (x == SCISSORS and y == PAPER) or (x == ROCK and y == SCISSORS)
+
+fn winner(handAlice: UInt, handBob: UInt) -> UInt =
+  if beats(handAlice, handBob) { A_WINS } else if beats(handBob, handAlice) { B_WINS } else { DRAW }
+
+// The whole outcome table, checked at compile time.
+assert(winner(ROCK, ROCK) == DRAW)
+assert(winner(ROCK, PAPER) == B_WINS)
+assert(winner(ROCK, SCISSORS) == A_WINS)
+assert(winner(PAPER, ROCK) == A_WINS)
+assert(winner(PAPER, PAPER) == DRAW)
+assert(winner(PAPER, SCISSORS) == B_WINS)
+assert(winner(SCISSORS, ROCK) == B_WINS)
+assert(winner(SCISSORS, PAPER) == A_WINS)
+assert(winner(SCISSORS, SCISSORS) == DRAW)
+
+interface Player {
+  ..hasRandom
+  getHand: () -> UInt
+  seeOutcome: (UInt) -> ()
+  informTimeout: () -> ()
+}
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice {
+    ..Player
+    wager: UInt     // wei
+    deadline: UInt  // blocks a player has to act
+  }
+  participant Bob {
+    ..Player
+    acceptWager: (UInt, UInt) -> ()   // wager, deadline
+  }
+
+  fn informTimeout() { each [Alice, Bob] { interact.informTimeout() } }
+
+  at Alice {
+    let wager = reveal(interact.wager)
+    let deadline = reveal(interact.deadline)
+  }
+  Alice publishes (wager, deadline)
+    checking {
+      // The verifier puts no upper bound on a published value, so this
+      // bound is what proves that `UInt.max - deadline` below cannot wrap.
+      check(deadline <= UInt.max / 2, "deadline too large")
+    }
+    paying wager {
+    // Each step's deadline is `deadline` blocks after the previous
+    // consensus step; the addition is guarded at runtime.
+    fn nextDeadline() {
+      enforce(thisConsensusTime() <= UInt.max - deadline, "deadline overflows")
+      thisConsensusTime() + deadline
+    }
+    let bobBy = nextDeadline()
+  }
+
+  at Bob { interact.acceptWager(wager, deadline) }
+  Bob pays wager within absoluteTime(bobBy) else closeTo(Alice, informTimeout) {
+    loop (outcome = DRAW)
+      invariant balance() == 2 * wager and isOutcome(outcome)
+      while outcome == DRAW {
+        let commitBy = nextDeadline()
+        at Alice {
+          let _handAlice = interact.getHand()
+          check(isHand(_handAlice))
+          let (_commitAlice, _saltAlice) = makeCommitment(interact, _handAlice)
+          let commitAlice = reveal(_commitAlice)
+        }
+        Alice publishes commitAlice within absoluteTime(commitBy) else closeTo(Bob, informTimeout) {
+          let playBy = nextDeadline()
+        }
+        unknowable(Bob, Alice(_handAlice, _saltAlice))
+        at Bob {
+          let handBob = reveal(interact.getHand())
+          check(isHand(handBob))
+        }
+        Bob publishes handBob
+          checking { check(isHand(handBob), "not a hand") }
+          within absoluteTime(playBy) else closeTo(Alice, informTimeout) {
+          let revealBy = nextDeadline()
+        }
+        at Alice {
+          let saltAlice = reveal(_saltAlice)
+          let handAlice = reveal(_handAlice)
+        }
+        Alice publishes (saltAlice, handAlice)
+          checking { check(isHand(handAlice), "not a hand") }
+          within absoluteTime(revealBy) else closeTo(Bob, informTimeout) {
+          checkCommitment(commitAlice, saltAlice, handAlice)
+          next winner(handAlice, handBob)
+        }
+      }
+    assert(outcome == A_WINS or outcome == B_WINS)
+    transfer 2 * wager to (if outcome == A_WINS { Alice } else { Bob })
+  }
+
+  each [Alice, Bob] { interact.seeOutcome(outcome) }
+}

@@ -1,0 +1,202 @@
+# {#guide-verum-reference} Verum reference
+
+This page lists Verum's forms, types and built-in functions in one place.
+The [Verum guide](##guide-verum) explains them, and the [tutorial](##tut-verum) builds a game with them.
+Every type and built-in function listed here is used in `hs/t/y/verum_reference.verum`, which CI compiles and verifies, so each one is known to compile.
+
+## A file
+
+A `.verum` file starts with its version line, then any number of top-level items, separated by newlines or `;`:
+
+```verum
+verum 0.1
+import "helpers.rsh" (triple)
+pub fn ninefold(n: UInt) -> UInt = triple(triple(n))
+protocol main { ... }
+```
+
+| Item | Meaning |
+|---|---|
+| `let p = e` | Binds the pattern `p` to the value of `e`. |
+| `fn f(a: T, ...) -> R = e` or `fn f(...) -> R { ... }` | A function. Module-level parameters need types; the result type is optional. A block's last expression is its result. |
+| `type T = ...` | A type alias, record, refinement or data type; see [Types](##guide-verum-reference-types). |
+| `interface I { f: T, ..J }` | A named set of fields, included in a participant or another interface with `..I`. |
+| `assert(c)` | A claim checked when the program compiles. |
+| `protocol name { ... }` | The contract; see [Protocols](##guide-verum-reference-protocols). |
+| `import "file" (a, b)` | Imports names from a `.verum`, `.rsh` or `.rmo` file. |
+| `import "file" as M` | Imports a whole module, used as `M.a`. |
+| `pub let`, `pub fn`, `pub type`, `pub interface` | Exports the item, so other files can import it. |
+
+## {#guide-verum-reference-types} Types
+
+Types are written in function parameters and results, in `type` declarations, in interfaces and in views, events and APIs.
+
+| Type | Values |
+|---|---|
+| `UInt` | Unsigned integers up to `UInt.max`, the network's word size. |
+| `UInt256` | 256-bit unsigned integers, written `UInt256(7)`. |
+| `Bool` | `true` and `false`. |
+| `Address` | An account, such as a participant (`Alice`) or the caller (`this`). |
+| `()` | The unit value, also written `()`. Reach's `Null`. |
+| `Bytes(n)` | Byte strings of length `n`, such as `"hello"` for `Bytes(5)`. |
+| `Digest` | The result of `digest`. |
+| `Array(T, n)` | Arrays of `n` values of type `T`, built with `array(T, [a, b, c])`. |
+| `(T, U)` | Tuples, written `(a, b)` or `[a, b]`. |
+| `{ f: T, g: U }` | Records, written `{ f: a, g: b }`. |
+| `(T, U) -> R` | Functions. |
+| `Maybe(T)` | Written `Maybe(T).Some(x)` or `Maybe(T).None()`, and matched with `Some(x)` and `None`. |
+| `Either(T, U)` | Written `Either(T, U).Left(x)` or `Either(T, U).Right(y)`, and matched with `Left(x)` and `Right(y)`. |
+| `{ x: T \| c }` | A refinement: the values of `T` for which `c` holds. Allowed only in function parameters, function results and aliases used there; each use is a proof obligation. |
+
+A `type` declaration names a type, or declares a data type with constructors:
+
+```verum
+type Amount = UInt
+type Account = { owner: Address, balance: UInt }
+type Positive = { n: UInt | n > 0 }
+type Shape = | Dot | Circle { r: UInt } | Square(UInt)
+```
+
+A constructor has no payload (`Dot`), a record payload (`Circle { r: 2 }`) or a single value (`Square(3)`), and its name starts with a capital letter.
+Reach's other built-in types (`BytesDyn`, `StringDyn`, `Token`, `Contract`, `Object`, `Struct`, `Tuple` and `Data`) can be named too; only built-in types take arguments.
+
+## Expressions
+
+| Form | Meaning |
+|---|---|
+| `x`, `M.x`, `e.f`, `e[i]`, `f(a, b)` | A name, a member, an index, a call. |
+| `0`, `1_000`, `0xff_ff`, `"text"`, `true`, `()` | Literals. |
+| `(a, b)`, `{ f: a, g }`, `{ ..r, f: a }` | A tuple, a record (`g` is short for `g: g`), and a copy of `r` with `f` changed. |
+| `fn(a) => e`, `fn(a: T) { ... }`, `fn(_) => e` | Lambdas. `_` ignores an argument. |
+| `if c { a } else { b }` | A conditional expression. `else if` chains. |
+| `match e { p => a ... }` | A match; see [Patterns](##guide-verum-reference-patterns). |
+| `x \|> f(a)` | `f(x, a)`: the piped value is the first argument. |
+| `C { f: a }`, `C(a)`, `C` | A constructor of a data type. |
+
+The operators, from the loosest binding to the tightest:
+
+| Operators | Notes |
+|---|---|
+| `\|>` | Pipeline. |
+| `or` | |
+| `and` | |
+| `not` | |
+| `==`, `!=`, `<`, `<=`, `>`, `>=` | Do not chain. `==` and `!=` need both sides to have the same type. |
+| `+`, `-` | Checked for overflow and underflow. |
+| `*`, `/`, `%` | Checked for overflow and division by zero. `/` truncates. |
+
+There is no unary minus, and no bitwise operator.
+
+## {#guide-verum-reference-patterns} Patterns
+
+| Pattern | Matches | Where |
+|---|---|---|
+| `x` | Anything, and binds it to `x`. | Everywhere. At the top of a `match` arm, see the [guide](##guide-verum). |
+| `_` | Anything, and ignores it. | Everywhere. |
+| `(p, q)` | A tuple of that length. | `let` and `match`. |
+| `{ a, b }` | A record, binding its fields `a` and `b`. | `let`. |
+| `C`, `C(p)`, `C { f: p, g }` | A constructor and its payload. | `match`. |
+| `0`, `0x10`, `true` | A `UInt` or `Bool` equal to it. | `match`. |
+| `p if c` | `p`, when `c` also holds. | `match` arms. |
+
+Function and lambda parameters are names or `_`.
+
+A name that starts with `_` is a participant's secret: it can only be bound and used in that participant's `at` blocks, and the compiler refuses to publish it or bind it at the top level.
+Make a public copy with `reveal` (`let salt = reveal(_salt)`) to publish it.
+
+## {#guide-verum-reference-protocols} Protocols
+
+A protocol starts with its declarations, separated by newlines or `;`:
+
+| Declaration | Meaning |
+|---|---|
+| `setOptions({ connectors: [ETH] })` | Options for the compile, such as the target networks. |
+| `participant P { f: T, ..I }` | A participant and its interact interface: values and functions its frontend supplies. |
+| `api A { f: (T) -> R }` | Functions anyone may call, named `A_f` in the contract's ABI. |
+| `view V { f: T }` | Values and functions frontends and other contracts can read, named `V_f`. |
+| `events E { f(T, U) }` | Events the contract emits. |
+
+Then come its steps, in order:
+
+| Step | Meaning |
+|---|---|
+| `at P { ... }` | Local code on `P`'s machine. `reveal(e)` makes a private value public; `check(c)` is a promise of `P`'s honest frontend. |
+| `each [P, Q] { ... }` | Local code on each participant's machine. |
+| `P publishes x clauses { ... }` | `P` publishes values, written `x`, `(x, y)` or `()`. |
+| `P pays e clauses { ... }` | `P` pays without publishing. |
+| `call A.f(x, y) clauses as k { ... }` | Waits for a call to API function `A.f`; `k(r)` returns `r` to the caller and must run in the block. |
+| `fork { cases within t else h }` | A race: the first case to happen runs. See the cases below. |
+| `unknowable(P, Q(x, y))` | Proves that `P` cannot know `Q`'s private `x` and `y` at this point. |
+
+The clauses after `publishes`, `pays` and `call` come in this order, and each is optional:
+
+| Clause | Meaning |
+|---|---|
+| `checking { check(c, "msg") }` | Enforced by the contract, and assumed of an honest publisher. |
+| `paying e` | The publisher or caller pays `e` into the contract. |
+| `within t else h` | A time limit `t`, such as `absoluteTime(deadline)`, and what happens after it: an expression such as `closeTo(P, f)`, or a block of steps that ends the program. Not on `call`. |
+
+The braces after a step are its consensus block, where the contract runs:
+
+| Form | Meaning |
+|---|---|
+| `transfer e to who` | Sends `e` from the contract's balance. |
+| `m[k] = v`, `delete m[k]` | Updates a map. |
+| `V.f = e` | Sets a view's field. |
+| `E.f(a, b)` | Emits an event. |
+| `enforce(c, "msg")` | A condition checked when the contract runs. |
+| `loop (s = e) invariant c while w { ... }` | Repeats a round of steps while `w` holds; `next e` ends a round with the next state. |
+| `reduce (s = e) invariant c while w { cases }` | Repeats a race between cases, with an optional time limit after the last case. |
+| `if c { ... } else { ... }`, `let`, `fn` | As elsewhere. |
+
+The cases of a `fork` or a `reduce`:
+
+| Case | Meaning |
+|---|---|
+| `on P publishes x when c paying e { ... }` | `P` publishes, when `c` holds, paying `e`; `when` and `paying` are optional. |
+| `on P { local } publishes x ...` | The same, after local code on `P`'s machine. |
+| `on api A.f(x) paying e as k { ... }` | An API call, answered with `k(r)`. |
+| `... then { steps }` | In a `fork` only: after the case's block, run steps and end the program. |
+
+A case has no `checking` clause: write its `check`s first in its block.
+The [guide](##guide-verum) covers `fork` and `reduce` in full.
+
+The compiler inserts the steps' bookkeeping: `init()` after the declarations, a `commit()` after each consensus block, and `exit()` at the end.
+
+## Built-in functions
+
+Verum is a front end for Reach, so most built-in functions are Reach's standard library, called as they are in Reach.
+These are the ones Verum programs use most:
+
+| Function | Where | Meaning |
+|---|---|---|
+| `reveal(e)` | `at` blocks | Makes a private value public (Reach's `declassify`). |
+| `check(c)`, `check(c, "msg")` | `at` blocks, `checking` | A condition; see the clauses above. |
+| `enforce(c, "msg")` | Consensus blocks | A condition checked by the contract. |
+| `assert(c)` | Anywhere | A claim the verifier must prove. |
+| `interact.f` | `at` and `each` blocks | A value or function from the participant's frontend. |
+| `this` | Anywhere | The participant running the code, or the caller in a consensus block. |
+| `balance()` | Consensus blocks | The contract's balance. |
+| `thisConsensusTime()` | Consensus blocks | The time of this consensus step. |
+| `absoluteTime(t)` | `within` | A time limit at time `t`. |
+| `closeTo(P, f)` | `within` | Ends the program: `P` publishes, receives the balance and runs `f`. |
+| `makeCommitment(interact, x)` | `at` blocks | Returns a commitment to `x` and a random salt. Needs `..hasRandom` in the interface. |
+| `checkCommitment(c, salt, x)` | Consensus blocks | Checks that `salt` and `x` match the commitment `c`. |
+| `makeEnum(n)` | Anywhere | Returns a predicate and `n` distinct values: `let (isHand, ROCK, PAPER, SCISSORS) = makeEnum(3)`. |
+| `digest(a, b)` | Anywhere | A hash of its arguments, of type `Digest`. |
+| `array(T, [a, b])` | Anywhere | An array. |
+| `Array.map(xs, f)`, `Array.sum(xs)`, `Array.max(xs)`, `Array.iota(n)` | Anywhere | Arrays; written `xs \|> Array.map(f)` in a pipeline. |
+| `xs.length`, `xs.includes(x)`, `xs.any(f)`, `xs.all(f)` | Anywhere | Array members. |
+| `fromSome(m, d)`, `isSome(m)` | Anywhere | The value in a `Maybe`, or `d`; whether it has one. |
+| `Map.new(V)`, `Map.new(K, V)` | Consensus blocks | A map to values of `V`, from addresses or from keys of `K`. |
+| `Set.new()`, `s.insert(x)`, `s.member(x)` | Consensus blocks | A set of addresses. |
+| `UInt.max` | Anywhere | The largest `UInt`. |
+
+For the rest of the library, see the Reach reference: [computations](##ref-programs-compute), [arrays](##ref-programs-arrays), [local steps](##ref-programs-local) and [consensus steps](##ref-programs-consensus).
+Reach's step builders (`.publish`, `.pay`, `.only`, `.timeout` and the rest), `commit`, `exit`, `init`, `assume`, `fail` and `parallelReduce` are not available, since Verum writes them with its own syntax or refuses them; the guide's section [What Verum refuses, and why](##guide-verum) lists each one.
+
+### Known gaps
+
++ `Array.reduce` and the `.reduce` member cannot be written, because `reduce` is a keyword.
+  Use `Array.sum`, `Array.any` or `Array.all` where they fit, or write the fold in an imported `.rsh` module.
++ Reach has no `max` or `min` on two numbers; write `if a > b { a } else { b }`.
