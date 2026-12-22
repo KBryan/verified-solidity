@@ -391,7 +391,9 @@ Columns may differ.
 
 ## Editor support
 
-The VS Code extension in `vsce/` recognizes `.verum` files and marks syntax errors as you type, without running the compiler.
+The VS Code extension in `vsce/` recognizes `.verum` files, highlights them, and marks syntax errors as you type, without running the compiler.
+Contextual words (`at`, `on`, `to`, `view`, `within` and the rest) are highlighted as keywords only where they act as keywords; elsewhere they are names.
+Highlighting is a pattern match, not a parse, so a contextual word used as a name can still be colored as a keyword in unusual places: next to a clause keyword (`paying within within else`), or as a lowercase constructor (`then { a: 1 }`).
 It uses a parser generated from `hs/grammar/Verum.g4`, the grammar that CI checks against the compiler's parser on the test corpus.
 It shows the first syntax error only, because the errors after it are mostly consequences of the first.
 Type errors, refusals and verification failures still come from the compiler, and so do some lexical details, such as which number forms are valid.
@@ -400,7 +402,6 @@ A file nested very deeply (brackets more than 200 deep, or an `if` more than 16 
 
 ## Roadmap
 
-- Syntax highlighting for `.verum` in the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 
 Until then, anything Verum does not cover can be written in an `.rsh` module and imported.

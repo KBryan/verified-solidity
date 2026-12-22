@@ -24,11 +24,13 @@
         "blockchain"
     ],
     "engines": {
-        "vscode": "^1.43.0"
+        "vscode": "^1.65.0"
     },
     "activationEvents": [
         "workspaceContains:**/*.rsh",
+        "workspaceContains:**/*.verum",
         "workspaceContains:reach",
+        "onLanguage:verum",
         "onCommand:reach.compile",
         "onCommand:reach.docs",
         "onCommand:reach.run",
@@ -36,6 +38,25 @@
     ],
     "main": "./client/out/extension",
     "contributes": {
+        "languages": [
+            {
+                "id": "verum",
+                "aliases": [
+                    "Verum"
+                ],
+                "extensions": [
+                    ".verum"
+                ],
+                "configuration": "./verum-language-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "verum",
+                "scopeName": "source.verum",
+                "path": "./syntaxes/verum.tmLanguage.json"
+            }
+        ],
         "viewsContainers": {
             "activitybar": [
                 {
@@ -79,8 +100,7 @@
                 },
                 "reachide.showUpdateNotifications": {
                     "default": true,
-                    "description":
-                        "Allow this extension to show notifications related to Reach updates.",
+                    "description": "Allow this extension to show notifications related to Reach updates.",
                     "scope": "window",
                     "type": "boolean"
                 },
@@ -95,10 +115,10 @@
                     "default": "off",
                     "description": "Traces the communication between VS Code and the Reach IDE language server."
                 },
-                "reachide.executableLocation": {
+                "reachide.relativePathToShellScript": {
                     "default": "./reach",
-                    "type": "string",
-                    "description": "Specifies the filepath to the reach executable."
+                    "description": "is the relative path to Reach's shell script.",
+                    "type": "string"
                 }
             }
         },
@@ -121,6 +141,9 @@
                 },
                 {
                     "command": "reach.down"
+                },
+                {
+                    "command": "reach.download Reach shell script"
                 },
                 {
                     "command": "reach.hashes"
@@ -236,6 +259,11 @@
                 "title": "Reach down"
             },
             {
+                "command": "reach.download Reach shell script",
+                "category": "Reach IDE",
+                "title": "Download Reach shell script!"
+            },
+            {
                 "command": "reach.hashes",
                 "category": "Reach IDE",
                 "title": "Reach Hashes"
@@ -325,9 +353,14 @@
         "eslint": "^8.6.0",
         "merge-options": "^3.0.4",
         "mocha": "^9.1.3",
-        "ts-loader": "^9.2.6",
-        "typescript": "^4.5.3",
+        "ts-loader": "^9.6.2",
+        "typescript": "^4.9.5",
+        "vscode-oniguruma": "^2.0.1",
+        "vscode-textmate": "^9.4.1",
         "webpack": "^5.66.0",
         "webpack-cli": "^4.9.1"
+    },
+    "dependencies": {
+        "nanoid": "^3.3.4"
     }
 }

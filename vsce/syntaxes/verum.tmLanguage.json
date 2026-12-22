@@ -1,0 +1,129 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "Verum",
+    "scopeName": "source.verum",
+    "comment": "Syntax highlighting for Verum (.verum). The keywords are those of hs/grammar/Verum.g4: reserved words always, contextual words (the g4 `ident` rule) only where they act as keywords, since they are names everywhere else. vsce/scripts/check-verum-highlighting.js checks both against the grammar.",
+    "patterns": [
+        { "include": "#comment" },
+        { "include": "#string" },
+        { "include": "#number" },
+        { "include": "#declaration" },
+        { "include": "#contextual" },
+        { "include": "#reserved" },
+        { "include": "#operator" },
+        { "include": "#name" }
+    ],
+    "repository": {
+        "comment": {
+            "name": "comment.line.double-slash.verum",
+            "match": "//.*$"
+        },
+        "string": {
+            "name": "string.quoted.double.verum",
+            "begin": "\"",
+            "end": "\"|$",
+            "patterns": [
+                { "name": "constant.character.escape.verum", "match": "\\\\[\\\\\"nt]" }
+            ]
+        },
+        "number": {
+            "patterns": [
+                { "name": "constant.numeric.hex.verum", "match": "\\b0[xX][0-9a-fA-F_]+\\b" },
+                { "name": "constant.numeric.decimal.verum", "match": "\\b[0-9][0-9_]*(\\.[0-9]+)*\\b" }
+            ]
+        },
+        "declaration": {
+            "patterns": [
+                {
+                    "comment": "fn name, type Name, interface Name, protocol name, participant/api/view/events Name",
+                    "match": "\\b(fn)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": { "1": { "name": "storage.type.function.verum" }, "2": { "name": "entity.name.function.verum" } }
+                },
+                {
+                    "match": "\\b(type|interface)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": { "1": { "name": "storage.type.verum" }, "2": { "name": "entity.name.type.verum" } }
+                },
+                {
+                    "match": "\\b(protocol)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": { "1": { "name": "storage.type.protocol.verum" }, "2": { "name": "entity.name.function.verum" } }
+                },
+                {
+                    "match": "\\b(participant|api)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+                    "captures": { "1": { "name": "storage.type.verum" }, "2": { "name": "entity.name.type.verum" } }
+                },
+                {
+                    "comment": "contextual: a declaration only at the start of a line, followed by a name and `{`",
+                    "match": "^\\s*(view|events)\\s+([A-Za-z_][A-Za-z0-9_]*)(?=\\s*(\\{|$))",
+                    "captures": { "1": { "name": "storage.type.verum" }, "2": { "name": "entity.name.type.verum" } }
+                },
+                {
+                    "comment": "contextual: setOptions as a declaration",
+                    "match": "^\\s*(setOptions)(?=\\s*\\()",
+                    "captures": { "1": { "name": "keyword.other.verum" } }
+                }
+            ]
+        },
+        "contextual": {
+            "patterns": [
+                {
+                    "comment": "steps at the start of a line or after `{` or `;`: `at P {`, `each [A, B] {`, `call A.f(...)`, `delete m[k]`, `on P ...` / `on api ...`",
+                    "match": "(?:^|(?<=[{;]))\\s*(at|each|delete|on)\\b(?=\\s+[A-Za-z_\\[(])",
+                    "captures": { "1": { "name": "keyword.control.verum" } }
+                },
+                {
+                    "match": "(?:^|(?<=[{;]))\\s*(call)\\b(?=\\s+[A-Za-z_][A-Za-z0-9_]*\\s*\\.)",
+                    "captures": { "1": { "name": "keyword.control.verum" } }
+                },
+                {
+                    "comment": "clause words inside a line; as names they are a field, a key, a binding or an argument (followed by `:`, `=`, `,`, `.`, a closing bracket or an operator, or directly by `(`; or preceded by `.`, an operator, an opening bracket, a comma, or a word that expects an expression or a name after it); next to another clause word, only a parser can tell (`paying within within else`)",
+                    "match": "(?<![.\\w])(?<![-+*/%<>=!|,(\\[{]|[-+*/%<>=!|,(\\[{]\\s|[-+*/%<>=!|,(\\[{]\\s\\s)(?<!\\b(?:let|transfer|next|if|match|not|and|or|else|publishes|pays)\\s)(as|to|checking|paying|within|invariant|while|when)\\b(?!\\s*([:=,).\\]}+\\-*/%<>!|]|$)|\\()",
+                    "captures": { "1": { "name": "keyword.control.verum" } }
+                },
+                {
+                    "comment": "`then` and `checking` alone on a line, the block on the next (a line starting with `{` continues the one before)",
+                    "match": "^\\s*(then|checking)\\s*(?=$|//)",
+                    "captures": { "1": { "name": "keyword.control.verum" } }
+                },
+                {
+                    "comment": "`then` and `checking` before a block",
+                    "match": "(?<![.\\w])(?<![-+*/%<>=!|,(\\[{]|[-+*/%<>=!|,(\\[{]\\s|[-+*/%<>=!|,(\\[{]\\s\\s)(?<!\\b(?:let|transfer|next|if|match|not|and|or|else|publishes|pays)\\s)(then|checking)\\b(?=\\s*\\{)",
+                    "captures": { "1": { "name": "keyword.control.verum" } }
+                }
+            ]
+        },
+        "reserved": {
+            "patterns": [
+                { "name": "constant.language.boolean.verum", "match": "\\b(true|false)\\b" },
+                { "name": "keyword.operator.word.verum", "match": "\\b(and|or|not)\\b" },
+                { "name": "keyword.control.verum", "match": "\\b(if|else|match|loop|reduce|fork|next|transfer|publishes|pays)\\b" },
+                { "name": "storage.type.verum", "match": "\\b(let|fn|type|interface|protocol|participant|api)\\b" },
+                { "name": "storage.modifier.verum", "match": "\\b(pub)\\b" },
+                { "name": "keyword.other.verum", "match": "\\b(import|verum)\\b" }
+            ]
+        },
+        "operator": {
+            "patterns": [
+                { "name": "keyword.operator.pipe.verum", "match": "\\|>" },
+                { "name": "keyword.operator.arrow.verum", "match": "=>|->" },
+                { "name": "keyword.operator.comparison.verum", "match": "==|!=|<=|>=|<|>" },
+                { "name": "keyword.operator.spread.verum", "match": "\\.\\." },
+                { "name": "keyword.operator.arithmetic.verum", "match": "[+\\-*/%]" },
+                { "name": "keyword.operator.assignment.verum", "match": "=" }
+            ]
+        },
+        "name": {
+            "patterns": [
+                {
+                    "comment": "a call",
+                    "match": "\\b([a-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+                    "captures": { "1": { "name": "entity.name.function.call.verum" } }
+                },
+                {
+                    "comment": "a capitalized name is a type, a constructor, a participant or a module",
+                    "name": "entity.name.type.verum",
+                    "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+                }
+            ]
+        }
+    }
+}
