@@ -693,9 +693,12 @@ Each changes the plan as little as possible.
    In a local step Reach expands it to a frontend-enforced assumption about the participant's own input (the honest frontend raises if it is false).
    The bare identifier `assume` is still refused.
    Invariant 4 holds: the lowering never emits `assume`, and no annotation becomes one.
-7. **Deferred to the roadmap:** timeout handlers written as blocks (`within t else { ... }`).
-   The parser accepts the block form, and the lowering refuses it with `RP0014`.
-   `reduce` cases and time limits were implemented later, with these choices:
+7. **Implemented after the first release:** timeout handlers written as blocks, and `reduce` cases and time limits.
+   - A block handler, `within t else { steps }`, lowers to `.timeout(t, () => { steps; exit(); })`.
+     Its steps are lowered as a protocol body is: in step mode, with `commit()` inserted, ending with `exit()` at the closing brace, as `closeTo` does.
+     Reach continues a timeout block like the enclosing function, so ending the program is what keeps the two branches' states compatible.
+     `next` in it is refused.
+   - `reduce` cases and time limits were implemented later, with these choices:
    - A participant case is `on P { local } publishes xs when e paying p { ...; next s }`, lowered to `.case(P, () => { local; return { msg, when }; }, (xs) => p, (xs) => { ...; return s; })`.
    - Such a case has no `checking`.
      Reach's `.case` puts the pay function before the consensus function, so a `checking` block written before `paying` would land on a later line than its source.

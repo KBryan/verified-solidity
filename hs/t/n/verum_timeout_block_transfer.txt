@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `transfer` may only appear in a consensus block
+
+  ./verum_timeout_block_transfer.verum:18:5
+
+  18|     transfer balance() to Alice
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

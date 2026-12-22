@@ -6,6 +6,7 @@ where
 import Control.Monad
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, tails)
 import Reach.Verum
+import Reach.Verum.Lexer (Tok (..), TokK (..), lexVerum)
 import System.Directory
 import System.FilePath
 import Test.Hspec
@@ -23,6 +24,21 @@ count needle hay = length [() | t <- tails hay, needle `isPrefixOf` t]
 
 -- | Does any @Fun(...)@ in the output contain a @Refine(@? Reach would
 -- assume such a refinement instead of proving it.
+-- | Timeout blocks, `within t else {`, counted in the token stream (after
+-- layout, without comments): an `else` followed by `{` and not preceded by
+-- `}` (which would make it the `else` of an `if`).
+countTimeoutBlocks :: [Tok] -> Int
+countTimeoutBlocks ts =
+  length
+    [ ()
+    | (a, b, c) <- zip3 ks (drop 1 ks) (drop 2 ks)
+    , b == TKw "else"
+    , c == TSym "{"
+    , a /= TSym "}"
+    ]
+  where
+    ks = map tok_k ts
+
 refineInFun :: String -> Bool
 refineInFun s = any bad [drop 4 t | t <- tails s, "Fun(" `isPrefixOf` t]
   where
@@ -54,7 +70,10 @@ spec_verumLowering = describe "Verum lowering" $ do
           let protocols = count "Reach.App(" out
           (f, count "setOptions({ verifyArithmetic: true });" out) `shouldBe` (f, protocols)
           (f, count " init();" out) `shouldBe` (f, protocols)
-          (f, count " exit(); });" out) `shouldBe` (f, protocols)
+          -- one exit per protocol, and one per timeout block, which ends
+          -- the program
+          let timeoutBlocks = either (const 0) countTimeoutBlocks (lexVerum src)
+          (f, count " exit(); " out) `shouldBe` (f, protocols + timeoutBlocks)
           (f, count "verifyArithmetic: false" out) `shouldBe` (f, 0)
   it "parenthesises every operation" $ do
     (lines <$> lowerVerum "x.verum" "verum 0.1\nlet a = not 1 == 2 or 3 + 4 * 5 < 6 and true\n")
@@ -92,6 +111,15 @@ spec_verumLowering = describe "Verum lowering" $ do
         , ".timeout(absoluteTime(10), () => { A.publish(); return [n, t]; })"
         , ";"
         , "transfer(t).to(A);"
+        ]
+  it "lowers a timeout block to steps that end the program, line for line" $ do
+    (drop 4 . lines <$> lowerVerum "x.verum" "verum 0.1\nprotocol main {\n  participant A {}\n  participant B {}\n  A publishes ()\n  B publishes () within absoluteTime(10) else {\n    A publishes ()\n  }\n}\n")
+      `shouldBe` Right
+        [ "A.publish(); commit();"
+        , "B.publish().timeout(absoluteTime(10), () => {"
+        , "A.publish(); commit();"
+        , " exit(); }); commit();"
+        , " exit(); });"
         ]
   it "refuses a program whose meaning would differ, before evaluation" $ do
     let refused s = either (const True) (const False) (lowerVerum "x.verum" ("verum 0.1\n" <> s <> "\n"))

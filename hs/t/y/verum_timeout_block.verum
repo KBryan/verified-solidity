@@ -1,0 +1,25 @@
+verum 0.1
+// A timeout handler written as a block: steps, like a protocol body, after
+// which the program ends (as with `closeTo`).
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { wager: UInt, deadline: UInt, informTimeout: () -> () }
+  participant Bob { acceptWager: (UInt) -> (), informTimeout: () -> () }
+
+  at Alice {
+    let wager = reveal(interact.wager)
+    let deadline = reveal(interact.deadline)
+  }
+  Alice publishes (wager, deadline)
+    checking { check(deadline <= UInt.max / 2, "deadline too large") }
+    paying wager
+  at Bob { interact.acceptWager(wager) }
+  Bob pays wager within absoluteTime(deadline) else {
+    each [Alice, Bob] { interact.informTimeout() }
+    Alice publishes () {
+      transfer balance() to Alice
+    }
+  } {
+    transfer balance() to Bob
+  }
+}
