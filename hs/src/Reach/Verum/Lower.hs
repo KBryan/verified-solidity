@@ -415,11 +415,12 @@ protocol p n ds ss cp = do
     forM_ ds decl
     txt " init();"
     m <- steps StepsTop ss
-    case m of
-      MStep -> return ()
-      MCons -> failAt cp "internal error: protocol ends in consensus"
     at cp
-    txt " exit(); });"
+    case m of
+      MStep -> txt " exit();"
+      MDone -> return ()
+      MCons -> failAt cp "internal error: protocol ends in consensus"
+    txt " });"
 
 decl :: Decl -> L ()
 decl = \case
@@ -448,7 +449,8 @@ decl = \case
       at cp
       txt " });"
 
-data Mode = MStep | MCons
+-- | MDone: every path has ended the program (a fork whose cases all end).
+data Mode = MStep | MCons | MDone
   deriving (Eq)
 
 -- | Where a sequence of steps appears.
@@ -468,6 +470,8 @@ steps sk is0 = go start is0
       StepsLoop st -> Just st
       StepsTop -> Nothing
     go m [] = return m
+    go MDone (Item p _ : _) =
+      failAt p "this can never run: every case of the `fork` before it ends the program"
     go m (it@(Item p k) : rest) = do
       let lastOne = null rest
       case k of
@@ -486,7 +490,7 @@ steps sk is0 = go start is0
         _ -> do
           case m of
             MCons -> consItem it
-            MStep -> item Step False it
+            _ -> item Step False it
           go m rest
 
 isStep :: ItemK -> Bool
@@ -542,7 +546,7 @@ step loopState (Item p k) = case k of
       [h] -> failAt (handlerPos h) "a `fork` with one case is a single step: write `P publishes x ...` or `call A.f(...) as k { ... }`"
       _ -> return ()
     -- Reach groups a participant's cases only when they are adjacent.
-    let who = [(q, x) | HCase q (Expr _ (EName x)) _ _ _ _ _ _ <- hs]
+    let who = [(q, x) | HCase q (Expr _ (EName x)) _ _ _ _ _ _ _ <- hs]
     forM_ (zip3 [0 :: Int ..] who (Nothing : map (Just . snd) who)) $ \(i, (q, x), prev) ->
       when (prev /= Just x && x `elem` map snd (take i who)) $
         failAt q ("the cases of `" <> x <> "` must be next to each other in a `fork`")
@@ -551,8 +555,11 @@ step loopState (Item p k) = case k of
     forM_ hs $ handler "a `fork` case" (\_ -> forkBody)
     forM_ tmo $ \(tp, t, h) -> at tp >> clauses Nothing (Clauses Nothing Nothing (Just (t, h)))
     at cp
-    txt "; commit();"
-    return MStep
+    -- When every case ends the program, nothing rejoins: Reach is then in
+    -- step mode after the fork, and nothing may follow it.
+    case all (not . null . handlerThen) hs of
+      True -> txt ";" >> return MDone
+      False -> txt "; commit();" >> return MStep
   _ -> failAt p "internal error: not a step"
   where
     consensus = \case
@@ -594,11 +601,9 @@ clauses call (Clauses ch pay w) = do
         -- (Reach continues a timeout block like the enclosing function).
         txt "{"
         m <- withScope $ steps StepsTop is
-        case m of
-          MStep -> return ()
-          MCons -> failAt bp "internal error: timeout block ends in consensus"
         at bp
-        txt " exit(); }"
+        endProgram bp m
+        txt " }"
     txt ")"
 
 -- | The items of a consensus block; True when it ends with @next@ (allowed
@@ -643,6 +648,8 @@ consItem it@(Item p k) = case k of
     txt ".while("
     pE cnd
     txt ")"
+    forM_ hs $ \h -> forM_ (handlerThen h) $ \(Block _ tp) ->
+      failAt tp "only a `fork` case may continue with `then { ... }`: a `reduce` case returns to the loop with `next`"
     forM_ hs $ handler "a `reduce` case" (\_ -> reduceBody "a `reduce` case" (map fst st))
     forM_ tmo $ reduceTimeout (map fst st)
     at cp
@@ -652,7 +659,7 @@ consItem it@(Item p k) = case k of
 -- | @on api A.f(ps) checking { c } paying e as k { body; next s }@ is
 -- @.api_(A.f, (ps) => { c; return [e, (k) => { body; return [s]; }]; })@.
 handler :: String -> ([String] -> [Item] -> Pos -> L ()) -> Handler -> L ()
-handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = do
+handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp) mthen) = do
   -- @on P { local } publishes xs when e paying e2 { body; next s }@ is
   -- @.case(P, (() => { local; return { msg: xs, when: e }; }),
   --   ((xs) => e2), ((xs) => { body; return [s]; }))@.
@@ -688,7 +695,7 @@ handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = 
   withScope $ do
     mapM_ (bind p) as
     body as is cp
-  at cp
+    thenSteps cp mthen
   txt " }))"
   where
     msgE = case as of
@@ -698,7 +705,7 @@ handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = 
       [] -> "_"
       [x] -> x
       _ -> "[" <> intercalate ", " as <> "]"
-handler what body (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
+handler what body (Handler p f ps (Clauses ch pay w) kn (Block is cp) mthen) = do
   at p
   forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   txt ".api_("
@@ -713,13 +720,39 @@ handler what body (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
     withScope $ do
       bind p kn
       body ps is cp
-    at cp
+      thenSteps cp mthen
     txt " }]; })"
 
 handlerPos :: Handler -> Pos
 handlerPos = \case
-  Handler q _ _ _ _ _ -> q
-  HCase q _ _ _ _ _ _ _ -> q
+  Handler q _ _ _ _ _ _ -> q
+  HCase q _ _ _ _ _ _ _ _ -> q
+
+handlerThen :: Handler -> Maybe Block
+handlerThen = \case
+  Handler _ _ _ _ _ _ t -> t
+  HCase _ _ _ _ _ _ _ _ t -> t
+
+-- | After a case's consensus block (which ends at @cp@), @then { steps }@:
+-- the block commits, the steps run in step mode, and the program ends, as
+-- in a timeout block. The steps see the names the case published or bound.
+thenSteps :: Pos -> Maybe Block -> L ()
+thenSteps cp = \case
+  Nothing -> at cp
+  Just (Block ts tp) -> do
+    at cp
+    txt " commit();"
+    m <- steps StepsTop ts
+    at tp
+    endProgram tp m
+
+-- | End the program after steps that end in step mode, unless they already
+-- ended it.
+endProgram :: Pos -> Mode -> L ()
+endProgram p = \case
+  MStep -> txt " exit();"
+  MDone -> return ()
+  MCons -> failAt p "internal error: steps end in consensus"
 
 localStepMsg :: String -> String
 localStepMsg what = what <> "'s local block already runs at its participant: write its statements directly, without `at` or `each`"

@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `then` is a clause keyword and may not be used as a name
+
+  ./verum_then_name.verum:3:5
+
+  3| let then = 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

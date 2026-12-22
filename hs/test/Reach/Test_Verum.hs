@@ -7,6 +7,8 @@ import Control.Monad
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf, tails)
 import Reach.Verum
 import Reach.Verum.Lexer (Tok (..), TokK (..), lexVerum)
+import Reach.Verum.Parser (parseVerum)
+import Reach.Verum.Syntax
 import System.Directory
 import System.FilePath
 import Test.Hspec
@@ -39,6 +41,44 @@ countTimeoutBlocks ts =
   where
     ks = map tok_k ts
 
+-- | The blocks of steps after a fork case, @then { ... }@, each of which
+-- ends the program.
+countThenBlocks :: [Tok] -> Int
+countThenBlocks ts =
+  length [() | (a, b) <- zip ks (drop 1 ks), a == TIdent "then", b == TSym "{"]
+  where
+    ks = map tok_k ts
+
+-- | Forks whose cases all end the program: each is the last step of its
+-- sequence and takes the place of that sequence's own exit.
+countEndingForks :: [Item] -> Int
+countEndingForks = sum . map item
+  where
+    item (Item _ k) = case k of
+      IProtocol _ _ ss _ -> items ss
+      IPublish _ _ c mb -> clause c + maybe 0 block mb
+      IPays _ _ c mb -> clause c + maybe 0 block mb
+      ICall _ _ c _ mb -> clause c + maybe 0 block mb
+      ILoop _ _ _ b -> block b
+      IReduce _ _ _ hs _ _ -> sum (map handler hs)
+      IIf _ t e -> block t + maybe 0 (either item block) e
+      IFork hs tmo _ ->
+        (if all (not . null . thenOf) hs then 1 else 0)
+          + sum (map handler hs)
+          + sum [block b | Just (_, _, ElseBlock b) <- [tmo]]
+      _ -> 0
+    items = sum . map item
+    block (Block is _) = items is
+    clause c = case c_within c of
+      Just (_, ElseBlock b) -> block b
+      _ -> 0
+    handler h = case h of
+      Handler _ _ _ _ _ b t -> block b + maybe 0 block t
+      HCase _ _ _ _ _ _ _ b t -> block b + maybe 0 block t
+    thenOf = \case
+      Handler _ _ _ _ _ _ t -> t
+      HCase _ _ _ _ _ _ _ _ t -> t
+
 refineInFun :: String -> Bool
 refineInFun s = any bad [drop 4 t | t <- tails s, "Fun(" `isPrefixOf` t]
   where
@@ -70,10 +110,14 @@ spec_verumLowering = describe "Verum lowering" $ do
           let protocols = count "Reach.App(" out
           (f, count "setOptions({ verifyArithmetic: true });" out) `shouldBe` (f, protocols)
           (f, count " init();" out) `shouldBe` (f, protocols)
-          -- one exit per protocol, and one per timeout block, which ends
-          -- the program
-          let timeoutBlocks = either (const 0) countTimeoutBlocks (lexVerum src)
-          (f, count " exit(); " out) `shouldBe` (f, protocols + timeoutBlocks)
+          -- one exit per protocol, and one per timeout block and per fork
+          -- case's `then` block, each of which ends the program, except
+          -- that a fork whose cases all end takes the place of the exit of
+          -- the steps it ends
+          let toks = either (const []) id (lexVerum src)
+              endingForks = either (const 0) (countEndingForks . m_items) (parseVerum f toks)
+          (f, count " exit(); " out)
+            `shouldBe` (f, protocols + countTimeoutBlocks toks + countThenBlocks toks - endingForks)
           (f, count "verifyArithmetic: false" out) `shouldBe` (f, 0)
   it "parenthesises every operation" $ do
     (lines <$> lowerVerum "x.verum" "verum 0.1\nlet a = not 1 == 2 or 3 + 4 * 5 < 6 and true\n")
@@ -155,6 +199,19 @@ spec_verumLowering = describe "Verum lowering" $ do
         , "; commit();"
         , " exit(); });"
         ]
+  it "ends the program after a fork case's then steps, and after a fork whose cases all end" $ do
+    (drop 4 . lines <$> lowerVerum "x.verum" "verum 0.1\nprotocol main {\n  participant A { x: UInt }\n  participant B { y: UInt }\n  A publishes ()\n  fork {\n    on A publishes () { }\n    then {\n      A publishes ()\n    }\n    on B publishes () { } then { }\n  }\n}\n")
+      `shouldBe` Right
+        [ "A.publish(); commit();"
+        , "fork()"
+        , ".case(A, (() => { return { }; }), ((_) => { commit();"
+        , ""
+        , "A.publish(); commit();"
+        , " exit(); }))"
+        , ".case(B, (() => { return { }; }), ((_) => { commit(); exit(); }))"
+        , ";"
+        , " });"
+        ]
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
@@ -211,6 +268,10 @@ spec_verumLowering = describe "Verum lowering" $ do
       , -- found by independent review: a one-case fork leaks its names (Reach); cases of one participant apart
         "protocol main {\n  participant A { x: UInt }\n  fork {\n    on A publishes () { }\n  }\n}"
       , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () { }\n    on B publishes () { }\n    on A publishes () { }\n  }\n}"
+      , -- then
+        "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () { } then { }\n    on B publishes () { } then { }\n  }\n  A publishes ()\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  A publishes () {\n    reduce (n = 0) invariant balance() == 0 while n < 1 {\n      on A publishes () { next (1) } then { }\n    }\n  }\n}"
+      , "let then = 1"
       , "let f = fn() => fork()"
       , -- a lowercase top-level binder could be an imported constructor (found by independent review)
         "let f = fn(t: Maybe(UInt), g: Bool) => match t { Some(x) => 1, b if g => 2, _ => 3 }"

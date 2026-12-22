@@ -767,3 +767,9 @@ Each changes the plan as little as possible.
       Reach also allows cases that continue with steps and end the program, which lets a participant publish first in a `fork`; that form is left for later.
     - After an independent review: a one-case `fork` is refused, because Reach runs its case in the scope after the `fork`, so its names stay bound there, against Verum's scoping (it is a plain step anyway); and a participant's cases must be adjacent, since Reach groups only adjacent cases and otherwise fails with an internal name clash.
       The review found the `reduce` lowering byte-identical on all 96 other Verum programs, payments on the right case, checks required rather than assumed, and one `commit()` where the cases rejoin.
+15. **`fork` cases that end the program.**
+    - A case may continue with `then { steps }`, lowered inside the case's consensus function as `commit(); steps; exit();`, as a timeout block is; the steps see the case's names.
+    - An ending case does not rejoin, so its participant may publish for the first time in it (Reach checks the participants of the rejoining cases only).
+    - When every case ends, Reach is in step mode after the `fork`; Verum then inserts neither `commit()` nor the protocol's `exit()` there, and refuses anything after the `fork`.
+    - `then` continues a line, like `else` and `when`, so it is reserved as a name; `reduce` cases refuse it.
+    - The lowering test's frame check now counts one `exit()` per protocol, timeout block and `then` block, less one per `fork` whose cases all end.
