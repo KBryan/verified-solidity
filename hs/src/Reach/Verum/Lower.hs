@@ -613,7 +613,7 @@ consItem it@(Item p k) = case k of
 -- | @on api A.f(ps) checking { c } paying e as k { body; next s }@ is
 -- @.api_(A.f, (ps) => { c; return [e, (k) => { body; return [s]; }]; })@.
 handler :: [String] -> Handler -> L ()
-handler st (HCase p who loc as mw (Clauses ch pay w) (Block is cp)) = do
+handler st (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = do
   -- @on P { local } publishes xs when e paying e2 { body; next s }@ is
   -- @.case(P, (() => { local; return { msg: xs, when: e }; }),
   --   ((xs) => e2), ((xs) => { body; return [s]; }))@.
@@ -628,7 +628,13 @@ handler st (HCase p who loc as mw (Clauses ch pay w) (Block is cp)) = do
   pE who
   txt ", (() => {"
   withScope $ do
-    forM_ loc $ \(Block ls lp) -> mapM_ (item Local False) ls >> at lp
+    forM_ loc $ \(Block ls lp) -> do
+      forM_ ls $ \l@(Item q lk) -> case lk of
+        IAt {} -> failAt q localStepMsg
+        IEach {} -> failAt q localStepMsg
+        _ -> item Local False l
+      at lp
+    at pp
     txt " return {"
     let fs =
           [txt (" msg: " <> msgE) | not (null as)]
@@ -671,6 +677,9 @@ handler st (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
     at cp
     txt " }]; })"
 
+localStepMsg :: String
+localStepMsg = "a `reduce` case's local block already runs at its participant: write its statements directly, without `at` or `each`"
+
 withinMsg :: String
 withinMsg = "a `reduce` case has no `within`: give the whole `reduce` a time limit after its last case, `within t else P publishes ()`"
 
@@ -679,6 +688,12 @@ withinMsg = "a `reduce` case has no `within`: give the whole `reduce` a time lim
 reduceBody :: String -> [String] -> [Item] -> Pos -> L ()
 reduceBody what st is cp = case reverse is of
   Item q (INext e) : r -> do
+    -- One race is one consensus step: a nested loop would add steps that
+    -- wait on participants with no time limit.
+    forM_ r $ \(Item lp lk) -> case lk of
+      ILoop {} -> failAt lp $ what <> " is one consensus step and may not contain a `loop`; return to the enclosing loop with `next`"
+      IReduce {} -> failAt lp $ what <> " is one consensus step and may not contain a `reduce`"
+      _ -> return ()
     mapM_ consItem (reverse r)
     at q
     txt " return ("

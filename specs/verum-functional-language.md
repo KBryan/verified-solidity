@@ -704,6 +704,8 @@ Each changes the plan as little as possible.
    - The time limit is written inside the `reduce`'s braces, after the last case: `within t else P publishes () { ...; next s }`, lowered to `.timeout(t, () => { P.publish(); ...; return s; })`.
      Without a block it returns the state unchanged, like Reach's `.timeRemaining`.
    - `when` and `publishes` became continuation words, so `when` is no longer a valid name.
+   - After an independent review, a `reduce` case or time-limit block (including `on api` cases) may not contain a `loop` or `reduce`, and a case's local block may not contain `at` or `each`.
+     One race is one consensus step; a nested loop would add steps that wait on participants with no time limit.
 8. **Unknown bare constructors are reported by Reach's unbound-identifier error (`RE0042`), not by `RP0014`.**
    The lowering cannot tell an imported name from an undefined one.
 9. **Grammar layout:** `Verum.g4` parses the token stream *after* the layout pass, as Python's grammar does with INDENT/DEDENT.

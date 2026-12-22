@@ -1,0 +1,21 @@
+verum 0.1
+// A time limit's block is one consensus step too.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { go: () -> Bool, n: UInt }
+  A publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while n < 3 {
+        on A publishes () {
+          next n + 1
+        }
+        within absoluteTime(10) else A publishes () {
+          loop (i = 0) invariant balance() == 0 while i < 2 {
+            A publishes () { next i + 1 }
+          }
+          next 3
+        }
+      }
+  }
+}

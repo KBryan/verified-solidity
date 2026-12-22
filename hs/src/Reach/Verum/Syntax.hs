@@ -116,7 +116,7 @@ data Handler
   = -- | @on api A.f(params) clauses as k { ... }@
     Handler Pos Expr [String] Clauses String Block
   | -- | @on P { local } publishes names when e clauses { ... }@
-    HCase Pos Expr (Maybe Block) [String] (Maybe Expr) Clauses Block
+    HCase Pos Expr (Maybe Block) Pos [String] (Maybe Expr) Clauses Block
 
 -- | @within t else P publishes () { ... }@, after the cases of a @reduce@.
 data ReduceTimeout = ReduceTimeout Pos Expr Expr (Maybe Block)

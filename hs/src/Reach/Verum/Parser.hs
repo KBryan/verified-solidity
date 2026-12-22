@@ -510,11 +510,12 @@ reduceP = do
     partCase p = do
       who <- noRec expr
       loc <- optionMaybe blockP
+      pp <- posP
       kw "publishes" <|> fail "a `reduce` case is `on api A.f(args) as k { ... }` or `on P { ... } publishes x { ... }`"
       as <- publishNames
       w <- optionMaybe (ckw "when" *> noRec expr)
       cl <- clausesP True
-      HCase p who loc as w cl <$> blockP
+      HCase p who loc pp as w cl <$> blockP
     timeoutP = do
       p <- posP
       ckw "within"

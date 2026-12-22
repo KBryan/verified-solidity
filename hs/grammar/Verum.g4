@@ -73,7 +73,7 @@ stmt        : letItem
             | 'transfer' expr 'to' expr
             | 'next' expr
             | 'loop' state invariant+ 'while' expr block
-            | 'reduce' state invariant+ 'while' expr '{' sep* (handler (sep+ handler)*)? reduceTimeout? sep* '}'
+            | 'reduce' state invariant+ 'while' expr '{' sep* (handler (sep+ handler)*)? sep* reduceTimeout? sep* '}'
             | 'at' expr block
             | 'each' expr block
             | 'call' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block?

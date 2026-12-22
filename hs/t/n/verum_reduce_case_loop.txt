@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `reduce` case is one consensus step and may not contain a `loop`; return to the enclosing loop with `next`
+
+  ./verum_reduce_case_loop.verum:11:11
+
+  11|           loop (i = 0) invariant balance() == 0 while i < 2 {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

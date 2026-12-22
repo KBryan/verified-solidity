@@ -1,0 +1,15 @@
+verum 0.1
+// A case's local block already runs at its participant.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { go: () -> Bool, n: UInt }
+  A publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while n < 3 {
+        on A { at A { let g = reveal(interact.go()) } } publishes () {
+          next n + 1
+        }
+      }
+  }
+}
