@@ -146,7 +146,7 @@ reservedWhy x
     Just $ "`" <> x <> "` is written with Verum's protocol syntax (`call A.f(...) as k { }`, `reduce`), not called directly"
   | x == "Refine" = Just "write a refinement type as `{ x: T | condition }`"
   | x == "Fun" = Just "write a function type as `(T, U) -> R`"
-  | x `elem` ["paying", "within", "checking", "invariant", "as"] =
+  | x `elem` ["paying", "within", "checking", "invariant", "as", "when"] =
     Just $ "`" <> x <> "` is a clause keyword and may not be used as a name"
   | x `elem` jsReserved = Just $ "`" <> x <> "` is reserved and may not be used as a name"
   | otherwise = Nothing
@@ -418,9 +418,7 @@ exprItem p = do
       ]
   where
     publishRest who = do
-      as <-
-        (between (sym "(") (sym ")") (name `sepBy` sym ","))
-          <|> ((: []) <$> name)
+      as <- publishNames
       cl <- clausesP True
       IPublish who as cl <$> optionMaybe blockP
     payRest who = do
@@ -489,20 +487,48 @@ reduceP = do
   c <- noRec expr
   sym "{"
   hs <- itemsP handler
+  -- A line starting with `within` continues the one before, so the time
+  -- limit follows the last case without a separator.
+  tmo <- optionMaybe timeoutP
+  skipMany sep
   p <- posP
   sym "}"
-  return $ IReduce st is c hs p
+  return $ IReduce st is c hs tmo p
   where
     handler = do
       p <- posP
       ckw "on"
-      kw "api" <|> fail "a `reduce` case is `on api A.f(args) as k { ... }`"
+      apiCase p <|> partCase p
+    apiCase p = do
+      kw "api"
       f <- apiFun
       ps <- between (sym "(") (sym ")") (name `sepBy` sym ",")
       cl <- clausesP True
       ckw "as"
       k <- name
       Handler p f ps cl k <$> blockP
+    partCase p = do
+      who <- noRec expr
+      loc <- optionMaybe blockP
+      kw "publishes" <|> fail "a `reduce` case is `on api A.f(args) as k { ... }` or `on P { ... } publishes x { ... }`"
+      as <- publishNames
+      w <- optionMaybe (ckw "when" *> noRec expr)
+      cl <- clausesP True
+      HCase p who loc as w cl <$> blockP
+    timeoutP = do
+      p <- posP
+      ckw "within"
+      t <- noRec expr
+      kw "else"
+      who <- noRec expr
+      kw "publishes" <|> fail "a `reduce` time limit is `within t else P publishes ()`, optionally followed by `{ ...; next s }`"
+      sym "(" *> sym ")" <|> fail "the participant that ends a `reduce` on time publishes nothing: `publishes ()`"
+      ReduceTimeout p t who <$> optionMaybe blockP
+
+publishNames :: P [String]
+publishNames =
+  between (sym "(") (sym ")") (name `sepBy` sym ",")
+    <|> ((: []) <$> name)
 
 --- Expressions
 

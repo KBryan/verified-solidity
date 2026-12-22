@@ -594,7 +594,7 @@ consItem it@(Item p k) = case k of
       failAt cp "a `loop` body must end with `next` in its last consensus block"
     at cp
     txt " }"
-  IReduce st invs cnd hs cp -> do
+  IReduce st invs cnd hs tmo cp -> do
     at p
     txt $ "const [" <> intercalate ", " (map fst st) <> "] = parallelReduce(["
     commaSep (pE . snd) st
@@ -605,6 +605,7 @@ consItem it@(Item p k) = case k of
     pE cnd
     txt ")"
     forM_ hs $ handler (map fst st)
+    forM_ tmo $ reduceTimeout (map fst st)
     at cp
     txt ";"
   _ -> item Cons False it
@@ -612,9 +613,49 @@ consItem it@(Item p k) = case k of
 -- | @on api A.f(ps) checking { c } paying e as k { body; next s }@ is
 -- @.api_(A.f, (ps) => { c; return [e, (k) => { body; return [s]; }]; })@.
 handler :: [String] -> Handler -> L ()
+handler st (HCase p who loc as mw (Clauses ch pay w) (Block is cp)) = do
+  -- @on P { local } publishes xs when e paying e2 { body; next s }@ is
+  -- @.case(P, (() => { local; return { msg: xs, when: e }; }),
+  --   ((xs) => e2), ((xs) => { body; return [s]; }))@.
+  -- A @check@ in the body is required of whoever publishes; the verifier
+  -- must prove an honest P meets it whenever its @when@ holds, so nothing
+  -- about P's input is assumed.
+  at p
+  forM_ w $ \(t, _) -> failAt (exprPos t) withinMsg
+  forM_ ch $ \(Block _ cp') ->
+    failAt cp' "a `reduce` case has no `checking`: write its `check`s first in the case's block, where they are required of whoever publishes"
+  txt ".case("
+  pE who
+  txt ", (() => {"
+  withScope $ do
+    forM_ loc $ \(Block ls lp) -> mapM_ (item Local False) ls >> at lp
+    txt " return {"
+    let fs =
+          [txt (" msg: " <> msgE) | not (null as)]
+            <> [txt " when: " >> pE e | Just e <- [mw]]
+    sequence_ (intersperse (txt ",") fs)
+    txt " }; })"
+  forM_ pay $ \e -> do
+    txt $ ", ((" <> msgP <> ") => "
+    withScope $ mapM_ (bind p) as >> pE e
+    txt ")"
+  txt $ ", ((" <> msgP <> ") => {"
+  withScope $ do
+    mapM_ (bind p) as
+    reduceBody "a `reduce` case" st is cp
+  at cp
+  txt " }))"
+  where
+    msgE = case as of
+      [x] -> x
+      _ -> "[" <> intercalate ", " as <> "]"
+    msgP = case as of
+      [] -> "_"
+      [x] -> x
+      _ -> "[" <> intercalate ", " as <> "]"
 handler st (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
   at p
-  forM_ w $ \(t, _) -> failAt (exprPos t) "a `reduce` case has no `within`; time limits on a reduce are not supported yet"
+  forM_ w $ \(t, _) -> failAt (exprPos t) withinMsg
   txt ".api_("
   pE f
   txt $ ", (" <> intercalate ", " ps <> ") => {"
@@ -626,16 +667,42 @@ handler st (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
     txt $ "(" <> kn <> ") => {"
     withScope $ do
       bind p kn
-      case reverse is of
-        Item q (INext e) : r -> do
-          mapM_ consItem (reverse r)
-          at q
-          txt " return ("
-          nextVal st e
-          txt ");"
-        _ -> failAt cp "a `reduce` case must end with `next`, giving the new state"
+      reduceBody "a `reduce` case" st is cp
     at cp
     txt " }]; })"
+
+withinMsg :: String
+withinMsg = "a `reduce` case has no `within`: give the whole `reduce` a time limit after its last case, `within t else P publishes ()`"
+
+-- | The consensus body of a @reduce@ case: items, then @next s@, which
+-- returns the new state.
+reduceBody :: String -> [String] -> [Item] -> Pos -> L ()
+reduceBody what st is cp = case reverse is of
+  Item q (INext e) : r -> do
+    mapM_ consItem (reverse r)
+    at q
+    txt " return ("
+    nextVal st e
+    txt ");"
+  _ -> failAt cp $ what <> " must end with `next`, giving the new state"
+
+-- | @within t else P publishes () { body; next s }@ is
+-- @.timeout(t, () => { P.publish(); body; return [s]; })@; without a block
+-- the state is returned unchanged.
+reduceTimeout :: [String] -> ReduceTimeout -> L ()
+reduceTimeout st (ReduceTimeout p t who mb) = do
+  at p
+  txt ".timeout("
+  pE t
+  txt ", () => {"
+  at (exprPos who)
+  txt " "
+  pPostTarget who
+  txt ".publish();"
+  withScope $ case mb of
+    Nothing -> txt $ " return [" <> intercalate ", " st <> "];"
+    Just (Block is cp) -> reduceBody "a `reduce` time limit's block" st is cp >> at cp
+  txt " })"
 
 nextLoop :: Pos -> [String] -> Expr -> L ()
 nextLoop p st e = do

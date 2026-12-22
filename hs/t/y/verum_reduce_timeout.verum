@@ -1,0 +1,32 @@
+verum 0.1
+// `reduce` mixing an API case, a participant case and a time limit that
+// keeps the state: a tip jar the owner can close early, open until a deadline.
+// As in Reach's `.timeRemaining`, the time limit only makes a step happen;
+// the loop ends because `while` reads the time.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { deadline: UInt, close: () -> Bool }
+  api Fan { tip: (UInt) -> UInt }
+
+  at Owner { let deadline = reveal(interact.deadline) }
+  Owner publishes deadline
+    checking { check(deadline <= UInt.max / 2, "deadline too large") } {
+    reduce (total = 0, open = true)
+      invariant balance() == total
+      while open and thisConsensusTime() < deadline {
+        on api Fan.tip(amt)
+          checking { check(amt <= UInt.max - total, "too much") }
+          paying amt
+          as k {
+          k(total + amt)
+          next (total + amt, true)
+        }
+        on Owner { let done = reveal(interact.close()) }
+          publishes () when done {
+          next (total, false)
+        }
+        within absoluteTime(deadline) else Owner publishes ()
+      }
+    transfer total to Owner
+  }
+}

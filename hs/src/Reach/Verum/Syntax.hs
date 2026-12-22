@@ -18,6 +18,7 @@ module Reach.Verum.Syntax
   , Else (..)
   , Block (..)
   , Handler (..)
+  , ReduceTimeout (..)
   , Expr (..)
   , ExprK (..)
   , Arg (..)
@@ -79,7 +80,7 @@ data ItemK
   | ITransfer Expr Expr
   | -- | state, invariants (each a list of arguments), condition, body
     ILoop [(String, Expr)] [[Expr]] Expr Block
-  | IReduce [(String, Expr)] [[Expr]] Expr [Handler] Pos
+  | IReduce [(String, Expr)] [[Expr]] Expr [Handler] (Maybe ReduceTimeout) Pos
   | INext Expr
   | IMapSet Expr Expr Expr
   | IMapDel Expr Expr
@@ -110,8 +111,15 @@ data Else
 -- | Items and the position of the closing brace.
 data Block = Block [Item] Pos
 
--- | @on api A.f(params) clauses as k { ... }@ inside @reduce@.
-data Handler = Handler Pos Expr [String] Clauses String Block
+-- | A case of a @reduce@.
+data Handler
+  = -- | @on api A.f(params) clauses as k { ... }@
+    Handler Pos Expr [String] Clauses String Block
+  | -- | @on P { local } publishes names when e clauses { ... }@
+    HCase Pos Expr (Maybe Block) [String] (Maybe Expr) Clauses Block
+
+-- | @within t else P publishes () { ... }@, after the cases of a @reduce@.
+data ReduceTimeout = ReduceTimeout Pos Expr Expr (Maybe Block)
 
 data Expr = Expr Pos ExprK
 

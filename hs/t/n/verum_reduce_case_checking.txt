@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `reduce` case has no `checking`: write its `check`s first in the case's block, where they are required of whoever publishes
+
+  ./verum_reduce_case_checking.verum:10:51
+
+  10|         on A publishes () checking { check(n < 3) } {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

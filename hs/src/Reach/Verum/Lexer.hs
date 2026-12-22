@@ -291,6 +291,6 @@ layout = go [] Nothing
 contStart :: TokK -> Bool
 contStart = \case
   TSym s -> s `elem` ["|>", ".", ")", "]", "{", "|"]
-  TKw k -> k `elem` ["else", "and", "or"]
-  TIdent w -> w `elem` ["paying", "within", "checking", "invariant", "while", "as"]
+  TKw k -> k `elem` ["else", "and", "or", "publishes"]
+  TIdent w -> w `elem` ["paying", "within", "checking", "invariant", "while", "as", "when"]
   _ -> False

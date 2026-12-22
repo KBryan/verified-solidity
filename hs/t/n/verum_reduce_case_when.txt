@@ -1,0 +1,36 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: require
+  msg: "bid too low"
+  at reach standard library:57:5:application
+  at ./verum_reduce_case_when.verum:28:6:application call to "check" (defined at: reach standard library:49:32:function exp)
+  at ./verum_reduce_case_when.verum:27:10:application call to [unknown function] (defined at: ./verum_reduce_case_when.verum:27:20:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const highest/264 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./verum_reduce_case_when.verum:22:52:while
+  const amount/285 = protect<UInt>("Alice".interact.bid(highest/264 ));
+  //    ^ could = 0
+  //      from: ./verum_reduce_case_when.verum:25:60:application
+  const data_id/304 = <switch case binding for Alice0_82(0 )>;
+  //    ^ could = 0
+  //      from: ./verum_reduce_case_when.verum:22:52:switch
+
+  // Theorem Formalization
+
+  const v316 = data_id/304 > highest/264;
+  //    ^ would be false
+  require(v316);
+
+  Verifying when NO participants are honest
+Checked 47 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
