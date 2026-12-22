@@ -699,9 +699,7 @@ Each changes the plan as little as possible.
    The lowering cannot tell an imported name from an undefined one.
 9. **Grammar layout:** `Verum.g4` parses the token stream *after* the layout pass, as Python's grammar does with INDENT/DEDENT.
    The rule is specified in the grammar's header and implemented by `Reach.Verum.Lexer.layout` and by `scripts/check-verum-grammar.py`, so the grammar stays target-neutral.
-10. **CI:** `/rmo/` is not added to `TASTY_PATTERN`, because the `.rmo` goldens compile for Algorand and need `goal`.
-    That remains a follow-up.
-11. **Refusals added after the independent review.**
+10. **Refusals added after the independent review.**
     The review found six inputs where the lowering verified a different program than the one written.
     1. A user function called in a participant field type ran `setOptions({ verifyArithmetic: false })` before `init()`.
     2. `assume` was accepted inside a type.
