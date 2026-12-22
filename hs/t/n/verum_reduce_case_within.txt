@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `reduce` case has no `within`: give the whole `reduce` a time limit after its last case, `within t else P publishes ()`
+
+  ./verum_reduce_case_within.verum:10:46
+
+  10|         on A publishes () within absoluteTime(10) else closeTo(A, fn() => ()) {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

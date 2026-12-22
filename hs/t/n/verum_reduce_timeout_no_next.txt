@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `reduce` time limit's block must end with `next`, giving the new state
+
+  ./verum_reduce_timeout_no_next.verum:15:9
+
+  15|         }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -65,6 +65,34 @@ spec_verumLowering = describe "Verum lowering" $ do
   it "keeps a returned expression attached to `return` across lines" $ do
     (lines <$> lowerVerum "x.verum" "verum 0.1\nfn g(x: UInt) {\n  x\n    |> h\n}\n")
       `shouldBe` Right ["'reach 0.1';", "const g = (x$arg) => { const x = is(x$arg, UInt);", " return (", "h(x));", " };"]
+  it "lowers a reduce case to .case and a time limit to .timeout, line for line" $ do
+    let src =
+          unlines
+            [ "verum 0.1"
+            , "protocol main {"
+            , "  participant A { x: UInt }"
+            , "  A publishes () {"
+            , "    reduce (n = 0, t = 0)"
+            , "      invariant balance() == t"
+            , "      while n < 3 {"
+            , "        on A { let x = reveal(interact.x); let y = x } publishes (x, y) when x > 0 paying x {"
+            , "          next (n + 1, t + x)"
+            , "        }"
+            , "        within absoluteTime(10) else A publishes ()"
+            , "      }"
+            , "    transfer t to A"
+            , "  }"
+            , "}"
+            ]
+    (take 6 . drop 7 . lines <$> lowerVerum "x.verum" src)
+      `shouldBe` Right
+        [ ".case(A, (() => {const x = declassify(interact.x);const y = x; return { msg: [x, y], when: (x > 0) }; }), (([x, y]) => x), (([x, y]) => {"
+        , " return ([(n + 1), (t + x)]);"
+        , " }))"
+        , ".timeout(absoluteTime(10), () => { A.publish(); return [n, t]; })"
+        , ";"
+        , "transfer(t).to(A);"
+        ]
   it "refuses a program whose meaning would differ, before evaluation" $ do
     let refused s = either (const True) (const False) (lowerVerum "x.verum" ("verum 0.1\n" <> s <> "\n"))
     mapM_
@@ -96,4 +124,7 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "fn paying(n: UInt) -> UInt = n"
       , "let p = A.publish"
       , "let k = interact.assume"
+      , "let when = 1"
+      , -- a reduce case's published names may not rebind the state
+        "protocol main {\n  participant A {}\n  A publishes () {\n    reduce (n = 0)\n      invariant balance() == 0\n      while n < 3 {\n        on A publishes n {\n          next n + 1\n        }\n      }\n  }\n}"
       ]

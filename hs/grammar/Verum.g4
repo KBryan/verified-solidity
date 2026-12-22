@@ -15,8 +15,8 @@
 //       and or not else
 //     or there is no previous token;
 //   * the next non-newline token continues the line: one of
-//       |> . ) ] { |  else and or
-//       checking paying within invariant while as
+//       |> . ) ] { |  else and or publishes
+//       checking paying within invariant while as when
 //   * the previous kept token is already a newline.
 //
 // Semantic rules (shadowing, recursion, where steps may appear, refinements
@@ -73,12 +73,12 @@ stmt        : letItem
             | 'transfer' expr 'to' expr
             | 'next' expr
             | 'loop' state invariant+ 'while' expr block
-            | 'reduce' state invariant+ 'while' expr '{' sep* (handler (sep+ handler)*)? sep* '}'
+            | 'reduce' state invariant+ 'while' expr '{' sep* (handler (sep+ handler)*)? sep* reduceTimeout? sep* '}'
             | 'at' expr block
             | 'each' expr block
             | 'call' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block?
             | 'delete' expr
-            | expr 'publishes' ( ident | '(' (ident (',' ident)*)? ')' ) clauses block?
+            | expr 'publishes' pubNames clauses block?
             | expr 'pays' expr clauses block?
             | postfix '[' expr ']' '=' expr
             | expr
@@ -88,7 +88,13 @@ clauses     : ('checking' block)? ('paying' expr)? ('within' expr 'else' (block 
 apiFun      : ident '.' ident ;
 state       : '(' (ident '=' expr (',' ident '=' expr)*)? ')' ;
 invariant   : 'invariant' expr (',' expr)* ;
-handler     : 'on' 'api' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block ;
+pubNames    : ident | '(' (ident (',' ident)*)? ')' ;
+handler     : 'on' 'api' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block
+            | 'on' expr block? 'publishes' pubNames ('when' expr)? clauses block
+            ;
+// After the last case; a line starting with `within` continues the one
+// before, so no separator comes between.
+reduceTimeout : 'within' expr 'else' expr 'publishes' '(' ')' block? ;
 
 expr        : 'fn' params ( block | '=>' body ) | pipe ;
 body        : block | expr ;
@@ -121,7 +127,7 @@ mpat        : '_' | ident ( '(' ident ')' | '{' fsep* ident (fsep+ ident)* fsep*
 
 // Contextual keywords are names everywhere else.
 ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' | 'paying'
-            | 'within' | 'invariant' | 'while' | 'delete' | SETOPTIONS ;
+            | 'within' | 'invariant' | 'while' | 'delete' | 'when' | SETOPTIONS ;
 
 SETOPTIONS  : 'setOptions' ;
 VERSION     : [0-9]+ ('.' [0-9]+)+ ;      // only after `verum`; elsewhere a float, which no rule accepts

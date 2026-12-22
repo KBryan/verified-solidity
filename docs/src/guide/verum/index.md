@@ -178,7 +178,39 @@ A `loop` appears in a consensus block.
 Its state names are bound after the loop.
 The body must end with `next` in its last consensus block.
 
-`reduce (s = e) invariant ... while ... { on api A.f(x) ... as k { ...; next s2 } }` is Reach's `parallelReduce` with `.api_` cases.
+`reduce` is Reach's `parallelReduce`: a fold whose steps are races between its cases.
+
+```
+reduce (leader = Seller, highest = reserve, bid = false, open = true)
+  invariant balance() == (if bid { highest } else { 0 })
+  while open {
+    on Alice { let amount = reveal(interact.bid(highest)) }
+      publishes amount when amount > highest
+      paying amount {
+      check(amount > highest, "bid too low")    // required of whoever publishes
+      if bid { transfer highest to leader }
+      next (Alice, amount, true, true)
+    }
+    on api Fan.tip(amt) paying amt as k { k(amt); next (...) }
+    within absoluteTime(deadline) else Seller publishes () {
+      next (leader, highest, bid, false)
+    }
+  }
+```
+
+- **`on P { local } publishes xs when e paying p { ... }`:**
+  `P` runs the local block, then races to publish `xs` if `e` holds (`when` defaults to true).
+  The block is the consensus step that follows and must end with `next`.
+  Write its `check`s first in the block: they are required of whoever publishes, and the verifier must prove that an honest `P` meets them whenever its `when` holds.
+  Every racer must have published once before the `reduce`.
+  A case with `when` needs the `reduce` to have a time limit: Reach refuses an optional publish that could wait forever.
+  The block is one consensus step: it may not contain a `loop` or another `reduce`, and the local block may not contain `at` or `each`.
+- **`on api A.f(x) checking { ... } paying p as k { ... }`:**
+  an API call, as with `call`.
+- **`within t else P publishes () { ...; next s }`:**
+  after the last case, the time limit of the whole `reduce`.
+  When it passes, `P` publishes and the block gives the new state.
+  Without a block the state is unchanged; as with Reach's `.timeRemaining`, the `while` condition should then read the time so that the loop ends.
 
 ## What Verum refuses, and why
 
@@ -205,6 +237,9 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | nested patterns, guards | not supported yet |
 | steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
 | `within` on `call` | Reach's `call` has no time limit |
+| `within` or `checking` on a `reduce` case | the time limit belongs to the whole `reduce`; write a case's `check`s first in its block |
+| `when` as a name, including a record or interface field | a line starting with `when` continues the line before |
+| `loop` or `reduce` inside a `reduce` case or time limit | one race is one consensus step |
 | names containing `$`, JavaScript reserved words | reserved for the compiler |
 
 A `{` directly after the condition of `if`, the state of `while`, a `match` subject, or the participant of a step opens a block.
@@ -220,7 +255,7 @@ Columns may differ.
 
 ## Roadmap
 
-- Nested and guarded patterns, `fork` (racing participants), views and events, and timeouts on `reduce`.
+- Nested and guarded patterns, `fork` (racing participants outside a `reduce`), views and events, and timeout handlers written as blocks.
 - An editor parser generated from `Verum.g4` for the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 

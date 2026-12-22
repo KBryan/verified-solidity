@@ -1,0 +1,46 @@
+verum 0.1
+// `reduce` with participant cases and a time limit: an English auction.
+// A case's `check`s come first in its block, where they are required of
+// whoever publishes; `when` makes an honest bidder meet them.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { deadline: UInt, reserve: UInt }
+  participant Alice { bid: (UInt) -> UInt }
+  participant Bob { bid: (UInt) -> UInt }
+
+  at Seller {
+    let deadline = reveal(interact.deadline)
+    let reserve = reveal(interact.reserve)
+  }
+  Seller publishes (deadline, reserve)
+    // Bounding the deadline tells the verifier that `absoluteTime` cannot wrap.
+    checking { check(deadline <= UInt.max / 2, "deadline too large") }
+  // Every racer must have published before the reduce.
+  Alice publishes ()
+  Bob publishes () {
+    // `bid` records whether anyone has bid: comparing addresses would fail
+    // when a bidder's address is the seller's.
+    reduce (leader = Seller, highest = reserve, bid = false, open = true)
+      invariant balance() == (if bid { highest } else { 0 })
+      while open {
+        on Alice { let amount = reveal(interact.bid(highest)) }
+          publishes amount when amount > highest
+          paying amount {
+          check(amount > highest, "bid too low")
+          if bid { transfer highest to leader }
+          next (Alice, amount, true, true)
+        }
+        on Bob { let amount = reveal(interact.bid(highest)) }
+          publishes amount when amount > highest
+          paying amount {
+          check(amount > highest, "bid too low")
+          if bid { transfer highest to leader }
+          next (Bob, amount, true, true)
+        }
+        within absoluteTime(deadline) else Seller publishes () {
+          next (leader, highest, bid, false)
+        }
+      }
+    if bid { transfer highest to Seller }
+  }
+}

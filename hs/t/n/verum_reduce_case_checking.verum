@@ -1,0 +1,15 @@
+verum 0.1
+// A case has no checking: its checks go first in its block.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { go: () -> Bool, n: UInt }
+  A publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while n < 3 {
+        on A publishes () checking { check(n < 3) } {
+          next n + 1
+        }
+      }
+  }
+}

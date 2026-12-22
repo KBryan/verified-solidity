@@ -1,0 +1,86 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  at ./verum_reduce_case_unpaid.verum:23:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const highest/266 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./verum_reduce_case_unpaid.verum:22:52:while
+  const _/287 = protect<UInt>("Alice".interact.bid(highest/266 ));
+  //    ^ could = 2
+  //      from: ./verum_reduce_case_unpaid.verum:25:60:application
+  const data_id/307 = <switch case binding for Alice0_82(2 )>;
+  //    ^ could = 2
+  //      from: ./verum_reduce_case_unpaid.verum:22:52:switch
+  const netBalance/321 = <function return>;
+  //    ^ could = 0
+  //      from: ./verum_reduce_case_unpaid.verum:28:1:if
+
+  // Theorem Formalization
+
+  const v559 = netBalance/321 == (true ? data_id/307 : 0);
+  //    ^ would be false
+  assert(v559);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  at ./verum_reduce_case_unpaid.verum:23:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const .fork82.msg/304 = <a publication>;
+  //    ^ could = Alice0_82(2 )
+  //      from: ./verum_reduce_case_unpaid.verum:22:52:dot
+  const data_id/307 = <switch case binding for .fork82.msg/304>;
+  //    ^ could = 2
+  //      from: ./verum_reduce_case_unpaid.verum:22:52:switch
+  const netBalance/321 = <function return>;
+  //    ^ could = 0
+  //      from: ./verum_reduce_case_unpaid.verum:28:1:if
+
+  // Theorem Formalization
+
+  const v450 = netBalance/321 == (true ? data_id/307 : 0);
+  //    ^ would be false
+  assert(v450);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  at ./verum_reduce_case_unpaid.verum:23:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const .fork82.msg/304 = <a publication>;
+  //    ^ could = Alice0_82(2 )
+  //      from: ./verum_reduce_case_unpaid.verum:22:52:dot
+  const data_id/307 = <switch case binding for .fork82.msg/304>;
+  //    ^ could = 2
+  //      from: ./verum_reduce_case_unpaid.verum:22:52:switch
+  const netBalance/321 = <function return>;
+  //    ^ could = 0
+  //      from: ./verum_reduce_case_unpaid.verum:28:1:if
+
+  // Theorem Formalization
+
+  const v484 = netBalance/321 == (true ? data_id/307 : 0);
+  //    ^ would be false
+  assert(v484);
+
+Checked 47 theorems; 3 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

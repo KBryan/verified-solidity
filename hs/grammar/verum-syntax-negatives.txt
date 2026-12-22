@@ -12,3 +12,5 @@ verum_match_guard.verum
 verum_match_nested.verum
 verum_neg.verum
 verum_toplevel_step.verum
+verum_reduce_case_bare.verum
+verum_reduce_timeout_publish.verum

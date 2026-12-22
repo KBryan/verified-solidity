@@ -693,8 +693,19 @@ Each changes the plan as little as possible.
    In a local step Reach expands it to a frontend-enforced assumption about the participant's own input (the honest frontend raises if it is false).
    The bare identifier `assume` is still refused.
    Invariant 4 holds: the lowering never emits `assume`, and no annotation becomes one.
-7. **Deferred to the roadmap:** `reduce` `.case` (`on P publishes ...`) and `reduce` timeouts, and timeout handlers written as blocks (`within t else { ... }`).
+7. **Deferred to the roadmap:** timeout handlers written as blocks (`within t else { ... }`).
    The parser accepts the block form, and the lowering refuses it with `RP0014`.
+   `reduce` cases and time limits were implemented later, with these choices:
+   - A participant case is `on P { local } publishes xs when e paying p { ...; next s }`, lowered to `.case(P, () => { local; return { msg, when }; }, (xs) => p, (xs) => { ...; return s; })`.
+   - Such a case has no `checking`.
+     Reach's `.case` puts the pay function before the consensus function, so a `checking` block written before `paying` would land on a later line than its source.
+     A case's `check`s go first in its block instead, where they are required in consensus.
+     Reach's own `CHECK_EXPR` is not used: it takes no parameters, so it cannot check the published value.
+   - The time limit is written inside the `reduce`'s braces, after the last case: `within t else P publishes () { ...; next s }`, lowered to `.timeout(t, () => { P.publish(); ...; return s; })`.
+     Without a block it returns the state unchanged, like Reach's `.timeRemaining`.
+   - `when` and `publishes` became continuation words, so `when` is no longer a valid name.
+   - After an independent review, a `reduce` case or time-limit block (including `on api` cases) may not contain a `loop` or `reduce`, and a case's local block may not contain `at` or `each`.
+     One race is one consensus step; a nested loop would add steps that wait on participants with no time limit.
 8. **Unknown bare constructors are reported by Reach's unbound-identifier error (`RE0042`), not by `RP0014`.**
    The lowering cannot tell an imported name from an undefined one.
 9. **Grammar layout:** `Verum.g4` parses the token stream *after* the layout pass, as Python's grammar does with INDENT/DEDENT.

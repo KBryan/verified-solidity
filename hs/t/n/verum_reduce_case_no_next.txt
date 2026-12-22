@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `reduce` case must end with `next`, giving the new state
+
+  ./verum_reduce_case_no_next.verum:12:9
+
+  12|         }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+
