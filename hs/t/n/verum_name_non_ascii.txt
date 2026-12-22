@@ -1,0 +1,8 @@
+reachc: error[RP0014]: names may only use ASCII letters, digits and `_` (a look-alike letter from another script would hide a different name); found `é` (U+00E9)
+
+  ./verum_name_non_ascii.verum:3:6
+
+  3| let xé = 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

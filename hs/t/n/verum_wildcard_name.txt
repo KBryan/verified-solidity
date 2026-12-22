@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `_` matches anything in a pattern (`let _ = e`, a `match` arm), and is not a name
+
+  ./verum_wildcard_name.verum:4:9
+
+  4| let x = _
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

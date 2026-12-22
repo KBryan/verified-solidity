@@ -21,7 +21,10 @@
 //
 // Semantic rules (shadowing, recursion, where steps may appear, refinements
 // outside value annotations, reserved names, setOptions keys) are checked
-// after parsing and are not part of this grammar.
+// after parsing and are not part of this grammar. One rule is the parser's:
+// `Name { ... }` is a constructor with record fields only when `Name` is a
+// declared constructor (otherwise, as in `at A { ... }`, the braces are a
+// block), which this grammar cannot know; `ident record` accepts any name.
 
 grammar Verum;
 
@@ -39,7 +42,7 @@ topItem     : 'import' STRING ( 'as' ident | '(' ident (',' ident)* ')' )
             ;
 
 letItem     : 'let' pattern '=' expr ;
-pattern     : ident | '_' | '(' (pattern (',' pattern)*)? ')' | '{' fsep* ident (fsep+ ident)* fsep* '}' ;
+pattern     : ident | '_' | '(' (pattern (',' pattern)*)? ')' | '{' fsep* (ident (fsep+ ident)*)? fsep* '}' ;
 fnItem      : 'fn' ident params ('->' type)? ( '=' expr | block ) ;
 params      : '(' (param (',' param)*)? ')' ;
 param       : ident (':' type)? ;
@@ -47,7 +50,7 @@ block       : '{' sep* (stmt (sep+ stmt)*)? sep* '}' ;
 fsep        : NL | ',' ;
 
 typeItem    : 'type' ident '=' ( '|'? variant ('|' variant)+ | '|' variant | type ) ;
-variant     : ident ( '{' fsep* tfield (fsep+ tfield)* fsep* '}' | '(' type ')' )? ;
+variant     : ident ( '{' fsep* (tfield (fsep+ tfield)*)? fsep* '}' | '(' type ')' )? ;
 tfield      : ident ':' type ;
 type        : '(' ')' ('->' type)?
             | '(' type (',' type)* ')' ('->' type)?
@@ -62,7 +65,11 @@ fieldBlock  : '{' fsep* (field (fsep+ field)*)? fsep* '}' ;
 field       : '..' expr | ident ':' type ;
 event       : ident '(' (type (',' type)*)? ')' ;
 
-protocol    : 'protocol' ident '{' sep* (decl sep+)* (stmt (sep+ stmt)*)? sep* '}' ;
+protocol    : 'protocol' ident '{' sep* protocolBody? sep* '}' ;
+// declarations, then steps, each separated from the next
+protocolBody : decl (sep+ decl)* (sep+ stmt (sep+ stmt)*)?
+            | stmt (sep+ stmt)*
+            ;
 decl        : 'participant' ident fieldBlock
             | 'api' ident fieldBlock
             | 'view' ident fieldBlock
@@ -77,11 +84,13 @@ stmt        : letItem
             | 'next' expr
             | 'loop' state invariant+ 'while' expr block
             | 'reduce' state invariant+ 'while' expr '{' sep* (handler (sep+ handler)*)? sep* reduceTimeout? sep* '}'
-            | 'at' expr block
-            | 'each' expr block
+            // `at`, `call` and `delete` start a step only before a name, and
+            // `each` only before `[`; otherwise the word is a name
+            | 'at' ident postTail* block
+            | 'each' '[' (arg (',' arg)* ','?)? ']' postTail* block
             | 'call' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block?
             | 'fork' '{' sep* (handler (sep+ handler)*)? sep* ('within' expr 'else' (block | expr))? sep* '}'
-            | 'delete' expr
+            | 'delete' ident postTail* '[' expr ']'
             | expr 'publishes' pubNames clauses block?
             | expr 'pays' expr clauses block?
             | postfix '[' expr ']' '=' expr
@@ -111,7 +120,8 @@ notE        : 'not' notE | cmpE ;
 cmpE        : addE (('==' | '!=' | '<=' | '>=' | '<' | '>') addE)? ;   // comparisons do not chain
 addE        : mulE (('+' | '-') mulE)* ;
 mulE        : postfix (('*' | '/' | '%') postfix)* ;                // no unary minus
-postfix     : atom ( '.' ident | args | '[' expr ']' )* ;
+postfix     : atom postTail* ;
+postTail    : '.' ident | args | '[' expr ']' ;
 args        : '(' (arg (',' arg)* ','?)? ')' ;
 arg         : '..' expr | expr ;
 atom        : NUMBER
@@ -135,7 +145,7 @@ arm         : mpat ('if' expr)? '=>' body ;
 mpat        : '_'
             | NUMBER | 'true' | 'false'
             | '(' mpat (',' mpat)* ')'
-            | ident ( '(' mpat ')' | '{' fsep* fpat (fsep+ fpat)* fsep* '}' )?
+            | ident ( '(' mpat ')' | '{' fsep* (fpat (fsep+ fpat)*)? fsep* '}' )?
             ;
 fpat        : ident (':' mpat)? ;
 
@@ -146,9 +156,18 @@ ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' |
 
 SETOPTIONS  : 'setOptions' ;
 VERSION     : [0-9]+ ('.' [0-9]+)+ ;      // only after `verum`; elsewhere a float, which no rule accepts
-NUMBER      : '0' [xX] [0-9a-fA-F_]+ | [0-9] [0-9_]* ;
+// `_` separates digits, one at a time; a decimal number does not start with
+// 0 (JavaScript would read it as octal).
+NUMBER      : '0' [xX] [0-9a-fA-F]+ ('_' [0-9a-fA-F]+)*
+            | '0'
+            | [1-9] [0-9]* ('_' [0-9]+)*
+            ;
+// Any other run of letters, digits and `_` starting with a digit (`01`,
+// `1_`, `0x`, `12ab`): longer than the NUMBER inside it, so it wins and no
+// rule accepts it.
+BADNUMBER   : [0-9] [0-9a-zA-Z_]* ;
 STRING      : '"' ( '\\' [\\"nt] | ~["\\\r\n] )* '"' ;
 IDENT       : [A-Za-z_] [A-Za-z0-9_]* ;
 NL          : '\r'? '\n' ;
-COMMENT     : '//' ~[\r\n]* -> skip ;
+COMMENT     : '//' ~[\n]* -> skip ;
 WS          : [ \t]+ -> skip ;

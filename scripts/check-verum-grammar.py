@@ -64,7 +64,8 @@ def layout(toks):
 
 
 def parses(path):
-    with open(path, encoding="utf-8") as f:
+    # newline="": text mode would turn a lone carriage return into a newline.
+    with open(path, encoding="utf-8", newline="") as f:
         src = f.read()
     errs = Errors()
     lexer = VerumLexer(InputStream(src))

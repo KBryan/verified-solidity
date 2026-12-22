@@ -1,0 +1,6 @@
+verum 0.1
+// Declarations are separated by a newline or `;`.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt } participant B { y: UInt }
+}

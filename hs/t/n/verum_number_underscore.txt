@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `_` may only separate digits, one at a time
+
+  ./verum_number_underscore.verum:3:9
+
+  3| let x = 1_
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

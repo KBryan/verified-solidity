@@ -13,3 +13,15 @@ verum_toplevel_step.verum
 verum_reduce_case_bare.verum
 verum_reduce_timeout_publish.verum
 verum_match_lit_string.verum
+verum_decls_no_sep.verum
+verum_decl_step_no_sep.verum
+verum_space_nbsp.verum
+verum_lone_cr.verum
+verum_name_non_ascii.verum
+verum_string_cr.verum
+verum_version_bad.verum
+verum_number_leading_zero.verum
+verum_number_underscore.verum
+verum_number_hex_empty.verum
+verum_delete_not_entry.verum
+verum_wildcard_name.verum

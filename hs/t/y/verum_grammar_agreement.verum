@@ -1,0 +1,29 @@
+verum 0.1
+// Forms where the compiler and Verum.g4 once disagreed. `at` starts a step
+// only before a name (and `each` only before `[`); otherwise they are names
+// (`delete` too, but it is reserved in JavaScript, so it is refused). A record
+// pattern, a `let` record pattern and a variant may have no fields.
+type Shape = Dot {} | Circle { r: UInt }
+fn first(at: UInt, b: UInt) -> UInt {
+  at
+}
+fn field(at: { n: UInt }) -> UInt {
+  at.n
+}
+fn size(s: Shape) -> UInt =
+  match s {
+    Dot {} => 0
+    Circle { r } => r
+  }
+let unit = {}
+let {} = unit
+assert(first(1, 2) == 1)
+assert(field({ n: 3 }) == 3)
+assert(size(Dot {}) == 0 and size(Circle { r: 4 }) == 4)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes () {
+    assert(size(Circle { r: 2 }) == 2)
+  }
+}

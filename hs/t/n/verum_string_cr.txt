@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a string may not contain a carriage return
+
+  ./verum_string_cr.verum:3:11
+
+  3| let s = "ab"
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

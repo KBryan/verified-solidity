@@ -817,3 +817,26 @@ Each changes the plan as little as possible.
       The corpus check did not cover comments, names or operators (removing those rules passed); it does now, and removing any top-level rule of the grammar fails it.
       The lockfile keeps `nanoid` at 3.3.4.
     - New development dependencies of `vsce/`: `vscode-textmate` and `vscode-oniguruma`, which VS Code itself uses to tokenize, for the check only.
+19. **Grammar and compiler agreement.**
+    - Where they disagreed, the stricter or safer reading was taken.
+      The compiler now follows `Verum.g4` in:
+      - a protocol's declarations, separated from each other and from the first step by a newline or `;`;
+      - ASCII names (a look-alike letter from another script could hide a different name);
+      - only spaces and tabs between tokens (a no-break space or form feed is invisible), and a carriage return only before a newline;
+      - no carriage return in a string;
+      - a version of numbers separated by dots after `verum`, with spaces or tabs before it;
+      - `_` only as a pattern, never as a name;
+      - `at`, `call` and `delete` starting a step only before a name, and `each` only before `[`, with a name or list followed by members, calls and indexes as the operand (otherwise the word is a name, as the grammar reads it).
+    - `Verum.g4` now follows the compiler in:
+      - numbers (no leading `0`, `_` only between digits, digits after `0x`; a `BADNUMBER` token catches any other digit-led run);
+      - `delete` taking an indexed target;
+      - a declaration right before a protocol's `}`;
+      - empty record patterns and variants (`Dot {}`);
+      - comments running to the newline (a carriage return inside one is part of it).
+    - `refuse` and `checkName` kept an empty source name in the error position, so a refusal lost to any parse error at the same line and column; that is why some refusals had moved into the lowering.
+      They now keep the file's name, which no existing golden changed, and `delete m` gets its own message instead of a list of expected tokens.
+    - `scripts/check-verum-grammar.py` read files in text mode, which turns a lone carriage return into a newline; it reads them unchanged now.
+    - A differential fuzz compared the compiler's parser (lexer and parser only) with the editor parser on 21,000 mutants of the corpus (line joins, token deletions and duplications, inserted characters, names replaced by keywords).
+      Before: dozens of disagreements, in both directions. After: the editor never rejects what the compiler accepts, and every program it accepts that the compiler refuses is refused by a rule checked after the syntax: a reserved word or clause keyword used as a name, an argument to a type that takes none, or `Name { ... }` with `Name` not a declared constructor (35 cases, each with a name right before the `{`).
+      `Verum.g4`'s header documents the constructor rule.
+    - New tests: `verum_lexical` and `verum_grammar_agreement` (positive), and 12 syntax negatives, listed for the grammar checks.
