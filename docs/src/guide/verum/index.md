@@ -72,6 +72,9 @@ Comments start with `//`.
 - The operators are `or`, `and` and `not`; the comparisons `==`, `!=`, `<`, `<=`, `>` and `>=`, which do not chain; `+` and `-`; and `*`, `/` and `%`.
 - `==` and `!=` compare two values of the same type, of any type.
   Values of different types are a type error, not unequal: `b == 0` for a `Bool` is refused, as is a `Bytes(4)` compared with `"ab"` (a `Bytes(2)`).
+  Compare a `UInt256` with `UInt256(n)`, not a plain number.
+  Types themselves (`typeOf(x) == UInt`) cannot be compared.
+  The error is reported on the comparison's line; its column refers to the generated Reach code.
   `/` is unsigned integer division and truncates.
 - `(a, b)` and `[a, b]` are tuples, as in Reach.
   Arrays are built with `array(UInt, [1, 2, 3])`.
