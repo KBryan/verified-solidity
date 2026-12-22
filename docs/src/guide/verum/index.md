@@ -297,6 +297,27 @@ Alice publishes () { transfer balance() to Alice }
   The `}` closing the `fork` commits, so the next step comes after it.
   In a loop body, a later step's block must end with `next`.
 - Because the cases rejoin, every racing participant must have published before the `fork`; Reach refuses otherwise (`RE0066`).
+- A case can instead continue with steps and end the program: `on P publishes x { ... } then { steps }`.
+  The case's block commits, the steps run, and the program ends, as after a `within t else { ... }` block; the steps see the names the case published or bound.
+  A case that ends does not rejoin, so its participant may publish for the first time in it:
+
+  ```
+  fork {
+    on Seller { let c = reveal(interact.cancel()) } publishes () when c { }
+    on Buyer publishes () paying price {      // Buyer's first step
+    } then {
+      at Buyer { let ok = reveal(interact.confirm()) }
+      Buyer publishes ok {
+        if ok { transfer price to Seller } else { transfer price to Buyer }
+      }
+    }
+    within absoluteTime(deadline) else closeTo(Seller, fn() => ())
+  }
+  Seller publishes () { }      // after the Seller's case
+  ```
+
+  When every case ends, nothing rejoins, and nothing may follow the `fork`.
+  `then` is for `fork` cases only; a `reduce` case returns to the loop with `next`.
 - `within t else h`, after the last case, is the time limit, as on `publishes`: `h` is an expression such as `closeTo(...)`, or a block of steps that ends the program.
   A case with `when` needs one.
 
@@ -317,7 +338,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | `Refine(...)`, `Fun(...)` | write `{ x: T \| c }` and `(T) -> R` |
 | redefining `reveal` | it is built in |
 | a decimal number with a leading `0` | JavaScript would read `010` as 8 |
-| `paying`, `within`, `checking`, `invariant`, `as` as names | a line starting with one continues the line before |
+| `paying`, `within`, `checking`, `invariant`, `as`, `when`, `then` as names | a line starting with one continues the line before |
 | a refinement in an interface, function type or payload | Reach would assume it, not prove it |
 | unary minus, float literals | numbers are unsigned integers |
 | `&`, `^`, `<<`, `&&`, `!`, `?:` | use `and`, `or`, `not`, `if` |
@@ -348,7 +369,7 @@ Columns may differ.
 
 ## Roadmap
 
-- Views and events, and `fork` cases that end the program or carry steps of their own.
+- Views and events.
 - An editor parser generated from `Verum.g4` for the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 

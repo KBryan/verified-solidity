@@ -147,7 +147,7 @@ reservedWhy x
     Just $ "`" <> x <> "` is written with Verum's protocol syntax (`call A.f(...) as k { }`, `reduce`, `fork { on P publishes x { } }`), not called directly"
   | x == "Refine" = Just "write a refinement type as `{ x: T | condition }`"
   | x == "Fun" = Just "write a function type as `(T, U) -> R`"
-  | x `elem` ["paying", "within", "checking", "invariant", "as", "when"] =
+  | x `elem` ["paying", "within", "checking", "invariant", "as", "when", "then"] =
     Just $ "`" <> x <> "` is a clause keyword and may not be used as a name"
   | x `elem` jsReserved = Just $ "`" <> x <> "` is reserved and may not be used as a name"
   | otherwise = Nothing
@@ -539,7 +539,7 @@ handlerP = do
       cl <- clausesP True
       ckw "as"
       k <- name
-      Handler p f ps cl k <$> blockP
+      Handler p f ps cl k <$> blockP <*> thenP
     partCase p = do
       who <- noRec expr
       loc <- optionMaybe blockP
@@ -548,7 +548,8 @@ handlerP = do
       as <- publishNames
       w <- optionMaybe (ckw "when" *> noRec expr)
       cl <- clausesP True
-      HCase p who loc pp as w cl <$> blockP
+      HCase p who loc pp as w cl <$> blockP <*> thenP
+    thenP = optionMaybe (ckw "then" *> blockP)
 
 publishNames :: P [String]
 publishNames =

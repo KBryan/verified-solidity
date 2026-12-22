@@ -1,0 +1,26 @@
+verum 0.1
+// When every case of a fork ends the program, nothing follows the fork.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { deadline: UInt, x: UInt }
+  participant Bob { y: UInt }
+
+  at Alice {
+    let deadline = reveal(interact.deadline)
+    check(deadline <= UInt.max / 2)
+  }
+  Alice publishes deadline {
+    check(deadline <= UInt.max / 2)
+  }
+  fork {
+    on Alice { let x = reveal(interact.x) } publishes x {
+    } then {
+      Alice publishes ()
+    }
+    on Bob { let y = reveal(interact.y) } publishes y paying y {
+      transfer y to Bob
+    } then {
+    }
+    within absoluteTime(deadline) else closeTo(Alice, fn() => ())
+  }
+}

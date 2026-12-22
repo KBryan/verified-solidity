@@ -1,0 +1,8 @@
+reachc: error[RP0014]: only a `fork` case may continue with `then { ... }`: a `reduce` case returns to the loop with `next`
+
+  ./verum_reduce_case_then.verum:15:9
+
+  15|         }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

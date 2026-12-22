@@ -1,0 +1,8 @@
+reachc: error[RE0042]: Invalid unbound identifier in expression: ok. Did you mean: ["or","Pos","eq","fork","fx"]
+
+  ./verum_fork_then_scope.verum:31:8:id ref
+
+  31|     assert(ok)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0042
+

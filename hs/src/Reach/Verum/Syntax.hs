@@ -116,10 +116,11 @@ data Block = Block [Item] Pos
 
 -- | A case of a @reduce@ or a @fork@.
 data Handler
-  = -- | @on api A.f(params) clauses as k { ... }@
-    Handler Pos Expr [String] Clauses String Block
-  | -- | @on P { local } publishes names when e clauses { ... }@
-    HCase Pos Expr (Maybe Block) Pos [String] (Maybe Expr) Clauses Block
+  = -- | @on api A.f(params) clauses as k { ... } then { steps }@
+    Handler Pos Expr [String] Clauses String Block (Maybe Block)
+  | -- | @on P { local } publishes names when e clauses { ... } then { steps }@
+    -- (@then@ only in a @fork@: steps after the case, ending the program)
+    HCase Pos Expr (Maybe Block) Pos [String] (Maybe Expr) Clauses Block (Maybe Block)
 
 -- | @within t else P publishes () { ... }@, after the cases of a @reduce@.
 data ReduceTimeout = ReduceTimeout Pos Expr Expr (Maybe Block)

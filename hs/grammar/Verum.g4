@@ -16,7 +16,7 @@
 //     or there is no previous token;
 //   * the next non-newline token continues the line: one of
 //       |> . ) ] { |  else and or publishes
-//       checking paying within invariant while as when
+//       checking paying within invariant while as when then
 //   * the previous kept token is already a newline.
 //
 // Semantic rules (shadowing, recursion, where steps may appear, refinements
@@ -90,8 +90,9 @@ apiFun      : ident '.' ident ;
 state       : '(' (ident '=' expr (',' ident '=' expr)*)? ')' ;
 invariant   : 'invariant' expr (',' expr)* ;
 pubNames    : ident | '(' (ident (',' ident)*)? ')' ;
-handler     : 'on' 'api' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block
-            | 'on' expr block? 'publishes' pubNames ('when' expr)? clauses block
+// `then { steps }` only in a fork (checked after parsing)
+handler     : 'on' 'api' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block ('then' block)?
+            | 'on' expr block? 'publishes' pubNames ('when' expr)? clauses block ('then' block)?
             ;
 // After the last case; a line starting with `within` continues the one
 // before, so no separator comes between.
@@ -136,7 +137,7 @@ fpat        : ident (':' mpat)? ;
 
 // Contextual keywords are names everywhere else.
 ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' | 'paying'
-            | 'within' | 'invariant' | 'while' | 'delete' | 'when' | SETOPTIONS ;
+            | 'within' | 'invariant' | 'while' | 'delete' | 'when' | 'then' | SETOPTIONS ;
 
 SETOPTIONS  : 'setOptions' ;
 VERSION     : [0-9]+ ('.' [0-9]+)+ ;      // only after `verum`; elsewhere a float, which no rule accepts

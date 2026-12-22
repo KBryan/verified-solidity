@@ -1,0 +1,35 @@
+verum 0.1
+// A fork case can continue with `then { steps }`, which ends the program,
+// so a participant may publish for the first time in it: Buyer has not
+// published before the fork. Seller's case rejoins after the fork.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt, deadline: UInt, cancel: () -> Bool }
+  participant Buyer { confirm: () -> Bool }
+
+  at Seller {
+    let price = reveal(interact.price)
+    let deadline = reveal(interact.deadline)
+    check(deadline <= UInt.max / 2)
+  }
+  Seller publishes (price, deadline) {
+    check(deadline <= UInt.max / 2)
+  }
+  fork {
+    on Seller { let c = reveal(interact.cancel()) } publishes () when c {
+      assert(balance() == 0)
+    }
+    on Buyer publishes () paying price {
+      assert(balance() == price)
+    } then {
+      at Buyer { let ok = reveal(interact.confirm()) }
+      Buyer publishes ok {
+        if ok { transfer price to Seller } else { transfer price to Buyer }
+      }
+    }
+    within absoluteTime(deadline) else closeTo(Seller, fn() => ())
+  }
+  Seller publishes () {
+    assert(balance() == 0)
+  }
+}
