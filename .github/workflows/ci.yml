@@ -293,3 +293,20 @@ jobs:
       # it must be up to date, build, and agree with the corpus.
       - name: Check the editor parser (vsce/server/src/verum)
         run: scripts/check-verum-editor-parser.sh
+
+  docs:
+    name: Docs build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      # Runs the generator stage of docs/Dockerfile, the same build that
+      # produces the site. It fails on a missing xref, on a loaded example
+      # whose md5 no longer matches, and on a highlighting grammar Shiki
+      # cannot load (vsce/syntaxes/verum.tmLanguage.json).
+      - name: Build the docs (docs/Dockerfile, gen stage)
+        run: |
+          . ./DEPS
+          DOCKER_BUILDKIT=1 docker build --progress=plain --target gen \
+            --build-arg DOCS_IMAGE="$DOCS_IMAGE" -f docs/Dockerfile .
