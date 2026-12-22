@@ -82,6 +82,8 @@ data ItemK
   | -- | state, invariants (each a list of arguments), condition, body
     ILoop [(String, Expr)] [[Expr]] Expr Block
   | IReduce [(String, Expr)] [[Expr]] Expr [Handler] (Maybe ReduceTimeout) Pos
+  | -- | cases, @within t else h@, position of the closing brace
+    IFork [Handler] (Maybe (Pos, Expr, Else)) Pos
   | INext Expr
   | IMapSet Expr Expr Expr
   | IMapDel Expr Expr
@@ -112,7 +114,7 @@ data Else
 -- | Items and the position of the closing brace.
 data Block = Block [Item] Pos
 
--- | A case of a @reduce@.
+-- | A case of a @reduce@ or a @fork@.
 data Handler
   = -- | @on api A.f(params) clauses as k { ... }@
     Handler Pos Expr [String] Clauses String Block

@@ -144,7 +144,7 @@ reservedWhy x
   | x == "setOptions" = Just "`setOptions` may only be written as a protocol declaration"
   | x == "fail" = Just "`fail` is not part of Verum: it is an `assume`; write `check`"
   | x `elem` ["call", "parallelReduce", "fork"] =
-    Just $ "`" <> x <> "` is written with Verum's protocol syntax (`call A.f(...) as k { }`, `reduce`), not called directly"
+    Just $ "`" <> x <> "` is written with Verum's protocol syntax (`call A.f(...) as k { }`, `reduce`, `fork { on P publishes x { } }`), not called directly"
   | x == "Refine" = Just "write a refinement type as `{ x: T | condition }`"
   | x == "Fun" = Just "write a function type as `(T, U) -> R`"
   | x `elem` ["paying", "within", "checking", "invariant", "as", "when"] =
@@ -387,6 +387,7 @@ blockItem = do
     , try (ckw "at" *> notFollowedBy (sym "(")) *> (Item p <$> (IAt <$> noRec expr <*> blockP))
     , try (ckw "each" *> lookAhead (sym "[")) *> (Item p <$> (IEach <$> noRec expr <*> blockP))
     , try (ckw "call" *> notFollowedBy (sym "(")) *> (Item p <$> callP)
+    , try (ckw "fork" *> lookAhead (sym "{")) *> (Item p <$> forkP)
     , try (ckw "delete" *> notFollowedBy (sym "(")) *> (Item p <$> delP p)
     , exprItem p
     ]
@@ -488,7 +489,7 @@ reduceP = do
   ckw "while"
   c <- noRec expr
   sym "{"
-  hs <- itemsP handler
+  hs <- itemsP handlerP
   -- A line starting with `within` continues the one before, so the time
   -- limit follows the last case without a separator.
   tmo <- optionMaybe timeoutP
@@ -497,10 +498,40 @@ reduceP = do
   sym "}"
   return $ IReduce st is c hs tmo p
   where
-    handler = do
+    timeoutP = do
       p <- posP
-      ckw "on"
-      apiCase p <|> partCase p
+      ckw "within"
+      t <- noRec expr
+      kw "else"
+      who <- noRec expr
+      kw "publishes" <|> fail "a `reduce` time limit is `within t else P publishes ()`, optionally followed by `{ ...; next s }`"
+      sym "(" *> sym ")" <|> fail "the participant that ends a `reduce` on time publishes nothing: `publishes ()`"
+      ReduceTimeout p t who <$> optionMaybe blockP
+
+-- | @fork { cases; within t else h }@: a race between the cases, once.
+forkP :: P ItemK
+forkP = do
+  sym "{"
+  hs <- itemsP handlerP
+  tmo <- optionMaybe $ do
+    p <- posP
+    ckw "within"
+    t <- noRec expr
+    kw "else"
+    h <- (ElseBlock <$> blockP) <|> (ElseExpr <$> noRec expr)
+    return (p, t, h)
+  skipMany sep
+  cp <- posP
+  sym "}"
+  return $ IFork hs tmo cp
+
+-- | A case of a @reduce@ or a @fork@.
+handlerP :: P Handler
+handlerP = do
+  p <- posP
+  ckw "on"
+  apiCase p <|> partCase p
+  where
     apiCase p = do
       kw "api"
       f <- apiFun
@@ -513,20 +544,11 @@ reduceP = do
       who <- noRec expr
       loc <- optionMaybe blockP
       pp <- posP
-      kw "publishes" <|> fail "a `reduce` case is `on api A.f(args) as k { ... }` or `on P { ... } publishes x { ... }`"
+      kw "publishes" <|> fail "a case is `on api A.f(args) as k { ... }` or `on P { ... } publishes x { ... }`"
       as <- publishNames
       w <- optionMaybe (ckw "when" *> noRec expr)
       cl <- clausesP True
       HCase p who loc pp as w cl <$> blockP
-    timeoutP = do
-      p <- posP
-      ckw "within"
-      t <- noRec expr
-      kw "else"
-      who <- noRec expr
-      kw "publishes" <|> fail "a `reduce` time limit is `within t else P publishes ()`, optionally followed by `{ ...; next s }`"
-      sym "(" *> sym ")" <|> fail "the participant that ends a `reduce` on time publishes nothing: `publishes ()`"
-      ReduceTimeout p t who <$> optionMaybe blockP
 
 publishNames :: P [String]
 publishNames =

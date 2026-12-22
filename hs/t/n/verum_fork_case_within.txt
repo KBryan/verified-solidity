@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `fork` case has no `within`: give the whole `fork` a time limit after its last case, `within t else ...`
+
+  ./verum_fork_case_within.verum:16:46
+
+  16|     on Alice publishes () within absoluteTime(deadline) else closeTo(Bob, fn() => ()) {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

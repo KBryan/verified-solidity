@@ -760,3 +760,8 @@ Each changes the plan as little as possible.
     - An independent review found the meaning of same-typed comparisons unchanged across the Verum corpus and example ports (lowerings with and without the closure compile to the same theorems), operands evaluated once and in order, and no name capture.
       Its one compatibility finding: types themselves (`typeOf(x) == UInt`) can no longer be compared, because `is` takes no type as a value; this is documented rather than special-cased.
       The type error's column refers to the generated Reach code, not the Verum source.
+14. **`fork`, a race run once.**
+    - `fork { cases; within t else h }` lowers to Reach's `fork().case(...).api_(...).timeout(...)`, with cases written and lowered as in `reduce` (the parser and lowering are shared), and `commit()` where the cases rejoin, at the closing `}`.
+    - A case's block is one consensus step and a scope: no `loop`, `reduce`, `next` or steps, and nothing it binds is visible after the `fork`, since it does not exist on the other paths.
+    - All cases rejoin, so every racing participant must have published before the `fork`; Reach's `RE0066` enforces it.
+      Reach also allows cases that continue with steps and end the program, which lets a participant publish first in a `fork`; that form is left for later.

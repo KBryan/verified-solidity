@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `fork` needs a case, as in `on P publishes x { ... }`
+
+  ./verum_fork_empty.verum:15:3
+
+  15|   }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -265,6 +265,40 @@ reduce (leader = Seller, highest = reserve, bid = false, open = true)
   When it passes, `P` publishes and the block gives the new state.
   Without a block the state is unchanged; as with Reach's `.timeRemaining`, the `while` condition should then read the time so that the loop ends.
 
+### `fork`: one race
+
+`fork` is Reach's `fork`: its cases race once, the first to publish (or an API call) wins, and its block runs.
+Then all cases rejoin, and the protocol continues after the `fork`.
+
+```
+fork {
+  on Alice { let w = reveal(interact.withdraw()) } publishes () when w {
+    transfer deposit to Alice
+  }
+  on Bob publishes () paying bonus {
+    transfer bonus to Alice
+  }
+  on api Fan.tip(amt) paying amt as k {
+    k(amt)
+    transfer amt to Bob
+  }
+  within absoluteTime(deadline) else {
+    Alice publishes () { transfer balance() to Alice }
+  }
+}
+Alice publishes () { transfer balance() to Alice }
+```
+
+- The cases are written as in `reduce`, without `next`.
+  Each case's block is one consensus step, and a scope: the names it binds or publishes are not visible after the `fork`.
+  It may not contain a `loop` or a `reduce`; write those after the `fork`.
+- `fork` is a step, like `publishes`.
+  The `}` closing the `fork` commits, so the next step comes after it.
+  In a loop body, a later step's block must end with `next`.
+- Because the cases rejoin, every racing participant must have published before the `fork`; Reach refuses otherwise (`RE0066`).
+- `within t else h`, after the last case, is the time limit, as on `publishes`: `h` is an expression such as `closeTo(...)`, or a block of steps that ends the program.
+  A case with `when` needs one.
+
 ## What Verum refuses, and why
 
 Each of these is error `RP0014`, raised before evaluation or verification:
@@ -313,7 +347,7 @@ Columns may differ.
 
 ## Roadmap
 
-- `fork` (racing participants outside a `reduce`), and views and events.
+- Views and events, and `fork` cases that end the program or carry steps of their own.
 - An editor parser generated from `Verum.g4` for the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 

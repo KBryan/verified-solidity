@@ -1,0 +1,43 @@
+verum 0.1
+// Each case's block is verified for the case that wins: when Bob wins, the
+// balance includes his bonus, so this claim fails.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { deposit: UInt, deadline: UInt, withdraw: () -> Bool }
+  participant Bob { bonus: UInt }
+  api Fan { tip: (UInt) -> UInt }
+
+  at Alice {
+    let deposit = reveal(interact.deposit)
+    let deadline = reveal(interact.deadline)
+    check(deadline <= UInt.max / 2)
+  }
+  Alice publishes (deposit, deadline) paying deposit {
+    check(deadline <= UInt.max / 2)
+  }
+  at Bob { let bonus = reveal(interact.bonus) }
+  Bob publishes bonus
+
+  fork {
+    on Alice { let w = reveal(interact.withdraw()) } publishes () when w {
+      assert(balance() == deposit)
+      transfer deposit to Alice
+    }
+    on Bob publishes () paying bonus {
+      assert(balance() == deposit)
+      transfer bonus to Alice
+    }
+    on api Fan.tip(amt) paying amt as k {
+      k(amt)
+      transfer amt to Bob
+    }
+    within absoluteTime(deadline) else {
+      Alice publishes () {
+        transfer balance() to Alice
+      }
+    }
+  }
+  Alice publishes () {
+    transfer balance() to Alice
+  }
+}

@@ -1,0 +1,19 @@
+verum 0.1
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { deadline: UInt }
+  participant Bob { x: UInt }
+  at Alice {
+    let deadline = reveal(interact.deadline)
+    check(deadline <= UInt.max / 2)
+  }
+  Alice publishes deadline {
+    check(deadline <= UInt.max / 2)
+  }
+  // A fork is a step: it cannot be inside a consensus block.
+  Bob publishes () {
+    fork {
+      on Alice publishes () { }
+    }
+  }
+}

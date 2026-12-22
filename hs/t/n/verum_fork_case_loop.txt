@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a `fork` case is one consensus step and may not contain a `loop`: write it after the `fork`, in a later step
+
+  ./verum_fork_case_loop.verum:17:7
+
+  17|       loop (i = 0) invariant balance() == 0 while i < 2 {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+
