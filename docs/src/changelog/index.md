@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/22: Added a Verum tutorial, which builds rock, paper, scissors in five verified steps (@{seclink("tut-verum")}), and a Verum reference (@{seclink("guide-verum-reference")}).
+  The docs highlight Verum code with the VS Code extension's grammar.
 + 2026/12/22: Verum is the recommended language for new contracts.
   The getting-started guide builds its first contract in Verum, with the Reach version kept for comparison, and the guide index links the Verum guide.
 + 2026/12/21: Added Verum (`.verum`), a simple, functional contract language that lowers onto Reach and its verifier.

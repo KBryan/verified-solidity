@@ -1,0 +1,137 @@
+verum 0.1
+// Every type and built-in function docs/src/guide/verum-reference lists,
+// compiled and verified.
+
+// Types
+type Amount = UInt
+type Pair = (UInt, Bool)
+type Account = { owner: Address, balance: UInt }
+type Positive = { n: UInt | n > 0 }
+type Shape = | Dot | Circle { r: UInt } | Square(UInt)
+fn types(
+  n: UInt,
+  w: UInt256,
+  b: Bool,
+  who: Address,
+  u: (),
+  p: Pair,
+  bs: Bytes(5),
+  xs: Array(UInt, 3),
+  m: Maybe(UInt),
+  e: Either(UInt, Bool),
+  acct: Account,
+  g: (UInt) -> UInt,
+  h: Digest
+) -> UInt = n + g(1)
+let arr = array(UInt, [1, 2, 3])
+let mval = Maybe(UInt).Some(4)
+let f = fn(x: UInt) => x + 1
+
+fn half(p: Positive) -> UInt = p / 2
+fn area(s: Shape) -> UInt =
+  match s {
+    Dot => 0
+    Circle { r } => 3 * r * r
+    Square(side) => side * side
+  }
+
+// Arrays and pipelines
+let doubled = arr |> Array.map(fn(x) => 2 * x)
+let total = Array.sum(arr)
+let len = arr.length
+let idx = Array.iota(3)
+let found = arr.includes(2)
+let anyBig = arr.any(fn(x) => x > 2)
+let allSmall = arr.all(fn(x) => x < 10)
+let biggest = Array.max(arr)
+
+// Maybe
+let got = fromSome(mval, 0)
+let isIt = isSome(mval)
+
+fn getM(m: Maybe(UInt)) -> UInt =
+  match m {
+    Some(v) => v
+    None => 0
+  }
+fn sideE(e: Either(UInt, Bool)) -> Bool =
+  match e {
+    Left(_) => false
+    Right(v) => v
+  }
+let (ta, tb) = (1, 2)
+let { rp, rq } = { rp: 3, rq: 4 }
+assert(getM(Maybe(UInt).None()) == 0 and getM(mval) == 4)
+assert(sideE(Either(UInt, Bool).Right(true)) and ta + tb + rp + rq == 10)
+
+// Enums and digests
+let (isColor, RED, GREEN) = makeEnum(2)
+let d = digest(1, 2)
+
+assert(half(4) == 2)
+assert(area(Square(3)) == 9 and area(Dot) == 0)
+assert(total == 6 and len == 3 and got == 4 and isIt and found)
+assert(biggest == 3 and anyBig and allSmall and isColor(GREEN) and not isColor(2))
+assert(f(1) == 2 and UInt.max >= 1)
+assert(doubled[0] == 2 and idx[2] == 2 and digest(1, 2) == d)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {
+    ..hasRandom
+    x: UInt
+    deadline: UInt
+    show: (UInt) -> ()
+  }
+  participant B { y: UInt }
+  api Caller { ping: (UInt) -> UInt }
+  view Info { last: UInt }
+  events Log { seen(UInt) }
+
+  at A {
+    let x = reveal(interact.x)
+    let deadline = reveal(interact.deadline)
+    check(x < 100)
+  }
+  A publishes (x, deadline)
+    checking {
+      check(deadline < 1000, "deadline too large")
+      check(x < 100, "x too large")
+    }
+    paying x {
+    let m = Map.new(UInt)
+    m[A] = x
+    delete m[A]
+    let byNumber = Map.new(UInt, Bool)
+    byNumber[x] = true
+    enforce(this == A, "A published")
+    Info.last = x
+    Log.seen(x)
+    enforce(balance() == x, "holds x")
+    let by = thisConsensusTime() + deadline
+    let s = Set.new()
+    s.insert(A)
+    enforce(s.member(A), "A is a member")
+    let t = types(1, UInt256(2), true, A, (), (1, false), "hello", arr, mval, Either(UInt, Bool).Left(1), { owner: A, balance: 1 }, f, d)
+    enforce(t == 3, "types")
+  }
+  at A {
+    let (_c, _s) = makeCommitment(interact, x)
+    let c = reveal(_c)
+  }
+  A publishes c
+  at A {
+    let salt = reveal(_s)
+  }
+  A publishes salt {
+    checkCommitment(c, salt, x)
+  }
+  at B { let y = reveal(interact.y) }
+  B publishes y checking { check(y < 100, "y too large") } within absoluteTime(by) else closeTo(A, fn() { () }) {
+    transfer x to A
+  }
+  call Caller.ping(n) checking { check(n < 10, "small") } as k {
+    k(n + y)
+  }
+  each [A] { interact.show(x) }
+}

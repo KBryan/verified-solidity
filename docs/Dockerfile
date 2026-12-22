@@ -11,6 +11,7 @@ COPY VERSION .
 ADD rpc-client/py ./rpc-client/py
 ADD hs/t ./hs/t
 ADD examples ./examples
+ADD vsce/syntaxes ./vsce/syntaxes
 ADD docs/src ./docs/src
 RUN (cd docs/gen && make)
 
