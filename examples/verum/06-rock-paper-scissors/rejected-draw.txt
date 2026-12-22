@@ -1,0 +1,28 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "balance zero at application exit"
+  at ./rejected-draw.verum:61:6:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const netBalance/471 = <function return>;
+  //    ^ could = 2
+  //      from: ./rejected-draw.verum:55:1:if
+
+  // Theorem Formalization
+
+  const v503 = 0 == netBalance/471;
+  //    ^ would be false
+  assert(v503);
+
+  Verifying when NO participants are honest
+Checked 54 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

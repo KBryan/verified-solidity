@@ -1,0 +1,25 @@
+verum 0.1
+// A buyer deposits funds. The buyer can authorise payment to the seller
+// before the deadline. If payment has not been authorised by the deadline,
+// the buyer can recover the deposit.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Buyer {
+    seller: Address
+    amount: UInt
+    deadline: UInt    // a block number
+    approve: () -> Bool
+  }
+
+  at Buyer { let (seller, amount, deadline) = reveal((interact.seller, interact.amount, interact.deadline)) }
+  Buyer publishes (seller, amount, deadline)
+    checking { check(deadline <= UInt.max, "the deadline is a block number") }
+    paying amount
+
+  at Buyer { let approved = reveal(interact.approve()) }
+  Buyer publishes approved
+    within absoluteTime(deadline) else closeTo(Buyer, fn() => ()) {
+    transfer amount to (if approved { seller } else { Buyer })
+  }
+}

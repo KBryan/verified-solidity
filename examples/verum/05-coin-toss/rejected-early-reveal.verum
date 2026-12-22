@@ -1,0 +1,29 @@
+verum 0.1
+// expect: information_leak
+// Alice publishes the bit itself before Bob guesses, so Bob always wins.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { stake: UInt, guessBy: UInt, toss: () -> Bool }
+  participant Bob { guess: (UInt) -> Bool }
+
+  at Alice {
+    let _heads = interact.toss()
+    let heads = reveal(_heads)
+    let (stake, guessBy) = reveal((interact.stake, interact.guessBy))
+  }
+  Alice publishes (heads, stake, guessBy)
+    checking {
+      check(stake <= UInt.max / 2, "stake too large")
+      check(guessBy <= UInt.max, "the deadline is a block number")
+    }
+    paying stake
+
+  unknowable(Bob, Alice(_heads))
+
+  at Bob { let guess = reveal(interact.guess(stake)) }
+  Bob publishes guess paying stake
+    within absoluteTime(guessBy) else closeTo(Alice, fn() => ()) {
+    transfer 2 * stake to (if guess == heads { Bob } else { Alice })
+  }
+}

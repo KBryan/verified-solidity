@@ -1,0 +1,70 @@
+# Verum playground
+
+Twelve small contracts, each adding one idea, and a merchant treasury that is used to test the write, reject, repair cycle with AI agents.
+Each directory has:
+
+- `index.verum`, a complete program that verifies;
+- `rejected-*.verum`, the same program with one plausible mistake.
+  Its `// expect:` line names the `category` of the compiler's first diagnostic;
+- `*.txt`, the compiler's output, checked by the golden tests.
+
+`foundry-test/` has behavioural tests, which run the emitted Solidity on a simulated EVM.
+They check what the proofs do not: who is paid, who is refused, and what a caller sees.
+
+## Running it
+
+With `reachc`, `z3`, `solc` and (for the behavioural tests) `forge` installed:
+
+```bash
+scripts/check-verum-playground.sh          # everything below, for every level
+scripts/reach-sol -o out examples/verum/08-escrow/index.verum
+scripts/reach-sol -o out --diagnostics out.json examples/verum/08-escrow/rejected-stuck-funds.verum
+```
+
+The last command exits with status 1, emits no Solidity, and explains why in `out.json`.
+[Compiler diagnostics](../../docs/src/guide/compiler-diagnostics/index.md) describes that file.
+
+Every program here also gets the proofs that Verum always requires: arithmetic cannot overflow, wrap or divide by zero; no transfer exceeds the balance; and no funds are left when the program ends.
+"Proved" below lists what a level adds.
+
+## Levels
+
+| Level | What it does | New idea | Proved | Rejected variant | Behavioural tests |
+|---|---|---|---|---|---|
+| [01-hello](01-hello/index.verum) | Shows a greeting and answers one wave | `protocol`, `view`, `api`, `call` | nothing further | `rejected-type`: a view declared as a number is given text (`invalid_program`) | the greeting is readable; only the first wave is answered |
+| [02-calculator](02-calculator/index.verum) | Averages and divides | functions, compile-time `assert`, `check` | `average` never overflows, for any two numbers | `rejected-average`: `(a + b) / 2` (`arithmetic_overflow`) | fuzzed averages; dividing by zero is refused |
+| [03-health](03-health/index.verum) | A health bar that takes hits and potions | refinement types, `reduce`, invariants | health is always between 0 and 100 | `rejected-overheal`: 90 + 50 (`refinement_violation`) | fuzzed hits and potions stay in range |
+| [04-inventory](04-inventory/index.verum) | Each player holds one item and can use it | data types, exhaustive `match`, `Map` | every kind of item is handled | `rejected-missing-case`: forgets the sword (`invalid_program`) | using each kind of item |
+| [05-coin-toss](05-coin-toss/index.verum) | A fair toss for a stake | commitments, `unknowable`, deadlines | Bob cannot know the toss when he guesses | `rejected-early-reveal`: Alice publishes the toss first (`information_leak`) | the winner takes both stakes; a silent Alice forfeits |
+| [06-rock-paper-scissors](06-rock-paper-scissors/index.verum) | One round for a stake | secrets with a richer outcome | Bob cannot know Alice's hand | `rejected-draw`: a draw forgets Bob (`funds_left_in_contract`) | all nine outcomes; a fourth hand is refused |
+| [07-merchant-shop](07-merchant-shop/index.verum) | Sells a limited stock at a fixed price | `loop`, `events`, payment that depends on an argument | never sells more than the stock; never holds money | `rejected-oversell`: no stock check (`arithmetic_underflow`) | sells the stock and no more |
+| [08-escrow](08-escrow/index.verum) | The buyer pays the seller before a deadline, or recovers the deposit | choosing a payee, `closeTo` | the deposit always leaves the contract when it ends | `rejected-stuck-funds`: ends without a refund (`funds_left_in_contract`) | payment, refusal and the deadline |
+| [09-auction](09-auction/index.verum) | The highest bid wins; losing bids are returned at once | a `reduce` with a time limit | the contract holds exactly the highest bid | `rejected-keeps-losing-bid`: no refund (`invariant_not_preserved`) | the highest bid wins; a known limit, below |
+| [10-multisig-treasury](10-multisig-treasury/index.verum) | One owner proposes a payment and another approves it | `Maybe` state, `enforce`, `assert` for authorisation | two different owners agreed to every payment | `rejected-one-owner`: approving one's own proposal (`assertion`) | one owner is not enough |
+| [11-village-granary](11-village-granary/index.verum) | Members each take an equal share | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
+| [12-agent-coordination](12-agent-coordination/index.verum) | Propose, accept, ready, execute, in the shape of ERC-8001 | a state machine as a data type | nobody is paid unless both workers accepted | `rejected-early-execute`: runs before acceptance (`invariant_not_preserved`) | the full path, cancelling, and expiry |
+
+Level 12 follows the shape of ERC-8001 only.
+It does not implement that standard's interface or signatures, and makes no claim of conformance.
+
+### Limits the tests record
+
+In level 09, a leading bidder can be a contract that refuses its refund.
+The next bid must return that money, so it fails, and the bidder wins at a low price.
+The verifier accepts this program, because it proves who holds the money and not that every step can happen.
+`test_known_limit_a_leader_that_refuses_refunds_blocks_bids` demonstrates it.
+For real use, let losing bidders withdraw their own money instead.
+
+In level 11, the verifier cannot relate the number of members to the entries of the `Map`, so the contract checks `members > 0` when it runs.
+
+## Merchant treasury
+
+Anyone may pay in, and only the merchant may spend, never more than the treasury holds.
+
+- [`index.verum`](merchant-treasury/index.verum): the valid contract.
+  It also asserts that only the merchant spends, which the verifier would not otherwise require.
+- [`rejected-overspend.verum`](merchant-treasury/rejected-overspend.verum): nothing limits the amount spent (`insufficient_balance`).
+- [`corrected.verum`](merchant-treasury/corrected.verum): the previous program as an AI agent repaired it from the diagnostics.
+
+The behavioural tests run against the valid and the corrected contract.
+The recorded cycle is in [`research/verum/evidence/merchant-treasury`](../../research/verum/evidence/merchant-treasury/README.md).

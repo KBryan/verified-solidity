@@ -1,0 +1,16 @@
+verum 0.1
+// expect: arithmetic_overflow
+// The textbook average: a + b can exceed the largest UInt.
+
+fn average(a: UInt, b: UInt) -> UInt = (a + b) / 2
+
+assert(average(2, 6) == 4)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Calc { average: (UInt, UInt) -> UInt }
+
+  Owner publishes ()
+  call Calc.average(a, b) as answer { answer(average(a, b)) }
+}

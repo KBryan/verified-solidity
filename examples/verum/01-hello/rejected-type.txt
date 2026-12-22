@@ -1,0 +1,10 @@
+reachc: error[RE0088]: These types are mismatched:
+  expected: UInt from <builtin>
+       got: Bytes(12) from ./rejected-type.verum:11:35:string
+
+  ./rejected-type.verum:11:34:application
+
+  11|   Host publishes () { Hello.greeting = "Hello, Verum" }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+

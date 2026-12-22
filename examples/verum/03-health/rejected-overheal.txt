@@ -1,0 +1,33 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "refinement on `hp`"
+  at ./rejected-overheal.verum:8:102:application
+  at ./rejected-overheal.verum:23:17:application call to "heal" (defined at: ./rejected-overheal.verum:8:29:function exp)
+  at ./rejected-overheal.verum:21:60:application call to [unknown function] (defined at: ./rejected-overheal.verum:21:60:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const hp/150 = <loop variable>;
+  //    ^ could = 51
+  //      from: ./rejected-overheal.verum:16:28:while
+  const _/160 = protect<Tuple(UInt)>("Player_drink".interact.in());
+  //    ^ could = [50 ]
+  //      from: ./rejected-overheal.verum:1:23:application
+
+  // Theorem Formalization
+
+  const v182 = (hp/150 + _/160[0]) <= 100;
+  //    ^ would be false
+  assert(v182);
+
+  Verifying when NO participants are honest
+Checked 22 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

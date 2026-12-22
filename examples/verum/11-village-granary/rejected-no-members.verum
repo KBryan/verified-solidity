@@ -1,0 +1,29 @@
+verum 0.1
+// expect: division_by_zero
+// Sharing among nobody: `members` can be 0.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Founder { }
+  api Villager {
+    join: () -> UInt
+    ration: () -> UInt
+  }
+
+  Founder publishes () {
+    reduce (members = 0)
+      invariant balance() == 0
+      while true {
+        on api Villager.join()
+          checking { check(members < UInt.max, "the village is full") }
+          as k {
+          k(members + 1)
+          next members + 1
+        }
+        on api Villager.ration() as k {
+          k(1000 / members)
+          next members
+        }
+      }
+  }
+}
