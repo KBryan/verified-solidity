@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this match has no arm for `false`
+
+  ./verum_match_lit_bool_missing.verum:6:3
+
+  6|   }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

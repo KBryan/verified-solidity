@@ -1,0 +1,8 @@
+reachc: error[RP0014]: string patterns are not supported: compare in a guard instead, as in `s if s == "..." => ...`
+
+  ./verum_match_lit_string.verum:5:5
+
+  5|     "ab" => 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

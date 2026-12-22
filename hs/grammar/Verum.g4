@@ -123,10 +123,11 @@ atom        : NUMBER
 record      : '{' fsep* (rfield (fsep+ rfield)*)? fsep* '}' ;
 rfield      : '..' expr | ident ':' expr | ident ;
 arm         : mpat ('if' expr)? '=>' body ;
-// At the top of an arm a bare name is a constructor; inside a pattern, a
-// name starting with a capital letter is a constructor and any other name
-// binds (a semantic rule, not expressed here).
+// A name starting with a capital letter is a constructor and any other name
+// binds; at the top of an arm a lowercase name with a payload is a
+// constructor (a semantic rule, not expressed here).
 mpat        : '_'
+            | NUMBER | 'true' | 'false'
             | '(' mpat (',' mpat)* ')'
             | ident ( '(' mpat ')' | '{' fsep* fpat (fsep+ fpat)* fsep* '}' )?
             ;

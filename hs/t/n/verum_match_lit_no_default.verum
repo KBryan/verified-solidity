@@ -1,0 +1,13 @@
+verum 0.1
+// A match on numbers cannot list them all: it needs a last arm for the
+// other values.
+fn f(x: UInt) -> UInt =
+  match x {
+    0 => 1
+    1 => 2
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

@@ -12,3 +12,4 @@ verum_neg.verum
 verum_toplevel_step.verum
 verum_reduce_case_bare.verum
 verum_reduce_timeout_publish.verum
+verum_match_lit_string.verum

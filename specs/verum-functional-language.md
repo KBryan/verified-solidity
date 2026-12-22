@@ -737,6 +737,17 @@ Each changes the plan as little as possible.
       Exhaustiveness is not decided by Verum and never assumed.
     - When every arm that could apply has a guard, Verum refuses the match, because there is no value to return when all the guards are false.
     - Inside a pattern a capitalised name is a constructor and any other name binds, so `type` refuses lowercase constructor names.
-      At the top of an arm a bare name is still a constructor, as in v1.
+      At the top of an arm a bare name is still a constructor, as in v1 (changed by deviation 12).
       A lowercase constructor imported from an `.rsh` module would bind instead of match inside a pattern; that module boundary is not checked.
     - After an independent review: an arm the dispatch never calls is refused (this catches duplicate `_` arms, which Reach's `.match` would resolve to the last one, and a binding written where a constructor was meant, when an arm follows it); `_` keeps Reach's own `.match` only as the last arm; and tuple patterns are destructured through a parameter, so Reach checks their length against the value's.
+12. **Literal patterns, implemented after nested patterns.**
+    - A number matches a `UInt` equal to it and `true`/`false` match that `Bool`; the dispatch tests them with `is(o, UInt) == n` and `is(o, Bool) ? ... : ...`.
+      The `is` matters: Reach's `==` compares values of different types and finds them unequal, so without it a number pattern on a `Bool` would silently never match.
+    - Numbers compare by value, so a repeated literal (`0` then `0x00`) leaves its arm uncalled, and it is refused as unreachable.
+    - A match on numbers needs an arm for the other values, and a match on a `Bool` must cover both; Verum refuses the rest, since Reach has no coverage check for them.
+    - No string patterns: comparing `Bytes` is left to guards.
+    - A lowercase bare name now binds at the top of an arm too (it was a constructor in v1; no program in the corpus used that).
+      An independent review showed that a guarded one (`b if g => ...`) silently changed meaning when `b` was a lowercase constructor of an imported `.rsh` type, which Verum cannot see.
+      So outside a match on literals (where the value is a `UInt` or `Bool`), such a name may only be the last arm, without a guard; there it catches exactly what the old constructor arm caught in any match that was accepted before.
+      A lowercase name with a payload at the top of an arm is still a constructor, for `.rsh` types.
+    - An `if` whose `else` block ends in another `if` with an `else` is now a value; three or more nested levels were refused before.

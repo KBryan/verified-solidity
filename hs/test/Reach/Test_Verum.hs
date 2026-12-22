@@ -131,6 +131,16 @@ spec_verumLowering = describe "Verum lowering" $ do
            , " const a$0_1 = (y) => { return (y); };"
            , " return ((([t$1, t$2]) => t$1.match({ Some: (b$3) => (g$0_0(b$3, t$2) ? a$0_0(b$3, t$2) : a$0_1(t$2)), default: (_) => a$0_1(t$2) }))(m$0)); })()); });"
            ])
+  it "lowers literal patterns to type-checked comparisons" $ do
+    (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\nlet f = fn(p: (Bool, UInt)) => match p {\n  (true, 0) => 1\n  (b, n) => n\n}\n")
+      `shouldBe` Right
+        [ " const a$0_0 = () => { return (1); };"
+        , " const a$0_1 = (b, n) => { return (n); };"
+        , " return ((([t$1, t$2]) => (is(t$1, Bool) ? (is(t$2, UInt) == 0 ? a$0_0() : a$0_1(t$1, t$2)) : a$0_1(t$1, t$2)))(m$0)); })()); });"
+        ]
+  it "takes an if whose else branch ends in another if as a value" $ do
+    (drop 1 . lines <$> lowerVerum "x.verum" "verum 0.1\nlet f = fn(x: UInt) => if x == 1 { 5 } else { if x == 2 { 8 } else { if x < 9 { 9 } else { 0 } } }\n")
+      `shouldBe` Right ["const f = ((x$arg) => { const x = is(x$arg, UInt); return (((x == 1) ? 5 : (() => { return (((x == 2) ? 8 : (() => { return (((x < 9) ? 9 : 0)); })())); })())); });"]
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
@@ -172,6 +182,16 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "type B = full(UInt) | Hollow"
       , "let f = fn(b: Maybe(Maybe(UInt))) => match b { Some(some(x)) => x, _ => 0 }"
       , "let f = fn(p: (UInt, UInt)) => match p { (x, y) => x, (x, y, z) => z }"
+      , -- literal patterns
+        "let f = fn(x: UInt) => match x { 0 => 1, 1 => 2 }"
+      , "let f = fn(b: Bool) => match b { true => 1 }"
+      , "let f = fn(x: UInt) => match x { 0 => 1, 0x00 => 2, _ => 3 }"
+      , "let f = fn(m: Maybe(UInt)) => match m { Some(_) => 1, 0 => 2, _ => 3 }"
+      , "let f = fn(p: (Bool, UInt)) => match p { (true, _) => 1, (0, _) => 2, _ => 3 }"
+      , "let f = fn(s: Bytes(4)) => match s { \"ab\" => 1, _ => 2 }"
+      , -- a lowercase top-level binder could be an imported constructor (found by independent review)
+        "let f = fn(t: Maybe(UInt), g: Bool) => match t { Some(x) => 1, b if g => 2, _ => 3 }"
+      , "let f = fn(t: Maybe(UInt)) => match t { b => 2, Some(x) => 1 }"
       , -- an arm that can never match (found by independent review)
         "let f = fn(m: Maybe(UInt)) => match m { Some(x) => x, _ => 1, _ => 2 }"
       , "type S = Circle(UInt) | Empty\nlet f = fn(s: Maybe(S)) => match s { Some(empty) => 0, Some(Circle(r)) => r, None => 1 }"

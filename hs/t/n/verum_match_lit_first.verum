@@ -1,0 +1,43 @@
+verum 0.1
+// The first matching arm wins: fee(1) is 5, so this claim fails.
+fn fee(tier: UInt) -> UInt =
+  match tier {
+    0 => 0
+    1 => 5
+    0x02 => 8
+    n if n < 10 => 10
+    _ => 20
+  }
+
+fn pick(p: (Bool, UInt)) -> UInt =
+  match p {
+    (true, 0) => 1
+    (true, n) => n
+    (false, 7) => 70
+    (false, _) => 0
+  }
+
+fn first(m: Maybe(UInt)) -> UInt =
+  match m {
+    Some(0) => 100
+    Some(n) => n
+    None => 0
+  }
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, b: Bool }
+  at A {
+    let x = reveal(interact.x)
+    let b = reveal(interact.b)
+  }
+  A publishes (x, b) {
+    assert(fee(0) == 0)
+    assert(fee(2) == 8)
+    assert(fee(1) == 10)
+    // symbolic: for every x
+    assert(fee(x) == (if x == 0 { 0 } else { if x == 1 { 5 } else { if x == 2 { 8 } else { if x < 10 { 10 } else { 20 } } } }))
+    assert(pick([b, x]) == (if b { if x == 0 { 1 } else { x } } else { if x == 7 { 70 } else { 0 } }))
+    assert(first(Maybe(UInt).Some(x)) == (if x == 0 { 100 } else { x }))
+  }
+}

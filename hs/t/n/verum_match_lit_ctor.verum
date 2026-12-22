@@ -1,0 +1,13 @@
+verum 0.1
+// A number and a constructor cannot match the same value.
+fn f(m: Maybe(UInt)) -> UInt =
+  match m {
+    Some(_) => 1
+    0 => 2
+    _ => 3
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

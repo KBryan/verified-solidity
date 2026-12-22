@@ -27,6 +27,7 @@ module Reach.Verum.Syntax
   , Arm (..)
   , MPat (..)
   , MPay (..)
+  , Lit (..)
   , Param (..)
   , Type (..)
   , TypeK (..)
@@ -157,6 +158,12 @@ data MPat
   | MVar String -- a binding (only inside a pattern)
   | MCtor String MPay
   | MTuple [MPat]
+  | MLit Pos Lit
+
+-- | A literal pattern: an unsigned number (as written, JavaScript-safe) or a
+-- Bool.
+data Lit = LNum String | LBool Bool
+  deriving (Eq)
 
 -- | A constructor's payload: none, @C(p)@, or @C { f: p, g }@.
 data MPay = MPNone | MPOne MPat | MPRec [(String, MPat)]

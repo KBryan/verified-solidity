@@ -1,0 +1,13 @@
+verum 0.1
+// Literals compare by value: 0x00 is 0 again, so its arm can never match.
+fn f(x: UInt) -> UInt =
+  match x {
+    0 => 1
+    0x00 => 2
+    _ => 3
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

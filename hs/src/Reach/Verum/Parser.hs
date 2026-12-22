@@ -675,16 +675,18 @@ atom = do
       sym "=>"
       Arm p pt g <$> body
     wild = MWild <$ tokP (\case TIdent "_" -> Just (); _ -> Nothing)
-    -- At the top of an arm a bare name is a constructor, as before; inside
-    -- a pattern a capitalised name is a constructor and any other name
-    -- binds.
+    -- A capitalised name is a constructor and any other name binds. At the
+    -- top of an arm a lowercase name with a payload is still a constructor,
+    -- for a type imported from an `.rsh` module.
     mpat top =
       wild
+        <|> litP
         <|> tupleP
         <|> do
           q <- posP
           c <- name
-          let ctor = top || isUpper (head c)
+          hasPay <- option False (True <$ lookAhead (sym "(" <|> sym "{"))
+          let ctor = isUpper (head c) || (top && hasPay)
           case ctor of
             True -> MCtor c <$> payload
             False -> do
@@ -692,6 +694,14 @@ atom = do
               forM_ nxt $ \_ ->
                 refuse q ("`" <> c <> "` binds a value here, so it takes no payload: constructor names start with a capital letter")
               return $ MVar c
+    litP = do
+      q <- posP
+      choice
+        [ MLit q . LNum <$> tokP (\case TNum x -> Just x; _ -> Nothing)
+        , MLit q (LBool True) <$ kw "true"
+        , MLit q (LBool False) <$ kw "false"
+        , str *> refuse q "string patterns are not supported: compare in a guard instead, as in `s if s == \"...\" => ...`"
+        ]
     tupleP = do
       ps <- between (sym "(") (sym ")") (mpat False `sepBy1` sym ",")
       return $ case ps of

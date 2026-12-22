@@ -1,0 +1,11 @@
+verum 0.1
+// A match on a Bool must cover true and false.
+fn f(b: Bool) -> UInt =
+  match b {
+    true => 1
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}
