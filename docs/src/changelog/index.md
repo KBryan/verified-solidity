@@ -16,6 +16,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
   See @{seclink("guide-verum")}.
   `reduce` supports participant cases (`on P publishes x when e { ... }`) and a time limit (`within t else P publishes ()`).
   A timeout handler can be a block of steps (`within t else { ... }`), after which the program ends.
+  `match` supports nested patterns, tuple patterns and guards.
 
 + 2026/12/20: Fixed compiling for Algorand with recent versions of `goal`, such as 5.1.2, which failed with `key "mapping" not found`.
   They write source maps with only the standard `mappings` key, and Reach read only the older `mapping` key.

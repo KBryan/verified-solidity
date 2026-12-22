@@ -1,0 +1,14 @@
+verum 0.1
+// When the guard is false no arm applies: Verum refuses the match rather
+// than leave a value unmatched.
+type Box = Full(UInt) | Hollow
+fn f(b: Box) -> UInt =
+  match b {
+    Full(n) if n > 1 => n
+    Hollow => 0
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

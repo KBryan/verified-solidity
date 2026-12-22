@@ -727,3 +727,16 @@ Each changes the plan as little as possible.
     Only built-in types now take arguments in a type, and a type Verum cannot see counts as refined where refinements are refused.
     Returned expressions are parenthesised so that a pipe continued on the next line cannot be cut off by JavaScript's automatic semicolon insertion.
     Following Rust, a `{` after a condition opens a block, not a constructor record.
+11. **Nested and guarded patterns, implemented after the first release** (they were refused in v1, see Non-goals).
+    - Patterns nest (`Some(Circle(r))`, `C { f: p }`), match tuples, and take guards (`if e`); the first matching arm wins.
+    - A match whose arms are one per constructor without guards keeps Reach's own `.match`, unchanged.
+    - Otherwise each arm's guard and body become functions defined on the arm's own line, and the dispatch, a tree of `.match` calls that only calls them, is written on the line of the closing `}`.
+      The tree may repeat calls, but every line keeps its source line.
+    - Each `.match` in the tree lists only the constructors some arm names, plus `default` only when an arm has a wildcard there.
+      So Reach's own coverage check still rejects a constructor no arm handles.
+      Exhaustiveness is not decided by Verum and never assumed.
+    - When every arm that could apply has a guard, Verum refuses the match, because there is no value to return when all the guards are false.
+    - Inside a pattern a capitalised name is a constructor and any other name binds, so `type` refuses lowercase constructor names.
+      At the top of an arm a bare name is still a constructor, as in v1.
+      A lowercase constructor imported from an `.rsh` module would bind instead of match inside a pattern; that module boundary is not checked.
+    - After an independent review: an arm the dispatch never calls is refused (this catches duplicate `_` arms, which Reach's `.match` would resolve to the last one, and a binding written where a constructor was meant, when an arm follows it); `_` keeps Reach's own `.match` only as the last arm; and tuple patterns are destructured through a parameter, so Reach checks their length against the value's.

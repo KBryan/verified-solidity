@@ -96,7 +96,33 @@ fn area(s: Shape) -> UInt =
 A data type is Reach's `Data`, and its constructors are ordinary bindings: `Circle { r: 2 }`, `Square(3)`, `Empty`.
 Constructors from another module are called as functions: `Circle({ r: 2 })`.
 `match` is Reach's `.match`, so it must cover every variant (or end with `_`).
-Nested patterns and guards are not supported yet.
+
+Patterns nest, match tuples, and take guards; the first arm that matches wins:
+
+```
+fn larger(a: Maybe(UInt), b: Maybe(UInt)) -> UInt =
+  match (a, b) {
+    (Some(x), Some(y)) if x > y => x
+    (_, Some(y)) => y
+    (Some(x), _) => x
+    _ => 0
+  }
+```
+
+- At the top of an arm a bare name is a constructor.
+  Inside a pattern, a name that starts with a capital letter is a constructor (`None`, `Empty`) and any other name binds the value there (`x`); `_` matches anything.
+  So constructors must start with a capital letter.
+- `C { f: p, g }` matches record fields: `g` binds field `g`.
+- A guard, `if e`, is tested after the pattern matches; if it is false, matching continues with the next arm.
+- Coverage is still checked: a constructor that no arm handles is refused by Reach (`RE0074`) where the match is evaluated on a value that could take it.
+  If every arm that could apply has a guard, nothing would match when the guards are false, so Verum refuses the match unless a later arm, such as `_ => ...`, catches those values.
+- An arm that can never match, because an earlier arm already matches every value it would, is refused.
+  This also catches a lowercase name written where a constructor was meant, when an arm follows it.
+  A lowercase constructor from an imported `.rsh` module binds inside a pattern: match it at the top of an arm instead.
+- A tuple pattern must have the value's length; Reach refuses one that does not.
+
+A match with nested patterns or guards lowers to one function per arm, on the arm's line, and a dispatch on the line of the closing `}`: a tree of `.match` calls that tests the patterns in order and calls the first arm that matches.
+Errors about which values no arm covers point at that closing line.
 
 ### Checked annotations and refinement types
 
@@ -251,7 +277,8 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | unary minus, float literals | numbers are unsigned integers |
 | `&`, `^`, `<<`, `&&`, `!`, `?:` | use `and`, `or`, `not`, `if` |
 | `a < b < c` | comparisons do not chain |
-| nested patterns, guards | not supported yet |
+| a constructor starting with a lowercase letter | inside a pattern, a lowercase name binds a value |
+| a match whose last applicable arms all have guards | nothing would match when the guards are false; end it with `_ => ...` |
 | steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
 | `within` on `call` | Reach's `call` has no time limit |
 | `next` in a timeout block | a timeout block ends the program |
@@ -273,7 +300,7 @@ Columns may differ.
 
 ## Roadmap
 
-- Nested and guarded patterns, `fork` (racing participants outside a `reduce`), and views and events.
+- Literal patterns (`0 => ...`), `fork` (racing participants outside a `reduce`), and views and events.
 - An editor parser generated from `Verum.g4` for the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 

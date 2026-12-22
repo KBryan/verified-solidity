@@ -1,0 +1,15 @@
+reachc: error[RE0074]: Switch missing cases: ["Hollow"]
+
+  ./verum_match_nested_missing.verum:9:46:switch
+
+  9|   }
+
+Trace:
+  in [unknown function] from (./verum_match_nested_missing.verum:9:46:function exp) at (./verum_match_nested_missing.verum:9:46:application)
+  in [unknown function] from (./verum_match_nested_missing.verum:9:34:function exp) at (./verum_match_nested_missing.verum:9:19:application)
+  in [unknown function] from (./verum_match_nested_missing.verum:9:19:function exp) at (./verum_match_nested_missing.verum:9:19:application)
+  in [unknown function] from (./verum_match_nested_missing.verum:6:17:function exp) at (./verum_match_nested_missing.verum:9:109:application)
+  in "f" from (./verum_match_nested_missing.verum:5:19:function exp) at (./verum_match_nested_missing.verum:16:12:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0074
+

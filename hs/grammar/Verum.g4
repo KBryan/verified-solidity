@@ -122,8 +122,15 @@ atom        : NUMBER
             ;
 record      : '{' fsep* (rfield (fsep+ rfield)*)? fsep* '}' ;
 rfield      : '..' expr | ident ':' expr | ident ;
-arm         : mpat '=>' body ;
-mpat        : '_' | ident ( '(' ident ')' | '{' fsep* ident (fsep+ ident)* fsep* '}' )? ;
+arm         : mpat ('if' expr)? '=>' body ;
+// At the top of an arm a bare name is a constructor; inside a pattern, a
+// name starting with a capital letter is a constructor and any other name
+// binds (a semantic rule, not expressed here).
+mpat        : '_'
+            | '(' mpat (',' mpat)* ')'
+            | ident ( '(' mpat ')' | '{' fsep* fpat (fsep+ fpat)* fsep* '}' )?
+            ;
+fpat        : ident (':' mpat)? ;
 
 // Contextual keywords are names everywhere else.
 ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' | 'paying'

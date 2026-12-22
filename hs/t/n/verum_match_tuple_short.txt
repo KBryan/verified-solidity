@@ -1,0 +1,12 @@
+reachc: error[RE0000]: Invalid function application. Expected 1 args, got 1 for function defined at ./verum_match_tuple_short.verum:7:24:function exp
+
+  ./verum_match_tuple_short.verum:7:12:array
+
+  7|   }
+
+Trace:
+  in [unknown function] from (./verum_match_tuple_short.verum:5:17:function exp) at (./verum_match_tuple_short.verum:7:53:application)
+  in "f" from (./verum_match_tuple_short.verum:4:19:function exp) at (./verum_match_tuple_short.verum:13:12:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0000
+

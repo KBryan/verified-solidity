@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this arm can never match: an earlier arm already matches every value it would (a lowercase name in a pattern binds a value; constructors start with a capital letter)
+
+  ./verum_match_unreachable.verum:8:5
+
+  8|     Some(Circle(r)) => r
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

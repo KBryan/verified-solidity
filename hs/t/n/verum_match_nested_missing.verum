@@ -1,0 +1,18 @@
+verum 0.1
+// A nested match must cover every constructor too: no arm handles
+// Some(Hollow), and Reach's coverage check refuses it.
+type Box = Full(UInt) | Hollow
+fn f(b: Maybe(Box)) -> UInt =
+  match b {
+    Some(Full(n)) => n
+    None => 0
+  }
+// (Reach checks the match where it is called, for a value it cannot know.)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { b: Maybe(Box) }
+  at A { let b = reveal(interact.b) }
+  A publishes b {
+    let n = f(b)
+  }
+}

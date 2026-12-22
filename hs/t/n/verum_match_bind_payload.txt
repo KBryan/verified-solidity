@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `some` binds a value here, so it takes no payload: constructor names start with a capital letter
+
+  ./verum_match_bind_payload.verum:5:10
+
+  5|     Some(some(x)) => x
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -1,0 +1,8 @@
+reachc: error[RP0014]: tuple patterns in the same position must have the same length
+
+  ./verum_match_tuple_arity.verum:6:5
+
+  6|     (x, y, z) => z
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

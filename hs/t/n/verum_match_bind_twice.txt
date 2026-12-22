@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `x` is bound twice in this pattern
+
+  ./verum_match_bind_twice.verum:5:5
+
+  5|     (Some(x), Some(x)) => x
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

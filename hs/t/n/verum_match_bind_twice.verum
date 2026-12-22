@@ -1,0 +1,12 @@
+verum 0.1
+// A pattern may bind a name once.
+fn f(p: (Maybe(UInt), Maybe(UInt))) -> UInt =
+  match p {
+    (Some(x), Some(x)) => x
+    _ => 0
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

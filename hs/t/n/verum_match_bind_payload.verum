@@ -1,0 +1,12 @@
+verum 0.1
+// Inside a pattern a lowercase name binds, so it takes no payload.
+fn f(b: Maybe(Maybe(UInt))) -> UInt =
+  match b {
+    Some(some(x)) => x
+    _ => 0
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

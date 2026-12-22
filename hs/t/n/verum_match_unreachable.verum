@@ -1,0 +1,15 @@
+verum 0.1
+// `empty` is a typo for `Empty`: as a lowercase name it binds, catches
+// every Some, and the arm below it can never match, so Verum refuses it.
+type Shape = Circle(UInt) | Empty
+fn f(s: Maybe(Shape)) -> UInt =
+  match s {
+    Some(empty) => 0
+    Some(Circle(r)) => r
+    None => 1
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}
