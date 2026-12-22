@@ -1,0 +1,13 @@
+reachc: error[RE0088]: These types are mismatched:
+  expected: UInt from <builtin>
+       got: Bool from ./verum_neq_number_bool.verum:12:51:literal
+
+  ./verum_neq_number_bool.verum:12:30:application
+
+  12|     assert(x != true)
+
+Trace:
+  in [unknown function] from (./verum_neq_number_bool.verum:12:19:function exp) at (./verum_neq_number_bool.verum:12:47:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+

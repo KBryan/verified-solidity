@@ -14,21 +14,21 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const highest/264 = <loop variable>;
+  const highest/265 = <loop variable>;
   //    ^ could = 0
   //      from: ./verum_reduce_case_when.verum:22:52:while
-  const amount/285 = protect<UInt>("Alice".interact.bid(highest/264 ));
+  const amount/286 = protect<UInt>("Alice".interact.bid(highest/265 ));
   //    ^ could = 0
   //      from: ./verum_reduce_case_when.verum:25:60:application
-  const data_id/304 = <switch case binding for Alice0_82(0 )>;
+  const data_id/305 = <switch case binding for Alice0_83(0 )>;
   //    ^ could = 0
   //      from: ./verum_reduce_case_when.verum:22:52:switch
 
   // Theorem Formalization
 
-  const v316 = data_id/304 > highest/264;
+  const v317 = data_id/305 > highest/265;
   //    ^ would be false
-  require(v316);
+  require(v317);
 
   Verifying when NO participants are honest
 Checked 47 theorems; 1 failures :'(

@@ -751,3 +751,12 @@ Each changes the plan as little as possible.
       So outside a match on literals (where the value is a `UInt` or `Bool`), such a name may only be the last arm, without a guard; there it catches exactly what the old constructor arm caught in any match that was accepted before.
       A lowercase name with a payload at the top of an arm is still a constructor, for `.rsh` types.
     - An `if` whose `else` block ends in another `if` with an `else` is now a value; three or more nested levels were refused before.
+13. **`==` and `!=` require the same type on both sides.**
+    - Reach's `==` (`polyEq`) compares values of different types and finds them unequal, so `b == 0` for a `Bool` was accepted and false.
+    - `a == b` now lowers to `(((p$, q$) => p$ == is(q$, typeOf(p$)))(a, b))`, and `!=` likewise: each side is evaluated once, in order, and a mismatch is Reach's type error `RE0088`.
+      Same-typed comparisons keep Reach's meaning, and the example ports verify with the same theorem counts.
+    - Reach's own strict mode (`'use strict'`) would also type `==`, but it changes much else (unused names, conditionals), so it is not used.
+    - Programs comparing values of different types are now refused; that includes a `Bytes(n)` compared with a string of another length, a `UInt256` with a plain number (which Reach found unequal even when the values were equal), a `Struct` with a record, and an `Array` with a tuple.
+    - An independent review found the meaning of same-typed comparisons unchanged across the Verum corpus and example ports (lowerings with and without the closure compile to the same theorems), operands evaluated once and in order, and no name capture.
+      Its one compatibility finding: types themselves (`typeOf(x) == UInt`) can no longer be compared, because `is` takes no type as a value; this is documented rather than special-cased.
+      The type error's column refers to the generated Reach code, not the Verum source.

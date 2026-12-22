@@ -1,0 +1,29 @@
+verum 0.1
+// `==` and `!=` compare values of the same type, of any type.
+type State = Idle | Busy { n: UInt }
+
+fn same(a: Maybe(UInt), b: Maybe(UInt)) -> Bool = a == b
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, b: Bool, s: Bytes(4), m: Maybe(UInt) }
+  at A {
+    let x = reveal(interact.x)
+    let b = reveal(interact.b)
+    let s = reveal(interact.s)
+    let m = reveal(interact.m)
+  }
+  A publishes (x, b, s, m) {
+    assert(x == x)
+    assert((x != 0) == (x > 0))
+    assert(b == b and (b != true) == (not b))
+    assert(s == s)
+    assert(same(m, m))
+    assert(Idle == Idle)
+    assert(Busy { n: x } == Busy { n: x })
+    assert(Idle != Busy { n: x })
+    assert((x, b) == (x, b))
+    assert({ a: x } == { a: x })
+    assert((1 == 1) == true)
+  }
+}
