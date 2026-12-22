@@ -45,7 +45,7 @@ letItem     : 'let' pattern '=' expr ;
 pattern     : ident | '_' | '(' (pattern (',' pattern)*)? ')' | '{' fsep* (ident (fsep+ ident)*)? fsep* '}' ;
 fnItem      : 'fn' ident params ('->' type)? ( '=' expr | block ) ;
 params      : '(' (param (',' param)*)? ')' ;
-param       : ident (':' type)? ;
+param       : (ident | '_') (':' type)? ;
 block       : '{' sep* (stmt (sep+ stmt)*)? sep* '}' ;
 fsep        : NL | ',' ;
 
@@ -166,8 +166,10 @@ NUMBER      : '0' [xX] [0-9a-fA-F]+ ('_' [0-9a-fA-F]+)*
 // `1_`, `0x`, `12ab`): longer than the NUMBER inside it, so it wins and no
 // rule accepts it.
 BADNUMBER   : [0-9] [0-9a-zA-Z_]* ;
-STRING      : '"' ( '\\' [\\"nt] | ~["\\\r\n] )* '"' ;
+// Comments and strings exclude what an editor shows as a line break or a
+// change of direction: U+2028, U+2029 and the bidirectional controls.
+STRING      : '"' ( '\\' [\\"nt] | ~["\\\r\n\u2028\u2029\u202A-\u202E\u2066-\u2069\u061C] )* '"' ;
 IDENT       : [A-Za-z_] [A-Za-z0-9_]* ;
 NL          : '\r'? '\n' ;
-COMMENT     : '//' ~[\n]* -> skip ;
+COMMENT     : '//' ~[\r\n\u2028\u2029\u202A-\u202E\u2066-\u2069\u061C]* -> skip ;   // a lone \r after it is no token
 WS          : [ \t]+ -> skip ;

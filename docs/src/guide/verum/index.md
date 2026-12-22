@@ -57,7 +57,10 @@ Its ABI is the same as the original's, and it checks the same 26 theorems under 
 ## The expression language
 
 Items are separated by newlines (or `;`), including a protocol's declarations.
-Only spaces and tabs separate tokens, and names use only ASCII letters, digits and `_`, so no invisible character or look-alike letter can change what a line means.
+Only spaces and tabs separate tokens, and names use only ASCII letters, digits and `_`.
+Comments and strings may use any other text, except what an editor shows as a line break or a change of direction: a carriage return not followed by a newline, U+2028, U+2029 and the bidirectional controls.
+So no invisible character, look-alike letter or reordered text can make a line read differently from what it does.
+`_` is not a name: it ignores a value, as a pattern or a parameter (`fn(_) => 0`).
 Numbers are decimal (`1_000`, never starting with `0` unless they are `0`) or hexadecimal (`0xff_ff`); `_` separates digits, one at a time.
 A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`, `then`).
 Comments start with `//`.
@@ -399,7 +402,7 @@ Highlighting is a pattern match, not a parse, so a contextual word used as a nam
 It uses a parser generated from `hs/grammar/Verum.g4`, the grammar that CI checks against the compiler's parser on the test corpus.
 It shows the first syntax error only, because the errors after it are mostly consequences of the first.
 Type errors, refusals and verification failures still come from the compiler, and so do some lexical details, such as which number forms are valid.
-The editor checks the grammar, not the rules the compiler checks after reading the syntax, so it accepts a few programs the compiler refuses: a reserved word used as a name, an argument to a type that takes none, and `Name { ... }` when `Name` is not a declared constructor.
+The editor checks the grammar, not the rules the compiler checks after reading the syntax, so it accepts a few programs the compiler refuses: a reserved word used as a name, an argument to a type that takes none, `Name { ... }` when `Name` is not a declared constructor, and `setOptions(...)` anywhere but among a protocol's declarations.
 A file nested very deeply (brackets more than 200 deep, or an `if` more than 16 deep when there is an error) is left to the compiler, with a warning.
 
 ## Roadmap

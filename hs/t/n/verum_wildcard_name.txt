@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `_` matches anything in a pattern (`let _ = e`, a `match` arm), and is not a name
+reachc: error[RP0014]: `_` is not a name: it ignores a value as a whole pattern (`let _ = e`, a `match` arm, a tuple element) or as a parameter, and cannot be read or name a field
 
   ./verum_wildcard_name.verum:4:9
 

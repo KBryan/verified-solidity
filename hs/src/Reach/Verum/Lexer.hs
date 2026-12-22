@@ -190,7 +190,7 @@ lexVerum src = do
       [] -> Right [Tok (Pos l c) TEOF]
       '\r' : '\n' : r -> (Tok (Pos l c) TNL :) <$> go (l + 1) 1 r
       '\n' : r -> (Tok (Pos l c) TNL :) <$> go (l + 1) 1 r
-      '/' : '/' : r -> go l c (dropWhile (/= '\n') r)
+      '/' : '/' : r -> comment l (c + 2) r
       '/' : '*' : _ -> err l c "block comments are not part of Verum; use `//`"
       -- Only spaces and tabs separate tokens, as in Verum.g4: other
       -- whitespace is invisible in an editor or a review.
@@ -208,10 +208,21 @@ lexVerum src = do
           Just m -> err l c m
           Nothing -> (Tok (Pos l c) (TSym x) :) <$> go l (c + length x) (drop (length x) s)
         [] -> err l c $ "unexpected character " <> show (take 1 s)
+    -- A comment runs to the newline. Characters that an editor shows as a
+    -- line break or a change of direction are refused: the rest of the line
+    -- would look like code, or reorder, while being part of the comment.
+    comment l c = \case
+      r@('\r' : '\n' : _) -> go l c r
+      r@('\n' : _) -> go l c r
+      '\r' : _ -> err l c "a carriage return in a comment must be followed by a newline: an editor shows it as a line break, so the rest of the comment would look like code"
+      ch : _ | hidden ch -> err l c $ hiddenWhy ch
+      _ : r -> comment l (c + 1) r
+      [] -> go l c []
     str l c0 c acc = \case
       [] -> err l c0 "unterminated string"
       '\n' : _ -> err l c0 "unterminated string"
       '\r' : _ -> err l c "a string may not contain a carriage return"
+      ch : _ | hidden ch -> err l c $ hiddenWhy ch
       '"' : r -> (Tok (Pos l c0) (TStr (reverse acc)) :) <$> go l (c + 1) r
       '\\' : e : r -> case lookup e [('\\', '\\'), ('"', '"'), ('n', '\n'), ('t', '\t')] of
         Just x -> str l c0 (c + 2) (x : acc) r
@@ -270,6 +281,14 @@ lexVerum src = do
           (d, _ : r) -> d : splitDots r
     -- Names are ASCII, as in Verum.g4: a look-alike letter from another
     -- script would make two different names read the same.
+    -- Line and paragraph separators, and the bidirectional controls of the
+    -- "Trojan Source" attack (CVE-2021-42574), as in Verum.g4's COMMENT and
+    -- STRING.
+    hidden ch =
+      ch `elem` ['\x2028', '\x2029', '\x061C']
+        || (ch >= '\x202A' && ch <= '\x202E')
+        || (ch >= '\x2066' && ch <= '\x2069')
+    hiddenWhy ch = codePoint ch <> " may not appear in a comment or a string: an editor shows it as a line break or a change of direction, so the code would read differently from what it does"
     nameStart ch = isAscii ch && (isAlpha ch || ch == '_')
     nameChar ch = isAscii ch && (isAlpha ch || isDigit ch || ch == '_')
     nonAscii ch = "names may only use ASCII letters, digits and `_` (a look-alike letter from another script would hide a different name); found `" <> [ch] <> "` (" <> codePoint ch <> ")"

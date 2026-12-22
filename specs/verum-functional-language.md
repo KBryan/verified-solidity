@@ -824,19 +824,19 @@ Each changes the plan as little as possible.
       - ASCII names (a look-alike letter from another script could hide a different name);
       - only spaces and tabs between tokens (a no-break space or form feed is invisible), and a carriage return only before a newline;
       - no carriage return in a string;
+      - no carriage return without a newline, U+2028, U+2029 or bidirectional control (U+202A–U+202E, U+2066–U+2069, U+061C) in a comment or a string: an editor shows them as a line break or a reordering, so `// check⏎assert(false)` with a lone carriage return looked like an `assert` while being part of the comment, and verified (found by the review; the grammar's comment had gone to `~[\n]*` in this change, which made the editor accept it too);
       - a version of numbers separated by dots after `verum`, with spaces or tabs before it;
-      - `_` only as a pattern, never as a name;
+      - `_` only as a pattern or a parameter (`fn(_) => 0`), never as a name;
       - `at`, `call` and `delete` starting a step only before a name, and `each` only before `[`, with a name or list followed by members, calls and indexes as the operand (otherwise the word is a name, as the grammar reads it).
     - `Verum.g4` now follows the compiler in:
       - numbers (no leading `0`, `_` only between digits, digits after `0x`; a `BADNUMBER` token catches any other digit-led run);
-      - `delete` taking an indexed target;
+      - `delete` taking an indexed target, without a constructor record in it;
       - a declaration right before a protocol's `}`;
       - empty record patterns and variants (`Dot {}`);
-      - comments running to the newline (a carriage return inside one is part of it).
     - `refuse` and `checkName` kept an empty source name in the error position, so a refusal lost to any parse error at the same line and column; that is why some refusals had moved into the lowering.
       They now keep the file's name, which no existing golden changed, and `delete m` gets its own message instead of a list of expected tokens.
     - `scripts/check-verum-grammar.py` read files in text mode, which turns a lone carriage return into a newline; it reads them unchanged now.
     - A differential fuzz compared the compiler's parser (lexer and parser only) with the editor parser on 21,000 mutants of the corpus (line joins, token deletions and duplications, inserted characters, names replaced by keywords).
-      Before: dozens of disagreements, in both directions. After: the editor never rejects what the compiler accepts, and every program it accepts that the compiler refuses is refused by a rule checked after the syntax: a reserved word or clause keyword used as a name, an argument to a type that takes none, or `Name { ... }` with `Name` not a declared constructor (35 cases, each with a name right before the `{`).
+      Before: dozens of disagreements, in both directions. After: the editor never rejects what the compiler accepts, and every program it accepts that the compiler refuses is refused by a rule checked after the syntax: a reserved word or clause keyword used as a name, an argument to a type that takes none, `Name { ... }` with `Name` not a declared constructor (35 cases, each with a name right before the `{`), or `setOptions` outside a protocol's declarations (found by the review).
       `Verum.g4`'s header documents the constructor rule.
-    - New tests: `verum_lexical` and `verum_grammar_agreement` (positive), and 12 syntax negatives, listed for the grammar checks.
+    - New tests: `verum_lexical` and `verum_grammar_agreement` (positive), and 16 syntax negatives, listed for the grammar checks.

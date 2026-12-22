@@ -15,9 +15,14 @@ fn size(s: Shape) -> UInt =
     Dot {} => 0
     Circle { r } => r
   }
+// `_` ignores a parameter, and comments and strings may use any other
+// non-ASCII text: "é", "→".
+let zeros = fn(_) => 0
 let unit = {}
 let {} = unit
 assert(first(1, 2) == 1)
+assert(zeros(5) == 0)
+let label = "café →"
 assert(field({ n: 3 }) == 3)
 assert(size(Dot {}) == 0 and size(Circle { r: 4 }) == 4)
 protocol main {

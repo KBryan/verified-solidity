@@ -1,0 +1,6 @@
+verum 0.1
+type K = D | C { r: UInt }
+fn f() -> UInt {
+  delete C { r: 1 }[0]
+  1
+}

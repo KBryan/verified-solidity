@@ -115,18 +115,18 @@ fieldsP p = skipMany sepC *> (p `sepEndBy` skipMany1 sepC)
   where
     sepC = nl <|> sym ","
 
--- | Any name but `_`, which is only a pattern (as in Verum.g4, where it is
--- not an `ident`); the pattern parsers try it before a name.
 -- | The next token is a name (without consuming or checking it).
 nameTok :: P ()
 nameTok = tokP (\case TIdent _ -> Just (); _ -> Nothing)
 
+-- | Any name but `_`, which is only a pattern or a parameter (as in
+-- Verum.g4, where it is not an `ident`); those parsers try it first.
 rawName :: P String
 rawName = do
   p <- posP
   x <- tokP (\case TIdent x -> Just x; _ -> Nothing) <?> "name"
   when (x == "_") $
-    refuse p "`_` matches anything in a pattern (`let _ = e`, a `match` arm), and is not a name"
+    refuse p "`_` is not a name: it ignores a value as a whole pattern (`let _ = e`, a `match` arm, a tuple element) or as a parameter, and cannot be read or name a field"
   return x
 
 -- | A name that is not a JavaScript reserved word or a word the compiler
@@ -251,7 +251,9 @@ paramsP = between (sym "(") (sym ")") (param `sepBy` sym ",")
   where
     param = do
       p <- posP
-      Param p <$> name <*> optionMaybe (sym ":" *> typeP')
+      -- `_` ignores an argument, as in `fn(_) => 0`
+      x <- ("_" <$ tokP (\case TIdent "_" -> Just (); _ -> Nothing)) <|> name
+      Param p x <$> optionMaybe (sym ":" *> typeP')
 
 blockP :: P Block
 blockP = do
@@ -443,7 +445,7 @@ ifItem p = do
 
 delP :: Pos -> P ItemK
 delP _ = do
-  e <- postfixE
+  e <- noRec postfixE
   -- Refused where the expression ends: an error at an earlier position would
   -- lose to the expression parser's "expecting" message.
   q <- posP

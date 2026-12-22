@@ -25,3 +25,7 @@ verum_number_underscore.verum
 verum_number_hex_empty.verum
 verum_delete_not_entry.verum
 verum_wildcard_name.verum
+verum_comment_cr.verum
+verum_comment_line_sep.verum
+verum_string_bidi.verum
+verum_delete_record.verum
