@@ -420,11 +420,11 @@ blockItem = do
     , kw "reduce" *> (Item p <$> reduceP)
     , (kw "participant" <|> kw "api" <|> try ((ckw "view" <|> ckw "events") *> lookAhead (name *> sym "{")))
         *> refuse p "declarations (`participant`, `api`, `view`, `events`, `setOptions`) must come before the first step of a protocol"
-    -- As in Verum.g4: `at`, `call` and `delete` start a step only before a
-    -- name (`at A`, `call A.f(...)`, `delete m[k]`), `each` only before `[`;
-    -- otherwise the word is a name. Their operand is a name or a list with
-    -- members, calls and indexes, not a wider expression.
-    , try (ckw "at" *> lookAhead nameTok) *> (Item p <$> (IAt <$> noRec postfixE <*> blockP))
+    , -- As in Verum.g4: `at`, `call` and `delete` start a step only before a
+      -- name (`at A`, `call A.f(...)`, `delete m[k]`), `each` only before `[`;
+      -- otherwise the word is a name. Their operand is a name or a list with
+      -- members, calls and indexes, not a wider expression.
+      try (ckw "at" *> lookAhead nameTok) *> (Item p <$> (IAt <$> noRec postfixE <*> blockP))
     , try (ckw "each" *> lookAhead (sym "[")) *> (Item p <$> (IEach <$> noRec postfixE <*> blockP))
     , try (ckw "call" *> lookAhead nameTok) *> (Item p <$> callP)
     , try (ckw "fork" *> lookAhead (sym "{")) *> (Item p <$> forkP)

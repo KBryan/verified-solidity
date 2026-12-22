@@ -18,8 +18,8 @@ module Reach.Verum.Lexer
 where
 
 import Data.Char (isAlpha, isAscii, isDigit, isHexDigit, isSpace, ord, toUpper)
-import Numeric (showHex)
 import Data.List (isInfixOf)
+import Numeric (showHex)
 import Reach.Verum.Syntax (Pos (..), VerumError (..))
 
 data TokK
