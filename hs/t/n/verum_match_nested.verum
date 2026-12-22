@@ -1,8 +1,0 @@
-verum 0.1
-type Box = Full(UInt) | Hollow
-type Pair = Two(Box)
-fn f(p: Pair) -> UInt =
-  match p {
-    Two(Full(n)) => n
-    _ => 0
-  }

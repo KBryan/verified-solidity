@@ -1,0 +1,15 @@
+verum 0.1
+// A tuple pattern must have the value's length: Reach refuses a pattern of
+// two for a tuple of three (the dispatch destructures it as a parameter).
+fn f(t: (UInt, UInt, UInt)) -> UInt =
+  match t {
+    (a, b) => a
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let n = f([x, 2, 7])
+  }
+}

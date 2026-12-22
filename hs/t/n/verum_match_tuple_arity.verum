@@ -1,0 +1,12 @@
+verum 0.1
+// Tuple patterns in the same position have the same length.
+fn f(p: (UInt, UInt)) -> UInt =
+  match p {
+    (x, y) => x
+    (x, y, z) => z
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

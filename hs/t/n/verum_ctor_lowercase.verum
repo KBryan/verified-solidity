@@ -1,0 +1,9 @@
+verum 0.1
+// Constructors start with a capital letter: inside a pattern a lowercase
+// name binds a value.
+type Box = full(UInt) | Hollow
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

@@ -121,6 +121,19 @@ spec_verumLowering = describe "Verum lowering" $ do
         , " exit(); }); commit();"
         , " exit(); });"
         ]
+  it "lowers nested and guarded patterns to arm functions and a dispatch on the closing line" $ do
+    lowerVerum "x.verum" "verum 0.1\nlet f = fn(p: (Maybe(UInt), UInt)) => match p {\n  (Some(x), y) if x > y => x\n  (_, y) => y\n}\n"
+      `shouldBe` Right
+        (unlines
+           [ "'reach 0.1';"
+           , "const f = ((p$arg) => { const p = is(p$arg, Tuple(Maybe(UInt), UInt)); return ((() => { const m$0 = p;"
+           , " const g$0_0 = (x, y) => ((x > y)); const a$0_0 = (x, y) => { return (x); };"
+           , " const a$0_1 = (y) => { return (y); };"
+           , " return ((([t$1, t$2]) => t$1.match({ Some: (b$3) => (g$0_0(b$3, t$2) ? a$0_0(b$3, t$2) : a$0_1(t$2)), default: (_) => a$0_1(t$2) }))(m$0)); })()); });"
+           ])
+  it "keeps Reach's own .match for one arm per constructor without guards" $ do
+    (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
+      `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
   it "refuses a program whose meaning would differ, before evaluation" $ do
     let refused s = either (const True) (const False) (lowerVerum "x.verum" ("verum 0.1\n" <> s <> "\n"))
     mapM_
@@ -153,6 +166,15 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "let p = A.publish"
       , "let k = interact.assume"
       , "let when = 1"
+      , -- patterns
+        "type B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) if n > 1 => n, Hollow => 0 }"
+      , "let f = fn(p: (Maybe(UInt), Maybe(UInt))) => match p { (Some(x), Some(x)) => x, _ => 0 }"
+      , "type B = full(UInt) | Hollow"
+      , "let f = fn(b: Maybe(Maybe(UInt))) => match b { Some(some(x)) => x, _ => 0 }"
+      , "let f = fn(p: (UInt, UInt)) => match p { (x, y) => x, (x, y, z) => z }"
+      , -- an arm that can never match (found by independent review)
+        "let f = fn(m: Maybe(UInt)) => match m { Some(x) => x, _ => 1, _ => 2 }"
+      , "type S = Circle(UInt) | Empty\nlet f = fn(s: Maybe(S)) => match s { Some(empty) => 0, Some(Circle(r)) => r, None => 1 }"
       , -- a reduce case's published names may not rebind the state
         "protocol main {\n  participant A {}\n  A publishes () {\n    reduce (n = 0)\n      invariant balance() == 0\n      while n < 3 {\n        on A publishes n {\n          next n + 1\n        }\n      }\n  }\n}"
       ]

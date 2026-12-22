@@ -26,7 +26,7 @@ module Reach.Verum.Syntax
   , Body (..)
   , Arm (..)
   , MPat (..)
-  , MBind (..)
+  , MPay (..)
   , Param (..)
   , Type (..)
   , TypeK (..)
@@ -140,7 +140,7 @@ data ExprK
   | EIndex Expr Expr
   | ELam [Param] Body
   | EIf Expr Block Block
-  | EMatch Expr [Arm]
+  | EMatch Expr [Arm] Pos -- the closing brace
   | EPipe Expr Expr
 
 data Arg = ASpread Expr | AExpr Expr
@@ -149,11 +149,17 @@ data RField = RSpread Expr | RKV String Expr | RShort String
 
 data Body = BodyExpr Expr | BodyBlock Block
 
-data Arm = Arm Pos MPat Body
+-- | @pattern [if guard] => body@
+data Arm = Arm Pos MPat (Maybe Expr) Body
 
-data MPat = MWild | MCtor String MBind
+data MPat
+  = MWild
+  | MVar String -- a binding (only inside a pattern)
+  | MCtor String MPay
+  | MTuple [MPat]
 
-data MBind = MBNone | MBVar String | MBRec [String]
+-- | A constructor's payload: none, @C(p)@, or @C { f: p, g }@.
+data MPay = MPNone | MPOne MPat | MPRec [(String, MPat)]
 
 data Param = Param Pos String (Maybe Type)
 

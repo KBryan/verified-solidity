@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this `match` has no arm for some values (every arm that could apply has a guard that may be false): end it with `_ => ...`
+
+  ./verum_match_guard_fallthrough.verum:9:3
+
+  9|   }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

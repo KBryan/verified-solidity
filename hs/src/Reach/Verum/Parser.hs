@@ -10,6 +10,7 @@ module Reach.Verum.Parser
 where
 
 import Control.Monad
+import Data.Char (isUpper)
 import Data.List (intercalate)
 import qualified Data.Set as S
 import Reach.Verum.Lexer
@@ -265,7 +266,8 @@ typeP ex = do
           v <- variant
           sym "|"
           (v :) <$> variant `sepBy1` sym "|"
-      forM_ vs $ \(_, c, _) -> modifyState (\st -> st {ps_ctors = S.insert c (ps_ctors st)})
+      forM_ vs $ \(_, c, _) ->
+        modifyState (\st -> st {ps_ctors = S.insert c (ps_ctors st)})
       return $ TDData vs
     variant = do
       p <- posP
@@ -663,31 +665,47 @@ atom = do
       e <- noRec expr
       sym "{"
       as <- fieldsP arm
+      cp <- posP
       sym "}"
-      return $ EMatch e as
+      return $ EMatch e as cp
     arm = do
       p <- posP
-      pt <- mpat
-      q <- posP
-      optional (kw "if" *> refuse q "guards are not supported in `match` yet; use `if` inside the arm")
+      pt <- mpat True
+      g <- optionMaybe (kw "if" *> expr)
       sym "=>"
-      Arm p pt <$> body
-    mpat =
-      (MWild <$ tokP (\case TIdent "_" -> Just (); _ -> Nothing))
+      Arm p pt g <$> body
+    wild = MWild <$ tokP (\case TIdent "_" -> Just (); _ -> Nothing)
+    -- At the top of an arm a bare name is a constructor, as before; inside
+    -- a pattern a capitalised name is a constructor and any other name
+    -- binds.
+    mpat top =
+      wild
+        <|> tupleP
         <|> do
+          q <- posP
           c <- name
-          b <-
-            choice
-              [ do
-                  sym "("
-                  v <- name <|> fail nested
-                  sym ")" <|> fail nested
-                  return $ MBVar v
-              , MBRec <$> between (sym "{") (sym "}") (fieldsP name)
-              , return MBNone
-              ]
-          return $ MCtor c b
-    nested = "nested patterns are not supported in `match` yet: bind one name, as in `Some(v)`, and match it inside the arm"
+          let ctor = top || isUpper (head c)
+          case ctor of
+            True -> MCtor c <$> payload
+            False -> do
+              nxt <- optionMaybe (lookAhead (sym "(" <|> sym "{"))
+              forM_ nxt $ \_ ->
+                refuse q ("`" <> c <> "` binds a value here, so it takes no payload: constructor names start with a capital letter")
+              return $ MVar c
+    tupleP = do
+      ps <- between (sym "(") (sym ")") (mpat False `sepBy1` sym ",")
+      return $ case ps of
+        [x] -> x
+        _ -> MTuple ps
+    payload =
+      choice
+        [ MPOne <$> between (sym "(") (sym ")") (mpat False)
+        , MPRec <$> between (sym "{") (sym "}") (fieldsP fpat)
+        , return MPNone
+        ]
+    fpat = do
+      k <- name
+      (sym ":" *> ((,) k <$> mpat False)) <|> return (k, MVar k)
 
 recP :: P [RField]
 recP = between (sym "{") (sym "}") (allowRec (fieldsP rfield))

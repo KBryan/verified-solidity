@@ -25,8 +25,9 @@ where
 
 import Control.Monad
 import Control.Monad.State.Strict
+import Data.Char (isUpper)
 import qualified Data.IntMap.Strict as IM
-import Data.List (intercalate, intersperse)
+import Data.List (findIndex, intercalate, intersperse, isInfixOf, nub)
 import qualified Data.Set as S
 import Numeric (showHex)
 import Reach.Verum.Syntax
@@ -156,6 +157,9 @@ typeItem ex p t d = do
       pType ty
       txt ";"
     TDData vs -> do
+      forM_ vs $ \(vp, c, _) ->
+        unless (isUpper (head c)) $
+          failAt vp ("constructor names start with a capital letter (`" <> c <> "`): inside a pattern, a lowercase name binds a value")
       txt $ expo ex <> "const " <> t <> " = Data({ "
       commaSep variant vs
       txt " });"
@@ -833,15 +837,45 @@ pE (Expr p k) =
       txt " : "
       valueBlock e
       txt ")"
-    EMatch e arms -> do
-      n <- gets ls_match
-      modify $ \o -> o {ls_match = n + 1}
+    EMatch e arms cp -> do
+      n <- fresh
       let m = "m$" <> show n
       txt $ "(() => { const " <> m <> " = "
       pE e
-      txt $ "; return " <> m <> ".match({ "
-      commaSep arm arms
-      txt " }); })()"
+      -- `_` only last: two `default:` keys would let the last one win
+      let wildLast = and [False | (Arm _ MWild _ _, i) <- zip arms [1 :: Int ..], i < length arms]
+      case all simpleArm arms && wildLast && distinct [c | Arm _ (MCtor c _) _ _ <- arms] of
+        True -> do
+          -- One arm per constructor and no guards: Reach's `.match` as is.
+          txt $ "; return " <> m <> ".match({ "
+          commaSep arm arms
+          txt " }); })()"
+        False -> do
+          -- Nested patterns or guards. Each arm's guard and body become
+          -- functions on the arm's own line; the dispatch, a tree of
+          -- `.match` calls that only calls them, goes on the closing line.
+          txt ";"
+          rows <- forM (zip [0 :: Int ..] arms) $ \(i, Arm armP pt g b) -> do
+            at armP
+            vs <- patVars armP pt
+            let sfx = show n <> "_" <> show i
+                params = "(" <> intercalate ", " vs <> ") => "
+            withScope $ do
+              mapM_ (bind armP) vs
+              forM_ g $ \ge -> txt (" const g$" <> sfx <> " = " <> params <> "(") >> pE ge >> txt ");"
+              txt $ " const a$" <> sfx <> " = " <> params
+              armBody b
+              txt ";"
+            return $ Row [pt] [] ("a$" <> sfx) (("g$" <> sfx) <$ g) vs armP
+          d <- dispatch cp [m] rows
+          -- An arm the dispatch never calls can never match: refuse it (an
+          -- earlier arm, perhaps a binding meant as a constructor, already
+          -- catches every value it would).
+          forM_ rows $ \r ->
+            unless ((r_arm r <> "(") `isInfixOf` d) $
+              failAt (r_pos r) "this arm can never match: an earlier arm already matches every value it would (a lowercase name in a pattern binds a value; constructors start with a capital letter)"
+          at cp
+          txt $ " return (" <> d <> "); })()"
     EPipe x f@(Expr fp fk) -> case fk of
       ECall g as -> pPostTarget g >> txt "(" >> commaSep pArg (AExpr x : as) >> txt ")"
       EName _ -> pE f >> txt "(" >> pE x >> txt ")"
@@ -855,21 +889,22 @@ pE (Expr p k) =
       RSpread e -> txt "..." >> pE e
       RKV key e -> txt (key <> ": ") >> pE e
       RShort key -> txt key
-    arm (Arm armP pt b) = do
+    arm (Arm armP pt _ b) = do
       at armP
       case pt of
-        MWild -> txt "default: (_) => "
-        MCtor c bd -> txt (c <> ": (" <> binder bd <> ") => ")
+        MCtor c pay -> txt (c <> ": (" <> binder pay <> ") => ")
+        _ -> txt "default: (_) => "
       withScope $ do
         case pt of
-          MCtor _ (MBVar v) -> bind armP v
-          MCtor _ (MBRec vs) -> mapM_ (bind armP) vs
+          MCtor _ (MPOne (MVar v)) -> bind armP v
+          MCtor _ (MPRec fs) -> mapM_ (bind armP . fst) fs
           _ -> return ()
         armBody b
     binder = \case
-      MBNone -> "_"
-      MBVar v -> v
-      MBRec vs -> "{ " <> intercalate ", " vs <> " }"
+      MPOne (MVar v) -> v
+      MPRec fs -> "{ " <> intercalate ", " (map fst fs) <> " }"
+      _ -> "_"
+    distinct xs = length (nub xs) == length xs
     armBody = \case
       BodyExpr e -> txt "{ return (" >> pE e >> txt "); }"
       BodyBlock (Block is cp) -> do
@@ -878,6 +913,128 @@ pE (Expr p k) =
         forM_ tl $ \e -> at (exprPos e) >> txt " return (" >> pE e >> txt ");"
         at cp
         txt " }"
+
+fresh :: L Int
+fresh = do
+  n <- gets ls_match
+  modify $ \o -> o {ls_match = n + 1}
+  return n
+
+-- | An arm Reach's `.match` takes directly: a constructor binding at most one
+-- name or its record fields by name, or `_`, with no guard.
+simpleArm :: Arm -> Bool
+simpleArm (Arm _ pt g _) =
+  null g && case pt of
+    MWild -> True
+    MCtor _ pay -> case pay of
+      MPNone -> True
+      MPOne MWild -> True
+      MPOne (MVar _) -> True
+      MPRec fs -> and [k == v | (k, MVar v) <- fs] && all (\(_, q) -> isVar q) fs
+      MPOne _ -> False
+    _ -> False
+  where
+    isVar = \case MVar _ -> True; _ -> False
+
+-- | The names a pattern binds, left to right; a name bound twice is refused.
+patVars :: Pos -> MPat -> L [String]
+patVars p pt = do
+  let vs = go pt
+  forM_ (dups vs) $ \v -> failAt p $ "`" <> v <> "` is bound twice in this pattern"
+  return vs
+  where
+    go = \case
+      MWild -> []
+      MVar v -> [v]
+      MTuple ps -> concatMap go ps
+      MCtor _ MPNone -> []
+      MCtor _ (MPOne q) -> go q
+      MCtor _ (MPRec fs) -> concatMap (go . snd) fs
+    dups vs = nub [v | (i, v) <- zip [0 :: Int ..] vs, v `elem` take i vs]
+
+-- | A row of the pattern matrix: the patterns still to test (one per
+-- occurrence), the names already bound to occurrences, the arm and guard
+-- functions, the arm's names in order, and its position.
+data Row = Row
+  { r_pats :: [MPat]
+  , r_binds :: [(String, String)]
+  , r_arm :: String
+  , r_guard :: Maybe String
+  , r_vars :: [String]
+  , r_pos :: Pos
+  }
+
+-- | Compile the rows, tried in order, to a tree of `.match` calls over the
+-- occurrences (JavaScript expressions for the values being tested).
+-- A `.match` lists only the constructors some row names, plus `default` when
+-- some row has a wildcard there, so Reach's own coverage check still rejects
+-- a constructor no arm handles.
+dispatch :: Pos -> [String] -> [Row] -> L String
+dispatch cp occs = \case
+  [] ->
+    failAt cp "this `match` has no arm for some values (every arm that could apply has a guard that may be false): end it with `_ => ...`"
+  rows@(r : rest) -> case findIndex needsTest (r_pats r) of
+    Nothing -> do
+      let bs = r_binds r <> [(x, o) | (MVar x, o) <- zip (r_pats r) occs]
+      args <- forM (r_vars r) $ \v -> maybe (failAt (r_pos r) "internal error: unbound pattern name") return (lookup v bs)
+      let call f = f <> "(" <> intercalate ", " args <> ")"
+      case r_guard r of
+        Nothing -> return $ call (r_arm r)
+        Just g -> do
+          k <- dispatch cp occs rest
+          return $ "(" <> call g <> " ? " <> call (r_arm r) <> " : " <> k <> ")"
+    Just i -> do
+      let o = occs !! i
+          at_ row = r_pats row !! i
+          splice xs ys = take i xs <> ys <> drop (i + 1) xs
+          bindHere row = [(x, o) | MVar x <- [at_ row]]
+      case at_ r of
+        MTuple ps -> do
+          let k = length ps
+          rows' <- forM rows $ \row -> case at_ row of
+            MTuple qs
+              | length qs == k -> return row {r_pats = splice (r_pats row) qs}
+              | otherwise -> failAt (r_pos row) "tuple patterns in the same position must have the same length"
+            MCtor {} -> failAt (r_pos row) "a tuple pattern and a constructor cannot match the same value"
+            _ -> return row {r_pats = splice (r_pats row) (replicate k MWild), r_binds = r_binds row <> bindHere row}
+          -- Destructure through a parameter so Reach checks the tuple's
+          -- length against the pattern's.
+          ts <- forM [1 .. k] $ \_ -> ("t$" <>) . show <$> fresh
+          body <- dispatch cp (splice occs ts) rows'
+          return $ "(([" <> intercalate ", " ts <> "]) => " <> body <> ")(" <> o <> ")"
+        _ -> do
+          forM_ rows $ \row -> case at_ row of
+            MTuple _ -> failAt (r_pos row) "a tuple pattern and a constructor cannot match the same value"
+            _ -> return ()
+          let ctors = nub [c | row <- rows, MCtor c _ <- [at_ row]]
+              isDefault row = case at_ row of MCtor {} -> False; _ -> True
+          branches <- forM ctors $ \c -> do
+            b <- ("b$" <>) . show <$> fresh
+            let pays = [pay | row <- rows, MCtor c' pay <- [at_ row], c' == c]
+                whole = not (null [() | MPOne _ <- pays])
+                fnames = nub [f | MPRec fs <- pays, (f, _) <- fs]
+                width = length fnames + (if whole then 1 else 0)
+                sub = \case
+                  MPNone -> replicate width MWild
+                  MPOne q -> q : replicate (length fnames) MWild
+                  MPRec fs -> [MWild | whole] <> [maybe MWild id (lookup f fs) | f <- fnames]
+                rows' =
+                  [ case at_ row of
+                    MCtor _ pay -> row {r_pats = splice (r_pats row) (sub pay)}
+                    _ -> row {r_pats = splice (r_pats row) (replicate width MWild), r_binds = r_binds row <> bindHere row}
+                  | row <- rows
+                  , case at_ row of MCtor c' _ -> c' == c; _ -> True
+                  ]
+            body <- dispatch cp (splice occs ([b | whole] <> [b <> "." <> f | f <- fnames])) rows'
+            return $ c <> ": (" <> b <> ") => " <> body
+          dflt <- case filter isDefault rows of
+            [] -> return []
+            ds -> do
+              body <- dispatch cp (splice occs []) [row {r_pats = splice (r_pats row) [], r_binds = r_binds row <> bindHere row} | row <- ds]
+              return ["default: (_) => " <> body]
+          return $ o <> ".match({ " <> intercalate ", " (branches <> dflt) <> " })"
+  where
+    needsTest = \case MCtor {} -> True; MTuple _ -> True; _ -> False
 
 -- | A block used as a value: its last item is the value.
 valueBlock :: Block -> L ()
@@ -930,7 +1087,7 @@ namesE (Expr _ k) = case k of
   EIndex a i -> namesE a <> namesE i
   ELam _ b -> namesBody b
   EIf c t e -> namesE c <> namesBlock t <> namesBlock e
-  EMatch e as -> namesE e <> S.unions [namesBody b | Arm _ _ b <- as]
+  EMatch e as _ -> namesE e <> S.unions [maybe S.empty namesE g <> namesBody b | Arm _ _ g b <- as]
   EPipe x f -> namesE x <> namesE f
   _ -> S.empty
   where

@@ -1,0 +1,47 @@
+verum 0.1
+// The first matching arm wins: a value the guarded arm catches never
+// reaches the arm below it, so this claim fails.
+type Shape = Circle(UInt) | Rect { w: UInt, h: UInt } | Empty
+
+fn size(s: Maybe(Shape)) -> UInt =
+  match s {
+    Some(Circle(r)) if r > 10 => 100
+    Some(Circle(r)) => r
+    Some(Rect { w, h }) if w > h => w
+    Some(Rect { h }) => h
+    Some(Empty) => 0
+    None => 1
+  }
+
+fn larger(a: Maybe(UInt), b: Maybe(UInt)) -> UInt =
+  match (a, b) {
+    (Some(x), Some(y)) if x > y => x
+    (_, Some(y)) => y
+    (Some(x), _) => x
+    _ => 0
+  }
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, y: UInt }
+  at A {
+    let x = reveal(interact.x)
+    let y = reveal(interact.y)
+  }
+  A publishes (x, y) {
+    let M = Maybe(Shape)
+    let N = Maybe(UInt)
+    assert(size(M.Some(Circle(20))) == 20)
+    assert(size(M.Some(Circle(7))) == 7)
+    assert(size(M.Some(Rect { w: 5, h: 3 })) == 5)
+    assert(size(M.Some(Rect { w: 2, h: 3 })) == 3)
+    assert(size(M.Some(Empty)) == 0)
+    assert(size(M.None()) == 1)
+    // symbolic: for every x and y
+    assert(larger(N.Some(x), N.Some(y)) == (if x > y { x } else { y }))
+    assert(larger(N.None(), N.Some(y)) == y)
+    assert(larger(N.Some(x), N.None()) == x)
+    assert(larger(N.None(), N.None()) == 0)
+    assert(size(M.Some(Circle(x))) == (if x > 10 { 100 } else { x }))
+  }
+}
