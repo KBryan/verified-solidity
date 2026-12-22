@@ -16,5 +16,6 @@ protocol main {
     on Alice publishes () {
       next (1)
     }
+    on Bob publishes () { }
   }
 }

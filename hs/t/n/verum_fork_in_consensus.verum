@@ -14,6 +14,7 @@ protocol main {
   Bob publishes () {
     fork {
       on Alice publishes () { }
+      on Bob publishes () { }
     }
   }
 }

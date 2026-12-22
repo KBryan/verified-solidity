@@ -15,5 +15,6 @@ protocol main {
   fork {
     on Alice publishes () within absoluteTime(deadline) else closeTo(Bob, fn() => ()) {
     }
+    on Bob publishes () { }
   }
 }

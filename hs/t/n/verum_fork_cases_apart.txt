@@ -1,0 +1,8 @@
+reachc: error[RP0014]: the cases of `Alice` must be next to each other in a `fork`
+
+  ./verum_fork_cases_apart.verum:18:5
+
+  18|     on Alice publishes () { }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -536,6 +536,16 @@ step loopState (Item p k) = case k of
     -- wins runs its consensus block, and all rejoin after the fork, where
     -- the consensus step commits.
     when (null hs) $ failAt cp "a `fork` needs a case, as in `on P publishes x { ... }`"
+    -- Reach runs a one-case fork in the scope after it, so the case's names
+    -- would stay bound there; it is a plain step anyway.
+    case hs of
+      [h] -> failAt (handlerPos h) "a `fork` with one case is a single step: write `P publishes x ...` or `call A.f(...) as k { ... }`"
+      _ -> return ()
+    -- Reach groups a participant's cases only when they are adjacent.
+    let who = [(q, x) | HCase q (Expr _ (EName x)) _ _ _ _ _ _ <- hs]
+    forM_ (zip3 [0 :: Int ..] who (Nothing : map (Just . snd) who)) $ \(i, (q, x), prev) ->
+      when (prev /= Just x && x `elem` map snd (take i who)) $
+        failAt q ("the cases of `" <> x <> "` must be next to each other in a `fork`")
     at p
     txt "fork()"
     forM_ hs $ handler "a `fork` case" (\_ -> forkBody)
@@ -705,6 +715,11 @@ handler what body (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
       body ps is cp
     at cp
     txt " }]; })"
+
+handlerPos :: Handler -> Pos
+handlerPos = \case
+  Handler q _ _ _ _ _ -> q
+  HCase q _ _ _ _ _ _ _ -> q
 
 localStepMsg :: String -> String
 localStepMsg what = what <> "'s local block already runs at its participant: write its statements directly, without `at` or `each`"

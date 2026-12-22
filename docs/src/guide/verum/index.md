@@ -290,6 +290,7 @@ Alice publishes () { transfer balance() to Alice }
 ```
 
 - The cases are written as in `reduce`, without `next`.
+  A `fork` has at least two cases (one case is a plain `publishes` or `call`), and a participant's cases are next to each other.
   Each case's block is one consensus step, and a scope: the names it binds or publishes are not visible after the `fork`.
   It may not contain a `loop` or a `reduce`; write those after the `fork`.
 - `fork` is a step, like `publishes`.

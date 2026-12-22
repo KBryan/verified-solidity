@@ -765,3 +765,5 @@ Each changes the plan as little as possible.
     - A case's block is one consensus step and a scope: no `loop`, `reduce`, `next` or steps, and nothing it binds is visible after the `fork`, since it does not exist on the other paths.
     - All cases rejoin, so every racing participant must have published before the `fork`; Reach's `RE0066` enforces it.
       Reach also allows cases that continue with steps and end the program, which lets a participant publish first in a `fork`; that form is left for later.
+    - After an independent review: a one-case `fork` is refused, because Reach runs its case in the scope after the `fork`, so its names stay bound there, against Verum's scoping (it is a plain step anyway); and a participant's cases must be adjacent, since Reach groups only adjacent cases and otherwise fails with an internal name clash.
+      The review found the `reduce` lowering byte-identical on all 96 other Verum programs, payments on the right case, checks required rather than assumed, and one `commit()` where the cases rejoin.

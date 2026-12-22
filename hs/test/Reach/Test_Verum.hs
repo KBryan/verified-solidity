@@ -205,9 +205,12 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "let f = fn(s: Bytes(4)) => match s { \"ab\" => 1, _ => 2 }"
       , -- fork
         "protocol main {\n  participant A { x: UInt }\n  fork {\n  }\n}"
-      , "protocol main {\n  participant A { x: UInt }\n  fork {\n    on A publishes () { next (1) }\n  }\n}"
-      , "protocol main {\n  participant A { x: UInt }\n  A publishes () {\n    fork {\n      on A publishes () { }\n    }\n  }\n}"
-      , "protocol main {\n  participant A { x: UInt }\n  fork {\n    on A publishes () within absoluteTime(1) else closeTo(A, fn() => ()) { }\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () { next (1) }\n    on B publishes () { }\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  A publishes () {\n    fork {\n      on A publishes () { }\n      on B publishes () { }\n    }\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () within absoluteTime(1) else closeTo(A, fn() => ()) { }\n    on B publishes () { }\n  }\n}"
+      , -- found by independent review: a one-case fork leaks its names (Reach); cases of one participant apart
+        "protocol main {\n  participant A { x: UInt }\n  fork {\n    on A publishes () { }\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () { }\n    on B publishes () { }\n    on A publishes () { }\n  }\n}"
       , "let f = fn() => fork()"
       , -- a lowercase top-level binder could be an imported constructor (found by independent review)
         "let f = fn(t: Maybe(UInt), g: Bool) => match t { Some(x) => 1, b if g => 2, _ => 3 }"
