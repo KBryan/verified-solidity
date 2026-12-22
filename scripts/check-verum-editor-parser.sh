@@ -6,7 +6,11 @@
 #   2. the extension builds (the webpack bundle and tsc);
 #   3. the editor parser agrees with the compiler's parser on the .verum
 #      corpus, as scripts/check-verum-grammar.sh checks the Python one, and
-#      no edited version of the corpus makes it throw.
+#      no edited version of the corpus makes it throw;
+#   4. the syntax highlighting (vsce/syntaxes/verum.tmLanguage.json) is
+#      contributed, covers the grammar's keywords, and agrees with the editor
+#      parser on which contextual words are keywords
+#      (vsce/scripts/check-verum-highlighting.js).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -52,3 +56,4 @@ npm ci --no-audit --no-fund
 npm run webpack
 npm run compile
 node server/out/verum/checkCorpus.js "$ROOT"
+node scripts/check-verum-highlighting.js "$ROOT"
