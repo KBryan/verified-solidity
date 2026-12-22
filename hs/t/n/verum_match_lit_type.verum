@@ -1,0 +1,16 @@
+verum 0.1
+// A number pattern on a Bool value is a type error, reported by Reach where
+// the match is evaluated.
+fn f(b: Bool) -> UInt =
+  match b {
+    0 => 1
+    _ => 2
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { b: Bool }
+  at A { let b = reveal(interact.b) }
+  A publishes b {
+    let n = f(b)
+  }
+}

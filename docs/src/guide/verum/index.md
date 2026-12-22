@@ -109,19 +109,24 @@ fn larger(a: Maybe(UInt), b: Maybe(UInt)) -> UInt =
   }
 ```
 
-- At the top of an arm a bare name is a constructor.
-  Inside a pattern, a name that starts with a capital letter is a constructor (`None`, `Empty`) and any other name binds the value there (`x`); `_` matches anything.
+- A name that starts with a capital letter is a constructor (`None`, `Empty`) and any other name binds the value there (`x`); `_` matches anything.
   So constructors must start with a capital letter.
+  At the top of an arm, outside a match on literals, a lowercase name may only be the last arm and has no guard, since it could be a lowercase constructor of an imported type; write `_` and use the matched value instead.
+- A number (`0`, `0x10`) matches a `UInt` equal to it, and `true` or `false` matches that `Bool`.
+  Numbers compare by value, so `0x10` and `16` are the same pattern.
+  A match on numbers needs a last arm for every other value, such as `_ => ...` or `n => ...`; a match on a `Bool` must cover both.
+  There are no string patterns: compare in a guard, as in `s if s == "ab" => ...`.
 - `C { f: p, g }` matches record fields: `g` binds field `g`.
 - A guard, `if e`, is tested after the pattern matches; if it is false, matching continues with the next arm.
 - Coverage is still checked: a constructor that no arm handles is refused by Reach (`RE0074`) where the match is evaluated on a value that could take it.
   If every arm that could apply has a guard, nothing would match when the guards are false, so Verum refuses the match unless a later arm, such as `_ => ...`, catches those values.
 - An arm that can never match, because an earlier arm already matches every value it would, is refused.
   This also catches a lowercase name written where a constructor was meant, when an arm follows it.
-  A lowercase constructor from an imported `.rsh` module binds inside a pattern: match it at the top of an arm instead.
+  A lowercase constructor from an imported `.rsh` module binds when it has no payload: match it with `_` or a binding after the other arms instead.
+  At the top of an arm, a lowercase name with a payload (`ok(v)`) is still that constructor.
 - A tuple pattern must have the value's length; Reach refuses one that does not.
 
-A match with nested patterns or guards lowers to one function per arm, on the arm's line, and a dispatch on the line of the closing `}`: a tree of `.match` calls that tests the patterns in order and calls the first arm that matches.
+A match with nested patterns, literals or guards lowers to one function per arm, on the arm's line, and a dispatch on the line of the closing `}`: a tree of `.match` calls and comparisons that tests the patterns in order and calls the first arm that matches.
 Errors about which values no arm covers point at that closing line.
 
 ### Checked annotations and refinement types
@@ -277,7 +282,9 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | unary minus, float literals | numbers are unsigned integers |
 | `&`, `^`, `<<`, `&&`, `!`, `?:` | use `and`, `or`, `not`, `if` |
 | `a < b < c` | comparisons do not chain |
-| a constructor starting with a lowercase letter | inside a pattern, a lowercase name binds a value |
+| a constructor starting with a lowercase letter | in a pattern, a lowercase name binds a value |
+| a match on numbers without a last arm for the other values, or on a `Bool` without both | no arm would match the values left out |
+| string patterns | compare in a guard |
 | a match whose last applicable arms all have guards | nothing would match when the guards are false; end it with `_ => ...` |
 | steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
 | `within` on `call` | Reach's `call` has no time limit |
@@ -300,7 +307,7 @@ Columns may differ.
 
 ## Roadmap
 
-- Literal patterns (`0 => ...`), `fork` (racing participants outside a `reduce`), and views and events.
+- `fork` (racing participants outside a `reduce`), and views and events.
 - An editor parser generated from `Verum.g4` for the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 

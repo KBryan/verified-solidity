@@ -29,7 +29,7 @@ import Data.Char (isUpper)
 import qualified Data.IntMap.Strict as IM
 import Data.List (findIndex, intercalate, intersperse, isInfixOf, nub)
 import qualified Data.Set as S
-import Numeric (showHex)
+import Numeric (readHex, showHex)
 import Reach.Verum.Syntax
 
 data LS = LS
@@ -303,6 +303,8 @@ itemsWithTail c is = case reverse is of
     pureIf _ t e = isValueBlock t && either (\(Item _ x) -> case x of IIf c' t' (Just e') -> pureIf c' t' e'; _ -> False) isValueBlock e
     isValueBlock (Block xs _) = case reverse xs of
       Item _ (IExpr _) : rest -> all simple rest
+      -- a branch that itself ends in an `if` with an `else`
+      Item _ (IIf c' t' (Just e')) : rest -> pureIf c' t' e' && all simple rest
       _ -> False
     simple (Item _ x) = case x of
       ILet {} -> True
@@ -842,6 +844,18 @@ pE (Expr p k) =
       let m = "m$" <> show n
       txt $ "(() => { const " <> m <> " = "
       pE e
+      -- A lowercase name at the top of an arm binds. It was a constructor
+      -- before, and an imported `.rsh` type may have lowercase constructors
+      -- Verum cannot see, so unless the match tests literals (and so is on a
+      -- UInt or Bool), such a name may only end the match, unguarded, where
+      -- it catches exactly what that constructor would have.
+      let onLits = not (null [() | Arm _ (MLit {}) _ _ <- arms])
+      unless onLits $
+        forM_ (zip [1 :: Int ..] arms) $ \(i, Arm ap' pt g _) -> case pt of
+          MVar v
+            | i < length arms || not (null g) ->
+              failAt ap' ("`" <> v <> "` binds the matched value here; outside a match on literals, a lowercase name at the top of an arm may only be the last arm, without a guard (it could be a lowercase constructor of an imported type): write `_` and use the matched value")
+          _ -> return ()
       -- `_` only last: two `default:` keys would let the last one win
       let wildLast = and [False | (Arm _ MWild _ _, i) <- zip arms [1 :: Int ..], i < length arms]
       case all simpleArm arms && wildLast && distinct [c | Arm _ (MCtor c _) _ _ <- arms] of
@@ -873,7 +887,7 @@ pE (Expr p k) =
           -- catches every value it would).
           forM_ rows $ \r ->
             unless ((r_arm r <> "(") `isInfixOf` d) $
-              failAt (r_pos r) "this arm can never match: an earlier arm already matches every value it would (a lowercase name in a pattern binds a value; constructors start with a capital letter)"
+              failAt (r_pos r) "this arm can never match: an earlier arm already matches every value it would (an equal literal, `_`, or a lowercase name, which binds a value: constructors start with a capital letter)"
           at cp
           txt $ " return (" <> d <> "); })()"
     EPipe x f@(Expr fp fk) -> case fk of
@@ -947,6 +961,7 @@ patVars p pt = do
       MWild -> []
       MVar v -> [v]
       MTuple ps -> concatMap go ps
+      MLit {} -> []
       MCtor _ MPNone -> []
       MCtor _ (MPOne q) -> go q
       MCtor _ (MPRec fs) -> concatMap (go . snd) fs
@@ -988,14 +1003,47 @@ dispatch cp occs = \case
           at_ row = r_pats row !! i
           splice xs ys = take i xs <> ys <> drop (i + 1) xs
           bindHere row = [(x, o) | MVar x <- [at_ row]]
+          -- every row must test this value the same way: as a tuple, by
+          -- constructor, or against literals
+          kind = \case MTuple _ -> Just "a tuple pattern"; MCtor {} -> Just "a constructor"; MLit _ (LNum _) -> Just "a number"; MLit _ (LBool _) -> Just "`true` or `false`"; _ -> Nothing
+          -- with the value tested: drop its column, binding a name there
+          drop_ row = row {r_pats = splice (r_pats row) [], r_binds = r_binds row <> bindHere row}
+          dflts = [drop_ row | row <- rows, null (kind (at_ row))]
+          -- in order, the rows a value satisfying `p` can reach
+          rowsWhere p = [drop_ row | row <- rows, maybe True (const (p (at_ row))) (kind (at_ row))]
+      forM_ rows $ \row -> case (kind (at_ r), kind (at_ row)) of
+        (Just a, Just b) | a /= b -> failAt (r_pos row) (b <> " and " <> a <> " cannot match the same value")
+        _ -> return ()
       case at_ r of
+        MLit _ (LNum _) -> do
+          -- `(o == 1 ? ... : (o == 2 ? ... : ...))`, literals compared by
+          -- value so that a repeated one leaves its arm unreachable
+          let lits = nubOn fst [(numVal n, n) | row <- rows, MLit _ (LNum n) <- [at_ row]]
+              isLit v = \case MLit _ (LNum n) -> numVal n == v; _ -> False
+          when (null dflts) $
+            failAt cp "a match on numbers needs a last arm for every other value, such as `_ => ...`"
+          others <- dispatch cp (splice occs []) dflts
+          foldM
+            (\k (v, n) -> do
+               t <- dispatch cp (splice occs []) (rowsWhere (isLit v))
+               -- `is` because Reach's `==` would compare a value of any
+               -- other type with a number, and find it unequal
+               return $ "(is(" <> o <> ", UInt) == " <> n <> " ? " <> t <> " : " <> k <> ")")
+            others
+            (reverse lits)
+        MLit _ (LBool _) -> do
+          let arm_ b = case rowsWhere (\case MLit _ (LBool b') -> b' == b; _ -> False) of
+                [] -> failAt cp ("this match has no arm for `" <> (if b then "true" else "false") <> "`")
+                xs -> dispatch cp (splice occs []) xs
+          t <- arm_ True
+          f <- arm_ False
+          return $ "(is(" <> o <> ", Bool) ? " <> t <> " : " <> f <> ")"
         MTuple ps -> do
           let k = length ps
           rows' <- forM rows $ \row -> case at_ row of
             MTuple qs
               | length qs == k -> return row {r_pats = splice (r_pats row) qs}
               | otherwise -> failAt (r_pos row) "tuple patterns in the same position must have the same length"
-            MCtor {} -> failAt (r_pos row) "a tuple pattern and a constructor cannot match the same value"
             _ -> return row {r_pats = splice (r_pats row) (replicate k MWild), r_binds = r_binds row <> bindHere row}
           -- Destructure through a parameter so Reach checks the tuple's
           -- length against the pattern's.
@@ -1003,9 +1051,6 @@ dispatch cp occs = \case
           body <- dispatch cp (splice occs ts) rows'
           return $ "(([" <> intercalate ", " ts <> "]) => " <> body <> ")(" <> o <> ")"
         _ -> do
-          forM_ rows $ \row -> case at_ row of
-            MTuple _ -> failAt (r_pos row) "a tuple pattern and a constructor cannot match the same value"
-            _ -> return ()
           let ctors = nub [c | row <- rows, MCtor c _ <- [at_ row]]
               isDefault row = case at_ row of MCtor {} -> False; _ -> True
           branches <- forM ctors $ \c -> do
@@ -1029,12 +1074,17 @@ dispatch cp occs = \case
             return $ c <> ": (" <> b <> ") => " <> body
           dflt <- case filter isDefault rows of
             [] -> return []
-            ds -> do
-              body <- dispatch cp (splice occs []) [row {r_pats = splice (r_pats row) [], r_binds = r_binds row <> bindHere row} | row <- ds]
+            _ -> do
+              body <- dispatch cp (splice occs []) dflts
               return ["default: (_) => " <> body]
           return $ o <> ".match({ " <> intercalate ", " (branches <> dflt) <> " })"
   where
-    needsTest = \case MCtor {} -> True; MTuple _ -> True; _ -> False
+    needsTest = \case MCtor {} -> True; MTuple _ -> True; MLit {} -> True; _ -> False
+    nubOn f = foldr (\x acc -> x : filter ((/= f x) . f) acc) []
+    numVal :: String -> Integer
+    numVal = \case
+      '0' : x : h | x `elem` ("xX" :: String) -> fst (head (readHex h))
+      d -> read d
 
 -- | A block used as a value: its last item is the value.
 valueBlock :: Block -> L ()

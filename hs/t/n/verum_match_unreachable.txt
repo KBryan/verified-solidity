@@ -1,4 +1,4 @@
-reachc: error[RP0014]: this arm can never match: an earlier arm already matches every value it would (a lowercase name in a pattern binds a value; constructors start with a capital letter)
+reachc: error[RP0014]: this arm can never match: an earlier arm already matches every value it would (an equal literal, `_`, or a lowercase name, which binds a value: constructors start with a capital letter)
 
   ./verum_match_unreachable.verum:8:5
 

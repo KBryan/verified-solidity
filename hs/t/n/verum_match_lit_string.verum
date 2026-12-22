@@ -1,0 +1,12 @@
+verum 0.1
+// String patterns are not supported: compare in a guard.
+fn f(s: Bytes(4)) -> UInt =
+  match s {
+    "ab" => 1
+    _ => 2
+  }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  A publishes ()
+}

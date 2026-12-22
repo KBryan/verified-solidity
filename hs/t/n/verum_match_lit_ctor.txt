@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a number and a constructor cannot match the same value
+
+  ./verum_match_lit_ctor.verum:6:5
+
+  6|     0 => 2
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+
