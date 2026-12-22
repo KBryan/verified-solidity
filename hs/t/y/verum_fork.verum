@@ -1,0 +1,43 @@
+verum 0.1
+// fork: the cases race once. The first to publish (or an API call) wins,
+// its block runs, and the protocol continues after the fork.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { deposit: UInt, deadline: UInt, withdraw: () -> Bool }
+  participant Bob { bonus: UInt }
+  api Fan { tip: (UInt) -> UInt }
+
+  at Alice {
+    let deposit = reveal(interact.deposit)
+    let deadline = reveal(interact.deadline)
+    check(deadline <= UInt.max / 2)
+  }
+  Alice publishes (deposit, deadline) paying deposit {
+    check(deadline <= UInt.max / 2)
+  }
+  at Bob { let bonus = reveal(interact.bonus) }
+  Bob publishes bonus
+
+  fork {
+    on Alice { let w = reveal(interact.withdraw()) } publishes () when w {
+      assert(balance() == deposit)
+      transfer deposit to Alice
+    }
+    on Bob publishes () paying bonus {
+      assert(balance() == deposit + bonus)
+      transfer bonus to Alice
+    }
+    on api Fan.tip(amt) paying amt as k {
+      k(amt)
+      transfer amt to Bob
+    }
+    within absoluteTime(deadline) else {
+      Alice publishes () {
+        transfer balance() to Alice
+      }
+    }
+  }
+  Alice publishes () {
+    transfer balance() to Alice
+  }
+}

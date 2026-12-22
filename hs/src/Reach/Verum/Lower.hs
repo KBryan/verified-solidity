@@ -360,6 +360,7 @@ item c top (Item p k) = case k of
   IPublish {} -> stepHere
   IPays {} -> stepHere
   ICall {} -> stepHere
+  IFork {} -> stepHere
   ILoop {} -> failAt p "`loop` may only appear in a consensus block"
   IReduce {} -> failAt p "`reduce` may only appear in a consensus block"
   INext {} -> failAt p "`next` may only end the last consensus block of a `loop` body or a `reduce` case"
@@ -367,7 +368,7 @@ item c top (Item p k) = case k of
   where
     stepHere = failAt p $ case c of
       Cons -> "a consensus block may not contain another step: close it first (its `}` commits)"
-      _ -> "protocol steps (`publishes`, `pays`, `call`) may only appear in a protocol body or a loop body, not inside a branch or a function"
+      _ -> "protocol steps (`publishes`, `pays`, `call`, `fork`) may only appear in a protocol body or a loop body, not inside a branch or a function"
 
 localBlock :: Pos -> String -> Expr -> String -> Block -> L ()
 localBlock p pre who post b = do
@@ -493,6 +494,7 @@ isStep = \case
   IPublish {} -> True
   IPays {} -> True
   ICall {} -> True
+  IFork {} -> True
   IAt {} -> True
   IEach {} -> True
   _ -> False
@@ -529,6 +531,28 @@ step loopState (Item p k) = case k of
     mapM_ (bind p) ps
     bind p kn
     consensus mb
+  IFork hs tmo cp -> do
+    -- `fork().case(...)...timeout(...)`: the cases race once; whichever
+    -- wins runs its consensus block, and all rejoin after the fork, where
+    -- the consensus step commits.
+    when (null hs) $ failAt cp "a `fork` needs a case, as in `on P publishes x { ... }`"
+    -- Reach runs a one-case fork in the scope after it, so the case's names
+    -- would stay bound there; it is a plain step anyway.
+    case hs of
+      [h] -> failAt (handlerPos h) "a `fork` with one case is a single step: write `P publishes x ...` or `call A.f(...) as k { ... }`"
+      _ -> return ()
+    -- Reach groups a participant's cases only when they are adjacent.
+    let who = [(q, x) | HCase q (Expr _ (EName x)) _ _ _ _ _ _ <- hs]
+    forM_ (zip3 [0 :: Int ..] who (Nothing : map (Just . snd) who)) $ \(i, (q, x), prev) ->
+      when (prev /= Just x && x `elem` map snd (take i who)) $
+        failAt q ("the cases of `" <> x <> "` must be next to each other in a `fork`")
+    at p
+    txt "fork()"
+    forM_ hs $ handler "a `fork` case" (\_ -> forkBody)
+    forM_ tmo $ \(tp, t, h) -> at tp >> clauses Nothing (Clauses Nothing Nothing (Just (t, h)))
+    at cp
+    txt "; commit();"
+    return MStep
   _ -> failAt p "internal error: not a step"
   where
     consensus = \case
@@ -619,7 +643,7 @@ consItem it@(Item p k) = case k of
     txt ".while("
     pE cnd
     txt ")"
-    forM_ hs $ handler (map fst st)
+    forM_ hs $ handler "a `reduce` case" (\_ -> reduceBody "a `reduce` case" (map fst st))
     forM_ tmo $ reduceTimeout (map fst st)
     at cp
     txt ";"
@@ -627,8 +651,8 @@ consItem it@(Item p k) = case k of
 
 -- | @on api A.f(ps) checking { c } paying e as k { body; next s }@ is
 -- @.api_(A.f, (ps) => { c; return [e, (k) => { body; return [s]; }]; })@.
-handler :: [String] -> Handler -> L ()
-handler st (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = do
+handler :: String -> ([String] -> [Item] -> Pos -> L ()) -> Handler -> L ()
+handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = do
   -- @on P { local } publishes xs when e paying e2 { body; next s }@ is
   -- @.case(P, (() => { local; return { msg: xs, when: e }; }),
   --   ((xs) => e2), ((xs) => { body; return [s]; }))@.
@@ -636,17 +660,17 @@ handler st (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = do
   -- must prove an honest P meets it whenever its @when@ holds, so nothing
   -- about P's input is assumed.
   at p
-  forM_ w $ \(t, _) -> failAt (exprPos t) withinMsg
+  forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   forM_ ch $ \(Block _ cp') ->
-    failAt cp' "a `reduce` case has no `checking`: write its `check`s first in the case's block, where they are required of whoever publishes"
+    failAt cp' (what <> " has no `checking`: write its `check`s first in the case's block, where they are required of whoever publishes")
   txt ".case("
   pE who
   txt ", (() => {"
   withScope $ do
     forM_ loc $ \(Block ls lp) -> do
       forM_ ls $ \l@(Item q lk) -> case lk of
-        IAt {} -> failAt q localStepMsg
-        IEach {} -> failAt q localStepMsg
+        IAt {} -> failAt q (localStepMsg what)
+        IEach {} -> failAt q (localStepMsg what)
         _ -> item Local False l
       at lp
     at pp
@@ -663,7 +687,7 @@ handler st (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = do
   txt $ ", ((" <> msgP <> ") => {"
   withScope $ do
     mapM_ (bind p) as
-    reduceBody "a `reduce` case" st is cp
+    body as is cp
   at cp
   txt " }))"
   where
@@ -674,9 +698,9 @@ handler st (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp)) = do
       [] -> "_"
       [x] -> x
       _ -> "[" <> intercalate ", " as <> "]"
-handler st (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
+handler what body (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
   at p
-  forM_ w $ \(t, _) -> failAt (exprPos t) withinMsg
+  forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   txt ".api_("
   pE f
   txt $ ", (" <> intercalate ", " ps <> ") => {"
@@ -688,15 +712,34 @@ handler st (Handler p f ps (Clauses ch pay w) kn (Block is cp)) = do
     txt $ "(" <> kn <> ") => {"
     withScope $ do
       bind p kn
-      reduceBody "a `reduce` case" st is cp
+      body ps is cp
     at cp
     txt " }]; })"
 
-localStepMsg :: String
-localStepMsg = "a `reduce` case's local block already runs at its participant: write its statements directly, without `at` or `each`"
+handlerPos :: Handler -> Pos
+handlerPos = \case
+  Handler q _ _ _ _ _ -> q
+  HCase q _ _ _ _ _ _ _ -> q
 
-withinMsg :: String
-withinMsg = "a `reduce` case has no `within`: give the whole `reduce` a time limit after its last case, `within t else P publishes ()`"
+localStepMsg :: String -> String
+localStepMsg what = what <> "'s local block already runs at its participant: write its statements directly, without `at` or `each`"
+
+withinMsg :: String -> String
+withinMsg what
+  | what == "a `fork` case" = "a `fork` case has no `within`: give the whole `fork` a time limit after its last case, `within t else ...`"
+  | otherwise = what <> " has no `within`: give the whole `reduce` a time limit after its last case, `within t else P publishes ()`"
+
+-- | The consensus body of a @fork@ case: one consensus step, after which
+-- the cases rejoin.
+forkBody :: [Item] -> Pos -> L ()
+forkBody is cp = do
+  forM_ is $ \(Item lp lk) -> case lk of
+    ILoop {} -> failAt lp "a `fork` case is one consensus step and may not contain a `loop`: write it after the `fork`, in a later step"
+    IReduce {} -> failAt lp "a `fork` case is one consensus step and may not contain a `reduce`: write it after the `fork`, in a later step"
+    INext {} -> failAt lp "a `fork` case does not end with `next`: the cases rejoin after the `fork`"
+    _ -> return ()
+  mapM_ consItem is
+  at cp
 
 -- | The consensus body of a @reduce@ case: items, then @next s@, which
 -- returns the new state.

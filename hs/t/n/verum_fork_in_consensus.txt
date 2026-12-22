@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a consensus block may not contain another step: close it first (its `}` commits)
+
+  ./verum_fork_in_consensus.verum:15:5
+
+  15|     fork {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

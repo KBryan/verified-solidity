@@ -1,0 +1,20 @@
+verum 0.1
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { deadline: UInt }
+  participant Bob { x: UInt }
+  at Alice {
+    let deadline = reveal(interact.deadline)
+    check(deadline <= UInt.max / 2)
+  }
+  Alice publishes deadline {
+    check(deadline <= UInt.max / 2)
+  }
+  Bob publishes ()
+  // The whole fork has the time limit, not a case.
+  fork {
+    on Alice publishes () within absoluteTime(deadline) else closeTo(Bob, fn() => ()) {
+    }
+    on Bob publishes () { }
+  }
+}

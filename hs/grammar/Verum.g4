@@ -77,6 +77,7 @@ stmt        : letItem
             | 'at' expr block
             | 'each' expr block
             | 'call' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block?
+            | 'fork' '{' sep* (handler (sep+ handler)*)? sep* ('within' expr 'else' (block | expr))? sep* '}'
             | 'delete' expr
             | expr 'publishes' pubNames clauses block?
             | expr 'pays' expr clauses block?

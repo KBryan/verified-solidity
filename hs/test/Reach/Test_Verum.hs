@@ -141,6 +141,20 @@ spec_verumLowering = describe "Verum lowering" $ do
   it "takes an if whose else branch ends in another if as a value" $ do
     (drop 1 . lines <$> lowerVerum "x.verum" "verum 0.1\nlet f = fn(x: UInt) => if x == 1 { 5 } else { if x == 2 { 8 } else { if x < 9 { 9 } else { 0 } } }\n")
       `shouldBe` Right ["const f = ((x$arg) => { const x = is(x$arg, UInt); return (((((p$, q$) => p$ == is(q$, typeOf(p$)))(x, 1)) ? 5 : (() => { return (((((p$, q$) => p$ == is(q$, typeOf(p$)))(x, 2)) ? 8 : (() => { return (((x < 9) ? 9 : 0)); })())); })())); });"]
+  it "lowers fork to Reach's fork, committing where the cases rejoin" $ do
+    (drop 4 . lines <$> lowerVerum "x.verum" "verum 0.1\nprotocol main {\n  participant A { x: UInt }\n  participant B { y: UInt }\n  A publishes ()\n  B publishes ()\n  fork {\n    on A { let x = reveal(interact.x) } publishes x when x > 0 {\n      transfer 0 to A\n    }\n    on B publishes () paying 1 { }\n    within absoluteTime(9) else closeTo(A, fn() => ())\n  }\n}\n")
+      `shouldBe` Right
+        [ "A.publish(); commit();"
+        , "B.publish(); commit();"
+        , "fork()"
+        , ".case(A, (() => {const x = declassify(interact.x); return { msg: x, when: (x > 0) }; }), ((x) => {"
+        , "transfer(0).to(A);"
+        , " }))"
+        , ".case(B, (() => { return { }; }), ((_) => 1), ((_) => { }))"
+        , ".timeout(absoluteTime(9), () => closeTo(A, (() => { return (null); })))"
+        , "; commit();"
+        , " exit(); });"
+        ]
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
@@ -189,6 +203,15 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "let f = fn(m: Maybe(UInt)) => match m { Some(_) => 1, 0 => 2, _ => 3 }"
       , "let f = fn(p: (Bool, UInt)) => match p { (true, _) => 1, (0, _) => 2, _ => 3 }"
       , "let f = fn(s: Bytes(4)) => match s { \"ab\" => 1, _ => 2 }"
+      , -- fork
+        "protocol main {\n  participant A { x: UInt }\n  fork {\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () { next (1) }\n    on B publishes () { }\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  A publishes () {\n    fork {\n      on A publishes () { }\n      on B publishes () { }\n    }\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () within absoluteTime(1) else closeTo(A, fn() => ()) { }\n    on B publishes () { }\n  }\n}"
+      , -- found by independent review: a one-case fork leaks its names (Reach); cases of one participant apart
+        "protocol main {\n  participant A { x: UInt }\n  fork {\n    on A publishes () { }\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () { }\n    on B publishes () { }\n    on A publishes () { }\n  }\n}"
+      , "let f = fn() => fork()"
       , -- a lowercase top-level binder could be an imported constructor (found by independent review)
         "let f = fn(t: Maybe(UInt), g: Bool) => match t { Some(x) => 1, b if g => 2, _ => 3 }"
       , "let f = fn(t: Maybe(UInt)) => match t { b => 2, Some(x) => 1 }"

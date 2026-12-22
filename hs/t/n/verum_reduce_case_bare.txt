@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `reduce` case is `on api A.f(args) as k { ... }` or `on P { ... } publishes x { ... }`
+reachc: error[RP0014]: a case is `on api A.f(args) as k { ... }` or `on P { ... } publishes x { ... }`
 
   ./verum_reduce_case_bare.verum:12:10
 

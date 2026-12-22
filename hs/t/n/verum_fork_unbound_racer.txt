@@ -1,0 +1,10 @@
+reachc: error[RE0066]: Incompatible states:
+The expected state of the program varies between branches because:
+  * The active participants vary between states: "Alice", "Bob" vs "Alice". Ensure all needed participants have been set before the branch. Perhaps move the first `publish` of the missing participant before the branch?
+
+  ./verum_fork_unbound_racer.verum:15:5:case
+
+  15|   fork {
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0066
+

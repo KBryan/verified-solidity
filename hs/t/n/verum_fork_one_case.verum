@@ -1,0 +1,20 @@
+verum 0.1
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { deadline: UInt }
+  participant Bob { x: UInt }
+  at Alice {
+    let deadline = reveal(interact.deadline)
+    check(deadline <= UInt.max / 2)
+  }
+  Alice publishes deadline {
+    check(deadline <= UInt.max / 2)
+  }
+  Bob publishes ()
+  // A fork with one case is a single step: Reach would leave its names
+  // bound after the fork, so Verum refuses it.
+  fork {
+    on Bob publishes () { let y = 5 }
+    within absoluteTime(deadline) else closeTo(Alice, fn() => ())
+  }
+}
