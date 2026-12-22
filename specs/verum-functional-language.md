@@ -781,3 +781,23 @@ Each changes the plan as little as possible.
     - A refinement in a view or event field type is refused, as in interfaces, because Reach would assume it.
     - After an independent review: the declared views are reset for each protocol, since a later protocol could otherwise "set" a name of its own that happened to share a view's name (lowering to, say, `Participant.set`); and the guide notes that a view cannot be set inside a `reduce` case, where no commit follows in the same scope (Reach's `REP0001`).
       The review found view sets from local steps refused, refined view-function parameters asserted rather than assumed, view-function arithmetic checked, and the `--sol` ABI and report as expected.
+17. **Editor parser (roadmap item 2).**
+    - `vsce/server/src/verum/gen` holds the TypeScript parser ANTLR 4.13.2 generates from `Verum.g4`, committed so the extension builds without Java; `vsce/server/src/verum/syntax.ts` puts the layout rule in front of it (a third copy, after `Reach.Verum.Lexer.layout` and `scripts/check-verum-grammar.py`).
+    - The language server checks `.verum` documents with it as they change and publishes the first syntax error; Reach completion, hover and background compilation stay `.rsh`-only.
+      The extension registers the `verum` language (comments, brackets) and activates on `.verum` files.
+    - `scripts/check-verum-editor-parser.sh`, run in CI's grammar job, checks that the generated files are what ANTLR produces (`--accept` regenerates them), that the extension builds, that the editor parser agrees with the corpus, and that no line prefix or one-token deletion of a corpus file makes it throw.
+      The robustness check found that ANTLR's error recovery needs a token factory on the token source; without it a typo crashed the server.
+    - Mutating the layout rule showed that the corpus did not exercise several continuation words or the bracket rule, so the Python check could not catch a mistake there either; `hs/t/y/verum_layout_continuation.verum` breaks a line where only each rule keeps it one item.
+      The `)` and `]` continuations are not observable (a newline before them is inside a bracket, or the bracket is unbalanced and an error either way), nor is collapsing repeated newlines (the grammar accepts runs of separators).
+    - The extension's TypeScript moves from 4.5 to 4.9 (the antlr4 runtime's typings are `.d.cts`, read from 4.7 on) and ts-loader from 9.2 to 9.6, which TypeScript 4.9 needs.
+    - Syntax highlighting is not part of this; it stays on the roadmap.
+    - After an independent review:
+      - Full LL prediction is super-linear in nested `if ... else` (the statement and expression forms of `if` compete): 0.65 s at 30 levels, 7.7 s at 100, on every keystroke.
+        The parser now runs SLL first, which is conclusive when it finds no error, and LL only on an error (SLL also reports errors in 6 of 11,722 edited corpus sources that LL accepts); when an `if` is more than 16 brackets deep, an SLL error is not rechecked and the file is left to the compiler with a warning.
+        Checks are debounced (150 ms).
+      - About 600 nested brackets overflowed the stack, and the server then showed no diagnostics at all; past 200 the file is now left to the compiler with a warning, and a stack overflow from other deep nesting (`not not ...`) gives the same warning.
+      - Closing a `.verum` file clears its diagnostics.
+      - These cases are in the corpus check's regression list.
+      - Disagreements between `Verum.g4` and the compiler that existed before this change, now visible as editor diagnostics, are left for a follow-up and listed in the guide.
+        The editor rejects what the compiler accepts: two declarations on one line without a separator, non-ASCII identifier letters, whitespace other than spaces and tabs, a carriage return in a string, and `verum 0.\n1`.
+        The editor accepts what the compiler rejects: numbers like `01`, `1_` or `0x_`, `verum\t0.1`, `delete m\n[A]`, and a record constructor whose name is not declared (the Haskell parser looks names up).

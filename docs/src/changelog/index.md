@@ -20,6 +20,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
   `==` and `!=` require both sides to have the same type.
   `fork { ... }` races its cases once, as Reach's `fork`; a case can continue with `then { ... }` and end the program.
   Protocols can declare views and events.
+  The VS Code extension marks syntax errors in `.verum` files as you type, with a parser generated from Verum's grammar.
 
 + 2026/12/20: Fixed compiling for Algorand with recent versions of `goal`, such as 5.1.2, which failed with `key "mapping" not found`.
   They write source maps with only the standard `mappings` key, and Reach read only the older `mapping` key.

@@ -57,6 +57,7 @@ import {
 } from 'vscode-languageserver-textdocument';
 import { KEYWORD_TO_COMPLETION_ITEM_KIND, REACH_KEYWORDS } from './keywordCompletion';
 import KEYWORD_TO_DOCUMENTATION from './keywordToDocumentation';
+import { verumSyntaxErrors } from './verum/syntax';
 
 // for "smart auto-complete" for things like
 // Reach.App, Participant.Set, Array.zip, etc.
@@ -231,6 +232,12 @@ documents.onDidOpen((event) => {
 // Only keep settings for open documents
 documents.onDidClose(e => {
   documentSettings.delete(e.document.uri);
+  // A closed .verum file's syntax errors would otherwise stay listed.
+  if (isVerum(e.document.uri)) {
+    const pending = verumPending.get(e.document.uri);
+    if (pending !== undefined) { clearTimeout(pending); verumPending.delete(e.document.uri); }
+    connection.sendDiagnostics({ uri: e.document.uri, diagnostics: [] });
+  }
 });
 
 // The content of a text document has changed. This event is emitted
@@ -238,6 +245,47 @@ documents.onDidClose(e => {
 documents.onDidChangeContent(change => {
   validateTextDocument(change.document);
 });
+
+// Verum (.verum) documents are checked by the editor parser generated from
+// hs/grammar/Verum.g4, as you type and without the compiler; the Reach
+// completion, hover and compilation below are for .rsh documents only.
+const isVerum = (uri: string): boolean => uri.toLowerCase().endsWith('.verum');
+
+// Checks run once typing pauses, not on every keystroke.
+const verumPending: Map<string, ReturnType<typeof setTimeout>> = new Map();
+const VERUM_DELAY_MS = 150;
+
+function validateVerumDocument(textDocument: TextDocument): void {
+  const uri = textDocument.uri;
+  const pending = verumPending.get(uri);
+  if (pending !== undefined) { clearTimeout(pending); }
+  verumPending.set(uri, setTimeout(() => {
+    verumPending.delete(uri);
+    const current = documents.get(uri);
+    if (current !== undefined) { checkVerumDocument(current); }
+  }, VERUM_DELAY_MS));
+}
+
+function checkVerumDocument(textDocument: TextDocument): void {
+  let diagnostics: Diagnostic[] = [];
+  try {
+    diagnostics = verumSyntaxErrors(textDocument.getText()).map(e => ({
+      severity: e.warning ? DiagnosticSeverity.Warning : DiagnosticSeverity.Error,
+      range: {
+        start: { line: e.line - 1, character: e.column },
+        end: { line: e.line - 1, character: e.column + e.length },
+      },
+      message: e.warning ? e.message : `syntax error: ${e.message}`,
+      source: 'verum',
+    }));
+  } catch (e) {
+    // The parser is not expected to throw (scripts/check-verum-editor-parser.sh
+    // checks thousands of edited sources); if it does, say so in the log and
+    // show nothing rather than stop the server.
+    connection.console.error(`Verum editor parser failed on ${textDocument.uri}: ${e}`);
+  }
+  connection.sendDiagnostics({ uri: textDocument.uri, diagnostics });
+}
 
 const DOCKER_IS_NOT_RUNNING = (): boolean => {
   const dockerIsRunning: boolean = spawnSync(
@@ -251,6 +299,10 @@ let theCompilerIsCompiling  = false;
 let weNeedToCompileAgain    = false;
 
 async function validateTextDocument(textDocument: TextDocument): Promise<void> {
+  if (isVerum(textDocument.uri)) {
+    validateVerumDocument(textDocument);
+    return;
+  }
 
   let textDocumentFromURI = documents.get(textDocument.uri)
   let textDocumentContents = textDocumentFromURI?.getText()
@@ -785,6 +837,10 @@ connection.onCompletion((
 
   console.debug(position);
 
+  if (isVerum(textDocument.uri)) {
+    return [];
+  }
+
   const currentDocument = documents.get(
     textDocument.uri
   );
@@ -879,7 +935,7 @@ connection.onHover(
     let hover: Hover = {
       contents: ""
     }
-    if (textDocument !== undefined) {
+    if (textDocument !== undefined && !isVerum(textDocument.uri)) {
       var start = {
         line: position.line,
         character: 0,

@@ -16,7 +16,9 @@ const MENUS_EDITORCONTEXT_ARRAY = [];
 // each time to avoid duplicate strings.
 const ACTIVATION_EVENTS_ARRAY = [
 	"workspaceContains:**/*.rsh",
-	"workspaceContains:reach"
+	"workspaceContains:**/*.verum",
+	"workspaceContains:reach",
+	"onLanguage:verum"
 ];
 
 // **Every** command seems to be present in
