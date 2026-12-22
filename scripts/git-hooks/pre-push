@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Refuse to push Haskell that CI's ormolu job would reject.
+#
+# Install (once per clone, from the repo root):
+#   scripts/build-ormolu.sh
+#   ln -s ../../scripts/git-hooks/pre-push .git/hooks/pre-push
+# Bypass for one push: git push --no-verify
+#
+# Checks the commits being pushed, not the working tree, and only the files
+# that differ from the remote's main. Never modifies the working tree: it
+# writes a patch to apply instead. The ormolu flags and the file exclusions
+# must match `hs-format` in hs/Makefile.
+set -euo pipefail
+
+remote="$1"
+root="$(git rev-parse --show-toplevel)"
+patch="$(git rev-parse --absolute-git-dir)/ormolu.patch"
+
+stack_cmd=(stack)
+# As in scripts/build-ormolu.sh
+if [ "$(uname -s)/$(uname -m)" = "Darwin/arm64" ]; then
+  stack_cmd+=(--arch x86_64)
+fi
+stack_cmd+=(--stack-yaml "$root/hs/ormolu-tool/stack.yaml")
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/a" "$tmp/b"
+
+ormolu=""
+find_ormolu() {
+  [ -z "$ormolu" ] || return 0
+  ormolu="$("${stack_cmd[@]}" path --snapshot-install-root 2>/dev/null)/bin/ormolu" || true
+  if [ ! -x "$ormolu" ]; then
+    echo "pre-push: ormolu is not built, so formatting can't be checked. Build it once with:" >&2
+    echo "  $root/scripts/build-ormolu.sh" >&2
+    echo "or skip this check with: git push --no-verify" >&2
+    exit 1
+  fi
+}
+
+while read -r _ sha _ _; do
+  # An all-zero id means the ref is being deleted
+  case "$sha" in *[!0]*) ;; *) continue ;; esac
+  sha="$(git rev-parse --verify --quiet "$sha^{commit}")" || continue
+
+  base="$(git merge-base "$sha" "refs/remotes/$remote/main" 2>/dev/null)" ||
+    base="$(git hash-object -t tree /dev/null)"
+
+  git diff --name-only -z --diff-filter=d "$base" "$sha" -- ':(top,glob)hs/**/*.hs' > "$tmp/files"
+  while IFS= read -r -d '' f; do
+    # Same exclusions as `hs-format`, whose '.mo' is a regex
+    if grep -q -e '.mo' -e 'EverestUtil' <<< "./${f#hs/}"; then continue; fi
+    find_ormolu
+    mkdir -p "$tmp/a/$(dirname "$f")" "$tmp/b/$(dirname "$f")"
+    git show "$sha:$f" > "$tmp/a/$f"
+    cp "$tmp/a/$f" "$tmp/b/$f"
+    if ! "$ormolu" --ghc-opt -XBangPatterns --ghc-opt -XCPP --ghc-opt -XTypeApplications \
+      --mode inplace "$tmp/b/$f" < /dev/null; then
+      echo "pre-push: ormolu failed on $f" >&2
+      exit 1
+    fi
+  done < "$tmp/files"
+
+  if ! (cd "$tmp" && git diff --no-index --no-prefix --no-color --no-ext-diff a b) > "$tmp/patch"; then
+    cp "$tmp/patch" "$patch"
+    echo "pre-push: ${sha:0:9} has Haskell that is not ormolu-formatted:" >&2
+    cat "$patch" >&2
+    echo "Fix it with: git apply '$patch', then commit and push again." >&2
+    exit 1
+  fi
+done
