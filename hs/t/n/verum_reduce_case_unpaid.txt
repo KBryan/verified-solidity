@@ -11,24 +11,24 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const highest/266 = <loop variable>;
+  const highest/267 = <loop variable>;
   //    ^ could = 1
   //      from: ./verum_reduce_case_unpaid.verum:22:52:while
-  const _/287 = protect<UInt>("Alice".interact.bid(highest/266 ));
+  const _/288 = protect<UInt>("Alice".interact.bid(highest/267 ));
   //    ^ could = 2
   //      from: ./verum_reduce_case_unpaid.verum:25:60:application
-  const data_id/307 = <switch case binding for Alice0_82(2 )>;
+  const data_id/308 = <switch case binding for Alice0_83(2 )>;
   //    ^ could = 2
   //      from: ./verum_reduce_case_unpaid.verum:22:52:switch
-  const netBalance/321 = <function return>;
+  const netBalance/322 = <function return>;
   //    ^ could = 0
   //      from: ./verum_reduce_case_unpaid.verum:28:1:if
 
   // Theorem Formalization
 
-  const v559 = netBalance/321 == (true ? data_id/307 : 0);
+  const v560 = netBalance/322 == (true ? data_id/308 : 0);
   //    ^ would be false
-  assert(v559);
+  assert(v560);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -40,21 +40,21 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const .fork82.msg/304 = <a publication>;
-  //    ^ could = Alice0_82(2 )
+  const .fork83.msg/305 = <a publication>;
+  //    ^ could = Alice0_83(2 )
   //      from: ./verum_reduce_case_unpaid.verum:22:52:dot
-  const data_id/307 = <switch case binding for .fork82.msg/304>;
+  const data_id/308 = <switch case binding for .fork83.msg/305>;
   //    ^ could = 2
   //      from: ./verum_reduce_case_unpaid.verum:22:52:switch
-  const netBalance/321 = <function return>;
+  const netBalance/322 = <function return>;
   //    ^ could = 0
   //      from: ./verum_reduce_case_unpaid.verum:28:1:if
 
   // Theorem Formalization
 
-  const v450 = netBalance/321 == (true ? data_id/307 : 0);
+  const v451 = netBalance/322 == (true ? data_id/308 : 0);
   //    ^ would be false
-  assert(v450);
+  assert(v451);
 
 Verification failed:
   when NO participants are honest
@@ -65,21 +65,21 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const .fork82.msg/304 = <a publication>;
-  //    ^ could = Alice0_82(2 )
+  const .fork83.msg/305 = <a publication>;
+  //    ^ could = Alice0_83(2 )
   //      from: ./verum_reduce_case_unpaid.verum:22:52:dot
-  const data_id/307 = <switch case binding for .fork82.msg/304>;
+  const data_id/308 = <switch case binding for .fork83.msg/305>;
   //    ^ could = 2
   //      from: ./verum_reduce_case_unpaid.verum:22:52:switch
-  const netBalance/321 = <function return>;
+  const netBalance/322 = <function return>;
   //    ^ could = 0
   //      from: ./verum_reduce_case_unpaid.verum:28:1:if
 
   // Theorem Formalization
 
-  const v484 = netBalance/321 == (true ? data_id/307 : 0);
+  const v485 = netBalance/322 == (true ? data_id/308 : 0);
   //    ^ would be false
-  assert(v484);
+  assert(v485);
 
 Checked 47 theorems; 3 failures :'(
 

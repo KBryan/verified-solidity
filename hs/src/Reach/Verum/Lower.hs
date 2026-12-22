@@ -822,7 +822,15 @@ pE (Expr p k) =
     ERec [] -> txt "{}"
     ERec fs -> txt "{ " >> commaSep pRF fs >> txt " }"
     ECtorRec c fs -> txt (c <> "({ ") >> commaSep pRF fs >> txt " })"
-    EBin o a b -> txt "(" >> pE a >> txt (" " <> o <> " ") >> pE b >> txt ")"
+    EBin o a b
+      -- Reach's `==` compares values of different types and finds them
+      -- unequal, so `b == 0` for a Bool would be false rather than an
+      -- error. Both sides must have the same type. (The operands are the
+      -- lambda's arguments, never inside its body, so nested comparisons
+      -- do not shadow `p$`/`q$`.)
+      | o `elem` ["==", "!="] ->
+        txt ("(((p$, q$) => p$ " <> o <> " is(q$, typeOf(p$)))(") >> pE a >> txt ", " >> pE b >> txt "))"
+      | otherwise -> txt "(" >> pE a >> txt (" " <> o <> " ") >> pE b >> txt ")"
     ENot a -> txt "(!" >> pE a >> txt ")"
     ECall (Expr _ (EName "reveal")) as -> txt "declassify(" >> commaSep pArg as >> txt ")"
     ECall (Expr _ (EDot (Expr _ (EName c)) "new")) as

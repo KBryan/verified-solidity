@@ -1,0 +1,14 @@
+verum 0.1
+// A Bool compared with a number is a type error, not `false`.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { b: Bool, x: UInt, s: Bytes(4) }
+  at A {
+    let b = reveal(interact.b)
+    let x = reveal(interact.x)
+    let s = reveal(interact.s)
+  }
+  A publishes (b, x, s) {
+    assert(not (b == 0))
+  }
+}

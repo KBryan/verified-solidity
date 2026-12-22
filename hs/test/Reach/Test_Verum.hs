@@ -77,10 +77,10 @@ spec_verumLowering = describe "Verum lowering" $ do
           (f, count "verifyArithmetic: false" out) `shouldBe` (f, 0)
   it "parenthesises every operation" $ do
     (lines <$> lowerVerum "x.verum" "verum 0.1\nlet a = not 1 == 2 or 3 + 4 * 5 < 6 and true\n")
-      `shouldBe` Right ["'reach 0.1';", "const a = ((!(1 == 2)) || (((3 + (4 * 5)) < 6) && true));"]
+      `shouldBe` Right ["'reach 0.1';", "const a = ((!(((p$, q$) => p$ == is(q$, typeOf(p$)))(1, 2))) || (((3 + (4 * 5)) < 6) && true));"]
   it "reads `{` after a condition as the block, not a constructor record" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype S = | Idle | Busy { n: UInt }\nlet a = if Idle == Idle { 1 } else { 2 }\nlet b = (Busy { n: 3 })\n")
-      `shouldBe` Right ["const a = ((Idle == Idle) ? 1 : 2);", "const b = Busy({ n: 3 });"]
+      `shouldBe` Right ["const a = ((((p$, q$) => p$ == is(q$, typeOf(p$)))(Idle, Idle)) ? 1 : 2);", "const b = Busy({ n: 3 });"]
   it "keeps a returned expression attached to `return` across lines" $ do
     (lines <$> lowerVerum "x.verum" "verum 0.1\nfn g(x: UInt) {\n  x\n    |> h\n}\n")
       `shouldBe` Right ["'reach 0.1';", "const g = (x$arg) => { const x = is(x$arg, UInt);", " return (", "h(x));", " };"]
@@ -140,7 +140,7 @@ spec_verumLowering = describe "Verum lowering" $ do
         ]
   it "takes an if whose else branch ends in another if as a value" $ do
     (drop 1 . lines <$> lowerVerum "x.verum" "verum 0.1\nlet f = fn(x: UInt) => if x == 1 { 5 } else { if x == 2 { 8 } else { if x < 9 { 9 } else { 0 } } }\n")
-      `shouldBe` Right ["const f = ((x$arg) => { const x = is(x$arg, UInt); return (((x == 1) ? 5 : (() => { return (((x == 2) ? 8 : (() => { return (((x < 9) ? 9 : 0)); })())); })())); });"]
+      `shouldBe` Right ["const f = ((x$arg) => { const x = is(x$arg, UInt); return (((((p$, q$) => p$ == is(q$, typeOf(p$)))(x, 1)) ? 5 : (() => { return (((((p$, q$) => p$ == is(q$, typeOf(p$)))(x, 2)) ? 8 : (() => { return (((x < 9) ? 9 : 0)); })())); })())); });"]
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]

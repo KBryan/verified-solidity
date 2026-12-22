@@ -1,0 +1,14 @@
+verum 0.1
+// `!=` needs the same type on both sides too.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { b: Bool, x: UInt, s: Bytes(4) }
+  at A {
+    let b = reveal(interact.b)
+    let x = reveal(interact.x)
+    let s = reveal(interact.s)
+  }
+  A publishes (b, x, s) {
+    assert(x != true)
+  }
+}

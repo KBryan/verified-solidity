@@ -1,0 +1,14 @@
+verum 0.1
+// Bytes of different lengths are different types.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { b: Bool, x: UInt, s: Bytes(4) }
+  at A {
+    let b = reveal(interact.b)
+    let x = reveal(interact.x)
+    let s = reveal(interact.s)
+  }
+  A publishes (b, x, s) {
+    assert(not (s == "ab"))
+  }
+}

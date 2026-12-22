@@ -1,0 +1,13 @@
+reachc: error[RE0088]: These types are mismatched:
+  expected: Bytes(4) from <builtin>
+       got: Bytes(2) from ./verum_eq_bytes_length.verum:12:53:string
+
+  ./verum_eq_bytes_length.verum:12:32:application
+
+  12|     assert(not (s == "ab"))
+
+Trace:
+  in [unknown function] from (./verum_eq_bytes_length.verum:12:21:function exp) at (./verum_eq_bytes_length.verum:12:49:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+

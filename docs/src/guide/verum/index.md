@@ -70,6 +70,8 @@ Comments start with `//`.
 - `if c { a } else { b }` is an expression.
 - `x |> f(a)` is `f(x, a)`: the piped value is the first argument, which matches Reach's collection-first library (`xs |> Array.map(f)`).
 - The operators are `or`, `and` and `not`; the comparisons `==`, `!=`, `<`, `<=`, `>` and `>=`, which do not chain; `+` and `-`; and `*`, `/` and `%`.
+- `==` and `!=` compare two values of the same type, of any type.
+  Values of different types are a type error, not unequal: `b == 0` for a `Bool` is refused, as is a `Bytes(4)` compared with `"ab"` (a `Bytes(2)`).
   `/` is unsigned integer division and truncates.
 - `(a, b)` and `[a, b]` are tuples, as in Reach.
   Arrays are built with `array(UInt, [1, 2, 3])`.
@@ -282,6 +284,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | unary minus, float literals | numbers are unsigned integers |
 | `&`, `^`, `<<`, `&&`, `!`, `?:` | use `and`, `or`, `not`, `if` |
 | `a < b < c` | comparisons do not chain |
+| `==` or `!=` between values of different types | Reach would find them unequal; the type error is reported where they meet (`RE0088`) |
 | a constructor starting with a lowercase letter | in a pattern, a lowercase name binds a value |
 | a match on numbers without a last arm for the other values, or on a `Bool` without both | no arm would match the values left out |
 | string patterns | compare in a guard |
