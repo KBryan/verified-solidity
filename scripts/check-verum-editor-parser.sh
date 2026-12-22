@@ -1,0 +1,54 @@
+#!/bin/sh
+# check-verum-editor-parser.sh: check the VS Code extension's editor parser
+# for Verum (vsce/server/src/verum):
+#   1. the TypeScript parser in vsce/server/src/verum/gen is what ANTLR
+#      generates from hs/grammar/Verum.g4 (with --accept, regenerate it);
+#   2. the extension builds (the webpack bundle and tsc);
+#   3. the editor parser agrees with the compiler's parser on the .verum
+#      corpus, as scripts/check-verum-grammar.sh checks the Python one, and
+#      no edited version of the corpus makes it throw.
+#
+# Needs Python 3, Node.js and network access; Java 11 or later as for
+# check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
+# pinned in vsce/server/package.json.
+
+set -eu
+
+ANTLR_VERSION=4.13.2
+ANTLR_TOOLS_VERSION=0.2.2
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GEN="$ROOT/vsce/server/src/verum/gen"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+runtime="$(node -p "require('$ROOT/vsce/server/package.json').dependencies.antlr4")"
+if [ "$runtime" != "$ANTLR_VERSION" ]; then
+  echo "vsce/server/package.json pins antlr4 $runtime, but the parser is generated with ANTLR $ANTLR_VERSION"
+  exit 1
+fi
+
+python3 -m venv "$WORK/venv"
+"$WORK/venv/bin/pip" install -q "antlr4-tools==$ANTLR_TOOLS_VERSION"
+# Run from the grammar's directory: the generated header names the grammar
+# by the path it was given, which must not depend on the checkout.
+(cd "$ROOT/hs/grammar" && "$WORK/venv/bin/antlr4" -v "$ANTLR_VERSION" -Dlanguage=TypeScript -no-listener -Xexact-output-dir -o "$WORK/gen" Verum.g4)
+if [ "${1:-}" = "--accept" ]; then
+  mkdir -p "$GEN"
+  cp "$WORK/gen/VerumLexer.ts" "$WORK/gen/VerumParser.ts" "$GEN/"
+  echo "regenerated $GEN"
+fi
+for f in VerumLexer.ts VerumParser.ts; do
+  if ! cmp -s "$WORK/gen/$f" "$GEN/$f"; then
+    echo "vsce/server/src/verum/gen/$f is not what ANTLR generates from Verum.g4; regenerate with: scripts/check-verum-editor-parser.sh --accept"
+    exit 1
+  fi
+done
+echo "generated parser is up to date"
+
+cd "$ROOT/vsce"
+npm ci --no-audit --no-fund
+# webpack cleans the out directories, so it runs before tsc.
+npm run webpack
+npm run compile
+node server/out/verum/checkCorpus.js "$ROOT"

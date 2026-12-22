@@ -12,6 +12,7 @@ This project implements a Reach language server and VS Code extension to help wi
 ## Features
 This extension will automatically download and set up the Reach compiler along with providing:
 - Syntax support for Reach programs (`.rsh` files)
+- Syntax errors as you type in Verum programs (`.verum` files), from a parser generated from Verum's grammar
 - Real time diagnostic highlighting for Reach compilation errors
 - Quick fixes with suggestions provided by Reach compiler
 - Hover documentation for all Reach keywords

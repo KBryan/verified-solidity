@@ -73,20 +73,26 @@ export function activate(context: ExtensionContext) {
 
   // Options to control the language client
   const clientOptions: LanguageClientOptions = {
-    // Register the server for Reach .rsh documents
+    // Register the server for Reach .rsh documents, and for Verum .verum
+    // documents, which it checks with the editor parser from Verum.g4
     documentSelector: [
       {
         pattern: '**/*.rsh',
+        scheme: 'file'
+      },
+      {
+        pattern: '**/*.verum',
         scheme: 'file'
       }
     ],
     synchronize: {
       // Notify the server about file changes to '.clientrc files contained in the workspace
-      fileEvents: workspace.createFileSystemWatcher('**/*.rsh')
+      fileEvents: workspace.createFileSystemWatcher('**/*.{rsh,verum}')
     }
   };
 
-  const { documentSelector } = clientOptions;
+  // Background compilation runs for .rsh documents only.
+  const documentSelector = [{ pattern: '**/*.rsh', scheme: 'file' }];
   const id = 'reach.automaticBackgroundCompilationStatus';
   const langStatItem: LanguageStatusItem =
     languages.createLanguageStatusItem(id, documentSelector);

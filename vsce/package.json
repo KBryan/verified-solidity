@@ -24,11 +24,13 @@
         "blockchain"
     ],
     "engines": {
-        "vscode": "^1.65.0"
+        "vscode": "^1.43.0"
     },
     "activationEvents": [
         "workspaceContains:**/*.rsh",
+        "workspaceContains:**/*.verum",
         "workspaceContains:reach",
+        "onLanguage:verum",
         "onCommand:reach.compile",
         "onCommand:reach.docs",
         "onCommand:reach.run",
@@ -94,10 +96,10 @@
                     "default": "off",
                     "description": "Traces the communication between VS Code and the Reach IDE language server."
                 },
-                "reachide.relativePathToShellScript": {
+                "reachide.executableLocation": {
                     "default": "./reach",
-                    "description": "is the relative path to Reach's shell script.",
-                    "type": "string"
+                    "type": "string",
+                    "description": "Specifies the filepath to the reach executable."
                 }
             }
         },
@@ -336,8 +338,5 @@
         "typescript": "^4.5.3",
         "webpack": "^5.66.0",
         "webpack-cli": "^4.9.1"
-    },
-    "dependencies": {
-        "nanoid": "^3.3.4"
     }
 }

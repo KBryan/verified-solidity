@@ -57,7 +57,7 @@ Its ABI is the same as the original's, and it checks the same 26 theorems under 
 ## The expression language
 
 Items are separated by newlines (or `;`).
-A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`).
+A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`, `then`).
 Comments start with `//`.
 
 - `let x = e` binds a value.
@@ -389,9 +389,18 @@ The lowering keeps every construct on the line where it was written.
 Compiler errors, verification failures and their counterexamples therefore name the `.verum` file and line.
 Columns may differ.
 
+## Editor support
+
+The VS Code extension in `vsce/` recognizes `.verum` files and marks syntax errors as you type, without running the compiler.
+It uses a parser generated from `hs/grammar/Verum.g4`, the grammar that CI checks against the compiler's parser on the test corpus.
+It shows the first syntax error only, because the errors after it are mostly consequences of the first.
+Type errors, refusals and verification failures still come from the compiler, and so do some lexical details, such as which number forms are valid.
+The grammar and the compiler still differ on a few inputs: the editor rejects two declarations on one line without a separator, identifiers with non-ASCII letters, and whitespace other than spaces and tabs, all of which the compiler accepts.
+A file nested very deeply (brackets more than 200 deep, or an `if` more than 16 deep when there is an error) is left to the compiler, with a warning.
+
 ## Roadmap
 
-- An editor parser generated from `Verum.g4` for the VS Code extension.
+- Syntax highlighting for `.verum` in the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 
 Until then, anything Verum does not cover can be written in an `.rsh` module and imported.

@@ -1,0 +1,79 @@
+verum 0.1
+// The layout rule: a newline separates items, except inside ( and [, after
+// a token that cannot end an item, and before a token that continues the
+// line. Each case below breaks a line where only that rule keeps it one item.
+fn clamp(
+  n: UInt,
+  hi: UInt
+) -> UInt = if n > hi { hi }
+  else { n }
+
+fn half(n: UInt) -> UInt
+{
+  n / 2
+}
+
+let xs = array(UInt, [
+  1,
+  2
+])
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt, deadline: UInt, cancel: () -> Bool }
+  participant Buyer { confirm: () -> Bool }
+
+
+  at Seller {
+    let price = clamp(reveal(interact.price),
+                      1000000)
+    let deadline = reveal(interact.deadline)
+    // inside ( and [, even before a token that does not continue a line
+    let pair = [price
+      , clamp(deadline
+        , 10)]
+    check(pair[1] <= 10)
+    let fine = deadline <= UInt.max / 2
+      and price > 0
+    check(fine)
+    let some = price > 0
+      or half(deadline) > 0
+    check(some)
+  }
+  Seller
+    publishes (price, deadline) {
+    check(deadline <= UInt.max / 2)
+    check(price > 0)
+    let n = xs
+      |> Array.length
+    check(n == 2)
+    let m = xs
+      .length
+    check(m == n
+      or false)
+  }
+  fork {
+    on Seller { let c = reveal(interact.cancel()) }
+      publishes ()
+      when c {
+      assert(balance() == 0)
+    }
+    on Buyer publishes ()
+      paying price {
+      assert(balance() == price)
+    }
+    then {
+      at Buyer { let ok = reveal(interact.confirm()) }
+      Buyer publishes ok {
+        if ok { transfer price to Seller }
+        else { transfer price to Buyer }
+      }
+    }
+    within absoluteTime(deadline)
+      else closeTo(Seller, fn() => ())
+  }
+  Seller publishes () {
+    let b = balance()
+    assert(b == 0)
+  }
+}
