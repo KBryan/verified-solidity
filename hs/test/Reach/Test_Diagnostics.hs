@@ -1,0 +1,165 @@
+module Reach.Test_Diagnostics
+  ( spec_diagnostics
+  )
+where
+
+import Control.Monad
+import Data.Aeson
+import qualified Data.Aeson.Key as K
+import qualified Data.Aeson.KeyMap as KM
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix)
+import Data.Maybe
+import qualified Data.Text as T
+import System.Directory
+import System.Environment
+import System.Exit
+import System.FilePath
+import System.IO.Temp
+import System.Process
+import Test.Hspec
+
+playground :: FilePath
+playground = "../examples/verum"
+
+-- | Compile a program under @--sol@ in a fresh directory. Returns the exit
+-- code, the diagnostics document, and the names of the artifacts.
+compileWith :: [(String, String)] -> [String] -> FilePath -> IO (ExitCode, Value, [FilePath])
+compileWith env args src =
+  withSystemTempDirectory "diag" $ \tmp -> do
+    env0 <- getEnvironment
+    let out = tmp </> "build"
+    let doc = tmp </> "diagnostics.json"
+    -- A document from an earlier run must be replaced.
+    writeFile doc "stale"
+    let cp =
+          (proc "reachc" $
+             ["--disable-reporting", "--sol", "--diagnostics", doc, "-o", out, "--dir-dot-reach", tmp </> ".reach"]
+               <> args
+               <> [src])
+            { env = Just $ env <> filter ((`notElem` map fst env) . fst) env0
+            }
+    (ec, _, _) <- readCreateProcessWithExitCode cp ""
+    d <- either fail return =<< eitherDecodeFileStrict doc
+    fs <- listDirectory out
+    return (ec, d, sort fs)
+
+(.:.) :: Value -> String -> Value
+v .:. k = case v of
+  Object o -> fromMaybe (error $ "no field " <> k) $ KM.lookup (K.fromString k) o
+  _ -> error $ "not an object, at " <> k
+
+items :: Value -> [Value]
+items = \case
+  Array a -> foldr (:) [] a
+  v -> error $ "not an array: " <> show v
+
+str :: String -> Value
+str = String . T.pack
+
+errorsOf :: Value -> [Value]
+errorsOf d = filter ((== str "error") . (.:. "severity")) $ items $ d .:. "diagnostics"
+
+theError :: Value -> IO Value
+theError d = case errorsOf d of
+  [e] -> return e
+  es -> fail $ "expected one error, but there are " <> show (length es)
+
+-- | A directory with a `z3` that answers every query with `unknown`, for the
+-- given reason. A real query that Z3 gives up on would not do: Z3 checks its
+-- time limit only now and then, and can run far past it.
+withUnsureSolver :: String -> (FilePath -> IO a) -> IO a
+withUnsureSolver why f =
+  withSystemTempDirectory "bin" $ \d -> do
+    let z3 = d </> "z3"
+    writeFile z3 $
+      unlines
+        [ "#!/bin/sh"
+        , "while read -r l; do"
+        , "  case \"$l\" in"
+        , "    *check-sat-using*) echo unknown ;;"
+        , "    *:reason-unknown*) echo '(:reason-unknown \"" <> why <> "\")' ;;"
+        , "    '(exit'*) exit 0 ;;"
+        , "    *:version*) echo '(:version \"stub\")' ;;"
+        , "    *) echo success ;;"
+        , "  esac"
+        , "done"
+        ]
+    p <- getPermissions z3
+    setPermissions z3 $ setOwnerExecutable True p
+    f d
+
+spec_diagnostics :: Spec
+spec_diagnostics = describe "reachc --diagnostics" $ do
+  it "gives every rejected playground variant the category it expects, and emits no Solidity" $ do
+    ds <- filterM (doesDirectoryExist . (playground </>)) =<< listDirectory playground
+    fs <- forM ds $ \d -> map ((playground </> d) </>) . filter isRejected <$> listDirectory (playground </> d)
+    length (concat fs) `shouldSatisfy` (>= 13)
+    forM_ (sort $ concat fs) $ \f -> do
+      src <- readFile f
+      let expected = listToMaybe $ mapMaybe (stripPrefix "// expect: ") $ lines src
+      (ec, d, arts) <- compileWith [] [] f
+      (f, ec) `shouldBe` (f, ExitFailure 1)
+      (f, d .:. "outcome", d .:. "verified") `shouldBe` (f, str "rejected", Bool False)
+      let es = errorsOf d
+      (f, map (.:. "category") $ take 1 es) `shouldBe` (f, maybe [] (pure . str) expected)
+      forM_ es $ \e -> do
+        e .:. "status" `shouldBe` str "failed"
+        -- The line is one the user wrote.
+        case e .:. "source" .:. "line" of
+          Number l -> e .:. "source" .:. "excerpt" `shouldBe` str (dropWhile (== ' ') $ lines src !! (round l - 1))
+          v -> expectationFailure $ "no line: " <> show v
+      filter (".sol" `isSuffixOf`) arts `shouldBe` []
+  it "reports a verified program with no errors" $ do
+    (ec, d, arts) <- compileWith [] [] $ playground </> "merchant-treasury/index.verum"
+    ec `shouldBe` ExitSuccess
+    (d .:. "schemaVersion", d .:. "outcome", d .:. "verified") `shouldBe` (str "1.0", str "success", Bool True)
+    errorsOf d `shouldBe` []
+    arts `shouldBe` ["index.main.abi.json", "index.main.sol", "index.main.verify.json"]
+  it "gives a failed proof a counterexample and an obligation" $ do
+    (_, d, _) <- compileWith [] [] $ playground </> "merchant-treasury/rejected-overspend.verum"
+    e <- theError d
+    -- The obligation and the counterexample use the names in the source.
+    e .:. "obligation" `shouldBe` str "amount <= netBalance"
+    take 1 (map (.:. "name") $ items $ e .:. "counterexample") `shouldBe` [str "amount"]
+  it "reports an error inside the standard library at the line that calls it" $
+    withSystemTempDirectory "diag" $ \tmp -> do
+      src <- readFile $ playground </> "08-escrow/index.verum"
+      let f = tmp </> "index.verum"
+      writeFile f $ unlines $ filter (not . ("checking {" `isInfixOf`)) $ lines src
+      (_, d, _) <- compileWith [] [] f
+      e <- theError d
+      e .:. "category" `shouldBe` str "arithmetic_underflow"
+      e .:. "source" .:. "excerpt" `shouldBe` str "within absoluteTime(deadline) else closeTo(Buyer, fn() => ()) {"
+
+  forM_ [("canceled", "timeout"), ("(incomplete (theory arithmetic))", "unknown")] $ \(why, status) ->
+    it ("rejects claims the solver leaves undecided, as " <> status <> " when it says " <> why) $
+      withUnsureSolver why $ \bin -> do
+        path <- getEnv "PATH"
+        (ec, d, arts) <- compileWith [("PATH", bin <> ":" <> path)] [] $ playground </> "merchant-treasury/index.verum"
+        ec `shouldBe` ExitFailure 1
+        (d .:. "outcome", d .:. "verified") `shouldBe` (str "undecided", Bool False)
+        let es = errorsOf d
+        length es `shouldSatisfy` (> 0)
+        forM_ es $ \e ->
+          (e .:. "status", e .:. "counterexample", e .:. "solverReason") `shouldBe` (str status, Null, str why)
+        filter (".sol" `isSuffixOf`) arts `shouldBe` []
+  it "refuses to compile Verum with verification disabled" $ do
+    let off = "REACH_ACCURSED_UNUTTERABLE_DISABLE_VERIFICATION_AND_LOSE_ALL_YOUR_MONEY_AND_YOUR_USERS_MONEY"
+    let f = playground </> "merchant-treasury/rejected-overspend.verum"
+    env0 <- getEnvironment
+    withSystemTempDirectory "off" $ \tmp -> do
+      (ec, _, _) <-
+        readCreateProcessWithExitCode
+          (proc "reachc" ["--disable-reporting", "-o", tmp, f]) {env = Just $ (off, "1") : env0}
+          ""
+      ec `shouldBe` ExitFailure 1
+      listDirectory tmp `shouldReturn` []
+  it "names a missing solver as a fault of the environment, not of the program" $ do
+    reachc <- maybe (fail "reachc is not on PATH") return =<< findExecutable "reachc"
+    withSystemTempDirectory "bin" $ \tmp -> do
+      createFileLink reachc $ tmp </> "reachc"
+      (ec, d, _) <- compileWith [("PATH", tmp)] [] $ playground </> "merchant-treasury/index.verum"
+      ec `shouldNotBe` ExitSuccess
+      d .:. "outcome" `shouldBe` str "environment_error"
+  where
+    isRejected f = "rejected-" `isPrefixOf` f && ".verum" `isSuffixOf` f

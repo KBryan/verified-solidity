@@ -19,7 +19,9 @@ corpus = do
   ts <- forM ["t/y", "t/n"] $ \d -> map (d </>) . filter (".verum" `isSuffixOf`) <$> listDirectory d
   ds <- filter ("-verum" `isSuffixOf`) <$> listDirectory "../examples"
   let es = ["../examples" </> d </> "index.verum" | d <- ds]
-  return $ concat ts <> es
+  ps <- listDirectory "../examples/verum" >>= filterM (doesDirectoryExist . ("../examples/verum" </>))
+  let pg = ["../examples/verum" </> d </> "index.verum" | d <- ps, d /= "foundry-test"]
+  return $ concat ts <> es <> pg
 
 count :: String -> String -> Int
 count needle hay = length [() | t <- tails hay, needle `isPrefixOf` t]

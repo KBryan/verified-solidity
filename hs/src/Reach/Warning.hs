@@ -10,7 +10,8 @@ import Data.List (intercalate)
 import Data.List.Extra (splitOn)
 import Data.Maybe (fromMaybe)
 import GHC.Generics
-import Reach.AST.Base (ErrorMessageForJson, ErrorSuggestions (..), HasErrorCode (..), SrcLoc, getErrorMessage, makeErrorJson)
+import Reach.AST.Base (ErrorMessageForJson, ErrorSuggestions (..), HasErrorCode (..), SrcLoc, getErrorMessage, makeCompilationError, makeErrorJson)
+import Reach.Diagnostics (fromCompilationError, recordDiagnostic)
 import Reach.UnsafeUtil (unsafeIsErrorFormatJson, unsafeTermSupportsColor)
 import qualified System.Console.Pretty as TC
 import System.IO (hPutStrLn)
@@ -98,7 +99,9 @@ instance Show Warning where
     W_NetworkSeconds -> "This program uses network seconds, which are unreliable on most consensus networks. You should read the article about this warning to ensure that you understand the risks of building on them."
 
 emitWarning :: Maybe SrcLoc -> Warning -> IO ()
-emitWarning at d =
+emitWarning at d = do
+  let at_ = fromMaybe mempty at
+  recordDiagnostic $ fromCompilationError "warning" at_ [] $ makeCompilationError at_ d []
   case unsafeIsErrorFormatJson of
     True ->
       hPutStrLn stderr $ "warning: " ++ makeErrorJson (fromMaybe mempty at) d [""]

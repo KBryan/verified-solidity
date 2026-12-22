@@ -5,6 +5,7 @@ Verifying for generic connector
 Verification failed:
   when ALL participants are honest
   of theorem: assert
+  msg: "refinement on `n`"
   at ./verum_refine_violate.verum:4:39:application
   at ./verum_refine_violate.verum:10:15:application call to "pred" (defined at: ./verum_refine_violate.verum:4:22:function exp)
 
