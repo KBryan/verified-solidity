@@ -114,6 +114,11 @@ cd hs && make hs-check
 # Format Haskell (ormolu fork built in hs/ormolu-tool/, formats in place — no check-only mode)
 cd hs && make hs-format
 
+# Optional: check formatting before each push, as CI does (once per clone; the
+# first line builds ormolu, and works on Apple Silicon without LLVM)
+scripts/build-ormolu.sh
+ln -s ../../scripts/git-hooks/pre-push .git/hooks/pre-push
+
 # Shell script lint (requires shellcheck — installed)
 make sh-lint
 
