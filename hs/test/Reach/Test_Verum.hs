@@ -124,14 +124,13 @@ spec_verumLowering = describe "Verum lowering" $ do
   it "lowers nested and guarded patterns to arm functions and a dispatch on the closing line" $ do
     lowerVerum "x.verum" "verum 0.1\nlet f = fn(p: (Maybe(UInt), UInt)) => match p {\n  (Some(x), y) if x > y => x\n  (_, y) => y\n}\n"
       `shouldBe` Right
-        ( unlines
-            [ "'reach 0.1';"
-            , "const f = ((p$arg) => { const p = is(p$arg, Tuple(Maybe(UInt), UInt)); return ((() => { const m$0 = p;"
-            , " const g$0_0 = (x, y) => ((x > y)); const a$0_0 = (x, y) => { return (x); };"
-            , " const a$0_1 = (y) => { return (y); };"
-            , " return ((([t$1, t$2]) => t$1.match({ Some: (b$3) => (g$0_0(b$3, t$2) ? a$0_0(b$3, t$2) : a$0_1(t$2)), default: (_) => a$0_1(t$2) }))(m$0)); })()); });"
-            ]
-        )
+        (unlines
+           [ "'reach 0.1';"
+           , "const f = ((p$arg) => { const p = is(p$arg, Tuple(Maybe(UInt), UInt)); return ((() => { const m$0 = p;"
+           , " const g$0_0 = (x, y) => ((x > y)); const a$0_0 = (x, y) => { return (x); };"
+           , " const a$0_1 = (y) => { return (y); };"
+           , " return ((([t$1, t$2]) => t$1.match({ Some: (b$3) => (g$0_0(b$3, t$2) ? a$0_0(b$3, t$2) : a$0_1(t$2)), default: (_) => a$0_1(t$2) }))(m$0)); })()); });"
+           ])
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
