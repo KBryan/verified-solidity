@@ -1,0 +1,23 @@
+verum 0.1
+// The timeout branch forgets to refund Alice: the program would end with
+// funds locked, so verification fails (the proof covers the timeout block).
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { wager: UInt, deadline: UInt, informTimeout: () -> () }
+  participant Bob { acceptWager: (UInt) -> (), informTimeout: () -> () }
+
+  at Alice {
+    let wager = reveal(interact.wager)
+    let deadline = reveal(interact.deadline)
+  }
+  Alice publishes (wager, deadline)
+    checking { check(deadline <= UInt.max / 2, "deadline too large") }
+    paying wager
+  at Bob { interact.acceptWager(wager) }
+  Bob pays wager within absoluteTime(deadline) else {
+    each [Alice, Bob] { interact.informTimeout() }
+    Alice publishes ()
+  } {
+    transfer balance() to Bob
+  }
+}

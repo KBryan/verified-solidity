@@ -54,7 +54,10 @@ spec_verumLowering = describe "Verum lowering" $ do
           let protocols = count "Reach.App(" out
           (f, count "setOptions({ verifyArithmetic: true });" out) `shouldBe` (f, protocols)
           (f, count " init();" out) `shouldBe` (f, protocols)
-          (f, count " exit(); });" out) `shouldBe` (f, protocols)
+          -- one exit per protocol, and one per timeout block, which ends
+          -- the program (`within t else {` on one line in this corpus)
+          let timeoutBlocks = length [() | l <- lines src, "within " `isInfixOf` l, " else {" `isSuffixOf` l]
+          (f, count " exit(); " out) `shouldBe` (f, protocols + timeoutBlocks)
           (f, count "verifyArithmetic: false" out) `shouldBe` (f, 0)
   it "parenthesises every operation" $ do
     (lines <$> lowerVerum "x.verum" "verum 0.1\nlet a = not 1 == 2 or 3 + 4 * 5 < 6 and true\n")
@@ -92,6 +95,15 @@ spec_verumLowering = describe "Verum lowering" $ do
         , ".timeout(absoluteTime(10), () => { A.publish(); return [n, t]; })"
         , ";"
         , "transfer(t).to(A);"
+        ]
+  it "lowers a timeout block to steps that end the program, line for line" $ do
+    (drop 4 . lines <$> lowerVerum "x.verum" "verum 0.1\nprotocol main {\n  participant A {}\n  participant B {}\n  A publishes ()\n  B publishes () within absoluteTime(10) else {\n    A publishes ()\n  }\n}\n")
+      `shouldBe` Right
+        [ "A.publish(); commit();"
+        , "B.publish().timeout(absoluteTime(10), () => {"
+        , "A.publish(); commit();"
+        , " exit(); }); commit();"
+        , " exit(); });"
         ]
   it "refuses a program whose meaning would differ, before evaluation" $ do
     let refused s = either (const True) (const False) (lowerVerum "x.verum" ("verum 0.1\n" <> s <> "\n"))

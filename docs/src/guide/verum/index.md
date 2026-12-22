@@ -57,7 +57,7 @@ Its ABI is the same as the original's, and it checks the same 26 theorems under 
 ## The expression language
 
 Items are separated by newlines (or `;`).
-A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`).
+A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`).
 Comments start with `//`.
 
 - `let x = e` binds a value.
@@ -148,6 +148,21 @@ After them come the steps:
   - `checking { check(...) }` is enforced by the contract as well as assumed of an honest publisher (Reach's `.check`).
   - `paying e` pays into the contract.
   - `within t else h` gives a time limit and its handler, where `t` is a time argument such as `absoluteTime(deadline)` and `h` is an expression such as `closeTo(Bob, informTimeout)`.
+    The handler can also be a block of steps, which ends the program, as `closeTo` does:
+
+    ```
+    Bob pays wager within absoluteTime(deadline) else {
+      each [Alice, Bob] { interact.informTimeout() }
+      Alice publishes () {
+        transfer balance() to Alice
+      }
+    } {
+      transfer balance() to Bob       // Bob paid in time
+    }
+    ```
+
+    The block starts and ends in step mode, like a protocol body; Verum inserts its `commit()`s and the final `exit()`.
+    It cannot continue a loop with `next`.
 - `P pays e` pays without publishing.
 - `call A.f(x, y) checking { ... } paying e as k { ... }` waits for an API call.
   Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.
@@ -237,6 +252,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | nested patterns, guards | not supported yet |
 | steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
 | `within` on `call` | Reach's `call` has no time limit |
+| `next` in a timeout block | a timeout block ends the program |
 | `within` or `checking` on a `reduce` case | the time limit belongs to the whole `reduce`; write a case's `check`s first in its block |
 | `when` as a name, including a record or interface field | a line starting with `when` continues the line before |
 | `loop` or `reduce` inside a `reduce` case or time limit | one race is one consensus step |
@@ -255,7 +271,7 @@ Columns may differ.
 
 ## Roadmap
 
-- Nested and guarded patterns, `fork` (racing participants outside a `reduce`), views and events, and timeout handlers written as blocks.
+- Nested and guarded patterns, `fork` (racing participants outside a `reduce`), and views and events.
 - An editor parser generated from `Verum.g4` for the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 

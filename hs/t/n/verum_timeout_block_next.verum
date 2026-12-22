@@ -1,0 +1,22 @@
+verum 0.1
+// A timeout block ends the program: it cannot continue a loop with `next`.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { deadline: UInt }
+  participant B {}
+  at A { let deadline = reveal(interact.deadline) }
+  A publishes deadline
+    checking { check(deadline <= UInt.max / 2, "deadline too large") } {
+    loop (i = 0)
+      invariant balance() == 0
+      while i < 3 {
+        B publishes () within absoluteTime(deadline) else {
+          A publishes () {
+            next i + 1
+          }
+        } {
+          next i + 1
+        }
+      }
+  }
+}

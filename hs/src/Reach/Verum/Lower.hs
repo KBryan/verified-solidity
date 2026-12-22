@@ -558,8 +558,17 @@ clauses call (Clauses ch pay w) = do
     txt ", () => "
     case h of
       ElseExpr e -> pE e
-      ElseBlock (Block _ bp) ->
-        failAt bp "write the timeout handler as an expression, such as `closeTo(Alice, informTimeout)`"
+      ElseBlock (Block is bp) -> do
+        -- A timeout block is steps, like a protocol body: it starts and
+        -- ends in step mode, and it ends the program, as `closeTo` does
+        -- (Reach continues a timeout block like the enclosing function).
+        txt "{"
+        m <- withScope $ steps StepsTop is
+        case m of
+          MStep -> return ()
+          MCons -> failAt bp "internal error: timeout block ends in consensus"
+        at bp
+        txt " exit(); }"
     txt ")"
 
 -- | The items of a consensus block; True when it ends with @next@ (allowed
