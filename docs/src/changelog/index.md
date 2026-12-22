@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/22: Verum is the recommended language for new contracts.
+  The getting-started guide builds its first contract in Verum, with the Reach version kept for comparison, and the guide index links the Verum guide.
 + 2026/12/21: Added Verum (`.verum`), a simple, functional contract language that lowers onto Reach and its verifier.
   Arithmetic verification is always on, type annotations are checked, refinement types are proved at every call and return, and `init`, `commit` and `exit` are inserted from the protocol's structure.
   Constructs that would lower to something less safe are refused with the new error RP0014.

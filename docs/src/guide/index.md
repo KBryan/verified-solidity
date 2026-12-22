@@ -9,6 +9,7 @@ The following guides are available:
 + @{seclink("guide-versions")}
 + @{seclink("guide-solidity")}
 + @{seclink("guide-verified-solidity-start")}
++ @{seclink("guide-verum")}
 + @{seclink("guide-verified-solidity-programming")}
 + @{seclink("guide-verified-solidity")}
 + @{seclink("guide-verified-solidity-examples")}

@@ -2,6 +2,12 @@
 
 Write a smart contract once, get **formally verified Solidity** out.
 
+Contracts are written in **[Verum](docs/src/guide/verum/index.md)** (`.verum`),
+a small, functional language: everything is an expression and every value is
+immutable, protocol steps are syntax, `match` is exhaustive, type annotations
+and refinement types are checked, and arithmetic overflow, underflow and
+division by zero are proved impossible on every compile.
+
 This is an actively maintained, independent continuation of the
 [Reach](https://github.com/reach-sh/reach-lang) language and verifying compiler
 (Apache-2.0; see `LICENSE` and `NOTICE`), with a modernized toolchain
@@ -16,24 +22,28 @@ machine-readable verification report that drop into standard Ethereum tooling
 toolchain required for this path.
 
 ```sh
-REACH_DOCKER=0 ./reach sol examples/verified-solidity/index.rsh
+REACH_DOCKER=0 ./reach sol examples/escrow-verum/index.verum
 # build/: index.main.sol  index.main.abi.json  index.main.verify.json
 ```
 
 If verification fails, the compile exits nonzero with a counterexample witness
 and emits no Solidity — verified-or-absent by construction. See
-`examples/verified-solidity/` and `docs/src/guide/verified-solidity/` for the
-worked example, and `specs/verified-solidity-compiler.md` for the design.
+`examples/*-verum/` for Verum contracts (an escrow, an arbiter escrow with a
+deadline, a fee splitter and rock-paper-scissors),
+`docs/src/guide/verified-solidity/` for the output format, and
+`specs/verified-solidity-compiler.md` and `specs/verum-functional-language.md`
+for the design.
 
 **New here?** Start with
 [the getting-started guide](docs/src/guide/verified-solidity-start/index.md):
-setup with the pinned toolchain, a first contract from failing verification to
-emitted Solidity, and when this tool is (and is not) a better choice than
-writing Solidity directly.
+setup with the pinned toolchain, a first Verum contract from failing
+verification to emitted Solidity, and when this tool is (and is not) a better
+choice than writing Solidity directly. Then read
+[the Verum guide](docs/src/guide/verum/index.md).
 
-Prefer a smaller, functional language? [Verum](docs/src/guide/verum/index.md)
-(`.verum`) lowers onto the same verifier, with arithmetic verification always
-on, checked type annotations and refinement types, and exhaustive `match`.
+Verum lowers to Reach, so Reach `.rsh` programs compile through the same
+verifier, and anything Verum does not cover yet can be written in an `.rsh`
+module and imported from a `.verum` file.
 
 The full Reach platform (JS runtime, Algorand backend, dockerized devnets,
 ~255 example DApps) remains in-tree and functional.

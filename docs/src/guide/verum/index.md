@@ -50,6 +50,8 @@ protocol main {
 }
 ```
 
+To build the compiler and compile your first contract, from a failing proof to emitted Solidity, see [Getting started](##guide-verified-solidity-start).
+
 This is `examples/fee-splitter-verum`, a port of `examples/verified-fee-splitter`.
 Its ABI is the same as the original's, and it checks the same 26 theorems under `reach sol`.
 `examples/rps-verum`, `examples/escrow-verum` and `examples/arbiter-escrow-verum` are larger examples.
@@ -401,7 +403,7 @@ Contextual words (`at`, `on`, `to`, `view`, `within` and the rest) are highlight
 Highlighting is a pattern match, not a parse, so a contextual word used as a name can still be colored as a keyword in unusual places: next to a clause keyword (`paying within within else`), or as a lowercase constructor (`then { a: 1 }`).
 It uses a parser generated from `hs/grammar/Verum.g4`, the grammar that CI checks against the compiler's parser on the test corpus.
 It shows the first syntax error only, because the errors after it are mostly consequences of the first.
-Type errors, refusals and verification failures still come from the compiler, and so do some lexical details, such as which number forms are valid.
+Type errors, refusals and verification failures still come from the compiler.
 The editor checks the grammar, not the rules the compiler checks after reading the syntax, so it accepts a few programs the compiler refuses: a reserved word used as a name, an argument to a type that takes none, `Name { ... }` when `Name` is not a declared constructor, and `setOptions(...)` anywhere but among a protocol's declarations.
 A file nested very deeply (brackets more than 200 deep, or an `if` more than 16 deep when there is an error) is left to the compiler, with a warning.
 
