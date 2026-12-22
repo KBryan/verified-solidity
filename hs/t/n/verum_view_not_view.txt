@@ -1,0 +1,8 @@
+reachc: error[RP0014]: values are immutable: a name cannot be reassigned; thread state with `loop ... next` (only a map entry or a view's field can be set)
+
+  ./verum_view_not_view.verum:9:5
+
+  9|     r.a = 1
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -1,0 +1,23 @@
+verum 0.1
+// A view belongs to the protocol that declares it: in `second`, `Info` is a
+// record, and `Info.price = this` is refused rather than lowered to
+// `Info.price.set(this)`.
+protocol first {
+  setOptions({ connectors: [ETH] })
+  participant P { x: UInt }
+  view Info { price: Address }
+  P publishes () {
+    Info.price = this
+  }
+}
+
+protocol second {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  participant B { y: UInt }
+  A publishes ()
+  B publishes () {
+    let Info = { price: B }
+    Info.price = this
+  }
+}

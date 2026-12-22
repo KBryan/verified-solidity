@@ -1,4 +1,4 @@
-reachc: error[RP0014]: declarations (`participant`, `api`, `setOptions`) must come before the first step of a protocol
+reachc: error[RP0014]: declarations (`participant`, `api`, `view`, `events`, `setOptions`) must come before the first step of a protocol
 
   ./verum_decl_after_step.verum:6:3
 

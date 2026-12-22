@@ -1,0 +1,8 @@
+reachc: error[RE0000]: Invalid function application. Expected 1 args, got 2 for function defined at ./verum_events_arity.verum:8:11:application
+
+  ./verum_events_arity.verum:8:11:application
+
+  8|     Log.listed(1, 2)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0000
+

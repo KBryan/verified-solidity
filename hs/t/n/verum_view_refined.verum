@@ -1,0 +1,8 @@
+verum 0.1
+// A refinement in a view would be assumed, not proved.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  view Info { price: { p: UInt | p > 0 } }
+  Seller publishes ()
+}

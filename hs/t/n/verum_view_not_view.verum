@@ -1,0 +1,11 @@
+verum 0.1
+// Only a map entry or a view's field can be set: `r` is a record.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  at Seller { let price = reveal(interact.price) }
+  Seller publishes price {
+    let r = { a: price }
+    r.a = 1
+  }
+}

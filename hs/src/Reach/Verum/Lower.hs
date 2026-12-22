@@ -40,13 +40,14 @@ data LS = LS
   , ls_refined :: S.Set String -- type aliases that contain a refinement
   , ls_types :: S.Set String -- types declared in this module
   , ls_match :: Int -- counter for match temporaries
+  , ls_views :: S.Set String -- views declared by the protocol
   }
 
 type L = StateT LS (Either VerumError)
 
 lowerModule :: Module -> Either VerumError (IM.IntMap String)
 lowerModule (Module vp v is) =
-  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0)
+  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty)
   where
     go = do
       at vp
@@ -134,7 +135,7 @@ topItem it@(Item p k) = case k of
     at p
     bind p n
     txt $ expo ex <> "const " <> n <> " = {"
-    fields fs
+    fields "an interface, participant or api field" fs
     at cp
     txt " };"
   IProtocol n ds ss cp -> protocol p n ds ss cp
@@ -233,12 +234,12 @@ noRefine p what ty = do
         <> ": Reach would assume it rather than prove it; check the value with `check` where it is received."
         <> " A type declared outside this module counts as possibly refined here: restate it with `type`"
 
-fields :: [Field] -> L ()
-fields fs = forM_ (zip [0 :: Int ..] fs) $ \(i, f) -> do
+fields :: String -> [Field] -> L ()
+fields what fs = forM_ (zip [0 :: Int ..] fs) $ \(i, f) -> do
   when (i > 0) $ txt ","
   case f of
     Field p n ty -> do
-      noRefine p "an interface, participant or api field" ty
+      noRefine p what ty
       at p
       txt $ " " <> n <> ": "
       pType ty
@@ -352,6 +353,16 @@ item c top (Item p k) = case k of
     at p
     pPostTarget m >> txt "[" >> pE kx >> txt "] = " >> pE v >> txt ";"
   IMapDel m kx | c `elem` [Cons, FnBody] -> at p >> txt "delete " >> pPostTarget m >> txt "[" >> pE kx >> txt "];"
+  IViewSet vp v f e -> do
+    vs <- gets ls_views
+    unless (S.member v vs) $
+      failAt vp "values are immutable: a name cannot be reassigned; thread state with `loop ... next` (only a map entry or a view's field can be set)"
+    unless (c `elem` [Cons, FnBody]) $
+      failAt p "a view may only be set in a consensus block"
+    at p
+    txt (v <> "." <> f <> ".set(")
+    pE e
+    txt ");"
   IEach {} -> failAt p "`each` is a step: close the consensus block first"
   IAt {} -> failAt p "`at` is a step: close the consensus block first"
   ITransfer {} -> failAt p "`transfer` may only appear in a consensus block"
@@ -411,6 +422,10 @@ protocol p n ds ss cp = do
   at p
   bind p n
   txt $ "export const " <> n <> " = Reach.App(() => { setOptions({ verifyArithmetic: true });"
+  -- views are the protocol's own: another protocol's `V.f = e` must not
+  -- treat a name of its own as one (found by independent review)
+  outer <- gets ls_views
+  modify $ \o -> o {ls_views = S.empty}
   withScope $ do
     forM_ ds decl
     txt " init();"
@@ -421,11 +436,28 @@ protocol p n ds ss cp = do
       MDone -> return ()
       MCons -> failAt cp "internal error: protocol ends in consensus"
     txt " });"
+  modify $ \o -> o {ls_views = outer}
 
 decl :: Decl -> L ()
 decl = \case
   DParticipant p n fs cp -> named p n "Participant" fs cp
   DApi p n fs cp -> named p n "API" fs cp
+  DView p n fs cp -> do
+    named p n "View" fs cp
+    modify $ \o -> o {ls_views = S.insert n (ls_views o)}
+  DEvents p n es cp -> do
+    at p
+    bind p n
+    txt $ " const " <> n <> " = Events(" <> jsStr n <> ", {"
+    forM_ (zip [0 :: Int ..] es) $ \(i, (q, e, ts)) -> do
+      when (i > 0) $ txt ","
+      mapM_ (noRefine q "an event's field") ts
+      at q
+      txt $ " " <> e <> ": ["
+      commaSep pType ts
+      txt "]"
+    at cp
+    txt " });"
   DOptions p e@(Expr _ ek) -> do
     case ek of
       ECall (Expr _ (EName "setOptions")) [AExpr (Expr _ (ERec rs))] ->
@@ -445,7 +477,7 @@ decl = \case
       at p
       bind p n
       txt $ " const " <> n <> " = " <> ctor <> "(" <> jsStr n <> ", {"
-      fields fs
+      fields (if ctor == "View" then "a view's field" else "an interface, participant or api field") fs
       at cp
       txt " });"
 

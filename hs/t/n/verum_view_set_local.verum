@@ -1,0 +1,12 @@
+verum 0.1
+// A view is set by the contract, in a consensus block.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  view Info { price: UInt }
+  at Seller {
+    let price = reveal(interact.price)
+    Info.price = price
+  }
+  Seller publishes price
+}

@@ -212,6 +212,21 @@ spec_verumLowering = describe "Verum lowering" $ do
         , ";"
         , " });"
         ]
+  it "declares views and events, sets views and emits events in consensus" $ do
+    (drop 1 . lines <$> lowerVerum "x.verum" "verum 0.1\nlet view = 1\nlet events = view\nprotocol main {\n  participant A { x: UInt }\n  view V { n: UInt }\n  events E { e(UInt), f() }\n  A publishes () {\n    V.n = 1\n    E.e(2)\n  }\n}\n")
+      `shouldBe` Right
+        [ "const view = 1;"
+        , "const events = view;"
+        , "export const main = Reach.App(() => { setOptions({ verifyArithmetic: true });"
+        , " const A = Participant(\"A\", { x: UInt });"
+        , " const V = View(\"V\", { n: UInt });"
+        , " const E = Events(\"E\", { e: [UInt], f: [] }); init();"
+        , "A.publish();"
+        , "V.n.set(1);"
+        , "E.e(2);"
+        , " commit();"
+        , " exit(); });"
+        ]
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
@@ -272,6 +287,12 @@ spec_verumLowering = describe "Verum lowering" $ do
         "protocol main {\n  participant A { x: UInt }\n  participant B { x: UInt }\n  fork {\n    on A publishes () { } then { }\n    on B publishes () { } then { }\n  }\n  A publishes ()\n}"
       , "protocol main {\n  participant A { x: UInt }\n  A publishes () {\n    reduce (n = 0) invariant balance() == 0 while n < 1 {\n      on A publishes () { next (1) } then { }\n    }\n  }\n}"
       , "let then = 1"
+      , -- views and events
+        "protocol main {\n  participant A { x: UInt }\n  view V { n: UInt }\n  at A { V.n = 1 }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  A publishes () {\n    let r = { a: 1 }\n    r.a = 2\n  }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  A publishes ()\n  view V { n: UInt }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  view V { n: { m: UInt | m > 0 } }\n}"
+      , "protocol main {\n  participant A { x: UInt }\n  events E { e({ m: UInt | m > 0 }) }\n}"
       , "let f = fn() => fork()"
       , -- a lowercase top-level binder could be an imported constructor (found by independent review)
         "let f = fn(t: Maybe(UInt), g: Bool) => match t { Some(x) => 1, b if g => 2, _ => 3 }"
