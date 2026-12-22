@@ -1024,12 +1024,11 @@ dispatch cp occs = \case
             failAt cp "a match on numbers needs a last arm for every other value, such as `_ => ...`"
           others <- dispatch cp (splice occs []) dflts
           foldM
-            ( \k (v, n) -> do
-                t <- dispatch cp (splice occs []) (rowsWhere (isLit v))
-                -- `is` because Reach's `==` would compare a value of any
-                -- other type with a number, and find it unequal
-                return $ "(is(" <> o <> ", UInt) == " <> n <> " ? " <> t <> " : " <> k <> ")"
-            )
+            (\k (v, n) -> do
+               t <- dispatch cp (splice occs []) (rowsWhere (isLit v))
+               -- `is` because Reach's `==` would compare a value of any
+               -- other type with a number, and find it unequal
+               return $ "(is(" <> o <> ", UInt) == " <> n <> " ? " <> t <> " : " <> k <> ")")
             others
             (reverse lits)
         MLit _ (LBool _) -> do
