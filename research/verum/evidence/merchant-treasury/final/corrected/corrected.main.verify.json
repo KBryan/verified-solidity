@@ -1,0 +1,24 @@
+{
+    "vr_app": "main",
+    "vr_assumptions": [],
+    "vr_failed": 0,
+    "vr_failures": [],
+    "vr_modes": [
+        {
+            "vmr_failures": 0,
+            "vmr_mode": "generic connector: ALL participants are honest"
+        },
+        {
+            "vmr_failures": 0,
+            "vmr_mode": "generic connector: NO participants are honest"
+        }
+    ],
+    "vr_omittedRepeats": 0,
+    "vr_solidity": [],
+    "vr_source": "corrected.verum",
+    "vr_succeeded": 48,
+    "vr_theoremCount": 48,
+    "vr_timedOut": 0,
+    "vr_verified": true,
+    "vr_verifyArithmetic": true
+}

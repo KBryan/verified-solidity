@@ -1,0 +1,35 @@
+verum 0.1
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Merchant { }
+  api Customer { pay: (UInt) -> UInt }
+  api Owner { spend: (UInt) -> UInt }
+
+  Merchant publishes () {
+    reduce (total = 0)
+      invariant balance() == total, "the treasury holds exactly the recorded total"
+      while true {
+        on api Customer.pay(amount)
+          // Cannot fail in practice: there is less ETH than UInt.max wei.
+          checking { check(amount <= UInt.max - total, "balance would overflow") }
+          paying amount
+          as k {
+          let newTotal = total + amount
+          k(newTotal)
+          next (newTotal)
+        }
+        on api Owner.spend(amount)
+          checking {
+            check(this == Merchant, "only the merchant can spend")
+            check(amount <= total, "cannot spend more than the treasury holds")
+          }
+          as k {
+          let left = total - amount
+          transfer amount to Merchant
+          k(left)
+          next (left)
+        }
+      }
+  }
+}

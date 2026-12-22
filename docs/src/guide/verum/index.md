@@ -364,6 +364,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | a function that calls itself | recursion is not part of the language |
 | `commit`, `exit`, `init` | inserted from the protocol's structure |
 | `assume`, `fail()` | write `check`, which is enforced |
+| compiling with verification disabled | a Verum program is always verified; the compiler stops before it emits anything (this is not an `RP0014`) |
 | `setOptions({ verifyArithmetic: ... })`, `setOptions` anywhere but a protocol declaration | arithmetic is always verified |
 | `.publish`, `.pay`, `.only`, `.timeout` and the other step builders | write steps with Verum's step syntax |
 | a user function applied in a type, such as `x: T(1)` | only built-in types take arguments, so no user code runs while a type is evaluated |
@@ -383,7 +384,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
 | `within` on `call` | Reach's `call` has no time limit |
 | `next` in a timeout block | a timeout block ends the program |
-| `within` or `checking` on a `reduce` case | the time limit belongs to the whole `reduce`; write a case's `check`s first in its block |
+| `within` on a `reduce` case, or `checking` on an `on P` case | the time limit belongs to the whole `reduce`; write a case's `check`s first in its block |
 | `when` as a name, including a record or interface field | a line starting with `when` continues the line before |
 | `loop` or `reduce` inside a `reduce` case or time limit | one race is one consensus step |
 | names containing `$`, JavaScript reserved words | reserved for the compiler |
@@ -398,6 +399,10 @@ Importing a `.rsh` module is an escape hatch: its code is Reach, so none of thes
 The lowering keeps every construct on the line where it was written.
 Compiler errors, verification failures and their counterexamples therefore name the `.verum` file and line.
 Columns may differ.
+`reachc --diagnostics FILE` also writes the errors as JSON (@{seclink("guide-diagnostics")}).
+
+"Verified" does not cover everything: the verifier does not know who should be allowed to act unless you say so.
+See @{seclink("guide-verum-guarantees")}.
 
 ## Editor support
 

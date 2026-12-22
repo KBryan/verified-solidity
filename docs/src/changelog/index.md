@@ -10,6 +10,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/22: `{!cmd} reachc --diagnostics FILE` writes the result of compiling and every error as JSON, with the obligation and counterexample of a failed proof in the program's own names.
+  It tells a refuted claim from one the solver could not decide, and both from a broken installation.
+  See @{seclink("guide-diagnostics")}.
++ 2026/12/22: Verum programs can no longer be compiled with verification disabled.
+  The environment variable that disables verification made `{!cmd} reachc` emit unverified Solidity for them.
++ 2026/12/22: Added a page on what Verum does and does not guarantee (@{seclink("guide-verum-guarantees")}), a guide for AI agents (@{seclink("guide-verum-agents")}), and twelve small Verum programs with rejected variants in `examples/verum`.
 + 2026/12/22: Added a Verum tutorial, which builds rock, paper, scissors in five verified steps (@{seclink("tut-verum")}), and a Verum reference (@{seclink("guide-verum-reference")}).
   The docs highlight Verum code with the VS Code extension's grammar.
 + 2026/12/22: Verum is the recommended language for new contracts.

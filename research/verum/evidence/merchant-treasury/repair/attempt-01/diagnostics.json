@@ -1,0 +1,110 @@
+{
+    "apps": [
+        {
+            "app": "main",
+            "theorems": {
+                "failed": 3,
+                "omittedRepeats": 2,
+                "proved": 43,
+                "total": 46,
+                "undecided": 0
+            },
+            "verified": false,
+            "verifyArithmetic": true
+        }
+    ],
+    "compiler": {
+        "name": "reachc",
+        "version": "0.1.13"
+    },
+    "diagnostics": [
+        {
+            "alternatives": [],
+            "callStack": [
+                {
+                    "calledAt": {
+                        "column": null,
+                        "excerpt": "check(this == Merchant, \"only the merchant\")",
+                        "file": "treasury.verum",
+                        "line": 22
+                    },
+                    "definedAt": {
+                        "column": null,
+                        "excerpt": "check(this == Merchant, \"only the merchant\")",
+                        "file": "treasury.verum",
+                        "line": 22
+                    },
+                    "function": null
+                }
+            ],
+            "category": "insufficient_balance",
+            "code": "RV0000",
+            "counterexample": [
+                {
+                    "expression": "UInt.max",
+                    "name": "UInt.max",
+                    "source": null,
+                    "value": "18446744073709551615",
+                    "variable": "UInt.max"
+                },
+                {
+                    "expression": "<loop variable>",
+                    "name": "netBalance",
+                    "source": {
+                        "column": null,
+                        "excerpt": "reduce (treasury = 0)",
+                        "file": "treasury.verum",
+                        "line": 10
+                    },
+                    "value": "18446744073709551614",
+                    "variable": "netBalance/317"
+                },
+                {
+                    "expression": "protect<Tuple(UInt)>(\"Owner_spend\".interact.in())",
+                    "name": "_",
+                    "source": {
+                        "column": null,
+                        "excerpt": "verum 0.1",
+                        "file": "treasury.verum",
+                        "line": 1
+                    },
+                    "value": "[18446744073709551615 ]",
+                    "variable": "_/338"
+                },
+                {
+                    "expression": "<switch case binding for .fork32.msg/358>",
+                    "name": "data_id",
+                    "source": {
+                        "column": null,
+                        "excerpt": "reduce (treasury = 0)",
+                        "file": "treasury.verum",
+                        "line": 10
+                    },
+                    "value": "[18446744073709551615 ]",
+                    "variable": "data_id/419"
+                }
+            ],
+            "derivation": [],
+            "label": "balance sufficient for transfer",
+            "message": "Cannot prove assert (balance sufficient for transfer): data_id/419[0] <= netBalance/317",
+            "obligation": "data_id/419[0] <= netBalance/317",
+            "participantModel": "ALL participants are honest",
+            "phase": "verification",
+            "severity": "error",
+            "solverReason": null,
+            "source": {
+                "column": null,
+                "excerpt": "transfer amount to Merchant",
+                "file": "treasury.verum",
+                "line": 26
+            },
+            "status": "failed",
+            "suggestion": "Require the obligation before the transfer: `check` it when the amount is received, or transfer only inside an `if` that implies it. If the program already implies it, state how the balance relates to your state in the loop's invariant.",
+            "theorem": "assert"
+        }
+    ],
+    "outcome": "rejected",
+    "schemaVersion": "1.0",
+    "source": "treasury.verum",
+    "verified": false
+}
