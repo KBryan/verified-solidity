@@ -1,0 +1,28 @@
+verum 0.1
+// Views are set in consensus blocks and read by frontends and other
+// contracts; events are emitted in consensus blocks. `view` and `events`
+// are still ordinary names elsewhere.
+let view = 0
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  participant Buyer { ok: () -> Bool }
+  view Info { price: UInt, sold: Bool, quote: (UInt) -> UInt }
+  events Log { listed(UInt), sold(Address, UInt), closed() }
+
+  at Seller { let price = reveal(interact.price) }
+  Seller publishes price {
+    Info.price = price
+    Info.sold = false
+    Info.quote = fn(n: UInt) => if n > 0 { price } else { 0 }
+    Log.listed(price)
+  }
+  Buyer publishes () paying price {
+    Info.sold = true
+    Log.sold(this, price)
+    transfer price to Seller
+  }
+  Seller publishes () {
+    Log.closed()
+  }
+}

@@ -1,0 +1,8 @@
+verum 0.1
+// A refinement in an event would be assumed, not proved.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  events Log { listed({ p: UInt | p > 0 }) }
+  Seller publishes ()
+}

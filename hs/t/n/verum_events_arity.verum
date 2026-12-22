@@ -1,0 +1,10 @@
+verum 0.1
+// An event is emitted with the values its declaration lists.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  events Log { listed(UInt) }
+  Seller publishes () {
+    Log.listed(1, 2)
+  }
+}

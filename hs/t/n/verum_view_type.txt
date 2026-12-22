@@ -1,0 +1,10 @@
+reachc: error[RE0088]: These types are mismatched:
+  expected: UInt from <builtin>
+       got: Bool from ./verum_view_type.verum:8:16:literal
+
+  ./verum_view_type.verum:8:15:application
+
+  8|     Info.price = true
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+

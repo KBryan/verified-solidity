@@ -60,10 +60,13 @@ targ        : NUMBER | type ;
 interfaceItem : 'interface' ident fieldBlock ;
 fieldBlock  : '{' fsep* (field (fsep+ field)*)? fsep* '}' ;
 field       : '..' expr | ident ':' type ;
+event       : ident '(' (type (',' type)*)? ')' ;
 
 protocol    : 'protocol' ident '{' sep* (decl sep+)* (stmt (sep+ stmt)*)? sep* '}' ;
 decl        : 'participant' ident fieldBlock
             | 'api' ident fieldBlock
+            | 'view' ident fieldBlock
+            | 'events' ident '{' fsep* (event (fsep+ event)*)? fsep* '}'
             | SETOPTIONS '(' expr ')'
             ;
 
@@ -82,6 +85,7 @@ stmt        : letItem
             | expr 'publishes' pubNames clauses block?
             | expr 'pays' expr clauses block?
             | postfix '[' expr ']' '=' expr
+            | postfix '.' ident '=' expr
             | expr
             ;
 ifStmt      : 'if' expr block ('else' (ifStmt | block))? ;
@@ -137,7 +141,8 @@ fpat        : ident (':' mpat)? ;
 
 // Contextual keywords are names everywhere else.
 ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' | 'paying'
-            | 'within' | 'invariant' | 'while' | 'delete' | 'when' | 'then' | SETOPTIONS ;
+            | 'within' | 'invariant' | 'while' | 'delete' | 'when' | 'then' | 'view' | 'events'
+            | SETOPTIONS ;
 
 SETOPTIONS  : 'setOptions' ;
 VERSION     : [0-9]+ ('.' [0-9]+)+ ;      // only after `verum`; elsewhere a float, which no rule accepts

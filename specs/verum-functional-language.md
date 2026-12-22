@@ -773,3 +773,11 @@ Each changes the plan as little as possible.
     - When every case ends, Reach is in step mode after the `fork`; Verum then inserts neither `commit()` nor the protocol's `exit()` there, and refuses anything after the `fork`.
     - `then` continues a line, like `else` and `when`, so it is reserved as a name; `reduce` cases refuse it.
     - The lowering test's frame check now counts one `exit()` per protocol, timeout block and `then` block, less one per `fork` whose cases all end.
+16. **Views and events.**
+    - `view V { fields }` and `events E { f(T, U), g() }` are protocol declarations, lowered to `const V = View("V", { ... })` and `const E = Events("E", { f: [T, U], g: [] })` before `init()`.
+      `view` and `events` are contextual: elsewhere they remain ordinary names.
+    - `V.f = e` sets a view field in a consensus block or function body (the contexts that allow map updates), lowered to `V.f.set(e)`; it is refused unless `V` is a declared view, so names stay immutable.
+    - Events are emitted with ordinary calls, `E.f(a, b)`; Reach checks their arity and types and that they are emitted in consensus.
+    - A refinement in a view or event field type is refused, as in interfaces, because Reach would assume it.
+    - After an independent review: the declared views are reset for each protocol, since a later protocol could otherwise "set" a name of its own that happened to share a view's name (lowering to, say, `Participant.set`); and the guide notes that a view cannot be set inside a `reduce` case, where no commit follows in the same scope (Reach's `REP0001`).
+      The review found view sets from local steps refused, refined view-function parameters asserted rather than assumed, view-function arithmetic checked, and the `--sol` ABI and report as expected.

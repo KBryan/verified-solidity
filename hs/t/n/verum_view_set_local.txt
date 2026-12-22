@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a view may only be set in a consensus block
+
+  ./verum_view_set_local.verum:9:5
+
+  9|     Info.price = price
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

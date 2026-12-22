@@ -358,6 +358,18 @@ protocolP = do
       choice
         [ kw "participant" *> (named >>= \(n, fs, cp) -> return (DParticipant p n fs cp))
         , kw "api" *> (named >>= \(n, fs, cp) -> return (DApi p n fs cp))
+        , try (ckw "view" *> lookAhead (name *> sym "{")) *> (named >>= \(n, fs, cp) -> return (DView p n fs cp))
+        , try (ckw "events" *> lookAhead (name *> sym "{")) *> do
+            n <- name
+            sym "{"
+            es <- fieldsP $ do
+              q <- posP
+              e <- name
+              ts <- between (sym "(") (sym ")") (typeP' `sepBy` sym ",")
+              return (q, e, ts)
+            cp <- posP
+            sym "}"
+            return $ DEvents p n es cp
         , try (ckw "setOptions" *> lookAhead (sym "(")) *> do
             q <- posP
             as <- argsP
@@ -382,8 +394,8 @@ blockItem = do
     , kw "next" *> (Item p . INext <$> expr)
     , kw "loop" *> (Item p <$> loopP)
     , kw "reduce" *> (Item p <$> reduceP)
-    , (kw "participant" <|> kw "api")
-        *> refuse p "declarations (`participant`, `api`, `setOptions`) must come before the first step of a protocol"
+    , (kw "participant" <|> kw "api" <|> try ((ckw "view" <|> ckw "events") *> lookAhead (name *> sym "{")))
+        *> refuse p "declarations (`participant`, `api`, `view`, `events`, `setOptions`) must come before the first step of a protocol"
     , try (ckw "at" *> notFollowedBy (sym "(")) *> (Item p <$> (IAt <$> noRec expr <*> blockP))
     , try (ckw "each" *> lookAhead (sym "[")) *> (Item p <$> (IEach <$> noRec expr <*> blockP))
     , try (ckw "call" *> notFollowedBy (sym "(")) *> (Item p <$> callP)
@@ -430,6 +442,8 @@ exprItem p = do
       IPays who amt cl <$> optionMaybe blockP
     assign = \case
       Expr _ (EIndex m k) -> IMapSet m k <$> expr
+      -- a view's field; the lowering checks that it is a view
+      Expr _ (EDot (Expr vp (EName v)) f) -> IViewSet vp v f <$> expr
       _ -> refuse p "values are immutable: a name cannot be reassigned; thread state with `loop ... next`"
 
 clausesP :: Bool -> P Clauses

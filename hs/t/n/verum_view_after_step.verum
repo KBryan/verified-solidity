@@ -1,0 +1,9 @@
+verum 0.1
+// Views are declared with the participants, before the first step.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  at Seller { let price = reveal(interact.price) }
+  view Info { price: UInt }
+  Seller publishes price
+}

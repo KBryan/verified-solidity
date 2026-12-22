@@ -1,0 +1,10 @@
+verum 0.1
+// A view field holds values of its type: Reach refuses a Bool for a UInt.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { price: UInt }
+  view Info { price: UInt }
+  Seller publishes () {
+    Info.price = true
+  }
+}

@@ -172,7 +172,7 @@ protocol main {
 }
 ```
 
-Declarations (`participant`, `api`, `setOptions`) come first, and the compiler inserts `init()` after them.
+Declarations (`participant`, `api`, `view`, `events`, `setOptions`) come first, and the compiler inserts `init()` after them.
 After them come the steps:
 
 - `at P { ... }` runs local code for one participant (Reach's `P.only`).
@@ -205,7 +205,7 @@ After them come the steps:
 - `call A.f(x, y) checking { ... } paying e as k { ... }` waits for an API call.
   Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.
 
-The braces after a step are its **consensus block**, where the contract runs: `transfer e to who`, map updates (`m[k] = v`, `delete m[k]`), `if` statements, and `loop` and `reduce`.
+The braces after a step are its **consensus block**, where the contract runs: `transfer e to who`, map updates (`m[k] = v`, `delete m[k]`), view updates and events (below), `if` statements, and `loop` and `reduce`.
 The closing brace commits.
 A step without a block commits at once.
 The compiler inserts `exit()` at the end of the protocol.
@@ -321,6 +321,28 @@ Alice publishes () { transfer balance() to Alice }
 - `within t else h`, after the last case, is the time limit, as on `publishes`: `h` is an expression such as `closeTo(...)`, or a block of steps that ends the program.
   A case with `when` needs one.
 
+### Views and events
+
+```
+view Info { price: UInt, sold: Bool, quote: (UInt) -> UInt }
+events Log { listed(UInt), sold(Address, UInt), closed() }
+...
+Seller publishes price {
+  Info.price = price
+  Info.quote = fn(n: UInt) => if n > 0 { price } else { 0 }
+  Log.listed(price)
+}
+```
+
+- `view V { f: T, ... }` declares a view, Reach's `View("V", ...)`: values and functions that frontends and other contracts can read, named `V_f` in the contract's ABI.
+  `V.f = e` sets a field in a consensus block (Reach's `V.f.set(e)`), and it keeps that value until it is set again.
+  A set must be followed by a commit in the same scope to be seen, so a view cannot be set inside a `reduce` case (Reach refuses it, `REP0001`); set it before the `reduce`, or at the start of a `loop` body.
+- `events E { f(T, U), g() }` declares events, Reach's `Events("E", ...)`.
+  `E.f(a, b)` emits one in a consensus block.
+- Both are declarations, with `participant` and `api`.
+  A refinement type in a field is refused, since Reach would assume it rather than prove it.
+  Outside a declaration, `view` and `events` are ordinary names.
+
 ## What Verum refuses, and why
 
 Each of these is error `RP0014`, raised before evaluation or verification:
@@ -369,7 +391,6 @@ Columns may differ.
 
 ## Roadmap
 
-- Views and events.
 - An editor parser generated from `Verum.g4` for the VS Code extension.
 - Lowering straight into the evaluator instead of `.rsh` text.
 

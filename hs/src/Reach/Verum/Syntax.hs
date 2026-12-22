@@ -87,11 +87,16 @@ data ItemK
   | INext Expr
   | IMapSet Expr Expr Expr
   | IMapDel Expr Expr
+  | -- | @V.f = e@: set a field of view @V@
+    IViewSet Pos String String Expr
   | IIf Expr Block (Maybe (Either Item Block))
 
 data Decl
   = DParticipant Pos String [Field] Pos
   | DApi Pos String [Field] Pos
+  | DView Pos String [Field] Pos
+  | -- | @events E { f(T, U), g() }@
+    DEvents Pos String [(Pos, String, [Type])] Pos
   | DOptions Pos Expr
 
 data Field

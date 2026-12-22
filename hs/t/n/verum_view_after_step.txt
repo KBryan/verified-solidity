@@ -1,0 +1,8 @@
+reachc: error[RP0014]: declarations (`participant`, `api`, `view`, `events`, `setOptions`) must come before the first step of a protocol
+
+  ./verum_view_after_step.verum:7:3
+
+  7|   view Info { price: UInt }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+
