@@ -1,0 +1,518 @@
+{
+  "sessions": 39,
+  "outcomes": {
+    "success": 32,
+    "failed": 7
+  },
+  "success_at_first_answer": 32,
+  "cost_usd": 1.5837,
+  "results": [
+    {
+      "contract": "01-hello",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.074214,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invalid_program",
+      "seconds": 9
+    },
+    {
+      "contract": "02-calculator",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.074672,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "division_by_zero",
+      "seconds": 7
+    },
+    {
+      "contract": "03-health",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.012587,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "refinement_violation",
+      "seconds": 9
+    },
+    {
+      "contract": "04-inventory",
+      "run": 1,
+      "outcome": "failed",
+      "reason": "hidden tests fail: behaviour, differential",
+      "answers": 1,
+      "cost_usd": 0.079948,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invalid_program",
+      "seconds": 11
+    },
+    {
+      "contract": "05-coin-toss",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.094428,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 18
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.101328,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 21
+    },
+    {
+      "contract": "07-merchant-shop",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.091542,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_overflow",
+      "seconds": 14
+    },
+    {
+      "contract": "08-escrow",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.08354,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 14
+    },
+    {
+      "contract": "09-auction",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.088432,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 17
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.089262,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "assertion",
+      "seconds": 14
+    },
+    {
+      "contract": "11-village-granary",
+      "run": 1,
+      "outcome": "failed",
+      "reason": "hidden tests fail: behaviour, differential",
+      "answers": 1,
+      "cost_usd": 0.089416,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "division_by_zero",
+      "seconds": 19
+    },
+    {
+      "contract": "12-agent-coordination",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.102248,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invariant_not_preserved",
+      "seconds": 17
+    },
+    {
+      "contract": "merchant-treasury",
+      "run": 1,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.079434,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "insufficient_balance",
+      "seconds": 11
+    },
+    {
+      "contract": "01-hello",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.012308,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invalid_program",
+      "seconds": 9
+    },
+    {
+      "contract": "02-calculator",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.011682,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "division_by_zero",
+      "seconds": 8
+    },
+    {
+      "contract": "03-health",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.012753,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "refinement_violation",
+      "seconds": 8
+    },
+    {
+      "contract": "04-inventory",
+      "run": 2,
+      "outcome": "failed",
+      "reason": "hidden tests fail: behaviour, differential",
+      "answers": 1,
+      "cost_usd": 0.017644,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invalid_program",
+      "seconds": 12
+    },
+    {
+      "contract": "05-coin-toss",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.025475,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 17
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "run": 2,
+      "outcome": "failed",
+      "reason": "hidden tests fail: differential",
+      "answers": 1,
+      "cost_usd": 0.03433,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 22
+    },
+    {
+      "contract": "07-merchant-shop",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.018296,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_overflow",
+      "seconds": 12
+    },
+    {
+      "contract": "08-escrow",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.01594,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 10
+    },
+    {
+      "contract": "09-auction",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.027851,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 19
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.021629,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "assertion",
+      "seconds": 15
+    },
+    {
+      "contract": "11-village-granary",
+      "run": 2,
+      "outcome": "failed",
+      "reason": "hidden tests fail: behaviour, differential",
+      "answers": 1,
+      "cost_usd": 0.022969,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "division_by_zero",
+      "seconds": 18
+    },
+    {
+      "contract": "12-agent-coordination",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.023338,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invariant_not_preserved",
+      "seconds": 15
+    },
+    {
+      "contract": "merchant-treasury",
+      "run": 2,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.013167,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "insufficient_balance",
+      "seconds": 10
+    },
+    {
+      "contract": "01-hello",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.015608,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invalid_program",
+      "seconds": 11
+    },
+    {
+      "contract": "02-calculator",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.011512,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "division_by_zero",
+      "seconds": 8
+    },
+    {
+      "contract": "03-health",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.011915,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "refinement_violation",
+      "seconds": 8
+    },
+    {
+      "contract": "04-inventory",
+      "run": 3,
+      "outcome": "failed",
+      "reason": "hidden tests fail: behaviour, differential",
+      "answers": 1,
+      "cost_usd": 0.018574,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invalid_program",
+      "seconds": 12
+    },
+    {
+      "contract": "05-coin-toss",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.024271,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 16
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.039594,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 26
+    },
+    {
+      "contract": "07-merchant-shop",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.018262,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_overflow",
+      "seconds": 12
+    },
+    {
+      "contract": "08-escrow",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.01726,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 11
+    },
+    {
+      "contract": "09-auction",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.022339,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "arithmetic_underflow",
+      "seconds": 15
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.020833,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "assertion",
+      "seconds": 14
+    },
+    {
+      "contract": "11-village-granary",
+      "run": 3,
+      "outcome": "failed",
+      "reason": "hidden tests fail: behaviour, differential",
+      "answers": 1,
+      "cost_usd": 0.026859,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "division_by_zero",
+      "seconds": 19
+    },
+    {
+      "contract": "12-agent-coordination",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.024984,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "invariant_not_preserved",
+      "seconds": 17
+    },
+    {
+      "contract": "merchant-treasury",
+      "run": 3,
+      "outcome": "success",
+      "reason": "verified, no guarantee removed, same interface, hidden tests pass",
+      "answers": 1,
+      "cost_usd": 0.013283,
+      "models": [
+        "claude-sonnet-5-6"
+      ],
+      "category": "insufficient_balance",
+      "seconds": 10
+    }
+  ]
+}

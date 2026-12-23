@@ -100,6 +100,7 @@ These are teaching examples, and each of the following is accepted by the verifi
   In level 09 that is the seller, so an absent seller locks the highest bid.
 - **Levels 05 and 06: Alice chooses the deadlines.**
   Bob should read them before he plays, since one that is far away locks his stake while Alice is silent.
+  Alice should put the second after the first, or Bob can take both stakes as soon as he plays.
 - **Level 11: shares are not equal.**
   Each is what is there, divided by everyone who ever joined, so later shares are smaller and some always stays.
 - **Level 04: a potion with no doses works once.**
