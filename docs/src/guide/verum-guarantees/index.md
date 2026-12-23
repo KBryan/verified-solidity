@@ -70,7 +70,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   For a token it relies on the token.
 - **What an approval was for.**
   A proof that two owners agreed says nothing about whether they saw the same payment.
-  Let a call that approves something say what it approves.
+  Let a call that approves something say what it approves, and number the proposals, so that a late approval cannot be used for the next one.
 - **Order and timing.**
   Front-running, delays and the choice of transactions by block producers.
 - **Hashes.**

@@ -207,7 +207,9 @@ contract MultisigLiveness is Liveness {
         return abi.encodeWithSignature("Owner_propose(address,uint256)", to, n);
     }
 
-    bytes constant approve = abi.encodeWithSignature("Owner_approve()");
+    function approve(uint256 id, address to, uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Owner_approve(uint256,address,uint256)", id, to, n);
+    }
 
     function start() internal {
         deployBy(host, "10-multisig-treasury", 0, abi.encode(0, alice, bob, carol));
@@ -219,27 +221,42 @@ contract MultisigLiveness is Liveness {
         for (uint256 i = 0; i < 3; i++) {
             start();
             require(run(app, owners[(i + 1) % 3], 0, propose(payee, 100)).ok, "propose");
-            require(paid(owners[(i + 2) % 3], approve)[4] == 100 && app.balance == 0, "two owners can empty it");
+            require(paid(owners[(i + 2) % 3], approve(1, payee, 100))[4] == 100 && app.balance == 0, "two owners can empty it");
         }
     }
 
     function test_a_payee_who_refuses_money_blocks_only_that_payment() public {
         start();
-        yes(alice, 0, propose(address(new Refuser()), 60));
-        require(!can(bob, 0, approve), "paid");
+        address refuser = address(new Refuser());
+        yes(alice, 0, propose(refuser, 60));
+        require(!can(bob, 0, approve(1, refuser, 60)), "paid");
         yes(alice, 0, propose(payee, 100));
-        require(paid(bob, approve)[4] == 100, "the next proposal is unaffected");
+        require(paid(bob, approve(2, payee, 100))[4] == 100, "the next proposal is unaffected");
     }
 
-    // F8: approve() does not say what is approved. If Alice replaces her
-    // proposal before Bob's approval arrives, he approves the new one, and one
-    // dishonest owner is enough to empty the treasury.
-    function test_known_limit_an_approval_does_not_name_the_payment() public {
+    // F8: an approval is only good for the payment it names. Alice's
+    // transactions arrive before the approvals that others have sent.
+    function test_a_replaced_proposal_cannot_use_the_approval() public {
         start();
         yes(alice, 0, propose(payee, 1));
-        // Bob sees that and sends his approval. Alice's transaction is first.
         yes(alice, 0, propose(alice, 100));
-        require(paid(bob, approve)[1] == 100, "alice receives everything");
+        require(!can(bob, 0, approve(1, payee, 1)), "approved another payment");
+        // Not even when only one part differs.
+        yes(alice, 0, propose(alice, 1));
+        require(!can(bob, 0, approve(3, payee, 1)), "another payee");
+        yes(alice, 0, propose(payee, 100));
+        require(!can(bob, 0, approve(4, payee, 1)), "another amount");
+        require(app.balance == 100, "nothing was paid");
+    }
+
+    function test_a_repeated_proposal_cannot_use_a_late_approval() public {
+        start();
+        yes(alice, 0, propose(alice, 40));
+        // Bob and Carol both approve. Carol's arrives first, and pays.
+        require(paid(carol, approve(1, alice, 40))[1] == 40, "paid once");
+        yes(alice, 0, propose(alice, 40));
+        require(!can(bob, 0, approve(1, alice, 40)), "one approval paid twice");
+        require(can(bob, 0, approve(2, alice, 40)), "a new approval is good");
     }
 }
 

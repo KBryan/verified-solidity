@@ -238,30 +238,45 @@ contract AuctionAuthority is Authority {
 }
 
 contract MultisigAuthority is Authority {
-    string constant raw = "_reachp_2((uint256,(uint8,(uint256),bool,(address,uint256))))";
+    string constant raw = "_reachp_2((uint256,(uint8,(uint256),(uint256,address,uint256),(address,uint256))))";
     uint256 constant OWNERS = ALICE | BOB | CAROL;
 
-    function all(uint256 approve) internal {
+    function approval(uint256 id, address to, uint256 n, uint256 allowed) internal {
+        row("10-multisig-treasury", "Owner_approve(uint256,address,uint256)", abi.encode(id, to, n), 0, allowed);
+        row("10-multisig-treasury", raw, abi.encode(0, 1, 0, id, to, n, payee, 0), 0, allowed);
+    }
+
+    function all(uint256 id, uint256 n, uint256 approve) internal {
         row("10-multisig-treasury", "Anyone_deposit(uint256)", abi.encode(5), 5, ANYONE);
         row("10-multisig-treasury", "Owner_propose(address,uint256)", abi.encode(payee, 5), 0, OWNERS);
-        row("10-multisig-treasury", "Owner_approve()", "", 0, approve);
-        row("10-multisig-treasury", "_reachp_2((uint256,(uint8,(uint256),bool,(address,uint256))))", abi.encode(0, 0, 5, false, payee, 0), 5, ANYONE);
-        row("10-multisig-treasury", raw, abi.encode(0, 1, 0, false, payee, 0), 0, approve);
-        row("10-multisig-treasury", raw, abi.encode(0, 2, 0, false, payee, 5), 0, OWNERS);
+        row("10-multisig-treasury", "_reachp_2((uint256,(uint8,(uint256),(uint256,address,uint256),(address,uint256))))", abi.encode(0, 0, 5, 0, payee, 0, payee, 0), 5, ANYONE);
+        row("10-multisig-treasury", raw, abi.encode(0, 2, 0, 0, payee, 0, payee, 5), 0, OWNERS);
+        approval(id, payee, n, approve);
+    }
+
+    // Nobody can approve anything but the current proposal.
+    function others(uint256 id, uint256 n) internal {
+        approval(id - 1, payee, n, NOBODY);
+        approval(id + 1, payee, n, NOBODY);
+        approval(id, alice, n, NOBODY);
+        approval(id, payee, n - 1, NOBODY);
+        approval(id, payee, n + 1, NOBODY);
     }
 
     function table() internal override {
         begin("10-multisig-treasury", 0, abi.encode(0, alice, bob, carol));
         go(host, 100, "Anyone_deposit(uint256)", abi.encode(100));
         // Approving nothing pays nothing.
-        all(OWNERS);
+        all(0, 0, OWNERS);
         go(alice, 0, "Owner_propose(address,uint256)", abi.encode(payee, 60));
-        all(BOB | CAROL);
+        all(1, 60, BOB | CAROL);
+        others(1, 60);
         go(carol, 0, "Owner_propose(address,uint256)", abi.encode(payee, 60));
-        all(ALICE | BOB);
-        go(bob, 0, "Owner_approve()", "");
+        all(2, 60, ALICE | BOB);
+        others(2, 60);
+        go(bob, 0, "Owner_approve(uint256,address,uint256)", abi.encode(2, payee, 60));
         go(alice, 0, "Owner_propose(address,uint256)", abi.encode(payee, 41));
-        all(NOBODY);
+        all(3, 41, NOBODY);
     }
 }
 

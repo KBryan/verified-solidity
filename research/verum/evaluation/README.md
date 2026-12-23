@@ -26,7 +26,7 @@ It does not mean that nothing is wrong.
 | 07-merchant-shop | [pass](requirements.md#07-merchant-shop) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
 | 08-escrow | [finding F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
 | 09-auction | [finding F4, F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 10-multisig-treasury | [finding F8](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 10-multisig-treasury | [pass](requirements.md#10-multisig-treasury) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
 | 11-village-granary | [finding F1](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
 | 12-agent-coordination | [finding F4, F5](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
 | merchant-treasury | [finding F4](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
@@ -43,15 +43,15 @@ Who may call each function, in each state, is in `Authority.t.sol`; whether mone
 ### Layer 2
 
 - The rejected variant of each contract is refused with the category it names (`scripts/check-verum-playground.sh`).
-- Each of the 36 `check` and `enforce` conditions was replaced by `true`, one at a time (`scripts/check-verum-guards.py`).
+- Each of the 38 `check` and `enforce` conditions was replaced by `true`, one at a time (`scripts/check-verum-guards.py`).
 
 | What notices | Guards |
 |---|---|
-| The verifier | 18 |
+| The verifier | 20 |
 | Only a test | 13 |
 | Nothing | 5 |
 
-All 18 obligations were read, and each is the fact that the missing guard supplied.
+All 20 obligations were read, and each is the fact that the missing guard supplied.
 The five that nothing notices cannot be observed on chain, for the reasons in [`guards.json`](../../../examples/verum/foundry-test/guards.json).
 Before this evaluation there were ten.
 The other five were gaps in the tests, now closed: repeated owners (level 10), one worker named twice (level 12), a stake above the limit (levels 05 and 06), and opening a hand that does not exist (level 06).
@@ -85,7 +85,7 @@ The only record so far is [one repair of the treasury](../evidence/merchant-trea
 | F5 | 08, 09, 12 | After the deadline only one named account can end the program. In 08 and 12 the money is theirs. In 09 it is the highest bidder's, and an absent seller locks it | three `test_known_limit_*` in `Liveness.t.sol` | document limit |
 | F6 | 05, 06 | Nothing limits the deadlines, so Alice can choose one that never comes. Bob can see it before he plays | two `test_known_limit_*` in `Liveness.t.sol` | document limit |
 | F7 | all | Ether sent outside the program is accepted, even after the program has ended, and can never leave. So is ether sent with a misspelled function name | `Balance.t.sol` | fix docs (done) |
-| F8 | 10 | **`approve()` does not say what it approves.** An owner can propose a small payment, wait for another to approve it, and replace the proposal first. The approval then pays the new one, so one dishonest owner can take everything. The verifier's claim, that two owners agreed, is proved and is not what was meant | `MultisigLiveness.test_known_limit_an_approval_does_not_name_the_payment` | document limit; recommended: fix example |
+| F8 | 10 | **`approve()` did not say what it approved.** An owner could propose a small payment, wait for another to approve it, and replace the proposal first. The approval then paid the new one, so one dishonest owner could take everything. The verifier's claim, that two owners agreed, was proved and was not what was meant | `MultisigLiveness.test_a_replaced_proposal_cannot_use_the_approval`, `test_a_repeated_proposal_cannot_use_a_late_approval` | fix example (done) |
 | F9 | all | The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`, so `total + amount` needs no guard when an invariant ties `total` to the balance. This is true of ether. For a token it relies on the token. The assumption is not in `verify.json` | [`payment-bound.verum`](../evidence/limits/payment-bound.verum) | fix docs (done), compiler issue ([#69](https://github.com/KBryan/verified-solidity/issues/69)) |
 | F10 | 10, 11, 12 | The verifier does not notice when the rule for who may act is removed from `propose`, `takeRation`, `accept` or `cancel`, because no `assert` states it | `guards.json`, entries caught by tests only | document limit |
 
@@ -93,7 +93,10 @@ For F10, adding `assert(isOwner(this))` to `propose`, `assert(this == first or t
 Each program still verified, and was rejected once the `check` was removed.
 [Proposal 2](../proposals/README.md#2-say-who-may-call-an-api) would add both together.
 
-F8 can be fixed in the program: let `approve` take the payee and the amount, and `enforce` that they match the proposal.
+F8 was fixed after the evaluation.
+An approval now gives the number, payee and amount of the proposal, and an `assert` makes the verifier prove that they are those of the payment.
+The number is needed as well as the terms: without it, a proposer could repeat a payment and use an approval that arrived late.
+The figures in this report include the fix.
 
 ## Size and gas
 
@@ -112,7 +115,7 @@ Each call is a transaction of its own, so its gas includes the 21,000 that every
 | 07-merchant-shop | 2,516 / 681 | 3.7 | 811,345 / 258,953 | 3.1 | 65,835 / 44,190; 78,961 / 44,190 | 1.6 |
 | 08-escrow | 1,789 / 825 | 2.2 | 669,091 / 264,618 | 2.5 | 96,755 / 53,149 | 1.8 |
 | 09-auction | 2,911 / 704 | 4.1 | 919,026 / 283,630 | 3.2 | 105,524 / 65,243; 78,007 / 54,823; 79,770 / 52,553 | 1.5 |
-| 10-multisig-treasury | 5,399 / 1,033 | 5.2 | 1,455,381 / 312,569 | 4.7 | 110,613 / 50,375; 145,120 / 88,161; 115,704 / 45,355 | 2.0 |
+| 10-multisig-treasury | 5,849 / 1,341 | 4.4 | 1,555,867 / 379,061 | 4.1 | 114,028 / 50,449; 168,507 / 110,330; 120,374 / 48,367 | 1.9 |
 | 11-village-granary | 4,185 / 679 | 6.2 | 1,103,118 / 231,688 | 4.8 | 87,198 / 65,907; 70,098 / 48,807; 90,947 / 50,383; 63,354 / 40,684 | 1.5 |
 | 12-agent-coordination | 9,236 / 1,631 | 5.7 | 2,409,211 / 440,256 | 5.5 | 94,289 / 43,919; 97,177 / 26,766; 127,643 / 45,309 | 2.8 |
 | merchant-treasury | 3,143 / 513 | 6.1 | 897,899 / 195,890 | 4.6 | 90,853 / 50,361; 57,128 / 33,569 | 1.8 |

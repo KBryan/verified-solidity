@@ -105,6 +105,7 @@ All 13 are also checked against a hand-written contract, in `Differential.t.sol`
 | 10-R4 | Only an owner other than the proposer can approve. The payment is then made, once. | proved for each payment; `MultisigTest` |
 | 10-R5 | A payment larger than the treasury is refused. | `MultisigTest` |
 | 10-R6 | Approving when nothing is proposed changes nothing. | `MultisigDifferential` |
+| 10-R7 | An approval gives the number, payee and amount of the proposal, and is refused if any of them differs from the current one. | proved for each payment; `MultisigAuthority`, `MultisigLiveness` |
 
 ## 11-village-granary
 
