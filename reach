@@ -140,7 +140,7 @@ package_install () {
     PACKAGE_MANAGER="yum"
   fi
 
-  sudo ${PACKAGE_MANAGER} install "${1}"
+  sudo "${PACKAGE_MANAGER}" install "${1}"
 }
 
 timeout_validate () {
@@ -212,7 +212,7 @@ for DEP in $DEPS; do
     if [ "${RESPONSE}" = "Y" ]; then
       case $DEP in
         "docker") install_docker;;
-               *) package_install $DEP;;
+               *) package_install "$DEP";;
       esac
     fi
   fi
