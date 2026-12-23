@@ -144,7 +144,10 @@ group_main() {
     cat >"$T/shim/$tool" <<EOT
 #!/bin/sh
 printf '%s\n' "$tool \$*" >>"$T/args"
-case $tool in solc | z3) env >>"$T/child-env" ;; esac
+case $tool in
+  sed | solc | z3) env >>"$T/child-env" ;;
+  python3) env | grep -v '^SECRET=' >>"$T/child-env" ;;
+esac
 "$real" "\$@"
 status=\$?
 [ $tool != forge ] || for d in cache broadcast out; do
@@ -173,10 +176,11 @@ EOT
   fi
 
   log="$T/deploy.log"
-  # The caller's own KEY and L2_URL are exported, so assigning to them would
-  # show the secrets to every tool.
-  if KEY=x L2_URL=x PATH="$T/shim:$PATH" drive "$log" "$MAIN" deploy "$T/with space/index.verum" --broadcast &&
-    grep -q '5 theorems proved' "$log"; then
+  # The caller's own KEY, L2_URL and url are exported, so assigning to them
+  # would show the secrets to every tool. The Foundry settings would hide what
+  # was sent, and leave files elsewhere.
+  if KEY=x L2_URL=x url=x foundry_broadcast="$T/elsewhere" FOUNDRY_CACHE_PATH="$T/elsewhere" PATH="$T/shim:$PATH" drive "$log" "$MAIN" deploy "$T/with space/index.verum" --broadcast &&
+    grep -q '5 theorems proved' "$log" && [ ! -e "$T/elsewhere" ]; then
     ok "deploys Hello"
   else
     bad "deploys Hello" "$log"
@@ -214,7 +218,7 @@ EOT
   elif grep -riqF "$HEX" "$T/kept" "$T/args" "$T/dry.log" "$T/deploy.log" "$T/wave.log" "$T/fund.log"; then
     bad "secrets: the key was written or was an argument" /dev/null
   elif grep -qiF -e "$HEX" -e "$TOKEN" "$T/child-env"; then
-    bad "secrets: the compiler was given the key or the RPC URL" /dev/null
+    bad "secrets: a tool that needs neither was given the key or the RPC URL" /dev/null
   elif grep -qF "$TOKEN" "$T/args" "$T/dry.log" "$T/deploy.log" "$T/wave.log" "$T/fund.log"; then
     bad "secrets: the RPC URL was printed or was an argument" /dev/null
   else
@@ -225,6 +229,20 @@ EOT
 group_wrong_chain() {
   refused "deploy: on Ethereum Sepolia" "$WRONG" "needs chain 84532" deploy "$HELLO/index.verum" --broadcast
   refused "wave: on Ethereum Sepolia" "$WRONG" "needs chain 84532" wave "$SOMEWHERE" --broadcast
+  # The driver's own check hides the one in the scripts, so run them directly.
+  mkdir -p "$T/direct"
+  cp "$REPO/examples/verum/foundry-test/script/Testnet.s.sol" "$T/direct/"
+  for spec in "Deploy $WRONG" "Wave $WRONG" "Fund $POOR"; do
+    c=${spec% *}
+    log="$T/direct-$c.log"
+    if (cd "$T/direct" && AA_DEPLOYER_KEY=0x$HEX VERUM_APP=$SOMEWHERE forge script --root . \
+      --use "$(command -v solc)" "Testnet.s.sol:$c" --rpc-url "${spec#* }" --broadcast) >"$log" 2>&1 ||
+      ! grep -q 'wrong chain: this step needs' "$log"; then
+      bad "$c: the script itself refuses the wrong chain" "$log"
+    else
+      ok "$c: the script itself refuses the wrong chain"
+    fi
+  done
   # Makes Foundry report the chain that the scripts want.
   FOUNDRY_CHAIN_ID=84532
   export FOUNDRY_CHAIN_ID

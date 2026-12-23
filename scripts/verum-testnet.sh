@@ -29,11 +29,12 @@ umask 077
 
 # Foundry settings from the caller could change what is signed, and where:
 # FOUNDRY_CHAIN_ID, for one, makes a script believe it is on another chain.
-for v in $(env | grep -Eo '^(FOUNDRY|DAPP)_[A-Za-z0-9_]*' || true); do
+# Foundry ignores the case of these names.
+for v in $(env | grep -Eio '^(FOUNDRY|DAPP)_[A-Za-z0-9_]*' || true); do
   unset "$v"
 done
 # A variable that the caller exported would stay exported when assigned here.
-unset KEY L1_URL L2_URL
+unset KEY L1_URL L2_URL url
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
