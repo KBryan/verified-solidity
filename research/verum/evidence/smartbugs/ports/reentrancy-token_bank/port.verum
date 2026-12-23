@@ -1,0 +1,61 @@
+verum 0.1
+// From dataset/reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol.
+// The payment is written before the update, as in the original. The original's
+// functions for other tokens are left out.
+
+let ether = 1_000_000_000_000_000_000
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Holder { deposit: (UInt) -> () }
+  api Admin {
+    changeOwner: (Address) -> ()
+    confirmOwner: () -> ()
+    withdrawToHolder: (Address, UInt) -> ()
+  }
+
+  Deployer publishes () {
+    let holders = Map.new(UInt)
+    fn held(who: Address) -> UInt = fromSome(holders[who], 0)
+
+    reduce (funds = 0, owner = Deployer, newOwner = Deployer)
+      invariant balance() == funds
+      while true {
+        on api Holder.deposit(amount)
+          checking {
+            check(amount > ether, "too little")
+            check(amount <= UInt.max - funds and amount <= UInt.max - held(this), "full")
+          }
+          paying amount
+          as k {
+          holders[this] = held(this) + amount
+          k(())
+          next (funds + amount, owner, newOwner)
+        }
+        on api Admin.changeOwner(who)
+          checking { check(this == owner, "only the owner") }
+          as k {
+          k(())
+          next (funds, owner, who)
+        }
+        on api Admin.confirmOwner()
+          checking { check(this == newOwner, "only the new owner") }
+          as k {
+          k(())
+          next (funds, this, newOwner)
+        }
+        on api Admin.withdrawToHolder(who, amount)
+          checking {
+            check(this == owner, "only the owner")
+            check(amount <= held(who) and amount <= funds, "not enough")
+          }
+          as k {
+          transfer amount to who
+          holders[who] = held(who) - amount
+          k(())
+          next (funds - amount, owner, newOwner)
+        }
+      }
+  }
+}

@@ -75,6 +75,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   Front-running, delays and the choice of transactions by block producers.
 - **Hashes.**
   A commitment needs a random salt; `makeCommitment` adds one.
+  Without it, a hash of a value with few possibilities gives the value away, and `unknowable` does not notice.
 - **Other contracts and tokens.**
   Calls to them are trusted to behave as declared.
 - **Sums over a `Map`.**

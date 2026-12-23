@@ -1,0 +1,18 @@
+verum 0.1
+// From dataset/other/open_address_lottery.sol: a record that is used without
+// all its fields being given, and so overwrites the contract's state.
+
+type Seed = { component1: UInt, component2: UInt }
+
+fn mix(s: Seed) -> Digest = digest(s.component1, s.component2)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Admin { forceReseed: () -> Digest }
+
+  Owner publishes ()
+  call Admin.forceReseed() as k {
+    k(mix({ component1: 1 }))
+  }
+}

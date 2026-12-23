@@ -25,7 +25,7 @@ Status on 2026-12-22.
 | `Map` | Tested | levels 04 and 11 |
 | Invariants over the sum of a `Map` | Partial | limited in Reach's verifier; not tried in the playground |
 | Views and events | Thin | levels 01 and 07; a view cannot be set inside a `reduce` case |
-| Commitments and `unknowable` | Tested | levels 05 and 06 |
+| Commitments and `unknowable` | Tested | levels 05 and 06, `hs/t/{y,n}/verum_unknowable_*`, [probes](evidence/smartbugs/README.md#a-gap-in-unknowable) |
 | Tokens other than the network token | Thin | inherited from Reach; no Verum program uses them |
 | Calls to other contracts | Thin | through Reach; no Verum program uses them |
 | `Array.reduce`, `xs.reduce` and other members named by a keyword | Tested | `hs/t/y/verum_reference`; after `.` a keyword is a member name |

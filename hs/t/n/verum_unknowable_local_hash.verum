@@ -1,0 +1,13 @@
+verum 0.1
+// Who knows the value can compute the hash.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { ..hasRandom
+    secret: UInt, m: UInt }
+  participant Bob { }
+  at Alice { let m = reveal(interact.m) }
+  Alice publishes m
+  at Alice { let y = digest(m) }
+  unknowable(Bob, Alice(y))
+  Bob publishes ()
+}

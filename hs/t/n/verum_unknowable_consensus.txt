@@ -1,0 +1,14 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verification failed:
+  of theorem unknowable("Bob", y/47)
+  at ./verum_unknowable_consensus.verum:9:11:application
+
+  Bob knows of y/47 because it is published.
+
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 6 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

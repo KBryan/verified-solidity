@@ -1,0 +1,28 @@
+verum 0.1
+// From dataset/short_addresses/short_address_example.sol.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Holder { sendCoin: (Address, UInt) -> Bool }
+
+  Deployer publishes () {
+    let balances = Map.new(UInt)
+    balances[Deployer] = 10000
+    fn held(who: Address) -> UInt = fromSome(balances[who], 0)
+
+    reduce (rounds = true)
+      invariant balance() == 0
+      while true {
+        on api Holder.sendCoin(payee, amount) as k {
+          let sufficient = amount <= held(this)
+          let sent = if sufficient { amount } else { 0 }
+          balances[this] = held(this) - sent
+          enforce(sent <= UInt.max - held(payee), "too much")
+          balances[payee] = held(payee) + sent
+          k(sufficient)
+          next rounds
+        }
+      }
+  }
+}

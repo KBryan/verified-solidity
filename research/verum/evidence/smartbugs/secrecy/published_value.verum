@@ -1,0 +1,11 @@
+verum 0.1
+// The answer is published, so this is refused.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Host { n: UInt }
+  participant Guesser { }
+  at Host { let answer = reveal(interact.n) }
+  Host publishes answer { }
+  unknowable(Guesser, Host(answer))
+  Host publishes () { }
+}

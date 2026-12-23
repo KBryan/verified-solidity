@@ -1,0 +1,11 @@
+verum 0.1
+// What the contract computes is public.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { ..hasRandom
+    secret: UInt, m: UInt }
+  participant Bob { }
+  Alice publishes () { let y = digest(thisConsensusTime()) }
+  unknowable(Bob, Alice(y))
+  Bob publishes ()
+}

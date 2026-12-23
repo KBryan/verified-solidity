@@ -1,0 +1,146 @@
+{
+ "ports": {
+  "access_control-constructor_name": {
+   "outcome": "rejected if stated",
+   "results": {
+    "corrected": "verified",
+    "corrected, stated": "verified",
+    "mistake": "verified",
+    "mistake, stated": "assertion: only the deployer becomes the owner"
+   }
+  },
+  "access_control-multiowned": {
+   "outcome": "rejected if stated",
+   "results": {
+    "corrected": "verified",
+    "corrected, stated": "verified",
+    "mistake": "verified",
+    "mistake, stated": "assertion: only an owner adds owners"
+   }
+  },
+  "arithmetic-mapping": {
+   "outcome": "rejected",
+   "results": {
+    "corrected": "verified",
+    "mistake": "arithmetic_underflow: sub wraparound"
+   }
+  },
+  "arithmetic-multitx": {
+   "outcome": "rejected",
+   "results": {
+    "corrected": "verified",
+    "mistake": "arithmetic_underflow: sub wraparound"
+   }
+  },
+  "bad_randomness-guess": {
+   "outcome": "rejected if stated",
+   "results": {
+    "mistake": "verified",
+    "mistake, stated": "information_leak: Cannot prove unknowable(\"Guesser\", q$/323)"
+   }
+  },
+  "bad_randomness-old_blockhash": {
+   "outcome": "not expressible",
+   "results": {
+    "refused": "invalid_program: Invalid unbound identifier in expression: blockhash"
+   }
+  },
+  "denial_of_service-auction": {
+   "outcome": "accepted",
+   "results": {
+    "mistake": "verified"
+   }
+  },
+  "denial_of_service-dos_number": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified",
+    "refused": "verum_syntax_or_refusal: a `reduce` case is one consensus step and may not contain a `loop`; return to the enclosing loop with `next`"
+   }
+  },
+  "front_running-erc20": {
+   "outcome": "accepted",
+   "results": {
+    "mistake": "verified"
+   }
+  },
+  "front_running-reward": {
+   "outcome": "accepted",
+   "results": {
+    "mistake": "verified"
+   }
+  },
+  "other-crypto_roulette": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified",
+    "refused": "verum_syntax_or_refusal: unexpected end of line; expecting `=`"
+   }
+  },
+  "other-open_address_lottery": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified",
+    "refused": "invalid_program: These types are mismatched: expected: Object({\"component1\": UInt, \"component2\": UInt}) from <builtin> got: Object({\"comp"
+   }
+  },
+  "reentrancy-private_eth_cell": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified"
+   }
+  },
+  "reentrancy-token_bank": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified"
+   }
+  },
+  "short_addresses-token": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified"
+   }
+  },
+  "time_manipulation-crowdsale": {
+   "outcome": "accepted",
+   "results": {
+    "mistake": "verified"
+   }
+  },
+  "time_manipulation-lottopollo": {
+   "outcome": "accepted",
+   "results": {
+    "mistake": "verified"
+   }
+  },
+  "unchecked_low_level_calls-block_reward": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified"
+   }
+  },
+  "unchecked_low_level_calls-homey_jar": {
+   "outcome": "impossible",
+   "results": {
+    "port": "verified",
+    "refused": "invalid_program: Invalid field access. Expected object, got: Address"
+   }
+  }
+ },
+ "secrecy": {
+  "computed_from_published": "information_leak: Cannot prove unknowable(\"Guesser\", answer/51)",
+  "gap_unsalted_hash": "verified",
+  "published_value": "information_leak: Cannot prove unknowable(\"Guesser\", answer/47)",
+  "salted_hash": "verified",
+  "secret_doubled": "information_leak: Cannot prove unknowable(\"Bob\", _s/64)",
+  "secret_from_some": "information_leak: Cannot prove unknowable(\"Bob\", _s/49)",
+  "secret_in_a_tuple": "information_leak: Cannot prove unknowable(\"Bob\", _s/59)",
+  "secret_is_even": "information_leak: Cannot prove unknowable(\"Bob\", _s/61)",
+  "secret_is_some": "information_leak: Cannot prove unknowable(\"Bob\", _s/51)",
+  "secret_itself": "information_leak: Cannot prove unknowable(\"Bob\", _s/58)",
+  "secret_plus_one": "information_leak: Cannot prove unknowable(\"Bob\", _s/61)",
+  "secret_through_an_if": "information_leak: Cannot prove unknowable(\"Bob\", _s/61)",
+  "time_of_the_block": "information_leak: Cannot prove unknowable(\"Guesser\", answer/46)"
+ }
+}

@@ -1,0 +1,32 @@
+verum 0.1
+// From dataset/denial_of_service/dos_number.sol. Each call inserts one number.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Anyone {
+    insert: (UInt) -> UInt
+    clear: () -> ()
+  }
+
+  Deployer publishes () {
+    let array1 = Map.new(UInt, UInt)
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api Anyone.insert(value)
+          checking { check(n < UInt.max, "full") }
+          as k {
+          array1[n] = value
+          k(n + 1)
+          next n + 1
+        }
+        on api Anyone.clear()
+          checking { check(n > 1500, "too few") }
+          as k {
+          k(())
+          next 0
+        }
+      }
+  }
+}

@@ -1,0 +1,53 @@
+verum 0.1
+// From dataset/other/crypto_roulette.sol, without the overwritten secret.
+// The secret still comes from the block, as in the original.
+
+let price = 100_000_000_000_000_000
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Player {
+    deposit: (UInt) -> ()
+    play: (UInt, UInt) -> Bool
+  }
+  api Admin { kill: () -> () }
+
+  Owner publishes () {
+    let gamesPlayed = Map.new(UInt, Tuple(Address, UInt))
+    reduce (pot = 0, games = 0, secret = thisConsensusTime() % 20 + 1, lastPlayed = thisConsensusTime(), alive = true)
+      invariant balance() == pot
+      while alive {
+        on api Player.deposit(amount)
+          checking { check(amount <= UInt.max - pot, "full") }
+          paying amount
+          as k {
+          k(())
+          next (pot + amount, games, secret, lastPlayed, true)
+        }
+        on api Player.play(number, bet)
+          checking {
+            check(bet >= price and number <= 10, "not a bet")
+            check(bet <= UInt.max - pot and games < UInt.max, "full")
+          }
+          paying bet
+          as k {
+          let won = number == secret
+          gamesPlayed[games] = (this, number)
+          if won { transfer pot + bet to this }
+          k(won)
+          next (if won { 0 } else { pot + bet }, games + 1, thisConsensusTime() % 20 + 1, thisConsensusTime(), true)
+        }
+        on api Admin.kill()
+          checking { check(this == Owner, "only the owner") }
+          as k {
+          let now = thisConsensusTime()
+          enforce(now >= lastPlayed, "time")
+          enforce(now - lastPlayed > 7200, "a day after the last game")
+          k(())
+          next (pot, games, secret, lastPlayed, false)
+        }
+      }
+    transfer pot to Owner
+  }
+}

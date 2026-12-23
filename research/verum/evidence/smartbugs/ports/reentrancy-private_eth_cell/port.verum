@@ -1,0 +1,49 @@
+verum 0.1
+// From dataset/reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol.
+// The payment is written before the update, as in the original. Its log is an
+// event.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { minSum: UInt }
+  api Holder {
+    deposit: (UInt) -> ()
+    collect: (UInt) -> ()
+  }
+  events Log {
+    put(Address, UInt)
+    collect(Address, UInt)
+  }
+
+  at Deployer { let minSum = reveal(interact.minSum) }
+  Deployer publishes minSum {
+    let balances = Map.new(UInt)
+    fn held(who: Address) -> UInt = fromSome(balances[who], 0)
+
+    reduce (funds = 0)
+      invariant balance() == funds
+      while true {
+        on api Holder.deposit(amount)
+          checking { check(amount <= UInt.max - funds and amount <= UInt.max - held(this), "full") }
+          paying amount
+          as k {
+          balances[this] = held(this) + amount
+          Log.put(this, amount)
+          k(())
+          next funds + amount
+        }
+        on api Holder.collect(amount)
+          checking {
+            check(held(this) >= minSum and held(this) >= amount, "not enough")
+            check(amount <= funds, "the verifier cannot add up a Map")
+          }
+          as k {
+          transfer amount to this
+          balances[this] = held(this) - amount
+          Log.collect(this, amount)
+          k(())
+          next funds - amount
+        }
+      }
+  }
+}

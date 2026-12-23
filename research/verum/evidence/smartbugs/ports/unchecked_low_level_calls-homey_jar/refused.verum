@@ -1,0 +1,15 @@
+verum 0.1
+// From dataset/unchecked_low_level_calls/0x70f9eddb3931491aab1aeafbc1e7f1ca2a012db4.sol:
+// a call to any contract with any data, whose failure is ignored.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Admin { command: (Address, Bytes(32)) -> () }
+
+  Owner publishes ()
+  call Admin.command(adr, data) as k {
+    adr.call(data)
+    k(())
+  }
+}

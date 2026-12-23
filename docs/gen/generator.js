@@ -74,7 +74,7 @@ const languages = [
   // files are highlighted as in the editor.
   {
     id: 'verum',
-    scopeName: 'source.verum',
+    scopeName: 'source.reach-verum',
     grammar: JSON.parse(readFileSync(new URL('../../vsce/syntaxes/verum.tmLanguage.json', import.meta.url), 'utf8')),
     aliases: [],
   },

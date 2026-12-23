@@ -91,6 +91,7 @@ Do not share the cache, or restore it from an untrusted build, for a contract th
 Yes, where they are used.
 A participant's private value cannot be used in a step without being published, and `reveal` is the only way to declassify it (enforced).
 That a published value does not give a secret away is proved only when the program says `unknowable`.
+It follows both what a published value gives away and what can be computed from it. Until 2026-12-23 it missed cases of both ([evidence](evidence/smartbugs/README.md#a-gap-in-unknowable)).
 Without that line, `rejected-early-reveal.verum` would compile.
 
 ### 9. What is outside the verifier?
