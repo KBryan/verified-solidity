@@ -38,5 +38,3 @@ for (const keyword in KEYWORD_TO_ITEM_KIND_IMPORT) {
     ].push(DOT_DELIMITED_KEYWORDS[1]);
   }
 }
-
-console.debug(KEYWORD_WITH_PERIOD_TO_KEYWORDS_LIST);

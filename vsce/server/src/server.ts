@@ -74,6 +74,15 @@ import { For } from './constants';
 // Also include all preview / proposed LSP features.
 let connection = createConnection(ProposedFeatures.all);
 
+// Under --stdio (how editors other than VS Code, such as LSP4IJ, start the
+// server) stdout carries the protocol, so a bare console call would corrupt
+// it. Send console output to the client's log instead.
+console.log = (...a: unknown[]) => connection.console.log(a.map(String).join(' '));
+console.info = (...a: unknown[]) => connection.console.info(a.map(String).join(' '));
+console.debug = console.log;
+console.warn = (...a: unknown[]) => connection.console.warn(a.map(String).join(' '));
+console.error = (...a: unknown[]) => connection.console.error(a.map(String).join(' '));
+
 // Create a simple text document manager. The text document manager
 // supports full document sync only
 let documents: TextDocuments<TextDocument> = new TextDocuments(TextDocument);

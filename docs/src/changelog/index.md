@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/23: The Verum language server no longer writes debug output to standard output, which broke clients that start it with `--stdio`.
+  It now runs in JetBrains IDEs through LSP4IJ; see @{seclink("guide-install-JetBrains-verum")}.
 + 2026/12/23: The VS Code extension completes Verum code: keywords and snippets for where the cursor is, names in scope, types, participants, `interact.` fields, API, view and event members, and the members of imported modules.
   See @{seclink("guide-verum")}.
 + 2026/12/22: Added a page on JavaScript frontends for Verum programs (@{seclink("guide-verum-frontend")}), with frontends for `examples/rps-5-loop-verum` and `examples/verum/07-merchant-shop`.
