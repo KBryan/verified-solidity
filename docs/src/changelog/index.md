@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/23: `{!cmd} reach update` is disabled when `{!cmd} reach` runs in the published Docker image, because it replaced the `{!cmd} reach` script with upstream's, telemetry included.
+  So are the other commands that could do so: `{!cmd} reach info --interactive`, `{!cmd} reach update-ide --script`, and `{!cmd} reach version-compare` unless it is given `--json` or `--non-interactive`.
+  See @{seclink("ref-usage-update")} for how to update instead.
 + 2026/12/23: The VS Code extension no longer replaces your `reach` script when it updates Reach.
   The update ran in the published `reach-cli` image, which installed the upstream script, telemetry included; it now updates Docker images only, and the command that downloads the script fetches this fork's.
 + 2026/12/23: The VS Code extension no longer discards the settings in a folder's `.vscode/settings.json` when the file contains comments, and it keeps settings you already have.
