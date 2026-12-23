@@ -1,6 +1,6 @@
 # {#guide-editor-support} IDE/Text Editor Support
 
-For Verum, the VS Code extension in this repository's `vsce/` highlights `.verum` files and marks syntax errors as you type; see [Verum](##guide-verum).
+For Verum, the VS Code extension in this repository's `vsce/` highlights `.verum` files, marks syntax errors as you type, and completes code; see [Verum](##guide-verum).
 The plugins below are for Reach `.rsh` files.
 
 There are a number of text editor plugins available to provide a better development experience for Reach.
