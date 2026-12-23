@@ -49,8 +49,8 @@ md5: 6a3666262e2e3e39c4cdf077025e41ed
   Alice's object adds `wager` and `deadline`, Bob's adds `acceptWager`.
 + Lines 44–48: Bob's frontend is shown the wager and the deadline before he pays.
   Throwing an error stops Bob before he pays: this is how an honest frontend refuses terms it does not accept.
-  Here it would also reject `Promise.all` and end the script.
-  Alice's frontend keeps waiting: after `deadline` blocks, `closeTo` lets her publish, take back her wager, and see `informTimeout`.
+  Here it would also reject `Promise.all` and end the script, including Alice's side, so her wager would stay in the contract: outside a demonstration, run each participant as a program of its own.
+  If Alice's frontend is still running, it keeps waiting: after `deadline` blocks, `closeTo` lets her publish, take back her wager, and see `informTimeout`.
   A devnet makes a block only when a transaction arrives, so a frontend that tests this must advance the clock itself, with `await stdlib.waitUntilTime(t)`.
 
 Its output, from one run in which the first round was a draw:
