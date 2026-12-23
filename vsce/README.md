@@ -24,4 +24,4 @@ This extension will automatically download and set up the Reach compiler along w
 - Right-click menu commands to:
 	- Compile a program
 	- Run a program
-	- Update the compiler
+	- Update Reach's Docker images (this never changes your `reach` script)

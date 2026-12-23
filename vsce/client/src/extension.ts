@@ -14,6 +14,7 @@ import * as path from 'path';
 import {
   AccessibilityInformation,
   commands,
+  ConfigurationTarget,
   env,
   ExtensionContext,
   languages,
@@ -24,7 +25,6 @@ import {
   window,
   workspace,
 } from 'vscode';
-import { exec } from 'child_process';
 import { initButtons } from './buttons';
 import {
   LanguageClient,
@@ -35,15 +35,12 @@ import {
 import CHECK_FOR_UPDATES_USING from './util/checkForUpdates';
 import { CommandsTreeDataProvider, DocumentationTreeDataProvider, HelpTreeDataProvider } from './CommandsTreeDataProvider';
 import { terminalOptions } from "./terminalOptions";
-import * as fs from 'fs';
-import * as url from 'url';
-import { For } from './constants';
+import { For, REACH_SCRIPT_URL } from './constants';
 
 const COMMANDS = require('../../data/commands.json');
 
 let client: LanguageClient;
 let terminal: Terminal;
-let rootFolder: string;
 
 export function activate(context: ExtensionContext) {
   // The server is implemented in node
@@ -67,8 +64,10 @@ export function activate(context: ExtensionContext) {
   const reachExecutablePath = workspace.getConfiguration().get(
     'reachide.relativePathToShellScript'
   ) as string;
-  const wf = workspace.workspaceFolders[0].uri.path || '.';
-  const reachPath = path.join(wf, reachExecutablePath);
+  // Without an open folder there is no `reach` script to run, but the
+  // language server still works.
+  const folder = workspace.workspaceFolders?.[0];
+  const reachPath = folder && path.join(folder.uri.fsPath, reachExecutablePath);
   registerCommands(context, reachPath);
 
   // Options to control the language client
@@ -153,7 +152,7 @@ export function activate(context: ExtensionContext) {
   };
 
   client.onReady().then(() => {
-    CHECK_FOR_UPDATES_USING(reachPath);
+    if (reachPath) CHECK_FOR_UPDATES_USING(reachPath);
 
     client.onNotification(
       For.commencedCompilation, commencedHandler
@@ -170,10 +169,9 @@ export function activate(context: ExtensionContext) {
   });
 
   // Inject association for .rsh file type
-  if (workspace.workspaceFolders !== undefined) {
-    rootFolder = url.fileURLToPath( workspace.workspaceFolders[0].uri.toString() );
+  if (folder?.uri.scheme === 'file') {
+    associateRshFiles();
   }
-  associateRshFiles();
 
   window.registerTreeDataProvider('reach-commands', new CommandsTreeDataProvider());
   window.registerTreeDataProvider('reach-help', new HelpTreeDataProvider());
@@ -182,14 +180,24 @@ export function activate(context: ExtensionContext) {
 
 const commandHelper = (
   context: ExtensionContext,
-  reachPath: string
+  reachPath: string | undefined
 ) => (label: string) => {
   const disposable = commands.registerCommand(`reach.${label}`, () => {
+    if (!reachPath) {
+      window.showErrorMessage(
+        'Open a folder to run Reach commands.'
+      );
+      return;
+    }
+    if (label === 'update') {
+      // Not `reach update`: see ./util/update.
+      return CHECK_FOR_UPDATES_USING(reachPath, true);
+    }
     terminal.show();
     if (label === 'download Reach shell script') {
-      terminal.sendText(`curl https://docs.reach.sh/reach -o ${reachPath} ; chmod +x ${reachPath}`);
+      terminal.sendText(`curl -fsS ${REACH_SCRIPT_URL} -o "${reachPath}" && chmod +x "${reachPath}"`);
     } else {
-      terminal.sendText(`${reachPath} ${label}`);
+      terminal.sendText(`"${reachPath}" ${label}`);
     }
   });
   context.subscriptions.push(disposable);
@@ -206,7 +214,7 @@ const urlHelper = (
   context.subscriptions.push(disposable);
 };
 
-function registerCommands(context: ExtensionContext, reachPath: string) {
+function registerCommands(context: ExtensionContext, reachPath: string | undefined) {
   const cmdHelper = commandHelper(context, reachPath);
 
   // If a command has a url, we should call
@@ -226,58 +234,35 @@ function registerCommands(context: ExtensionContext, reachPath: string) {
   });
 };
 
-function associateRshFiles() {
-  exec(`mkdir -p ${rootFolder}${path.sep}.vscode`, (error: { message: any; }, stdout: any, stderr: any) => {
-    if (error || stderr) {
-      console.error(`Could not create .vscode directory: ${error?.message || stderr}`);
-      return;
-    }
-    injectRshFileAssocation();
-  });
-};
+// Uses VS Code's settings API, which keeps the comments and other
+// settings in .vscode/settings.json, and leaves a file it can't parse
+// alone. Settings that users already have are not changed.
+async function associateRshFiles() {
+  const config = workspace.getConfiguration();
+  const isSet = (key: string): boolean => {
+    const { globalValue, workspaceValue } =
+      config.inspect(key) ?? {};
+    return globalValue !== undefined || workspaceValue !== undefined;
+  };
 
-function injectRshFileAssocation() {
-  const pathToSettingsFile: string = `${rootFolder}${path.sep}.vscode/settings.json`;
-
-  console.info('The path to the settings file is');
-  console.info(pathToSettingsFile);
-
-  fs.readFile(pathToSettingsFile, (err: any, data: Buffer) => {
-    let parseJson: {
-      [x: string]: boolean | {
-        [x: string]: string;
-      };
-    };
-
-    try {
-      parseJson = JSON.parse(data.toString());
-    } catch {
-      parseJson = {};
+  try {
+    const associations = 'files.associations';
+    if (config.get<{ [glob: string]: string }>(associations, {})['*.rsh'] === undefined) {
+      await config.update(associations, {
+        ...config.inspect<object>(associations)?.workspaceValue,
+        '*.rsh': 'javascript'
+      }, ConfigurationTarget.Workspace);
     }
 
-    if (parseJson['files.associations'] === undefined) {
-      parseJson['files.associations'] = {}
+    const completeCalls = 'javascript.suggest.completeFunctionCalls';
+    if (!isSet(completeCalls)) {
+      await config.update(
+        completeCalls, true, ConfigurationTarget.Workspace
+      );
     }
-    parseJson['files.associations']['*.rsh'] = 'javascript';
-
-    // Don't modify this setting if users already have it.
-    if (parseJson['javascript.suggest.completeFunctionCalls'] === undefined) {
-      parseJson['javascript.suggest.completeFunctionCalls'] = true;
-    }
-
-    fs.writeFile(pathToSettingsFile, JSON.stringify(
-      parseJson, null, 4
-    ), (err: any) => {
-      if (err) {
-        console.error(`Could not create .vscode/settings.json: ${err}`);
-        return;
-      } else {
-        console.info('Wrote to');
-        console.info(pathToSettingsFile);
-        console.info('successfully!');
-      }
-    });
-  });
+  } catch (error) {
+    console.error(`Could not update the workspace settings: ${error}`);
+  }
 };
 
 export function deactivate(): Thenable<void> | undefined {
