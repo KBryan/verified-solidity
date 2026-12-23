@@ -1,0 +1,1284 @@
+{
+ "contracts": {
+  "01-hello": {
+   "slither": {
+    "bad": "does not compile",
+    "caught": "refused",
+    "good": []
+   },
+   "smt-all": {
+    "bad": "does not compile",
+    "caught": "refused",
+    "good": []
+   },
+   "smt-default": {
+    "bad": "does not compile",
+    "caught": "refused",
+    "good": []
+   },
+   "smt-property": {
+    "bad": "no property",
+    "caught": "no property",
+    "good": "no property"
+   },
+   "solc": {
+    "bad": "does not compile",
+    "caught": "refused",
+    "good": []
+   }
+  },
+  "02-calculator": {
+   "slither": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "division by zero",
+      "function": "average",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "average",
+      "status": "refuted"
+     }
+    ],
+    "caught": "overflow in average (refuted)",
+    "good": [
+     {
+      "check": "division by zero",
+      "function": "average",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "average",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "average",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "division by zero",
+      "function": "average",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "division by zero",
+      "function": "average",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": "no property",
+    "caught": "no property",
+    "good": "no property"
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "03-health": {
+   "slither": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "overflow",
+      "function": "drink",
+      "status": "unproved"
+     },
+     {
+      "check": "underflow",
+      "function": "hit",
+      "status": "proved"
+     }
+    ],
+    "caught": "overflow in drink (unproved)",
+    "good": [
+     {
+      "check": "overflow",
+      "function": "drink",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "drink",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "hit",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "drink",
+      "status": "refuted"
+     },
+     {
+      "check": "assertion violation",
+      "function": "hit",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in drink (refuted); assertion violation in hit (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "drink",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "hit",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "04-inventory": {
+   "slither": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-all": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-default": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "points",
+      "status": "unproved"
+     }
+    ],
+    "caught": "assertion violation in points (unproved)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "points",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "05-coin-toss": {
+   "slither": {
+    "bad": [
+     {
+      "check": "immutable-states",
+      "function": "contract",
+      "status": "optimization"
+     },
+     {
+      "check": "arbitrary-send-eth",
+      "function": "play",
+      "status": "high"
+     }
+    ],
+    "caught": "arbitrary-send-eth in play (high); immutable-states in contract (optimization)",
+    "good": [
+     {
+      "check": "arbitrary-send-eth",
+      "function": "noOpen",
+      "status": "high"
+     }
+    ]
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "noPlay",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "play",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "play",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "noOpen",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "noOpen",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "noPlay",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "open",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "noPlay",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "play",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "noOpen",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "noPlay",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "open",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": "no property",
+    "caught": "no property",
+    "good": "no property"
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "06-rock-paper-scissors": {
+   "slither": {
+    "bad": [
+     {
+      "check": "arbitrary-send-eth",
+      "function": "pay",
+      "status": "high"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "arbitrary-send-eth",
+      "function": "pay",
+      "status": "high"
+     }
+    ]
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "noOpen",
+      "status": "proved"
+     },
+     {
+      "check": "division by zero",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "pay",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "noOpen",
+      "status": "proved"
+     },
+     {
+      "check": "division by zero",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "pay",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "division by zero",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "pay",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "division by zero",
+      "function": "constructor",
+      "status": "proved"
+     },
+     {
+      "check": "division by zero",
+      "function": "open",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "pay",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "noOpen",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "noPlay",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "open",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in open (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "noOpen",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "noPlay",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "open",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "07-merchant-shop": {
+   "slither": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "buy",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "buy",
+      "status": "refuted"
+     }
+    ],
+    "caught": "underflow in buy (refuted)",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "buy",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "buy",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "buy",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "buy",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "buy",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in buy (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "buy",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "08-escrow": {
+   "slither": {
+    "bad": [
+     {
+      "check": "missing-zero-check",
+      "function": "constructor",
+      "status": "low"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "missing-zero-check",
+      "function": "constructor",
+      "status": "low"
+     }
+    ]
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "decide",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "decide",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "expire",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "decide",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "decide",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "expire",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "decide",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "expire",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in expire (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "decide",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "expire",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "09-auction": {
+   "slither": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "close",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "bid",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "close",
+      "status": "unproved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "close",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "bid",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "close",
+      "status": "unproved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "bid",
+      "status": "refuted"
+     },
+     {
+      "check": "assertion violation",
+      "function": "close",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in bid (refuted); assertion violation in close (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "bid",
+      "status": "proved"
+     },
+     {
+      "check": "assertion violation",
+      "function": "close",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "10-multisig-treasury": {
+   "slither": {
+    "bad": [
+     {
+      "check": "events-maths",
+      "function": "approve",
+      "status": "low"
+     },
+     {
+      "check": "missing-zero-check",
+      "function": "propose",
+      "status": "low"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "events-maths",
+      "function": "approve",
+      "status": "low"
+     },
+     {
+      "check": "missing-zero-check",
+      "function": "propose",
+      "status": "low"
+     }
+    ]
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "approve",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "approve",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "deposit",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "propose",
+      "status": "unproved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "approve",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "approve",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "deposit",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "propose",
+      "status": "unproved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "approve",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "approve",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "approve",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in approve (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "approve",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "11-village-granary": {
+   "slither": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "overflow",
+      "function": "join",
+      "status": "unproved"
+     },
+     {
+      "check": "division by zero",
+      "function": "ration",
+      "status": "refuted"
+     }
+    ],
+    "caught": "division by zero in ration (refuted)",
+    "good": [
+     {
+      "check": "overflow",
+      "function": "join",
+      "status": "unproved"
+     },
+     {
+      "check": "division by zero",
+      "function": "ration",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "division by zero",
+      "function": "ration",
+      "status": "refuted"
+     }
+    ],
+    "caught": "division by zero in ration (refuted)",
+    "good": [
+     {
+      "check": "division by zero",
+      "function": "ration",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "ration",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in ration (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "ration",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "12-agent-coordination": {
+   "slither": {
+    "bad": [
+     {
+      "check": "arbitrary-send-eth",
+      "function": "execute",
+      "status": "high"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "arbitrary-send-eth",
+      "function": "execute",
+      "status": "high"
+     }
+    ]
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "cancel",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "cancel",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "constructor",
+      "status": "refuted"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "expire",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "expire",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "cancel",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "cancel",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "constructor",
+      "status": "refuted"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "expire",
+      "status": "proved"
+     },
+     {
+      "check": "overflow",
+      "function": "expire",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "cancel",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "expire",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "cancel",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "execute",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "expire",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "execute",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in execute (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "execute",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "control": {
+   "slither": {
+    "bad": [
+     {
+      "check": "low-level-calls",
+      "function": "withdraw",
+      "status": "informational"
+     },
+     {
+      "check": "reentrancy-eth",
+      "function": "withdraw",
+      "status": "high"
+     }
+    ],
+    "caught": "low-level-calls in withdraw (informational); reentrancy-eth in withdraw (high)",
+    "good": []
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "overflow",
+      "function": "deposit",
+      "status": "refuted"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "overflow",
+      "function": "deposit",
+      "status": "unproved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "withdraw",
+      "status": "unproved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "withdraw",
+      "status": "unproved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "withdraw",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "withdraw",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  },
+  "merchant-treasury": {
+   "slither": {
+    "bad": [
+     {
+      "check": "events-maths",
+      "function": "spend",
+      "status": "low"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "events-maths",
+      "function": "spend",
+      "status": "low"
+     }
+    ]
+   },
+   "smt-all": {
+    "bad": [
+     {
+      "check": "overflow",
+      "function": "pay",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "spend",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "spend",
+      "status": "refuted"
+     }
+    ],
+    "caught": "underflow in spend (refuted)",
+    "good": [
+     {
+      "check": "overflow",
+      "function": "pay",
+      "status": "proved"
+     },
+     {
+      "check": "insufficient funds",
+      "function": "spend",
+      "status": "proved"
+     },
+     {
+      "check": "underflow",
+      "function": "spend",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-default": {
+    "bad": [
+     {
+      "check": "insufficient funds",
+      "function": "spend",
+      "status": "proved"
+     }
+    ],
+    "caught": "missed",
+    "good": [
+     {
+      "check": "insufficient funds",
+      "function": "spend",
+      "status": "proved"
+     }
+    ]
+   },
+   "smt-property": {
+    "bad": [
+     {
+      "check": "assertion violation",
+      "function": "spend",
+      "status": "refuted"
+     }
+    ],
+    "caught": "assertion violation in spend (refuted)",
+    "good": [
+     {
+      "check": "assertion violation",
+      "function": "spend",
+      "status": "proved"
+     }
+    ]
+   },
+   "solc": {
+    "bad": [],
+    "caught": "missed",
+    "good": []
+   }
+  }
+ },
+ "slither": "0.11.6",
+ "solc": "0.8.26"
+}

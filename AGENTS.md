@@ -159,6 +159,9 @@ scripts/check-verum-playground.sh
 # Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
 scripts/check-verum-guards.py
 
+# Give Solidity versions of the mistakes Verum rejects to slither and SMTChecker (needs slither 0.11.6)
+scripts/check-verum-solidity-tools.py
+
 # Test the agent repair harness without a model (a real run costs money: ask first)
 scripts/verum-agent-repair.py --self-test
 

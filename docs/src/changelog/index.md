@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/23: Compared Verum with Solidity's own tools on the thirteen mistakes in `examples/verum`, in `research/verum/evidence/solidity-tools`.
+  Without a written property, solc, Slither and SMTChecker report five of them; with the right property, twelve.
 + 2026/12/23: The VS Code extension's language ID for Verum is now `reach-verum`, and its grammar's scope is `source.reach-verum`, so that it does not conflict with the extension of an unrelated language that is also named Verum.
   The language is still shown as "Verum", and `.verum` files need no change.
   If your settings name the old ID, as in `"[verum]"` or `files.associations`, change it to `reach-verum`.
