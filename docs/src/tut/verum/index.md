@@ -267,4 +267,5 @@ The guide's section [What Verum refuses, and why](##guide-verum) lists what Veru
 
 + [Verum](##guide-verum): the language guide, including data types, `match`, refinement types, races and views.
 + [Verum reference](##guide-verum-reference): every type, form and built-in function in one place.
++ [Frontends for Verum programs](##guide-verum-frontend): a JavaScript frontend for this game, and one that uses an API, a view and an event.
 + [Getting started](##guide-verified-solidity-start): emit verified Solidity and use the verification report in CI.

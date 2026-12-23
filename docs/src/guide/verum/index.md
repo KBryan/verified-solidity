@@ -19,7 +19,7 @@ Verum adds rules of its own on top:
 The normative grammar is `hs/grammar/Verum.g4`.
 
 New to Verum?
-The [tutorial](##tut-verum) builds a game step by step, and the [reference](##guide-verum-reference) lists every form, type and built-in function.
+The [tutorial](##tut-verum) builds a game step by step, the [reference](##guide-verum-reference) lists every form, type and built-in function, and [Frontends](##guide-verum-frontend) shows the JavaScript that runs a program.
 
 ## A first program
 
