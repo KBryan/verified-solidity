@@ -40,9 +40,10 @@
     "contributes": {
         "languages": [
             {
-                "id": "verum",
+                "id": "reach-verum",
                 "aliases": [
-                    "Verum"
+                    "Verum",
+                    "reach-verum"
                 ],
                 "extensions": [
                     ".verum"
@@ -52,8 +53,8 @@
         ],
         "grammars": [
             {
-                "language": "verum",
-                "scopeName": "source.verum",
+                "language": "reach-verum",
+                "scopeName": "source.reach-verum",
                 "path": "./syntaxes/verum.tmLanguage.json"
             }
         ],
