@@ -61,6 +61,7 @@ import { KEYWORD_TO_COMPLETION_ITEM_KIND, REACH_KEYWORDS } from './keywordComple
 import KEYWORD_TO_DOCUMENTATION from './keywordToDocumentation';
 import { verumSyntaxErrors } from './verum/syntax';
 import { CompletionKind, verumCompletions } from './verum/completion';
+import { verumHover } from './verum/hover';
 
 // for "smart auto-complete" for things like
 // Reach.App, Participant.Set, Array.zip, etc.
@@ -993,15 +994,38 @@ connection.onCompletionResolve(
   }
 );
 
+function verumDocumentHover(doc: TextDocument, position: HoverParams['position']): Hover | null {
+  try {
+    const h = verumHover(doc.getText(), doc.offsetAt(position), {
+      readImport: path => readVerumImport(doc.uri, path),
+    });
+    if (h === undefined) { return null; }
+    const parts: string[] = [];
+    if (h.signature) { parts.push('```verum\n' + h.signature + '\n```'); }
+    if (h.documentation) { parts.push(h.documentation); }
+    return {
+      contents: { kind: 'markdown', value: parts.join('\n\n') },
+      range: { start: doc.positionAt(h.start), end: doc.positionAt(h.end) },
+    };
+  } catch (e) {
+    // As with completion: say so in the log, show nothing.
+    connection.console.error(`Verum hover failed on ${doc.uri}: ${e}`);
+    return null;
+  }
+}
+
 connection.onHover(
 
-  async (_params: HoverParams): Promise<Hover> => {
+  async (_params: HoverParams): Promise<Hover | null> => {
     let textDocument = documents.get(_params.textDocument.uri)
     let position = _params.position
+    if (textDocument !== undefined && isVerum(textDocument.uri)) {
+      return verumDocumentHover(textDocument, position);
+    }
     let hover: Hover = {
       contents: ""
     }
-    if (textDocument !== undefined && !isVerum(textDocument.uri)) {
+    if (textDocument !== undefined) {
       var start = {
         line: position.line,
         character: 0,

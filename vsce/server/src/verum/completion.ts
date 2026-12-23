@@ -47,9 +47,9 @@ export interface CompletionOptions {
 
 // ---------------------------------------------------------------- tokens
 
-type TokKind = 'word' | 'string' | 'number' | 'nl' | 'sym';
+export type TokKind = 'word' | 'string' | 'number' | 'nl' | 'sym';
 
-interface Tok {
+export interface Tok {
   text: string;
   kind: TokKind;
   start: number;   // offset in UTF-16 code units, as LSP offsets
@@ -58,7 +58,7 @@ interface Tok {
 
 const WORD = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-function lex(src: string): Tok[] {
+export function lex(src: string): Tok[] {
   // Without decoding to code points, offsets count UTF-16 code units.
   const lexer = new VerumLexer(new CharStream(src, false));
   lexer.removeErrorListeners();
@@ -80,7 +80,7 @@ function lex(src: string): Tok[] {
 }
 
 // Keywords that are never names (Verum.g4's literals outside `ident`).
-const RESERVED = new Set([
+export const RESERVED = new Set([
   'verum', 'import', 'pub', 'let', 'fn', 'type', 'interface', 'protocol',
   'participant', 'api', 'publishes', 'pays', 'loop', 'reduce', 'next',
   'transfer', 'if', 'else', 'match', 'and', 'or', 'not', 'true', 'false',
@@ -93,10 +93,10 @@ const EXPECTING = new Set([
   'invariant', 'while', 'delete', 'when', 'then',
 ]);
 
-const isName = (t: Tok | undefined): boolean => t !== undefined && t.kind === 'word' && !RESERVED.has(t.text);
-const isSep = (t: Tok | undefined): boolean => t === undefined || t.kind === 'nl' || t.text === ';';
-const OPEN = new Set(['(', '[', '{']);
-const CLOSE = new Set([')', ']', '}']);
+export const isName = (t: Tok | undefined): boolean => t !== undefined && t.kind === 'word' && !RESERVED.has(t.text);
+export const isSep = (t: Tok | undefined): boolean => t === undefined || t.kind === 'nl' || t.text === ';';
+export const OPEN = new Set(['(', '[', '{']);
+export const CLOSE = new Set([')', ']', '}']);
 
 // Whether `line`, the text from the start of a line to the cursor, ends in a
 // comment or an unterminated string (strings never span lines).
@@ -117,11 +117,11 @@ function inCommentOrString(line: string): boolean {
 
 // ------------------------------------------------------------- built-ins
 
-type Where = 'any' | 'local' | 'consensus';
+export type Where = 'any' | 'local' | 'consensus';
 
-interface Builtin { name: string; kind: CompletionKind; where: Where; detail: string; doc: string }
+export interface Builtin { name: string; kind: CompletionKind; where: Where; detail: string; doc: string }
 
-const BUILTINS: Builtin[] = [
+export const BUILTINS: Builtin[] = [
   { name: 'reveal', kind: 'function', where: 'local', detail: 'reveal(e)', doc: 'Makes a private value public (Reach\'s `declassify`).' },
   { name: 'check', kind: 'function', where: 'any', detail: 'check(c, "msg")', doc: 'In an `at` block, enforced by the honest participant\'s frontend; in `checking`, enforced by the contract and assumed of an honest publisher.' },
   { name: 'enforce', kind: 'function', where: 'consensus', detail: 'enforce(c, "msg")', doc: 'A condition checked by the contract when it runs.' },
@@ -155,7 +155,7 @@ const BUILTINS: Builtin[] = [
   { name: 'ALGO', kind: 'value', where: 'any', detail: 'connector', doc: 'The Algorand connector, for `setOptions({ connectors: [ALGO] })`.' },
 ];
 
-const BUILTIN_TYPES: [string, string][] = [
+export const BUILTIN_TYPES: [string, string][] = [
   ['UInt', 'Unsigned integers up to `UInt.max`, the network\'s word size.'],
   ['UInt256', '256-bit unsigned integers.'],
   ['Bool', '`true` and `false`.'],
@@ -177,7 +177,7 @@ const BUILTIN_TYPES: [string, string][] = [
 
 // Members of built-in namespaces; the Array and Map functions are those in
 // the Reach reference (docs/src/rsh/compute).
-const BUILTIN_MEMBERS: { [ns: string]: string[] } = {
+export const BUILTIN_MEMBERS: { [ns: string]: string[] } = {
   Array: [
     'all', 'and', 'any', 'average', 'concat', 'count', 'elemType', 'empty',
     'find', 'findIndex', 'forEach', 'forEachWithIndex', 'imax', 'imin',
@@ -192,12 +192,12 @@ const BUILTIN_MEMBERS: { [ns: string]: string[] } = {
 
 // Interfaces from Reach's standard library, for `..hasRandom` in a
 // participant (hs/rsh/stdlib.rsh).
-const STDLIB_INTERFACES: { [name: string]: Field[] } = {
+export const STDLIB_INTERFACES: { [name: string]: Field[] } = {
   hasRandom: [{ name: 'random', detail: '() -> UInt' }],
   hasConsoleLogger: [{ name: 'log', detail: '(...) -> ()' }],
 };
 
-const KEYWORD_DOCS: { [k: string]: string } = {
+export const KEYWORD_DOCS: { [k: string]: string } = {
   verum: 'The version line: `verum 0.1`.',
   import: '`import "file" (a, b)` or `import "file" as M`.',
   pub: 'Exports the item, so other files can import it.',
@@ -284,24 +284,25 @@ const EXPR_KEYWORDS = ['if', 'match', 'fn', 'not', 'true', 'false'];
 
 // ----------------------------------------------------------- the analysis
 
-type BlockKind =
+export type BlockKind =
   | 'top' | 'protocol' | 'steps' | 'cases' | 'local' | 'body' | 'arms'
   | 'expr' | 'fields' | 'events' | 'typefields';
 
-interface Open { ch: string; idx: number; kind: BlockKind; participants?: string[] }
+export interface Open { ch: string; idx: number; kind: BlockKind; participants?: string[] }
 
-interface Field { name: string; detail: string }
+export interface Field { name: string; detail: string }
 
-interface Decl {
+export interface Decl {
   name: string;
   what: 'participant' | 'api' | 'view' | 'events' | 'interface';
   fields: Field[];
   spreads: string[];
+  source: string;
 }
 
-type BindingWhat = 'value' | 'function' | 'module' | 'participant' | 'api' | 'view' | 'events';
+export type BindingWhat = 'value' | 'function' | 'module' | 'participant' | 'api' | 'view' | 'events';
 
-interface Binding {
+export interface Binding {
   name: string;
   start: number;   // offset of the name
   end: number;
@@ -313,7 +314,7 @@ interface Binding {
 
 interface ScopeEntry { id: number; depth: number; pseudo: boolean }
 
-class Analysis {
+export class Analysis {
   readonly T: Tok[];
   // For each bracket token, the index of its partner (T.length if none).
   private readonly partner: number[] = [];
@@ -385,6 +386,8 @@ class Analysis {
     const chain: ScopeEntry[] = [{ id: 0, depth: 0, pseudo: false }];
     let nextId = 1;
     const pendingBlock = new Map<number, Binding[]>();
+    // The blocks of API calls and cases, by the scope of their clauses.
+    const clauseScopes = new Map<number, number>();
     let armStart = false;
 
     const scope = (): number => chain[chain.length - 1].id;
@@ -405,11 +408,21 @@ class Analysis {
         if (stack.length > 0 && stack[stack.length - 1].kind === 'arms' && stack[stack.length - 1].ch === '{') { armStart = true; }
         continue;
       }
+      // An arm's pattern can start with a bracket: `(a, b) => ...`.
+      if (armStart && !(t.kind === 'sym' && CLOSE.has(t.text))) {
+        armStart = false;
+        const names = this.armBinders(i);
+        if (names.length > 0) {
+          const s = pushPseudo();
+          for (const n of names) { bind({ name: n.text, start: n.start, end: n.end, what: 'value', detail: 'match binding' }, s); }
+        }
+      }
       if (t.kind === 'sym' && (t.text === '(' || t.text === '[')) {
         stack.push({ ch: t.text, idx: i, kind: 'expr' });
         continue;
       }
       if (t.kind === 'sym' && t.text === '{') {
+        if (clauseScopes.get(i) === scope()) { chain.pop(); }
         const parent = nearestBraceKind(stack);
         const c = this.classify(i, parent);
         stack.push({ ch: '{', idx: i, kind: c.kind, participants: c.participants });
@@ -425,24 +438,15 @@ class Analysis {
         continue;
       }
 
-      if (armStart) {
-        armStart = false;
-        const names = this.armBinders(i);
-        if (names.length > 0) {
-          const s = pushPseudo();
-          for (const n of names) { bind({ name: n.text, start: n.start, end: n.end, what: 'value', detail: 'match binding' }, s); }
-        }
-      }
-
       if (t.kind !== 'word') { continue; }
       switch (t.text) {
         case 'fn': this.onFn(i, bind, pushPseudo, pendingBlock); break;
         case 'let': this.onLet(i, bind); break;
         case 'call':
-          if (isName(T[i + 1]) && this.text(i + 2) === '.') { this.onApiCase(i + 1, bind, pendingBlock); }
+          if (isName(T[i + 1]) && this.text(i + 2) === '.') { this.onApiCase(i + 1, bind, pushPseudo, pendingBlock, clauseScopes); }
           break;
         case 'on':
-          if (this.text(i + 1) === 'api') { this.onApiCase(i + 2, bind, pendingBlock); }
+          if (this.text(i + 1) === 'api') { this.onApiCase(i + 2, bind, pushPseudo, pendingBlock, clauseScopes); }
           break;
         case 'loop':
         case 'reduce':
@@ -551,7 +555,8 @@ class Analysis {
   }
 
   // `A.f(x, y) ... as k`, starting at A, after `call` or `on api`.
-  private onApiCase(j: number, bind: (b: Omit<Binding, 'scope'>) => void, pending: Map<number, Binding[]>): void {
+  // The arguments are in scope in the clauses and the block, `k` in the block.
+  private onApiCase(j: number, bind: (b: Omit<Binding, 'scope'>, s?: number) => void, pushPseudo: () => number, pending: Map<number, Binding[]>, clauses: Map<number, number>): void {
     if (!(isName(this.T[j]) && this.text(j + 1) === '.' && this.T[j + 2]?.kind === 'word' && this.text(j + 3) === '(')) { return; }
     const names = this.groupNames(j + 3);
     let k = this.close(j + 3) + 1;
@@ -568,8 +573,12 @@ class Analysis {
     }
     const all = names.map(n => ({ name: n.text, start: n.start, end: n.end, scope: 0, what: 'value' as BindingWhat, detail: 'API argument' }));
     if (kTok !== undefined) { all.push({ name: kTok.text, start: kTok.start, end: kTok.end, scope: 0, what: 'function', detail: 'returns the API call\'s result' }); }
+    const args = all.slice(0, names.length);
     if (this.text(k) === '{') {
       pending.set(k, all);
+      const s = pushPseudo();
+      clauses.set(k, s);
+      for (const b of args) { bind(b, s); }
     } else {
       for (const b of all) { bind(b); }
     }
@@ -603,7 +612,11 @@ class Analysis {
       top.push(j);
       if (t.kind === 'sym' && OPEN.has(t.text)) { j = this.close(j); }
     }
-    const end = top.length > 0 ? T[Math.min(this.close(top[top.length - 1]), top[top.length - 1])] : name;
+    // A last bracketed group (`Square(UInt)`) ends at its closing bracket.
+    const last = top[top.length - 1];
+    const end = last === undefined ? name
+      : T[last].kind === 'sym' && OPEN.has(T[last].text) ? T[Math.min(this.close(last), T.length - 1)]
+      : T[last];
     this.types.set(name.text, this.src.slice(T[i].start, (end ?? name).end));
     if (!top.some(j => T[j].text === '|')) { return; }
     top.forEach((j, n) => {
@@ -618,7 +631,7 @@ class Analysis {
     const name = T[i + 1];
     const o = i + 2;
     const c = this.close(o);
-    const decl: Decl = { name: name.text, what, fields: [], spreads: [] };
+    const decl: Decl = { name: name.text, what, fields: [], spreads: [], source: this.src.slice(T[i].start, T[c]?.end ?? T[T.length - 1].end) };
     let depth = 0;
     for (let j = o + 1; j < c; j++) {
       const t = T[j];
@@ -730,7 +743,7 @@ function nearestBraceKind(stack: Open[]): BlockKind {
 
 // ---------------------------------------------------------- the completer
 
-class Completer {
+export class Completer {
   private readonly out: VerumCompletion[] = [];
   private readonly seen = new Set<string>();
 
@@ -872,7 +885,7 @@ function clauseKeywords(a: Analysis, items: Tok[]): string[] {
 }
 
 // The members after `obj.`, where the `.` is at index dot.
-function members(a: Analysis, c: Completer, dot: number, stack: Open[]): void {
+export function members(a: Analysis, c: Completer, dot: number, stack: Open[]): void {
   const T = a.T;
   const obj = T[dot - 1];
   if (obj === undefined) { return; }
@@ -914,7 +927,7 @@ function members(a: Analysis, c: Completer, dot: number, stack: Open[]): void {
 // The names a module exports: a .verum file's `pub` items (and the
 // constructors of its public data types), or a .rsh file's `export const`
 // and `export function`.
-function moduleExports(path: string, src: string): VerumCompletion[] {
+export function moduleExports(path: string, src: string): VerumCompletion[] {
   const out: VerumCompletion[] = [];
   if (path.endsWith('.verum')) {
     const a = new Analysis(src, -1);
@@ -928,7 +941,10 @@ function moduleExports(path: string, src: string): VerumCompletion[] {
         for (const n of names) { out.push({ label: n.text, kind: 'value', detail: `pub let, from "${path}"` }); }
       } else if ((kw === 'fn' || kw === 'type' || kw === 'interface') && isName(T[i + 2])) {
         const n = T[i + 2].text;
-        out.push({ label: n, kind: kw === 'fn' ? 'function' : kw === 'type' ? 'type' : 'interface', detail: kw === 'type' ? a.types.get(n) : `pub ${kw}, from "${path}"` });
+        const detail = kw === 'type' ? a.types.get(n)
+          : kw === 'fn' ? a.bindings.filter(b => b.name === n && b.what === 'function')[0]?.detail
+          : a.decls.get(n)?.source;
+        out.push({ label: n, kind: kw === 'fn' ? 'function' : kw === 'type' ? 'type' : 'interface', detail, documentation: `From \`${path}\`.` });
         if (kw === 'type') {
           for (const [ctor, ty] of a.ctors) { if (ty === n) { out.push({ label: ctor, kind: 'constructor', detail: n }); } }
         }
@@ -1093,7 +1109,7 @@ function nearestNonBody(stack: Open[]): BlockKind {
 }
 
 // Whether a type is written at position k.
-function isTypePosition(a: Analysis, k: number, depth: number = 0): boolean {
+export function isTypePosition(a: Analysis, k: number, depth: number = 0): boolean {
   if (depth > 8) { return false; }
   const prev = a.T[k - 1];
   if (prev === undefined) { return false; }

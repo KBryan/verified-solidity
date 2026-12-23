@@ -423,6 +423,11 @@ After `at` and `on` it offers participants, after `call` the APIs, and where a t
 After `.` it offers the fields of `interact` for the participant whose block it is, the members of an API, view or events declaration, of `Array`, `Map`, `Set` and `UInt`, and the exports of a module imported with `import "file" as M`.
 Like highlighting, completion reads tokens, not a parse, so it works in a half-typed file; it never refuses anything, and it can offer a name the compiler would then reject.
 It does not infer types, so after a value's `.` (`xs.`) it offers nothing.
+
+Hovering over a word describes it: what a keyword or built-in function does, or the source that declares a name, such as a function's signature, a type, a participant's interface, or the `let` that binds a value.
+It works for the members listed above too; those of `Array`, `Map` and `Set` show the Reach reference, in Reach syntax.
+Hover reads the same tokens as completion, so it shows a `let`'s definition rather than its type, and nothing for a member of a value (`xs.length`).
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap
