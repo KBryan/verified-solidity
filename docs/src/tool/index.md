@@ -372,7 +372,7 @@ You can easily kill and remove all Docker containers by executing
 $ reach docker-reset
 ```
 
-This can be a useful thing to try if your Docker containers stop responding to requests or otherwise misbehave, or if you have updated your Reach images (with `{!cmd} reach update`) but those changes are not taking effect.
+This can be a useful thing to try if your Docker containers stop responding to requests or otherwise misbehave, or if you have updated your Reach images but those changes are not taking effect.
 
 It will affect all Docker containers on your machine, not just those created by Reach.
 For this reason it's recommended to prefer `{!cmd} reach down`.
@@ -387,21 +387,28 @@ $ reach info
 
 `{!cmd} reach info` may be paired with the `{!cmd} REACH_VERSION` environment variable in order to respect version-pinning (e.g. if you want the latest version on Reach's `0.1.6` branch but don't wish to upgrade to `0.1.7`).
 
-An interactive menu, allowing you to selectively perform suggested updates, is also available:
+An interactive menu, allowing you to selectively perform suggested updates, is also available with a command-line tool built from this repository (`{!cmd} REACH_DOCKER=0`):
 
 ```cmd
-$ reach info --interactive
+$ REACH_DOCKER=0 reach info --interactive
 ```
+
+It is disabled in the published Docker image, for the same reason as @{seclink("ref-usage-update")}.
 
 # {#ref-usage-update} @{ref("cmd", "reach update")} `reach update`
 
-You can update Reach to a newer release by executing
+This command is disabled when `{!cmd} reach` runs in the published Docker image, which is the default.
+That image is upstream's, and its `{!cmd} reach update` replaces your `{!cmd} reach` script with the upstream version, which sends telemetry.
+
+To update the script, download this fork's:
 
 ```cmd
-$ reach update
+$ curl -fsS https://raw.githubusercontent.com/KBryan/verified-solidity/main/reach -o reach ; chmod +x reach
 ```
 
-As with `{!cmd} reach info`, `{!cmd} reach update` respects the `{!cmd} REACH_VERSION` environment variable for the purpose of version-pinning.
+To update a Docker image, pull it, for example with `{!cmd} docker pull reachsh/reach-cli:latest`.
+
+With a command-line tool built from this repository (`{!cmd} REACH_DOCKER=0`), `{!cmd} reach update` still works, and downloads this fork's script.
 
 # {#ref-usage-version} @{ref("cmd", "reach version")} `reach version`
 

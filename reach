@@ -63,6 +63,28 @@ if [ -z "$REACH_ENV_PRS" ] && [ -f "$CNF/env" ]; then
   export REACH_ENV_PRS=1 # Prevent recursive sourcing
 fi
 
+# Whether a command could replace this script. The published image is
+# upstream's: it installs the script from docs.reach.sh, which sends telemetry.
+replaces_script () {
+  cmd="$1"
+  [ "$#" -gt 0 ] && shift
+  case "$cmd" in
+    update) return 0 ;;
+    info) unsafe="--interactive"; report="Y" ;;
+    update-ide) unsafe="--script"; report="Y" ;;
+    # These prompt to update unless told only to report
+    version-compare|version-compare2) unsafe="--update"; report="" ;;
+    *) return 1 ;;
+  esac
+  for arg in "$@"; do
+    case "$arg" in
+      "$unsafe") return 0 ;;
+      --json|--non-interactive) report="Y" ;;
+    esac
+  done
+  [ -z "$report" ]
+}
+
 run_d () {
   REACH_HS="$(cd "$(dirname "$0")" && pwd)/hs"
   export REACH_DIR_EMBED="${REACH_DIR_EMBED:-"$(cd "$(dirname "$0")" && pwd)/hs/app/reach/embed"}"
@@ -82,6 +104,19 @@ run_d () {
         --dir-config-container="$CNF" \
         --dir-config-host="$CNF" \
         "$@"
+  elif replaces_script "$@"; then
+    {
+      echo "\`reach $*\` is disabled: it could replace this script with upstream's version."
+      echo
+      echo "To see available updates, run \`$0 info\`."
+      echo
+      echo "To update the \`reach\` script, get the latest version from this fork:"
+      echo " $ curl -fsS https://raw.githubusercontent.com/KBryan/verified-solidity/main/reach -o $0"
+      echo
+      echo "To update a Docker image, pull it, e.g.:"
+      echo " $ docker pull $IMG"
+    } >&2
+    return 1
   else
     cid="$(docker ps -f "ancestor=$IMG" --format '{{.ID}} {{.Labels}}' \
       | grep -e "sh.reach.dir-project=$(pwd)\$" \

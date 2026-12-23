@@ -64,12 +64,8 @@ This will make subsequent uses of the `reach` script more convenient by tuning i
 
 `{!cmd} reach config` sets overridable defaults for _all_ Reach projects on your development machine and not just the current one, so feel free to skip this step if you'd prefer not to make your choices global.
 
-Since Reach is Dockerized, when you first use it, you'll need to download the images it uses.
-Fetch them by running
-
-```cmd
-$ ./reach update
-```
+Since Reach is Dockerized, it uses several images.
+Docker downloads each one the first time a command needs it, so the first run of a command can take a while.
 
 You'll know that everything is in order if you can run
 
