@@ -334,6 +334,7 @@ Narrow the result with a `Refine` postcondition or an `enforce`, not with a comm
 
 Every such call is listed in `vr_assumptions` in `verify.json`.
 Read that list in review: it is where your proof ends and your trust begins.
+It also lists every payment of a non-network token, because the proofs assume that the token's balances do not overflow.
 [The interop guide](##guide-verified-solidity-interop) shows how to have solc's SMTChecker check a companion contract that you wrote yourself.
 
 `digest`, `sha256` and `keccak256` are arbitrary functions to the verifier, and are not listed.
@@ -436,7 +437,7 @@ Emit an event instead.
    $ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount > 0 and (.vr_assumptions | length == 0)' build/index.main.verify.json
    ```
 
-   Drop the last condition if you call other contracts, and review the list instead.
+   Drop the last condition if you call other contracts or accept tokens, and review the list instead.
 3. Use the same settings in your own tooling: solc 0.8.26, `evm_version = "paris"`, and the optimizer on. Large contracts exceed the 24 KB limit without it.
 4. Run the Foundry tests against the exact `.sol` you will deploy.
 5. Deploy to a testnet, read every `View`, and take every path to `exit()`, including the timeouts.

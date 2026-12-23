@@ -16,6 +16,7 @@ data VerifyOpts = VerifyOpts
   , vo_timeout :: Integer
   , vo_smt_cache :: FilePath
   , vo_first_fail_quit :: Bool
+  , vo_verifyArithmetic :: Bool
   , vo_report :: Maybe (IORef VerifyReportAccum)
   }
 

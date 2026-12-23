@@ -100,9 +100,10 @@ instance ToJSON SolModuleReport where
       , "smr_properties" .= smr_properties
       ]
 
--- A place where the verifier treats an external contract's behavior as
--- unconstrained (havoc). ba_kind is one of: remote, contractNew,
--- contractFromAddress.
+-- A place where the proofs rely on another contract. For the kinds remote,
+-- contractNew and contractFromAddress, the verifier treats its behavior as
+-- unconstrained (havoc). For tokenPayment, it assumes that a payment of a
+-- non-network token does not overflow this contract's balance of it.
 data BoundaryAssumption = BoundaryAssumption
   { ba_at :: T.Text
   , ba_kind :: T.Text
