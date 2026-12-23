@@ -3,6 +3,8 @@
 #
 # usage: scripts/check-verum-testnet.sh
 #
+# Basescan is replaced by a stand-in, so nothing is published.
+#
 # Deploys examples/verum/01-hello to Anvil, and tries what the driver must
 # refuse. Uses Anvil's public development key and no public network. Each
 # group of tests has its own chain, and the groups run at the same time.
@@ -41,7 +43,7 @@ mkdir -p "$ROOT/scripts" "$T/tmp"
 cp "$REPO/scripts/verum-testnet.sh" "$REPO/scripts/reach-sol" "$ROOT/scripts/"
 cp "$REPO/DEPS" "$ROOT/"
 ln -s "$REPO/examples" "$ROOT/examples"
-unset AA_DEPLOYER_KEY AA_SEPOLIA_RPC_URL BASE_SEPOLIA_RPC_URL
+unset AA_DEPLOYER_KEY AA_SEPOLIA_RPC_URL BASE_SEPOLIA_RPC_URL ETHERSCAN_API_KEY
 export TMPDIR="$T/tmp"
 
 # Anvil's first development account; its key is public.
@@ -50,10 +52,10 @@ DEV=0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266
 TOKEN=rpc-token-$(python3 -c 'import secrets; print(secrets.token_hex(8))')
 HELLO=$REPO/examples/verum/01-hello
 
-# shellcheck disable=SC2046 # six ports
+# shellcheck disable=SC2046 # seven ports
 set -- $(python3 -c '
 import socket
-ss = [socket.socket() for _ in range(6)]
+ss = [socket.socket() for _ in range(7)]
 for s in ss: s.bind(("127.0.0.1", 0))
 print(*[s.getsockname()[1] for s in ss])')
 MAIN="http://127.0.0.1:$1/?key=$TOKEN"
@@ -62,6 +64,7 @@ POOR="http://127.0.0.1:$3"
 STUCK="http://127.0.0.1:$4"
 L1="http://127.0.0.1:$5"
 L2="http://127.0.0.1:$6"
+SCANNED="http://127.0.0.1:$7/?key=$TOKEN"
 anvil --silent --port "$1" --chain-id 84532 &
 ANVILS="$ANVILS $!"
 anvil --silent --port "$2" --chain-id 11155111 &
@@ -74,7 +77,9 @@ anvil --silent --port "$5" --chain-id 11155111 &
 ANVILS="$ANVILS $!"
 anvil --silent --port "$6" --chain-id 84532 --balance 0 &
 ANVILS="$ANVILS $!"
-for u in "$MAIN" "$WRONG" "$POOR" "$STUCK" "$L1" "$L2"; do
+anvil --silent --port "$7" --chain-id 84532 &
+ANVILS="$ANVILS $!"
+for u in "$MAIN" "$WRONG" "$POOR" "$STUCK" "$L1" "$L2" "$SCANNED"; do
   n=0
   until cast chain-id --rpc-url "$u" >/dev/null 2>&1; do
     n=$((n + 1))
@@ -135,28 +140,39 @@ refused() {
   fi
 }
 
-group_main() {
-  # Record the arguments of every tool the driver runs, and keep a copy of
-  # Foundry's working directory, to search both for secrets.
-  mkdir -p "$T/shim" "$T/kept"
+# shims DIR: put in DIR/shim a stand-in for every tool the driver runs. They
+# record arguments, and the environment of tools that need no secret, and keep
+# a copy of Foundry's working directory, to search all of them for secrets.
+shims() {
+  mkdir -p "$1/shim" "$1/kept"
   for tool in cast forge grep mktemp python3 sed solc tail z3; do
     real=$(command -v "$tool")
-    cat >"$T/shim/$tool" <<EOT
+    cat >"$1/shim/$tool" <<EOT
 #!/bin/sh
-printf '%s\n' "$tool \$*" >>"$T/args"
+printf '%s\n' "$tool \$*" >>"$1/args"
 case $tool in
-  sed | solc | z3) env >>"$T/child-env" ;;
-  python3) env | grep -v '^SECRET=' >>"$T/child-env" ;;
+  sed | solc | z3) env >>"$1/child-env" ;;
+  python3) env | grep -v '^SECRET=\|^SCAN_SECRET=' >>"$1/child-env" ;;
 esac
+# Stands in for Basescan: never run the real thing.
+if [ "$tool \$1" = "forge verify-contract" ]; then
+  env | grep '^ETHERSCAN_API_KEY=\|^VERIFIER' >"$1/scan-env"
+  cat "$1/scan-reply"
+  exit 0
+fi
 "$real" "\$@"
 status=\$?
 [ $tool != forge ] || for d in cache broadcast out; do
-  [ ! -d \$d ] || cp -R \$d "$T/kept/\$\$-\$d"
+  [ ! -d \$d ] || cp -R \$d "$1/kept/\$\$-\$d"
 done
 exit \$status
 EOT
-    chmod +x "$T/shim/$tool"
+    chmod +x "$1/shim/$tool"
   done
+}
+
+group_main() {
+  shims "$T"
   mkdir -p "$T/with space"
   cp "$HELLO/index.verum" "$T/with space/index.verum"
 
@@ -223,6 +239,73 @@ EOT
     bad "secrets: the RPC URL was printed or was an argument" /dev/null
   else
     ok "secrets: neither the key nor the RPC URL is an argument or printed"
+  fi
+}
+
+group_verify() {
+  # A root with no .env and no private key: `verify` needs none.
+  V="$T/verify root"
+  mkdir -p "$V/scripts"
+  cp "$ROOT/scripts/verum-testnet.sh" "$ROOT/scripts/reach-sol" "$V/scripts/"
+  cp "$REPO/DEPS" "$V/"
+  ln -s "$REPO/examples" "$V/examples"
+  shims "$V"
+  src=$HELLO/index.verum
+  url=$SCANNED
+  drive "$V/deploy.log" "$url" deploy "$src" --broadcast || cat "$V/deploy.log"
+  app=$(sed -n 's/^  address  *//p' "$V/deploy.log")
+  cast rpc anvil_setCode "$SOMEWHERE" "$MOCK" --rpc-url "$url" >/dev/null
+  SCAN=scankey$(python3 -c 'import secrets; print(secrets.token_hex(8))')
+  scan() {
+    log=$1
+    shift
+    rm -f "$V/scan-env"
+    BASE_SEPOLIA_RPC_URL=$url VERIFIER_URL=http://elsewhere.invalid VERIFIER_API_KEY=x PATH="$V/shim:$PATH" \
+      "$V/scripts/verum-testnet.sh" verify "$@" >"$log" 2>&1
+  }
+  # unpublished NAME PATTERN ARGS...: refused, and Basescan is not asked.
+  unpublished() {
+    name=$1
+    pattern=$2
+    shift 2
+    if scan "$V/scan-no.log" "$@" || ! grep -q "$pattern" "$V/scan-no.log" || [ -e "$V/scan-env" ]; then
+      bad "verify: $name" "$V/scan-no.log"
+    else
+      ok "verify: $name"
+    fi
+  }
+  echo "Contract successfully verified" >"$V/scan-reply"
+  if scan "$V/scan-dry.log" "$src" "$app" && grep -q 'nothing was published' "$V/scan-dry.log" && [ ! -e "$V/scan-env" ]; then
+    ok "verify: publishes nothing without --broadcast"
+  else
+    bad "verify: publishes nothing without --broadcast" "$V/scan-dry.log"
+  fi
+  unpublished "needs an API key" "ETHERSCAN_API_KEY is missing" "$src" "$app" --broadcast
+  export ETHERSCAN_API_KEY="$SCAN"
+  unpublished "refuses an address with no code" "there is no contract" \
+    "$src" 0x000000000000000000000000000000000000dEaD --broadcast
+  unpublished "refuses a contract that runs other code" "is not the code" "$src" "$SOMEWHERE" --broadcast
+  unpublished "refuses a program that is rejected" "did not verify" "$HELLO/rejected-type.verum" "$app" --broadcast
+  url=$WRONG
+  unpublished "refuses another chain" "needs chain 84532" "$src" "$app" --broadcast
+  url=$SCANNED
+  if scan "$V/scan-yes.log" "$src" "$app" --broadcast && grep -q 'is published' "$V/scan-yes.log" &&
+    [ "$(cat "$V/scan-env")" = "ETHERSCAN_API_KEY=$SCAN" ] &&
+    grep '^forge verify-contract' "$V/args" | grep -q -- "--chain 84532 .* $app "; then
+    ok "verify: publishes a contract that matches, to Basescan only"
+  else
+    bad "verify: publishes a contract that matches, to Basescan only" "$V/scan-yes.log"
+  fi
+  echo "Details: Pending in queue, key $SCAN" >"$V/scan-reply"
+  if scan "$V/scan-queue.log" "$src" "$app" --broadcast || ! grep -q 'did not confirm' "$V/scan-queue.log"; then
+    bad "verify: an unconfirmed answer is not a success" "$V/scan-queue.log"
+  else
+    ok "verify: an unconfirmed answer is not a success"
+  fi
+  if grep -qF "$SCAN" "$V/args" "$V/child-env" "$V"/scan-*.log; then
+    bad "verify: the API key was printed, an argument, or given to other tools" /dev/null
+  else
+    ok "verify: the API key is not printed, an argument, or given to other tools"
   fi
 }
 
@@ -352,6 +435,8 @@ P="$!"
 run group_wrong_chain &
 P="$P $!"
 (run group_poor; run group_other_code) &
+P="$P $!"
+run group_verify &
 P="$P $!"
 run group_fund &
 P="$P $!"

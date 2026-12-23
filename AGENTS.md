@@ -282,6 +282,7 @@ cd hs && make watch-reachc     # or watch, watch-reach-cli
 | `AA_DEPLOYER_KEY` | Private key that `scripts/verum-testnet.sh` signs with; test funds only | For testnet deploys |
 | `AA_SEPOLIA_RPC_URL` | RPC of **Ethereum** Sepolia (not Base), from which `verum-testnet.sh fund` bridges | For `fund` |
 | `BASE_SEPOLIA_RPC_URL` | RPC of Base Sepolia; default `https://sepolia.base.org` | No |
+| `ETHERSCAN_API_KEY` | Publishes source on Basescan (`verum-testnet.sh verify --broadcast`) | For `verify --broadcast` |
 
 ---
 

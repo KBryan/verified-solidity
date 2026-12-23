@@ -26,12 +26,13 @@ Three facts were found while planning (2026-12-22), with read-only calls:
 3. **Both variables are in the untracked `.env`**, not exported in the shell.
 
 ## Solution Statement
-A small shell driver, `scripts/verum-testnet.sh`, with three subcommands, and one Foundry script file that signs:
+A small shell driver, `scripts/verum-testnet.sh`, with four subcommands, and one Foundry script file that signs:
 
 | Subcommand | Chain | Effect |
 |---|---|---|
 | `fund` | Ethereum Sepolia | Bridges a fixed 0.01 ETH to the deployer's own address on Base Sepolia |
 | `deploy SRC` | Base Sepolia | Verifies `SRC`, gates on `verify.json`, builds, deploys, compares the code on chain |
+| `verify SRC ADDRESS` | Base Sepolia | Checks that the contract runs the code `SRC` builds; publishes the generated Solidity on Basescan |
 | `wave ADDRESS` | Base Sepolia | Hello only: reads the greeting, calls `Guest_wave()`, expects 42 |
 
 Every subcommand is a dry run (a Foundry simulation against the live chain) unless `--broadcast` is given.
@@ -72,6 +73,8 @@ Use these files to implement the feature:
 - **I4** The private key never appears in command arguments, output, or files. The Ethereum Sepolia RPC URL contains an API key and is treated the same way.
 - **I5** `fund` sends exactly 0.01 ETH, only to the signer's own address, and only through the bridge named in Notes.
 - **I6** Success is reported only when the receipt succeeded and the code on chain equals the built runtime code.
+
+- **I7** `verify` publishes source only with `--broadcast`, only to Basescan, and only when the code on chain equals the code built from a program that verified in the same run. It needs no private key, and treats `ETHERSCAN_API_KEY` as I4 treats the key.
 
 **Refusals** (each before any transaction):
 - **R1** A wrong chain ID: the script reverts.
@@ -232,7 +235,7 @@ The full `make hs-test` is not needed, because no compiler, golden or example pr
 - **Cost.** The rehearsal on a fork of Base Sepolia used a 686,000 gas limit, about 0.0000075 ETH before the L1 data fee, so 0.01 ETH covers many deployments. The runtime code is 1,703 bytes.
 - **RPC.** Base describes the public endpoint as rate limited and unsuitable for production. It is enough for this; set `BASE_SEPOLIA_RPC_URL` to use another.
 - **Key.** Use a key that holds only test funds. `AA_DEPLOYER_KEY` was not checked for funds on any mainnet.
-- **Block explorer source verification** is left out. Sourcify lists chain 84532 as supported and needs no API key, but it publishes the source permanently, so it should be a separate decision.
+- **Block explorer source verification** was added after the first deployment, as `verify`. It is not part of `deploy`, because publishing source is permanent and so a separate decision.
 - **Out of scope**: mainnets, constructor arguments beyond the time argument, other testnets, and deploying from CI.
 - **Dependencies**: none new. Foundry is already used; forge and cast 1.10.1 were used in the rehearsal.
 - The rehearsal used `forge script` with the key read through `vm.envUint`. Searching its `broadcast/` and `cache/` directories afterwards found no copy of the key, but did find the RPC URL in `cache/`.

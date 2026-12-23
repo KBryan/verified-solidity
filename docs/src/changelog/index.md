@@ -18,7 +18,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/12/22: In `examples/verum/10-multisig-treasury`, `approve` takes the number, payee and amount of the proposal, so a proposer can no longer replace or repeat a payment while an approval is on its way.
 + 2026/12/22: Evaluated the Verum programs in `examples/verum`: they are compared with contracts written by hand, every guard is removed in turn to see what notices, and who may call each function and whether money can leave are tested.
   @{seclink("guide-verum-guarantees")} now says how stray ether and large payments are treated.
-+ 2026/12/22: Added `scripts/verum-testnet.sh`, which verifies a Verum program and deploys it to Base Sepolia.
++ 2026/12/22: Added `scripts/verum-testnet.sh`, which verifies a Verum program, deploys it to Base Sepolia, and can publish its source on Basescan.
   See `examples/verum/README.md`.
 + 2026/12/22: `{!cmd} reachc --diagnostics FILE` writes the result of compiling and every error as JSON, with the obligation and counterexample of a failed proof in the program's own names.
   It tells a refuted claim from one the solver could not decide, and both from a broken installation.

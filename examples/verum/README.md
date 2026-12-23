@@ -40,16 +40,22 @@ It needs `forge` and `cast`, and an account that holds only test funds.
 | `AA_DEPLOYER_KEY` | The account's private key |
 | `AA_SEPOLIA_RPC_URL` | RPC of Ethereum Sepolia, not Base; only `fund` uses it |
 | `BASE_SEPOLIA_RPC_URL` | RPC of Base Sepolia; `https://sepolia.base.org` if unset |
+| `ETHERSCAN_API_KEY` | An Etherscan API key; only `verify --broadcast` uses it |
 
 They are read from the environment, or else from `.env` in the repository root, which git ignores.
 
 ```bash
 scripts/verum-testnet.sh fund                                          # bridge 0.01 ETH from Ethereum Sepolia
 scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum
+scripts/verum-testnet.sh verify examples/verum/01-hello/index.verum ADDRESS
 scripts/verum-testnet.sh wave ADDRESS                                  # Hello only
 ```
 
 Each command only simulates its transaction, and sends nothing, unless you add `--broadcast`.
+
+`verify` checks that a contract runs the code that a program builds, and needs no private key for it.
+With `--broadcast` it also publishes the generated Solidity on Basescan, which cannot be undone.
+Basescan's badge means that the source matches the code; it says nothing about the proofs.
 
 Hello answers one wave and then ends, after which its greeting can no longer be read.
 To see the greeting, read it before you wave:
