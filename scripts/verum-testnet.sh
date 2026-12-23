@@ -1,13 +1,16 @@
 #!/bin/sh
 # verum-testnet: deploy a verified Verum program to Base Sepolia.
 #
-# usage: scripts/verum-testnet.sh fund          [--broadcast]
-#        scripts/verum-testnet.sh deploy SRC    [--broadcast]
-#        scripts/verum-testnet.sh wave ADDRESS  [--broadcast]
+# usage: scripts/verum-testnet.sh fund                [--broadcast]
+#        scripts/verum-testnet.sh deploy SRC          [--broadcast]
+#        scripts/verum-testnet.sh verify SRC ADDRESS  [--broadcast]
+#        scripts/verum-testnet.sh wave ADDRESS        [--broadcast]
 #
 #   fund    bridge 0.01 ETH from Ethereum Sepolia to the same account on Base
 #           Sepolia, unless it already holds 0.005 ETH there
 #   deploy  verify SRC, deploy it, and compare the code on chain with the build
+#   verify  check that ADDRESS runs the code that SRC builds, and publish the
+#           generated Solidity on Basescan, which is permanent
 #   wave    check that ADDRESS is examples/verum/01-hello, and wave; it answers
 #           one wave and then ends
 #
@@ -17,12 +20,14 @@
 #   AA_DEPLOYER_KEY       private key of an account that holds only test funds
 #   AA_SEPOLIA_RPC_URL    RPC of *Ethereum* Sepolia; only `fund` uses it
 #   BASE_SEPOLIA_RPC_URL  default https://sepolia.base.org
+#   ETHERSCAN_API_KEY     only `verify --broadcast` uses it, and it needs no
+#                         other key
 #
-# The key and the URLs are secrets: they are passed to Foundry through the
+# The keys and the URLs are secrets: they are passed to Foundry through the
 # environment, never as arguments, and are removed from what is printed.
 #
-# Needs `forge`, `cast` and `python3`; `deploy` also needs `z3`, `solc`, and
-# `reachc` from PATH or from `stack exec` in hs/.
+# Needs `forge`, `cast` and `python3`; `deploy` and `verify` also need `z3`,
+# `solc`, and `reachc` from PATH or from `stack exec` in hs/.
 
 set -eu
 umask 077
@@ -34,12 +39,14 @@ for v in $(env | grep -Eio '^(FOUNDRY|DAPP)_[A-Za-z0-9_]*' || true); do
   unset "$v"
 done
 # A variable that the caller exported would stay exported when assigned here.
-unset KEY L1_URL L2_URL url
+unset KEY SCAN_KEY L1_URL L2_URL url
+# These would send the source, and the API key, somewhere else.
+unset VERIFIER_URL VERIFIER_API_KEY CHAIN
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 
 usage() {
-  sed -n 's/^# \{0,1\}//; 4,6p' "$0" >&2
+  sed -n 's/^# \{0,1\}//; 4,7p' "$0" >&2
   exit 1
 }
 
@@ -50,6 +57,7 @@ die() {
 
 STEP=""
 ARG=""
+ADDRESS=""
 BROADCAST=""
 for a in "$@"; do
   case "$a" in
@@ -60,21 +68,28 @@ for a in "$@"; do
         STEP=$a
       elif [ -z "$ARG" ]; then
         ARG=$a
+      elif [ -z "$ADDRESS" ]; then
+        ADDRESS=$a
       else
         usage
       fi
       ;;
   esac
 done
+is_address() {
+  printf '%s\n' "$1" | grep -Eq '^0x[0-9a-fA-F]{40}$'
+}
+case "$STEP" in
+  verify) is_address "$ADDRESS" || usage ;;
+  *) [ -z "$ADDRESS" ] || usage ;;
+esac
 case "$STEP" in
   fund) [ -z "$ARG" ] || usage ;;
-  deploy)
+  deploy | verify)
     case "$ARG" in *.verum) ;; *) usage ;; esac
     [ -f "$ARG" ] || die "no such file: $ARG"
     ;;
-  wave)
-    printf '%s\n' "$ARG" | grep -Eq '^0x[0-9a-fA-F]{40}$' || usage
-    ;;
+  wave) is_address "$ARG" || usage ;;
   *) usage ;;
 esac
 
@@ -96,20 +111,29 @@ url_ok() {
   printf '%s\n' "$2" | grep -Eq '^https?://[^[:space:]"]+$' || die "$1 is missing or is not an http(s) URL"
 }
 
-KEY=$(setting AA_DEPLOYER_KEY)
-KEY=0x${KEY#0x}
-printf '%s\n' "$KEY" | grep -Eq '^0x[0-9a-fA-F]{64}$' ||
-  die "AA_DEPLOYER_KEY is missing or is not 32 bytes of hexadecimal"
 L2_URL=$(setting BASE_SEPOLIA_RPC_URL)
 L2_URL=${L2_URL:-https://sepolia.base.org}
 url_ok BASE_SEPOLIA_RPC_URL "$L2_URL"
+unset BASE_SEPOLIA_RPC_URL
+KEY=""
+SCAN_KEY=""
+if [ "$STEP" != verify ]; then
+  KEY=$(setting AA_DEPLOYER_KEY)
+  KEY=0x${KEY#0x}
+  printf '%s\n' "$KEY" | grep -Eq '^0x[0-9a-fA-F]{64}$' ||
+    die "AA_DEPLOYER_KEY is missing or is not 32 bytes of hexadecimal"
+elif [ -n "$BROADCAST" ]; then
+  SCAN_KEY=$(setting ETHERSCAN_API_KEY)
+  printf '%s\n' "$SCAN_KEY" | grep -Eq '^[0-9a-zA-Z]+$' ||
+    die "ETHERSCAN_API_KEY is missing or is not letters and digits"
+fi
 L1_URL=""
 if [ "$STEP" = fund ]; then
   L1_URL=$(setting AA_SEPOLIA_RPC_URL)
   url_ok AA_SEPOLIA_RPC_URL "$L1_URL"
 fi
 # From here on only the commands that need them are given these.
-unset AA_DEPLOYER_KEY AA_SEPOLIA_RPC_URL BASE_SEPOLIA_RPC_URL
+unset AA_DEPLOYER_KEY AA_SEPOLIA_RPC_URL ETHERSCAN_API_KEY
 
 # Foundry writes RPC URLs into its cache, so it works in a private directory.
 W=$(mktemp -d "${TMPDIR:-/tmp}/verum-testnet.XXXXXX")
@@ -126,11 +150,15 @@ interrupted() {
 }
 
 redact() {
-  SECRET=$KEY python3 -c '
+  SECRET=$KEY SCAN_SECRET=$SCAN_KEY python3 -c '
 import os, re, sys
 key = os.environ["SECRET"][2:]
+scan = os.environ["SCAN_SECRET"]
 text = sys.stdin.read()
-text = re.sub(r"(?i)(0x)?" + key, "<key>", text).replace(str(int(key, 16)), "<key>")
+if key:
+    text = re.sub(r"(?i)(0x)?" + key, "<key>", text).replace(str(int(key, 16)), "<key>")
+if scan:
+    text = text.replace(scan, "<key>")
 print(re.sub(r"(https?|wss?)://\S+", "<url>", text), end="")'
 }
 
@@ -211,6 +239,12 @@ nothing_pending() {
   [ "$latest" = "$pending" ] || die "$SIGNER has a pending transaction; wait for it before trying again"
 }
 
+# The runtime code of the contract that was built.
+built_code() {
+  python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["deployedBytecode"]["object"])' \
+    "$W/out/app.sol/ReachContract.json"
+}
+
 mkdir -p "$W/src" "$W/script"
 cp "$ROOT/examples/verum/foundry-test/script/Testnet.s.sol" "$W/script/"
 cat >"$W/foundry.toml" <<EOT
@@ -231,12 +265,12 @@ ethereum_sepolia = "\${L1_URL}"
 base_sepolia = "\${L2_URL}"
 EOT
 
-if [ "$STEP" = deploy ]; then
+if [ "$STEP" = deploy ] || [ "$STEP" = verify ]; then
   if ! command -v "${REACHC:-reachc}" >/dev/null 2>&1; then
     REACHC=$(cd "$ROOT/hs" && stack exec -- which reachc)
     export REACHC
   fi
-  "$ROOT/scripts/reach-sol" -o "$W/build" "$ARG" || die "$ARG did not verify; nothing was deployed"
+  "$ROOT/scripts/reach-sol" -o "$W/build" "$ARG" || die "$ARG did not verify; nothing was sent"
   THEOREMS=$(python3 - "$W/build" <<'PY'
 import glob, json, sys
 
@@ -260,6 +294,32 @@ PY
 fi
 
 (cd "$W" && forge build >"$W/log" 2>&1) || { show_errors; die "forge could not build the contracts"; }
+
+if [ "$STEP" = verify ]; then
+  id=$(rpc "$L2_URL" chain-id)
+  [ "$id" = 84532 ] || die "wrong chain: verify needs chain 84532, and the RPC is for $id"
+  got=$(rpc "$L2_URL" code "$ADDRESS")
+  [ "$got" != 0x ] || die "there is no contract at $ADDRESS"
+  want=$(built_code)
+  # The code ends with a hash of the source, so this compares the source too.
+  [ "$got" = "$want" ] || die "the code at $ADDRESS is not the code that $ARG builds; nothing was published"
+  echo "verify: $ADDRESS runs the code that $ARG builds, $THEOREMS theorems proved"
+  if [ -z "$BROADCAST" ]; then
+    echo "verify: nothing was published; add --broadcast to publish the generated Solidity, permanently"
+    exit 0
+  fi
+  # The argument is the constructor's time, as in Testnet.s.sol.
+  if (cd "$W" && ETHERSCAN_API_KEY=$SCAN_KEY L1_URL=unused L2_URL=unused \
+    forge verify-contract --chain 84532 --verifier etherscan --watch \
+    --constructor-args "0x$(printf '%064d' 0)" "$ADDRESS" src/app.sol:ReachContract >"$W/log" 2>&1) &&
+    grep -Eq 'successfully verified|already verified' "$W/log"; then
+    echo "verify: the source is published: https://sepolia.basescan.org/address/$ADDRESS#code"
+    exit 0
+  fi
+  tail -n 20 "$W/log" | redact >&2
+  die "Basescan did not confirm the source; it may still be in its queue, and it is safe to run this again"
+fi
+
 # --offline does not apply to scripts: with no --rpc-url this one runs locally.
 SIGNER=$(cd "$W" && AA_DEPLOYER_KEY=$KEY L1_URL=unused L2_URL=unused \
   forge script script/Testnet.s.sol:Signer 2>/dev/null |
@@ -302,8 +362,7 @@ case "$STEP" in
     # shellcheck disable=SC2086 # four words
     set -- $SENT
     echo "deploy: transaction $2 succeeded; checking the code on chain"
-    want=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["deployedBytecode"]["object"])' \
-      "$W/out/app.sol/ReachContract.json")
+    want=$(built_code)
     n=0
     # A public RPC may answer from a node that is a few blocks behind.
     while :; do

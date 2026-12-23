@@ -10,7 +10,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
-+ 2026/12/22: Added `scripts/verum-testnet.sh`, which verifies a Verum program and deploys it to Base Sepolia.
++ 2026/12/22: Added `scripts/verum-testnet.sh`, which verifies a Verum program, deploys it to Base Sepolia, and can publish its source on Basescan.
   See `examples/verum/README.md`.
 + 2026/12/22: `{!cmd} reachc --diagnostics FILE` writes the result of compiling and every error as JSON, with the obligation and counterexample of a failed proof in the program's own names.
   It tells a refuted claim from one the solver could not decide, and both from a broken installation.
