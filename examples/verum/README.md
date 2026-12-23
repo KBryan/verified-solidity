@@ -27,6 +27,8 @@ scripts/reach-sol -o out --diagnostics out.json examples/verum/08-escrow/rejecte
 The last command exits with status 1, emits no Solidity, and explains why in `out.json`.
 [Compiler diagnostics](../../docs/src/guide/compiler-diagnostics/index.md) describes that file.
 
+`07-merchant-shop/index.mjs` is a JavaScript frontend for the shop, which calls its API, reads its view and its event; [Frontends for Verum programs](../../docs/src/guide/verum-frontend/index.md) explains it and how to run it.
+
 Every program here also gets the proofs that Verum always requires: arithmetic cannot overflow, wrap or divide by zero; no transfer exceeds the balance; and no funds are left when the program ends.
 "Proved" below lists what a level adds.
 
