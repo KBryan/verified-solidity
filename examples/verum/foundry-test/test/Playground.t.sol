@@ -14,6 +14,16 @@ interface Vm {
     function prank(address sender) external;
     function roll(uint256 blockNumber) external;
     function getCode(string calldata artifact) external view returns (bytes memory);
+    function recordLogs() external;
+    function getRecordedLogs() external returns (Log[] memory);
+    function snapshotState() external returns (uint256);
+    function revertToState(uint256 id) external returns (bool);
+
+    struct Log {
+        bytes32[] topics;
+        bytes data;
+        address emitter;
+    }
 }
 
 abstract contract Playground {
@@ -34,6 +44,15 @@ abstract contract Playground {
         }
         require(a != address(0), "deploy");
         app = a;
+    }
+
+    function noDeploy(string memory name, uint256 value, bytes memory args) internal {
+        (bool ok,) = address(this).call(abi.encodeCall(this.tryDeploy, (name, value, args)));
+        require(!ok, "an illegitimate deployment was accepted");
+    }
+
+    function tryDeploy(string memory name, uint256 value, bytes memory args) external {
+        deploy(name, value, args);
     }
 
     function attempt(address who, uint256 value, bytes memory data) internal returns (bool ok, bytes memory ret) {
@@ -93,6 +112,14 @@ contract HealthTest is Playground {
 }
 
 contract InventoryTest is Playground {
+    // F3 in research/verum/evaluation: a potion with no doses works once.
+    function test_known_limit_an_empty_potion_works_once() public {
+        deploy("04-inventory", 0, abi.encode(0));
+        bytes memory use = abi.encodeWithSignature("Player_use()");
+        yes(alice, 0, abi.encodeWithSignature("Player_takePotion(uint256)", 0));
+        require(yes(alice, 0, use) == 10 && yes(alice, 0, use) == 0, "one use");
+    }
+
     function test_items() public {
         deploy("04-inventory", 0, abi.encode(0));
         bytes memory use = abi.encodeWithSignature("Player_use()");
@@ -132,6 +159,12 @@ contract CoinTossTest is Playground {
         require((g == heads ? host : bob).balance == 0, "loser");
     }
 
+    function test_the_largest_stake() public {
+        uint256 most = type(uint256).max / 2;
+        deploy("05-coin-toss", most, abi.encode(0, 1, most, block.number + 10, block.number + 20));
+        noDeploy("05-coin-toss", most + 1, abi.encode(0, 1, most + 1, block.number + 10, block.number + 20));
+    }
+
     function test_silent_alice_forfeits() public {
         start(true);
         yes(bob, 1 ether, guess(false));
@@ -143,6 +176,20 @@ contract CoinTossTest is Playground {
 }
 
 contract RpsTest is Playground {
+    // Alice may commit to anything, but can only open a real hand.
+    function test_alice_cannot_open_a_fourth_hand() public {
+        uint256 c = uint256(keccak256(abi.encode(salt, 3)));
+        deploy("06-rock-paper-scissors", 5, abi.encode(0, c, 5, block.number + 10, block.number + 20));
+        yes(bob, 5, abi.encodeWithSignature("_reachp_1((uint256,uint256))", 0, 0));
+        no(host, 0, abi.encodeWithSignature("_reachp_3((uint256,uint256,uint256))", 0, salt, 3));
+    }
+
+    function test_the_largest_stake() public {
+        uint256 most = type(uint256).max / 2;
+        deploy("06-rock-paper-scissors", most, abi.encode(0, 1, most, block.number + 10, block.number + 20));
+        noDeploy("06-rock-paper-scissors", most + 1, abi.encode(0, 1, most + 1, block.number + 10, block.number + 20));
+    }
+
     uint256 constant salt = 777;
 
     function round(uint256 a, uint256 b) internal {
@@ -268,6 +315,12 @@ contract MultisigTest is Playground {
         return abi.encodeWithSignature("Owner_propose(address,uint256)", payee, n);
     }
 
+    function test_the_owners_are_different() public {
+        noDeploy("10-multisig-treasury", 0, abi.encode(0, alice, alice, carol));
+        noDeploy("10-multisig-treasury", 0, abi.encode(0, alice, bob, alice));
+        noDeploy("10-multisig-treasury", 0, abi.encode(0, alice, bob, bob));
+    }
+
     function test_two_owners_are_needed() public {
         deploy("10-multisig-treasury", 0, abi.encode(0, alice, bob, carol));
         yes(host, 100, abi.encodeWithSignature("Anyone_deposit(uint256)", 100));
@@ -311,6 +364,10 @@ contract CoordinationTest is Playground {
 
     function start() internal {
         deploy("12-agent-coordination", 20, abi.encode(0, alice, bob, 10, block.number + 10));
+    }
+
+    function test_the_workers_are_different() public {
+        noDeploy("12-agent-coordination", 20, abi.encode(0, alice, alice, 10, block.number + 10));
     }
 
     function test_propose_accept_ready_execute() public {

@@ -4,12 +4,14 @@ Twelve small contracts, each adding one idea, and a merchant treasury that is us
 Each directory has:
 
 - `index.verum`, a complete program that verifies;
-- `rejected-*.verum`, the same program with one plausible mistake.
+- `rejected-*.verum`, a program for the same purpose with one plausible mistake, often shortened to what the mistake needs.
   Its `// expect:` line names the `category` of the compiler's first diagnostic;
 - `*.txt`, the compiler's output, checked by the golden tests.
 
 `foundry-test/` has behavioural tests, which run the emitted Solidity on a simulated EVM.
 They check what the proofs do not: who is paid, who is refused, and what a caller sees.
+They also compare each contract with one written by hand in Solidity (`Reference.sol`), on random sequences of calls.
+[The evaluation](../../research/verum/evaluation/README.md) has the requirements, results and findings for every level.
 
 ## Running it
 
@@ -17,6 +19,7 @@ With `reachc`, `z3`, `solc` and (for the behavioural tests) `forge` installed:
 
 ```bash
 scripts/check-verum-playground.sh          # everything below, for every level
+scripts/check-verum-guards.py              # remove each `check` and `enforce`: something must notice
 scripts/reach-sol -o out examples/verum/08-escrow/index.verum
 scripts/reach-sol -o out --diagnostics out.json examples/verum/08-escrow/rejected-stuck-funds.verum
 ```
@@ -72,7 +75,7 @@ cast call ADDRESS 'Hello_greeting()(bytes12)' --rpc-url https://sepolia.base.org
 | [08-escrow](08-escrow/index.verum) | The buyer pays the seller before a deadline, or recovers the deposit | choosing a payee, `closeTo` | the deposit always leaves the contract when it ends | `rejected-stuck-funds`: ends without a refund (`funds_left_in_contract`) | payment, refusal and the deadline |
 | [09-auction](09-auction/index.verum) | The highest bid wins; losing bids are returned at once | a `reduce` with a time limit | the contract holds exactly the highest bid | `rejected-keeps-losing-bid`: no refund (`invariant_not_preserved`) | the highest bid wins; a known limit, below |
 | [10-multisig-treasury](10-multisig-treasury/index.verum) | One owner proposes a payment and another approves it | `Maybe` state, `enforce`, `assert` for authorisation | two different owners agreed to every payment | `rejected-one-owner`: approving one's own proposal (`assertion`) | one owner is not enough |
-| [11-village-granary](11-village-granary/index.verum) | Members each take an equal share | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
+| [11-village-granary](11-village-granary/index.verum) | Members each take one share of what is there | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
 | [12-agent-coordination](12-agent-coordination/index.verum) | Propose, accept, ready, execute, in the shape of ERC-8001 | a state machine as a data type | nobody is paid unless both workers accepted | `rejected-early-execute`: runs before acceptance (`invariant_not_preserved`) | the full path, cancelling, and expiry |
 
 Level 12 follows the shape of ERC-8001 only.
@@ -87,6 +90,23 @@ The verifier accepts this program, because it proves who holds the money and not
 For real use, let losing bidders withdraw their own money instead.
 
 In level 11, the verifier cannot relate the number of members to the entries of the `Map`, so the contract checks `members > 0` when it runs.
+
+These are teaching examples, and each of the following is accepted by the verifier and shown by a test whose name starts with `test_known_limit`:
+
+- **Level 10: an approval does not name the payment.**
+  An owner can replace a proposal just before another owner's approval arrives, and the approval then pays the new one.
+  Do not use this contract for real money; let `approve` take the payee and the amount, and compare them with the proposal.
+- **Levels 06, 09, 12 and the treasury: a recipient that refuses ether.**
+  The step that pays it fails, for everyone else that step pays too.
+  In a draw in level 06, both stakes are then locked.
+- **Levels 08, 09 and 12: only one account can end the program after the deadline.**
+  In level 09 that is the seller, so an absent seller locks the highest bid.
+- **Levels 05 and 06: Alice chooses the deadlines.**
+  Bob should read them before he plays, since one that is far away locks his stake while Alice is silent.
+- **Level 11: shares are not equal.**
+  Each is what is there, divided by everyone who ever joined, so later shares are smaller and some always stays.
+- **Level 04: a potion with no doses works once.**
+- **Every level: ether sent without calling a function, or with a misspelled function name, is accepted and can never leave.**
 
 ## Merchant treasury
 

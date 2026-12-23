@@ -28,6 +28,7 @@ Verum has no formal semantics of its own: its meaning is the Reach program it lo
 Specs check that operations are parenthesized, lines are kept, and neither `assume` nor a refined function type is ever emitted.
 Constructs whose meaning would differ are refused, and golden tests cover each refusal.
 The behavioural tests run 14 compiled programs.
+Thirteen are also compared with contracts written by hand from their [requirements](evaluation/requirements.md), on random sequences of calls; no difference was found that was not a mistake in the hand-written one.
 A lowering bug would verify a different contract from the one written, so `hs/src/Reach/Verum/` is a high-risk area.
 
 ### 2. Are refinement obligations consistent?
@@ -100,6 +101,7 @@ Without that line, `rejected-early-reveal.verum` would compile.
 - Hash collisions and weak salts.
 - What other contracts and tokens do.
 - Most facts about a whole `Map`.
+- Ether that arrives outside the program, and whether a payment could make the balance exceed `UInt.max`, which is assumed not to happen.
 - The compiler after verification, Z3, `solc`, the EVM and the AVM.
 
 ## Trusted base
@@ -112,6 +114,7 @@ the Verum lexer, parser and lowering; Reach's evaluator, linearizer and optimize
 In order of value for effort:
 
 1. Test Verum programs against a reference interpreter with random inputs, to find differences between the verified program and the emitted contract.
+   The playground is now compared with hand-written contracts, which covers those 13 programs. An interpreter would cover any program, and would not share a person's misreading.
 2. Run Verum contracts on an Algorand devnet, as is done for Solidity on a simulated EVM.
 3. Record the solver's version and cache use in the verification report, and add an option to verify without the cache.
 4. Write down the meaning of a small core of Verum, and prove that lowering respects it.

@@ -226,7 +226,15 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
-        run: scripts/check-verum-playground.sh
+        run: scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
+
+      # Remove each guard in turn: the verifier or a test must notice, or
+      # examples/verum/foundry-test/guards.json must say why nothing does.
+      - name: Check that every playground guard matters
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
+        run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
 
       # The testnet driver, on local chains with Anvil's public key: CI holds
       # no key and never contacts a public chain.
