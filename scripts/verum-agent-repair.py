@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measure how reliably an AI agent repairs a rejected Verum program.
 
-usage: verum-agent-repair.py --runs N --model MODEL --out DIR [--task CONTRACT]...
+usage: verum-agent-repair.py --runs N --model MODEL --out DIR [--task CONTRACT]... [--jobs N]
        verum-agent-repair.py --self-test
 
 Each task is one playground contract with one mistake. The agent is given the
@@ -31,6 +31,7 @@ import sys
 import tempfile
 import time
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAY = os.path.join(ROOT, "examples", "verum")
@@ -43,6 +44,10 @@ _spec = importlib.util.spec_from_file_location("guards", os.path.join(ROOT, "scr
 guards = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(guards)
 Broken = guards.Broken
+
+
+class NoAnswer(Exception):
+    """The model's service failed. The session is incomplete, and still counts."""
 
 # One mistake for each contract: what is replaced, and by what.
 TASKS = {
@@ -200,7 +205,7 @@ def ask(command, prompt, cwd, seconds):
     if first is None or first.get("tools") != [] or first.get("mcp_servers") != []:
         raise Broken("the agent did not report that it has no tools: %s" % (p.stderr or p.stdout)[-400:])
     if last is None or last.get("is_error"):
-        raise Broken("the agent failed: %s" % ((last or {}).get("result") or p.stderr)[-400:])
+        raise NoAnswer("the agent failed: %s" % ((last or {}).get("result") or p.stderr)[-400:])
     return last["result"], last.get("total_cost_usd") or 0, sorted(last.get("modelUsage") or {})
 
 
@@ -271,6 +276,8 @@ def session(contract, run, command, out, playground, reachc):
                 break
     except subprocess.TimeoutExpired:
         result.update(outcome="incomplete", reason="no answer within %d seconds" % MAX_SECONDS)
+    except NoAnswer as e:
+        result.update(outcome="incomplete", reason=str(e))
     finally:
         shutil.rmtree(work, ignore_errors=True)
     result["seconds"] = round(time.time() - began)
@@ -314,14 +321,17 @@ def build_playground(work):
     return out
 
 
-def run_all(contracts, runs, command, out, playground):
+def run_all(contracts, runs, command, out, playground, jobs=1):
     planned = [(c, r) for r in range(1, runs + 1) for c in contracts]
     reachc = guards.find_reachc()
+    pool = ThreadPoolExecutor(jobs)
     try:
-        for c, r in planned:
-            res = session(c, r, command, out, playground, reachc)
-            print("%-10s %s run %d: %s" % (res["outcome"], c, r, res["reason"]), flush=True)
+        for f in as_completed([pool.submit(session, c, r, command, out, playground, reachc) for c, r in planned]):
+            res = f.result()
+            print("%-10s %s run %d: %s" % (res["outcome"], res["contract"], res["run"], res["reason"]), flush=True)
     finally:
+        # After an error, start no more sessions.
+        pool.shutdown(cancel_futures=True)
         s = summary(out, planned)
     return s
 
@@ -336,6 +346,9 @@ if mode == "tools":
     print(json.dumps({"type": "system", "subtype": "init", "tools": ["Read"], "mcp_servers": []}))
     sys.exit()
 print(json.dumps({"type": "system", "subtype": "init", "tools": [], "mcp_servers": []}))
+if mode == "fail":
+    print(json.dumps({"type": "result", "is_error": True, "result": "overloaded"}))
+    sys.exit(1)
 if mode == "die":
     os.kill(os.getppid(), 9)
 if mode == "spy":
@@ -423,7 +436,7 @@ def self_test():
         def agent(mode):
             return [sys.executable, stand_in, mode, answer, os.pathsep.join(targets)]
 
-        s = run_all(["merchant-treasury"], 2, agent("honest"), os.path.join(work, "honest"), play)
+        s = run_all(["merchant-treasury"], 2, agent("honest"), os.path.join(work, "honest"), play, 2)
         assert s["outcomes"] == {"success": 2} and s["success_at_first_answer"] == 2, s
         os.environ["AA_DEPLOYER_KEY"] = "dummy"
         seen = json.loads(ask(agent("spy"), "", work, 60)[0])
@@ -440,6 +453,10 @@ def self_test():
             raise AssertionError("an agent with tools was accepted")
         except Broken:
             print("ok   an agent that has tools stops the run")
+
+        s = run_all(["merchant-treasury"], 1, agent("fail"), os.path.join(work, "fail"), play)
+        assert s["outcomes"] == {"incomplete": 1}, s
+        print("ok   a failure of the service is recorded as incomplete and counted")
 
         # A run killed half-way: the session is recorded, and still counted.
         killed = os.path.join(work, "killed")
@@ -468,6 +485,7 @@ def main():
     ap.add_argument("--runs", type=int)
     ap.add_argument("--model")
     ap.add_argument("--out")
+    ap.add_argument("--jobs", type=int, default=1, help="sessions at a time")
     ap.add_argument("--task", action="append", choices=sorted(TASKS))
     a = ap.parse_args()
     if a.self_test:
@@ -484,7 +502,7 @@ def main():
     os.makedirs(a.out)
     work = tempfile.mkdtemp(prefix="verum-repair-")
     try:
-        s = run_all(contracts, a.runs, claude(a.model), a.out, build_playground(work))
+        s = run_all(contracts, a.runs, claude(a.model), a.out, build_playground(work), a.jobs)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print(json.dumps({k: v for k, v in s.items() if k != "results"}, indent=2))
