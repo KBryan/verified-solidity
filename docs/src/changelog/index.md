@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/23: The VS Code extension and the Verum language server rename a name in Verum programs, across the `.verum` files in the open folders, and refuse when the new name would collide with another.
+  Completion also offers the cases of a `reduce` whose invariant has a message, and no longer offers a name bound in one `on` case in the others.
+  See @{seclink("guide-verum")}.
 + 2026/12/23: **Security:** `unknowable` accepted some false claims, in Verum and in Reach programs, and now rejects them.
   A secret published through `fromSome`, `isSome` or similar was said to be unknowable, and so was a value that anyone can compute from public ones, such as one taken from the time of the block.
   Generated contracts do not change.

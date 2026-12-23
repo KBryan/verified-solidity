@@ -17,6 +17,7 @@ This extension will automatically download and set up the Reach compiler along w
 - Hover documentation in Verum programs: what a keyword or built-in does, and the declaration of a name
 - Go to definition in Verum programs, including into imported `.verum` and `.rsh` files
 - Find references in Verum programs, across the `.verum` files in the open folders
+- Rename symbol in Verum programs, in the same files, refused when the new name would collide with another
 - Outside VS Code, the language server runs with `node server/out/server.js --stdio`; the docs' editor-support guide shows how to use it in JetBrains IDEs through LSP4IJ, from the server template in `lsp4ij/verum`
 - Real time diagnostic highlighting for Reach compilation errors
 - Quick fixes with suggestions provided by Reach compiler

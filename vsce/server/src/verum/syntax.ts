@@ -9,7 +9,7 @@
 
 import { CharStream, CommonTokenStream, ErrorListener, Lexer, PredictionMode, Recognizer, Token } from 'antlr4';
 import VerumLexer from './gen/VerumLexer';
-import VerumParser from './gen/VerumParser';
+import VerumParser, { Module_Context } from './gen/VerumParser';
 
 // The layout rule, as in Verum.g4 and Reach.Verum.Lexer.layout (and
 // scripts/check-verum-grammar.py): which newlines the parser sees.
@@ -111,6 +111,17 @@ function readable(msg: string): string {
 // The syntax errors in a Verum source, the first one only: after it, the
 // parser's error recovery mostly reports consequences of the first.
 export function verumSyntaxErrors(src: string): SyntaxError[] {
+  return check(src).errors;
+}
+
+// The parse tree of a source without syntax errors, or undefined. Its tokens'
+// offsets are UTF-16 code units.
+export function verumTree(src: string): Module_Context | undefined {
+  const { errors, tree } = check(src);
+  return errors.length === 0 ? tree : undefined;
+}
+
+function check(src: string): { errors: SyntaxError[]; tree?: Module_Context } {
   const errs = new Collect<number>();
   // Without decoding to code points, columns count UTF-16 code units, as
   // LSP positions do, so a non-BMP character in a string or comment does
@@ -128,7 +139,7 @@ export function verumSyntaxErrors(src: string): SyntaxError[] {
   for (const t of toks) {
     if (t.text === 'if' && t.type !== VerumLexer.STRING) { ifDepth = Math.max(ifDepth, depth); }
     if (t.text === '(' || t.text === '[' || t.text === '{') {
-      if (++depth > MAX_DEPTH) { return notChecked(`brackets nest more than ${MAX_DEPTH} deep`); }
+      if (++depth > MAX_DEPTH) { return { errors: notChecked(`brackets nest more than ${MAX_DEPTH} deep`) }; }
     } else if (t.text === ')' || t.text === ']' || t.text === '}') {
       depth = Math.max(0, depth - 1);
     }
@@ -142,28 +153,29 @@ export function verumSyntaxErrors(src: string): SyntaxError[] {
   // statement and expression forms of `if` compete, so a deeply nested one
   // with an SLL error is left to the compiler rather than block the editor
   // or show an error that may be false.
+  let tree: Module_Context | undefined;
   const parse = (mode: number): SyntaxError[] => {
     const perrs = new Collect<Token>();
     const parser = new VerumParser(new CommonTokenStream(new ListSource(laid, factory) as unknown as Lexer));
     parser.removeErrorListeners();
     parser.addErrorListener(perrs);
     parser._interp.predictionMode = mode;
-    parser.module_();
+    tree = parser.module_();
     return perrs.errors;
   };
   let perrs: SyntaxError[];
   try {
     perrs = parse(PredictionMode.SLL);
     if (perrs.length > 0) {
-      if (ifDepth > MAX_LL_IF_DEPTH) { return notChecked(`an \`if\` nests more than ${MAX_LL_IF_DEPTH} deep`); }
+      if (ifDepth > MAX_LL_IF_DEPTH) { return { errors: notChecked(`an \`if\` nests more than ${MAX_LL_IF_DEPTH} deep`) }; }
       perrs = parse(PredictionMode.LL);
     }
   } catch (e) {
     // Deep nesting without brackets (`not not ... not`) can still overflow.
-    if (e instanceof RangeError) { return notChecked('the file nests too deeply'); }
+    if (e instanceof RangeError) { return { errors: notChecked('the file nests too deeply') }; }
     throw e;
   }
   const all = errs.errors.concat(perrs);
   all.sort((a, b) => a.line - b.line || a.column - b.column);
-  return all.slice(0, 1);
+  return { errors: all.slice(0, 1), tree };
 }

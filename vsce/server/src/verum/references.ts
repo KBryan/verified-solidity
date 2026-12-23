@@ -17,7 +17,7 @@ export interface VerumFiles {
 
 export interface VerumReference extends Span { file: string }
 
-function definitions(file: string, src: string, offset: number, files: VerumFiles): VerumReference[] {
+export function definitions(file: string, src: string, offset: number, files: VerumFiles): VerumReference[] {
   const resolve = (path: string): string | undefined => files.resolve(file, path);
   const readImport = (path: string): string | undefined => {
     const f = resolve(path);

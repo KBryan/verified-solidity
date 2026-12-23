@@ -31,6 +31,8 @@ import {
   Hover,
   Location,
   InsertTextFormat,
+  ErrorCodes,
+  ResponseError,
 } from 'vscode-languageserver';
 
 // edit env variable to track extension usage; see
@@ -65,6 +67,7 @@ import { CompletionKind, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
 import { verumDefinition } from './verum/definition';
 import { VerumFiles, VerumReference, verumReferences } from './verum/references';
+import { RenameRefused, verumRename, verumRenameRange } from './verum/rename';
 
 // for "smart auto-complete" for things like
 // Reach.App, Participant.Set, Array.zip, etc.
@@ -170,6 +173,7 @@ connection.onInitialize((params: InitializeParams) => {
       },
       definitionProvider: true,
       referencesProvider: true,
+      renameProvider: capabilities.textDocument?.rename?.prepareSupport ? { prepareProvider: true } : true,
       codeActionProvider: {
         codeActionKinds: [CodeActionKind.QuickFix]
       }
@@ -952,7 +956,7 @@ const VERUM_COMPLETION_KIND: { [k in CompletionKind]: CompletionItemKind } = {
 };
 
 // The files Verum documents are in and import, for the completion, hover,
-// definitions and references that cross files. A file is named by its path,
+// definitions, references and renames that cross files. A file is named by its path,
 // or by its URI if it is not on disk (an unsaved document).
 const verumFileOf = (uri: string): string => uri.startsWith('file:') ? fileURLToPath(uri) : uri;
 
@@ -993,7 +997,7 @@ const verumFiles: VerumFiles = {
         } else if (d.isFile() && isVerum(d.name)) {
           out.add(join(dir, d.name));
           if (out.size >= MAX_VERUM_FILES) {
-            connection.console.warn(`Only the first ${MAX_VERUM_FILES} .verum files are searched for references.`);
+            connection.console.warn(`Only the first ${MAX_VERUM_FILES} .verum files are searched.`);
             return [...out];
           }
         }
@@ -1103,6 +1107,39 @@ connection.onReferences((params): Location[] => {
   } catch (e) {
     connection.console.error(`Verum references failed on ${doc.uri}: ${e}`);
     return [];
+  }
+});
+
+// A refused rename answers with its reason, which the editor shows.
+function verumRenameError(uri: string, e: unknown): ResponseError<void> {
+  if (e instanceof RenameRefused) { return new ResponseError(ErrorCodes.InvalidRequest, e.message); }
+  connection.console.error(`Verum rename failed on ${uri}: ${e}`);
+  return new ResponseError(ErrorCodes.InternalError, 'The rename failed; see the language server\'s log.');
+}
+
+connection.onPrepareRename((params) => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return null; }
+  try {
+    const at = verumRenameRange(verumFileOf(doc.uri), doc.offsetAt(params.position), verumFiles);
+    return { start: doc.positionAt(at.start), end: doc.positionAt(at.end) };
+  } catch (e) {
+    return verumRenameError(doc.uri, e);
+  }
+});
+
+connection.onRenameRequest((params) => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return null; }
+  try {
+    const edits = verumRename(verumFileOf(doc.uri), doc.offsetAt(params.position), params.newName, verumFiles);
+    const changes: { [uri: string]: TextEdit[] } = {};
+    verumLocations(edits).forEach((l, i) => {
+      (changes[l.uri] = changes[l.uri] || []).push({ range: l.range, newText: edits[i].newText });
+    });
+    return { changes };
+  } catch (e) {
+    return verumRenameError(doc.uri, e);
   }
 });
 
