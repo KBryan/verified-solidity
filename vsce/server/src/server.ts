@@ -64,6 +64,7 @@ import { verumSyntaxErrors } from './verum/syntax';
 import { CompletionKind, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
 import { verumDefinition } from './verum/definition';
+import { VerumFiles, VerumReference, verumReferences } from './verum/references';
 
 // for "smart auto-complete" for things like
 // Reach.App, Participant.Set, Array.zip, etc.
@@ -127,6 +128,10 @@ connection.onInitialize((params: InitializeParams) => {
     });
   });
 
+  // Before workspace folders, a client sent only its root.
+  rootFolders = (params.workspaceFolders?.map(f => f.uri) || (params.rootUri ? [params.rootUri] : []))
+    .filter(uri => uri.startsWith('file:')).map(uri => fileURLToPath(uri));
+
   let capabilities = params.capabilities;
 
   // Does the client support the `workspace/configuration` request?
@@ -164,6 +169,7 @@ connection.onInitialize((params: InitializeParams) => {
         workDoneProgress: false
       },
       definitionProvider: true,
+      referencesProvider: true,
       codeActionProvider: {
         codeActionKinds: [CodeActionKind.QuickFix]
       }
@@ -187,6 +193,9 @@ connection.onInitialized(() => {
   }
   if (hasWorkspaceFolderCapability) {
     connection.workspace.onDidChangeWorkspaceFolders(_event => {
+      const removed = _event.removed.map(f => verumFileOf(f.uri));
+      rootFolders = rootFolders.filter(f => !removed.includes(f))
+        .concat(_event.added.filter(f => f.uri.startsWith('file:')).map(f => verumFileOf(f.uri)));
       connection.console.log('Workspace folder change event received.');
     });
   }
@@ -942,31 +951,73 @@ const VERUM_COMPLETION_KIND: { [k in CompletionKind]: CompletionItemKind } = {
   event: CompletionItemKind.Event,
 };
 
-// The file a Verum document imports (`import "f" as M`): a path relative to
-// the document's folder, not a package (`@account/repo...`).
-function verumImportFile(uri: string, path: string): string | undefined {
-  if (!uri.startsWith('file:') || path.startsWith('@') || isAbsolute(path)) { return undefined; }
-  return resolve(dirname(fileURLToPath(uri)), path);
-}
+// The files Verum documents are in and import, for the completion, hover,
+// definitions and references that cross files. A file is named by its path,
+// or by its URI if it is not on disk (an unsaved document).
+const verumFileOf = (uri: string): string => uri.startsWith('file:') ? fileURLToPath(uri) : uri;
 
-function openDocument(file: string): TextDocument | undefined {
-  return documents.all().filter(d => d.uri.startsWith('file:') && fileURLToPath(d.uri) === file)[0];
-}
+const openDocument = (file: string): TextDocument | undefined =>
+  documents.all().filter(d => verumFileOf(d.uri) === file)[0];
 
-// The text of a file a Verum document imports, of at most 1 MiB; undefined if
-// it cannot be read. A file open in the editor is read as it is there,
-// unsaved changes included.
-function readVerumImport(uri: string, path: string): string | undefined {
-  try {
-    const file = verumImportFile(uri, path);
-    if (file === undefined) { return undefined; }
+const MAX_VERUM_FILES = 5000;
+let rootFolders: string[] = [];
+
+const verumFiles: VerumFiles = {
+  // A file open in the editor is read as it is there, unsaved changes
+  // included; another one from disk if it is at most 1 MiB.
+  read(file) {
     const open = openDocument(file);
     if (open !== undefined) { return open.getText(); }
-    if (fs.statSync(file).size > 1 << 20) { return undefined; }
-    return fs.readFileSync(file, 'utf-8');
-  } catch (e) {
-    return undefined;
-  }
+    try {
+      return fs.statSync(file).size > 1 << 20 ? undefined : fs.readFileSync(file, 'utf-8');
+    } catch (e) {
+      return undefined;
+    }
+  },
+  // A path relative to the importing file's folder, not a package
+  // (`@account/repo...`).
+  resolve(from, path) {
+    return !isAbsolute(from) || path.startsWith('@') || isAbsolute(path) ? undefined : resolve(dirname(from), path);
+  },
+  // The open documents, and the files in the workspace's folders outside
+  // node_modules and hidden folders. Links are not followed.
+  all() {
+    const out = new Set(documents.all().filter(d => isVerum(d.uri)).map(d => verumFileOf(d.uri)));
+    const dirs = rootFolders.slice();
+    for (let dir = dirs.pop(); dir !== undefined; dir = dirs.pop()) {
+      let entries: any[];
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { continue; }
+      for (const d of entries) {
+        if (d.isDirectory()) {
+          if (d.name !== 'node_modules' && !d.name.startsWith('.')) { dirs.push(join(dir, d.name)); }
+        } else if (d.isFile() && isVerum(d.name)) {
+          out.add(join(dir, d.name));
+          if (out.size >= MAX_VERUM_FILES) {
+            connection.console.warn(`Only the first ${MAX_VERUM_FILES} .verum files are searched for references.`);
+            return [...out];
+          }
+        }
+      }
+    }
+    return [...out];
+  },
+};
+
+// The text of a file a Verum document imports (`import "f" as M`).
+function readVerumImport(uri: string, path: string): string | undefined {
+  const file = verumFiles.resolve(verumFileOf(uri), path);
+  return file === undefined ? undefined : verumFiles.read(file);
+}
+
+// The locations of spans of files, which must be readable.
+function verumLocations(spans: VerumReference[]): Location[] {
+  const docs = new Map<string, TextDocument>();
+  return spans.map(s => {
+    const doc = docs.get(s.file) || openDocument(s.file)
+      || TextDocument.create(pathToFileURL(s.file).href, 'verum', 0, verumFiles.read(s.file) || '');
+    docs.set(s.file, doc);
+    return { uri: doc.uri, range: { start: doc.positionAt(s.start), end: doc.positionAt(s.end) } };
+  });
 }
 
 function insertSnippet(_textDocumentPosition: TextDocumentPositionParams, snippetText: string, completionItems: CompletionItem[], imports: string | undefined, label: string, sortOrder: number) {
@@ -1032,23 +1083,25 @@ function verumDocumentHover(doc: TextDocument, position: HoverParams['position']
 connection.onDefinition((params): Location[] => {
   const doc = documents.get(params.textDocument.uri);
   if (doc === undefined || !isVerum(doc.uri)) { return []; }
-  const readImport = (path: string) => readVerumImport(doc.uri, path);
+  const file = verumFileOf(doc.uri);
   try {
-    const out: Location[] = [];
-    for (const d of verumDefinition(doc.getText(), doc.offsetAt(params.position), { readImport })) {
-      let target: TextDocument = doc;
-      if (d.path !== undefined) {
-        const file = verumImportFile(doc.uri, d.path);
-        const text = readImport(d.path);
-        if (file === undefined || text === undefined) { continue; }
-        target = openDocument(file) || TextDocument.create(pathToFileURL(file).href, 'verum', 0, text);
-      }
-      out.push({ uri: target.uri, range: { start: target.positionAt(d.start), end: target.positionAt(d.end) } });
-    }
-    return out;
+    return verumLocations(verumDefinition(doc.getText(), doc.offsetAt(params.position), {
+      readImport: path => readVerumImport(doc.uri, path),
+    }).map(d => ({ ...d, file: d.path === undefined ? file : verumFiles.resolve(file, d.path) as string })));
   } catch (e) {
     // As with completion: say so in the log, offer nothing.
     connection.console.error(`Verum definition failed on ${doc.uri}: ${e}`);
+    return [];
+  }
+});
+
+connection.onReferences((params): Location[] => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return []; }
+  try {
+    return verumLocations(verumReferences(verumFileOf(doc.uri), doc.offsetAt(params.position), verumFiles, params.context.includeDeclaration));
+  } catch (e) {
+    connection.console.error(`Verum references failed on ${doc.uri}: ${e}`);
     return [];
   }
 });

@@ -90,6 +90,8 @@ const cases: Case[] = [
   { name: 'participant after a keyword', src: on('at Al@ice'), sig: 'participant Alice {\n  ..Party\n  wager: UInt\n}' },
   { name: 'field declaration', src: on('wa@ger: UInt'), sig: 'wager: UInt' },
   { name: 'interact field', src: on('interact.wa@ger'), sig: 'interact.wager: UInt' },
+  { name: 'interact field through a participant', src: 'verum 0.1\nprotocol main {\n  participant A { f: UInt }\n  participant B { f: () -> () }\n  B.interact.@f()\n}', sig: 'interact.f: () -> ()' },
+  { name: 'interact of a participant', src: 'verum 0.1\nprotocol main {\n  participant B { f: () -> () }\n  B.inter@act.f()\n}', sig: 'B.interact', doc: /frontend/ },
   { name: 'interact field of an interface', src: on('interact.ran@dom'), sig: 'interact.random: () -> UInt' },
   { name: 'view field', src: on('Info.pr@ice'), sig: 'Info.price: UInt' },
   { name: 'event', src: on('Log.pa@id'), sig: 'Log.paid(Address, UInt)' },

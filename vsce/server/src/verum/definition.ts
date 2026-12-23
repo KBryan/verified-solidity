@@ -50,12 +50,13 @@ export function verumDefinition(src: string, offset: number, opts: CompletionOpt
 
   if (a.text(k - 1) === '.') {
     const obj = a.text(k - 2) as string;
-    if (T[k - 2]?.kind !== 'word' || a.text(k - 3) === '.') { return []; }
+    if (T[k - 2]?.kind !== 'word') { return []; }
     if (obj === 'interact') {
-      const all = interactParticipants(a, stack).reduce((out: Span[], p) => out.concat(fieldOf(a, p, t.text)), []);
+      const all = interactParticipants(a, k - 1, stack).reduce((out: Span[], p) => out.concat(fieldOf(a, p, t.text)), []);
       // Participants can share an interface's field.
       return all.filter((s, i) => all.findIndex(x => x.start === s.start) === i);
     }
+    if (a.text(k - 3) === '.') { return []; }
     const d = a.decls.get(obj);
     if (d !== undefined) { return d.what === 'participant' || d.what === 'interface' ? [] : fieldOf(a, obj, t.text); }
     const m = visible.filter(b => b.what === 'module' && b.name === obj)[0];

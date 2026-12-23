@@ -44,6 +44,7 @@ const cases: Case[] = [
   { name: 'participant', src: P + '  participant #Alice { w: UInt }\n  at Al@ice { let x = 1 }\n}' },
   { name: 'participant after to', src: P + '  participant #A { w: UInt }\n  A publishes () { transfer balance() to @A }\n}' },
   { name: 'interact field', src: P + '  participant A { #w: UInt }\n  participant B { w: UInt }\n  at A { let x = interact.@w }\n}' },
+  { name: 'interact field through a participant', src: P + '  participant A { f: () -> () }\n  participant B { #f: () -> () }\n  B.interact.@f()\n}' },
   { name: 'interact field of an interface', src: 'verum 0.1\ninterface Party { #name: UInt }\nprotocol main {\n  participant A { ..Party }\n  at A { let x = interact.na@me }\n}' },
   { name: 'interact field of several participants', src: P + '  participant A { #w: UInt }\n  participant B { #w: UInt }\n  each [A, B] { let x = interact.@w }\n}' },
   { name: 'interact field of a shared interface', src: 'verum 0.1\ninterface Party { #name: UInt }\nprotocol main {\n  participant A { ..Party }\n  participant B { ..Party }\n  each [A, B] { let x = interact.na@me }\n}' },

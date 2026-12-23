@@ -433,6 +433,10 @@ In `each [P, Q]`, a field of `interact` can lead to each participant's declarati
 A name from an imported `.verum` or `.rsh` file leads into that file, and the file name in an `import` opens it.
 Built-in names have no definition to go to, and neither does a member of a value.
 
+Find references lists the places that use a declaration, the reverse of go to definition.
+For a `pub` name it searches every `.verum` file in the open folders, except in `node_modules` and hidden folders.
+It does not find uses that depend on a value's type, such as a record's field in `r.f`, or uses inside `.rsh` files.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap

@@ -18,7 +18,10 @@
 #      no word in the corpus makes it throw (vsce/server/src/verum/checkHover.ts);
 #   7. go to definition (vsce/server/src/verum/definition.ts) goes where its
 #      cases expect, and from every word in the corpus to a declaration of
-#      the same name or nowhere (vsce/server/src/verum/checkDefinition.ts).
+#      the same name or nowhere (vsce/server/src/verum/checkDefinition.ts);
+#   8. find references (vsce/server/src/verum/references.ts) finds what its
+#      cases expect, and the same set from every reference in the corpus
+#      (vsce/server/src/verum/checkReferences.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -68,3 +71,4 @@ node scripts/check-verum-highlighting.js "$ROOT"
 node server/out/verum/checkCompletion.js "$ROOT"
 node server/out/verum/checkHover.js "$ROOT"
 node server/out/verum/checkDefinition.js "$ROOT"
+node server/out/verum/checkReferences.js "$ROOT"

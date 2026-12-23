@@ -898,9 +898,14 @@ function clauseKeywords(a: Analysis, items: Tok[]): string[] {
   return [];
 }
 
-// The participants whose `interact` it is in the given blocks: those of the
+// The participants whose `interact` it is, given the index of the `.` after it
+// and the blocks around it: `P` in `P.interact`, or else those of the
 // enclosing local block, or all of them if there is none.
-export function interactParticipants(a: Analysis, stack: Open[]): string[] {
+export function interactParticipants(a: Analysis, dot: number, stack: Open[]): string[] {
+  if (a.text(dot - 2) === '.') {
+    const p = a.text(dot - 3) as string;
+    return a.decls.get(p)?.what === 'participant' && a.text(dot - 4) !== '.' ? [p] : [];
+  }
   for (let j = stack.length - 1; j >= 0; j--) {
     const ps = stack[j].participants;
     if (stack[j].kind === 'local' && ps !== undefined) { return ps; }
@@ -920,16 +925,18 @@ export function members(a: Analysis, c: Completer, dot: number, stack: Open[]): 
     if (head === 'Either') { c.fields([{ name: 'Left', detail: 'Either(T, U).Left(x)' }, { name: 'Right', detail: 'Either(T, U).Right(y)' }], 'constructor'); }
     return;
   }
-  if (obj.kind !== 'word' || a.text(dot - 2) === '.') { return; }
+  if (obj.kind !== 'word') { return; }
   const name = obj.text;
   if (name === 'interact') {
-    for (const p of interactParticipants(a, stack)) { c.interactFields(p); }
+    for (const p of interactParticipants(a, dot, stack)) { c.interactFields(p); }
     return;
   }
+  if (a.text(dot - 2) === '.') { return; }
   const d = a.decls.get(name);
   if (d !== undefined) {
     if (d.what === 'api' || d.what === 'view') { c.fields(d.fields, 'field'); }
     if (d.what === 'events') { c.fields(d.fields, 'event'); }
+    if (d.what === 'participant') { c.add({ label: 'interact', kind: 'value', documentation: 'The participant\'s frontend, as a step: `P.interact.f(x)`.' }); }
     return;
   }
   if (BUILTIN_MEMBERS[name]) {
