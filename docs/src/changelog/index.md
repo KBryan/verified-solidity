@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/23: The VS Code extension and the Verum language server go to the definition of a name in a Verum program, including into imported `.verum` and `.rsh` files.
+  See @{seclink("guide-verum")}.
 + 2026/12/23: The VS Code extension and the Verum language server show documentation when you hover over a word in a Verum program: what a keyword or built-in does, or the declaration of a name.
   Completion also offers an API call's arguments in its clauses, such as `paying`, and the names bound by a tuple pattern.
   See @{seclink("guide-verum")}.

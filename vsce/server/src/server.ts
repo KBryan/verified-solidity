@@ -29,6 +29,7 @@ import {
   WorkspaceEdit,
   HoverParams,
   Hover,
+  Location,
   InsertTextFormat,
 } from 'vscode-languageserver';
 
@@ -44,7 +45,7 @@ import {
 } from "child_process";
 import { tmpdir } from 'os';
 import { dirname, isAbsolute, join, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { fileURLToPath, pathToFileURL } from 'url';
 
 // Do this import from vscode-languageserver/node instead of
 // vscode-languageserver to avoid
@@ -62,6 +63,7 @@ import KEYWORD_TO_DOCUMENTATION from './keywordToDocumentation';
 import { verumSyntaxErrors } from './verum/syntax';
 import { CompletionKind, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
+import { verumDefinition } from './verum/definition';
 
 // for "smart auto-complete" for things like
 // Reach.App, Participant.Set, Array.zip, etc.
@@ -161,6 +163,7 @@ connection.onInitialize((params: InitializeParams) => {
       hoverProvider: {
         workDoneProgress: false
       },
+      definitionProvider: true,
       codeActionProvider: {
         codeActionKinds: [CodeActionKind.QuickFix]
       }
@@ -939,14 +942,26 @@ const VERUM_COMPLETION_KIND: { [k in CompletionKind]: CompletionItemKind } = {
   event: CompletionItemKind.Event,
 };
 
-// The text of a file a Verum document imports (`import "f" as M`), for the
-// completion of `M.`: a path relative to the document's folder (not a
-// package, `@account/repo...`), of at most 1 MiB; undefined if it cannot be
-// read.
-function readVerumImport(uri: string, path: string): string | undefined {
+// The file a Verum document imports (`import "f" as M`): a path relative to
+// the document's folder, not a package (`@account/repo...`).
+function verumImportFile(uri: string, path: string): string | undefined {
   if (!uri.startsWith('file:') || path.startsWith('@') || isAbsolute(path)) { return undefined; }
+  return resolve(dirname(fileURLToPath(uri)), path);
+}
+
+function openDocument(file: string): TextDocument | undefined {
+  return documents.all().filter(d => d.uri.startsWith('file:') && fileURLToPath(d.uri) === file)[0];
+}
+
+// The text of a file a Verum document imports, of at most 1 MiB; undefined if
+// it cannot be read. A file open in the editor is read as it is there,
+// unsaved changes included.
+function readVerumImport(uri: string, path: string): string | undefined {
   try {
-    const file = resolve(dirname(fileURLToPath(uri)), path);
+    const file = verumImportFile(uri, path);
+    if (file === undefined) { return undefined; }
+    const open = openDocument(file);
+    if (open !== undefined) { return open.getText(); }
     if (fs.statSync(file).size > 1 << 20) { return undefined; }
     return fs.readFileSync(file, 'utf-8');
   } catch (e) {
@@ -1013,6 +1028,30 @@ function verumDocumentHover(doc: TextDocument, position: HoverParams['position']
     return null;
   }
 }
+
+connection.onDefinition((params): Location[] => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return []; }
+  const readImport = (path: string) => readVerumImport(doc.uri, path);
+  try {
+    const out: Location[] = [];
+    for (const d of verumDefinition(doc.getText(), doc.offsetAt(params.position), { readImport })) {
+      let target: TextDocument = doc;
+      if (d.path !== undefined) {
+        const file = verumImportFile(doc.uri, d.path);
+        const text = readImport(d.path);
+        if (file === undefined || text === undefined) { continue; }
+        target = openDocument(file) || TextDocument.create(pathToFileURL(file).href, 'verum', 0, text);
+      }
+      out.push({ uri: target.uri, range: { start: target.positionAt(d.start), end: target.positionAt(d.end) } });
+    }
+    return out;
+  } catch (e) {
+    // As with completion: say so in the log, offer nothing.
+    connection.console.error(`Verum definition failed on ${doc.uri}: ${e}`);
+    return [];
+  }
+});
 
 connection.onHover(
 
