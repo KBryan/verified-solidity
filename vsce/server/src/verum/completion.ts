@@ -28,11 +28,16 @@ export type CompletionKind =
   | 'keyword' | 'snippet' | 'function' | 'value' | 'type' | 'constructor'
   | 'module' | 'field' | 'participant' | 'interface' | 'event';
 
+// A range of the source, in UTF-16 code units, as LSP offsets.
+export interface Span { start: number; end: number }
+
 export interface VerumCompletion {
   label: string;
   kind: CompletionKind;
   detail?: string;
   documentation?: string;
+  // For a module's export: its name, in the module's source.
+  at?: Span;
   // For kind 'snippet': the text to insert, in LSP snippet syntax.
   insertText?: string;
 }
@@ -93,6 +98,7 @@ const EXPECTING = new Set([
   'invariant', 'while', 'delete', 'when', 'then',
 ]);
 
+const span = (t: Tok): Span => ({ start: t.start, end: t.end });
 export const isName = (t: Tok | undefined): boolean => t !== undefined && t.kind === 'word' && !RESERVED.has(t.text);
 export const isSep = (t: Tok | undefined): boolean => t === undefined || t.kind === 'nl' || t.text === ';';
 export const OPEN = new Set(['(', '[', '{']);
@@ -290,7 +296,7 @@ export type BlockKind =
 
 export interface Open { ch: string; idx: number; kind: BlockKind; participants?: string[] }
 
-export interface Field { name: string; detail: string }
+export interface Field { name: string; detail: string; at?: Span }
 
 export interface Decl {
   name: string;
@@ -298,6 +304,7 @@ export interface Decl {
   fields: Field[];
   spreads: string[];
   source: string;
+  at: Span;   // of its name
 }
 
 export type BindingWhat = 'value' | 'function' | 'module' | 'participant' | 'api' | 'view' | 'events';
@@ -323,6 +330,9 @@ export class Analysis {
   readonly decls = new Map<string, Decl>();
   readonly types = new Map<string, string>();
   readonly ctors = new Map<string, string>();
+  // Where the names of types and constructors are declared.
+  readonly typeAt = new Map<string, Span>();
+  readonly ctorAt = new Map<string, Span>();
   readonly bindings: Binding[] = [];
   scopesAtCursor: Set<number> = new Set([0]);
 
@@ -618,10 +628,14 @@ export class Analysis {
       : T[last].kind === 'sym' && OPEN.has(T[last].text) ? T[Math.min(this.close(last), T.length - 1)]
       : T[last];
     this.types.set(name.text, this.src.slice(T[i].start, (end ?? name).end));
+    this.typeAt.set(name.text, span(name));
     if (!top.some(j => T[j].text === '|')) { return; }
     top.forEach((j, n) => {
       const before = n === 0 ? '=' : T[top[n - 1]].text;
-      if ((before === '=' || before === '|') && isName(T[j])) { this.ctors.set(T[j].text, name.text); }
+      if ((before === '=' || before === '|') && isName(T[j])) {
+        this.ctors.set(T[j].text, name.text);
+        this.ctorAt.set(T[j].text, span(T[j]));
+      }
     });
   }
 
@@ -631,7 +645,7 @@ export class Analysis {
     const name = T[i + 1];
     const o = i + 2;
     const c = this.close(o);
-    const decl: Decl = { name: name.text, what, fields: [], spreads: [], source: this.src.slice(T[i].start, T[c]?.end ?? T[T.length - 1].end) };
+    const decl: Decl = { name: name.text, what, fields: [], spreads: [], source: this.src.slice(T[i].start, T[c]?.end ?? T[T.length - 1].end), at: span(name) };
     let depth = 0;
     for (let j = o + 1; j < c; j++) {
       const t = T[j];
@@ -641,7 +655,7 @@ export class Analysis {
       if (t.text === '..' && isName(T[j + 1])) {
         decl.spreads.push(T[j + 1].text);
       } else if (t.kind === 'word' && what === 'events' && this.text(j + 1) === '(') {
-        decl.fields.push({ name: t.text, detail: this.src.slice(t.start, T[this.close(j + 1)]?.end ?? t.end) });
+        decl.fields.push({ name: t.text, detail: this.src.slice(t.start, T[this.close(j + 1)]?.end ?? t.end), at: span(t) });
       } else if (t.kind === 'word' && this.text(j + 1) === ':') {
         // The field's type runs to the next separator at this depth.
         let e = j + 2;
@@ -650,7 +664,7 @@ export class Analysis {
           const u = T[e];
           if (u.kind === 'sym' && OPEN.has(u.text)) { d++; } else if (u.kind === 'sym' && CLOSE.has(u.text)) { d--; } else if (d === 0 && (u.kind === 'nl' || u.text === ',')) { break; }
         }
-        decl.fields.push({ name: t.text, detail: e > j + 2 ? this.src.slice(T[j + 2].start, T[e - 1].end) : '' });
+        decl.fields.push({ name: t.text, detail: e > j + 2 ? this.src.slice(T[j + 2].start, T[e - 1].end) : '', at: span(t) });
       }
     }
     this.decls.set(name.text, decl);
@@ -884,6 +898,16 @@ function clauseKeywords(a: Analysis, items: Tok[]): string[] {
   return [];
 }
 
+// The participants whose `interact` it is in the given blocks: those of the
+// enclosing local block, or all of them if there is none.
+export function interactParticipants(a: Analysis, stack: Open[]): string[] {
+  for (let j = stack.length - 1; j >= 0; j--) {
+    const ps = stack[j].participants;
+    if (stack[j].kind === 'local' && ps !== undefined) { return ps; }
+  }
+  return [...a.decls.values()].filter(d => d.what === 'participant').map(d => d.name);
+}
+
 // The members after `obj.`, where the `.` is at index dot.
 export function members(a: Analysis, c: Completer, dot: number, stack: Open[]): void {
   const T = a.T;
@@ -899,12 +923,7 @@ export function members(a: Analysis, c: Completer, dot: number, stack: Open[]): 
   if (obj.kind !== 'word' || a.text(dot - 2) === '.') { return; }
   const name = obj.text;
   if (name === 'interact') {
-    let ps: string[] | undefined;
-    for (let j = stack.length - 1; j >= 0 && ps === undefined; j--) {
-      if (stack[j].kind === 'local' && stack[j].participants !== undefined) { ps = stack[j].participants; }
-    }
-    if (ps === undefined) { ps = [...a.decls.values()].filter(d => d.what === 'participant').map(d => d.name); }
-    for (const p of ps) { c.interactFields(p); }
+    for (const p of interactParticipants(a, stack)) { c.interactFields(p); }
     return;
   }
   const d = a.decls.get(name);
@@ -938,22 +957,23 @@ export function moduleExports(path: string, src: string): VerumCompletion[] {
       if (kw === 'let') {
         const p = T[i + 2];
         const names = isName(p) ? [p] : p !== undefined && (p.text === '(' || p.text === '{') ? a.allNames(i + 2) : [];
-        for (const n of names) { out.push({ label: n.text, kind: 'value', detail: `pub let, from "${path}"` }); }
+        for (const n of names) { out.push({ label: n.text, kind: 'value', detail: `pub let, from "${path}"`, at: span(n) }); }
       } else if ((kw === 'fn' || kw === 'type' || kw === 'interface') && isName(T[i + 2])) {
         const n = T[i + 2].text;
         const detail = kw === 'type' ? a.types.get(n)
           : kw === 'fn' ? a.bindings.filter(b => b.name === n && b.what === 'function')[0]?.detail
           : a.decls.get(n)?.source;
-        out.push({ label: n, kind: kw === 'fn' ? 'function' : kw === 'type' ? 'type' : 'interface', detail, documentation: `From \`${path}\`.` });
+        out.push({ label: n, kind: kw === 'fn' ? 'function' : kw === 'type' ? 'type' : 'interface', detail, documentation: `From \`${path}\`.`, at: span(T[i + 2]) });
         if (kw === 'type') {
-          for (const [ctor, ty] of a.ctors) { if (ty === n) { out.push({ label: ctor, kind: 'constructor', detail: n }); } }
+          for (const [ctor, ty] of a.ctors) { if (ty === n) { out.push({ label: ctor, kind: 'constructor', detail: n, at: a.ctorAt.get(ctor) }); } }
         }
       }
     }
   } else {
     const re = /^[ \t]*export[ \t]+(?:const|function)[ \t]+([A-Za-z_][A-Za-z0-9_]*)/gm;
     for (let m = re.exec(src); m !== null; m = re.exec(src)) {
-      out.push({ label: m[1], kind: 'value', detail: `export, from "${path}"` });
+      const end = m.index + m[0].length;
+      out.push({ label: m[1], kind: 'value', detail: `export, from "${path}"`, at: { start: end - m[1].length, end } });
     }
   }
   return out;

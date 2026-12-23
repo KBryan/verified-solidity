@@ -28,7 +28,7 @@ type Text = Pick<VerumHover, 'signature' | 'documentation'>;
 const ITEM_WORDS = new Set(['at', 'each', 'call', 'on', 'delete', 'setOptions', 'view', 'events']);
 const CLAUSE_WORDS = new Set(['as', 'to', 'checking', 'paying', 'within', 'invariant', 'while', 'when', 'then']);
 
-function isKeyword(T: Tok[], k: number): boolean {
+export function isKeyword(T: Tok[], k: number): boolean {
   const t = T[k];
   const prev = T[k - 1];
   const next = T[k + 1];
@@ -79,7 +79,7 @@ function typed(a: Analysis, i: number): string {
 }
 
 // Whether the `{` at index o opens a refinement, `{ x: T | c }`.
-function isRefinement(a: Analysis, o: number): boolean {
+export function isRefinement(a: Analysis, o: number): boolean {
   return a.text(o) === '{' && a.text(o + 2) === ':' && a.text(a.skipType(o + 3)) === '|';
 }
 
@@ -222,15 +222,20 @@ function describeName(a: Analysis, c: Completer, k: number, opts: CompletionOpti
   return describeType(a, t.text);
 }
 
+// The index of the word at `offset`, or -1. Comments are not tokens, and a
+// string is not a word.
+export function wordAt(T: Tok[], offset: number): number {
+  const at = (t: Tok): boolean => t.kind === 'word' && t.start <= offset;
+  const k = T.findIndex(t => at(t) && offset < t.end);
+  // With the cursor right after a word, as on a click at its end.
+  return k >= 0 ? k : T.findIndex(t => at(t) && offset === t.end);
+}
+
 // The hover for the word at `offset` (in UTF-16 code units) in the Verum
 // source `src`, or undefined if there is nothing to say about it.
 export function verumHover(src: string, offset: number, opts: CompletionOptions = {}): VerumHover | undefined {
-  // Comments are not tokens, and a string is not a word.
   const T = lex(src);
-  const at = (t: Tok): boolean => t.kind === 'word' && t.start <= offset;
-  let k = T.findIndex(t => at(t) && offset < t.end);
-  // With the cursor right after a word, as on a click at its end.
-  if (k < 0) { k = T.findIndex(t => at(t) && offset === t.end); }
+  const k = wordAt(T, offset);
   if (k < 0) { return undefined; }
   const { start, end, text } = T[k];
 

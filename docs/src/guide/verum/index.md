@@ -428,6 +428,11 @@ Hovering over a word describes it: what a keyword or built-in function does, or 
 It works for the members listed above too; those of `Array`, `Map` and `Set` show the Reach reference, in Reach syntax.
 Hover reads the same tokens as completion, so it shows a `let`'s definition rather than its type, and nothing for a member of a value (`xs.length`).
 
+Go to definition takes you from a name to its declaration: a `let`, function, parameter, type, constructor, participant, or a field of `interact`, an API, a view or an events declaration.
+In `each [P, Q]`, a field of `interact` can lead to each participant's declaration.
+A name from an imported `.verum` or `.rsh` file leads into that file, and the file name in an `import` opens it.
+Built-in names have no definition to go to, and neither does a member of a value.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap
