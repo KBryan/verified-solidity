@@ -47,7 +47,10 @@ export function layout(toks: Token[]): Token[] {
       stack.pop();
     }
     out.push(t);
-    prev = t.type === VerumLexer.STRING ? '<string>' : t.text;
+    // A word after `.` is a member name (`xs.reduce`), even a keyword.
+    prev = t.type === VerumLexer.STRING ? '<string>'
+      : prev === '.' && /^[A-Za-z_]/.test(t.text) ? '<member>'
+      : t.text;
   });
   return out;
 }

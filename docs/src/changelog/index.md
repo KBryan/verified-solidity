@@ -10,6 +10,14 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/22: `vr_assumptions` in `verify.json` lists every payment of a non-network token, with `ba_kind` `tokenPayment`, because the verifier assumes that it does not overflow the contract's balance of that token.
+  A pipeline that requires the list to be empty now fails for programs that accept tokens; review the entries instead.
++ 2026/12/22: Corrected four programs in `examples/verum`: a potion with no doses gives no points (level 04), the reveal deadline must be after the first one (05 and 06), and rations are shared among the members who have not taken theirs (11).
++ 2026/12/22: Recorded how reliably an AI agent repairs rejected Verum programs, in `research/verum/evidence/agent-repair`: 32 of 39 answers passed, and none weakened a guarantee.
++ 2026/12/22: In Verum, a keyword after `.` is a member name, so `xs.reduce(z, f)` and `Array.reduce` can be written.
++ 2026/12/22: In `examples/verum/10-multisig-treasury`, `approve` takes the number, payee and amount of the proposal, so a proposer can no longer replace or repeat a payment while an approval is on its way.
++ 2026/12/22: Evaluated the Verum programs in `examples/verum`: they are compared with contracts written by hand, every guard is removed in turn to see what notices, and who may call each function and whether money can leave are tested.
+  @{seclink("guide-verum-guarantees")} now says how stray ether and large payments are treated.
 + 2026/12/22: Added `scripts/verum-testnet.sh`, which verifies a Verum program, deploys it to Base Sepolia, and can publish its source on Basescan.
   See `examples/verum/README.md`.
 + 2026/12/22: `{!cmd} reachc --diagnostics FILE` writes the result of compiling and every error as JSON, with the obligation and counterexample of a failed proof in the program's own names.

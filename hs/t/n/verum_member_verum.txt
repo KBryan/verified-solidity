@@ -1,0 +1,8 @@
+reachc: error[RE0025]: verum is not a field of Array(UInt, 2). Did you mean: ["sum","average","or","reduce","set"]
+
+  ./verum_member_verum.verum:5:13:dot
+
+  5| let a = r.verum.length
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0025
+

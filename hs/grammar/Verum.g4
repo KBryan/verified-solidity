@@ -13,6 +13,7 @@
 //   * the previous token cannot end an item: one of
 //       ( [ { , = => -> |> + - * / % == != < <= > >= : | . ..
 //       and or not else
+//     (a keyword after `.` is a member name, which can end an item)
 //     or there is no previous token;
 //   * the next non-newline token continues the line: one of
 //       |> . ) ] { |  else and or publishes
@@ -56,7 +57,7 @@ type        : '(' ')' ('->' type)?
             | '(' type (',' type)* ')' ('->' type)?
             | '{' NL* ident ':' type '|' expr NL* '}'
             | '{' fsep* tfield (fsep+ tfield)* fsep* '}'
-            | ident ('.' ident)* ('(' targ (',' targ)* ')')?
+            | ident ('.' member)* ('(' targ (',' targ)* ')')?
             ;
 targ        : NUMBER | type ;
 
@@ -94,12 +95,12 @@ stmt        : letItem
             | expr 'publishes' pubNames clauses block?
             | expr 'pays' expr clauses block?
             | postfix '[' expr ']' '=' expr
-            | postfix '.' ident '=' expr
+            | postfix '.' member '=' expr
             | expr
             ;
 ifStmt      : 'if' expr block ('else' (ifStmt | block))? ;
 clauses     : ('checking' block)? ('paying' expr)? ('within' expr 'else' (block | expr))? ;
-apiFun      : ident '.' ident ;
+apiFun      : ident '.' member ;
 state       : '(' (ident '=' expr (',' ident '=' expr)*)? ')' ;
 invariant   : 'invariant' expr (',' expr)* ;
 pubNames    : ident | '(' (ident (',' ident)*)? ')' ;
@@ -121,7 +122,7 @@ cmpE        : addE (('==' | '!=' | '<=' | '>=' | '<' | '>') addE)? ;   // compar
 addE        : mulE (('+' | '-') mulE)* ;
 mulE        : postfix (('*' | '/' | '%') postfix)* ;                // no unary minus
 postfix     : atom postTail* ;
-postTail    : '.' ident | args | '[' expr ']' ;
+postTail    : '.' member | args | '[' expr ']' ;
 args        : '(' (arg (',' arg)* ','?)? ')' ;
 arg         : '..' expr | expr ;
 atom        : NUMBER
@@ -148,6 +149,13 @@ mpat        : '_'
             | ident ( '(' mpat ')' | '{' fsep* (fpat (fsep+ fpat)*)? fsep* '}' )?
             ;
 fpat        : ident (':' mpat)? ;
+
+// After `.`, any word names a member, keywords included (`xs.reduce`,
+// `Array.reduce`): it lowers to a JavaScript member, where any word is a name.
+member      : ident | 'verum' | 'import' | 'pub' | 'let' | 'fn' | 'type' | 'interface'
+            | 'protocol' | 'participant' | 'api' | 'publishes' | 'pays' | 'loop' | 'reduce'
+            | 'next' | 'transfer' | 'if' | 'else' | 'match' | 'and' | 'or' | 'not' | 'true'
+            | 'false' | 'fork' ;
 
 // Contextual keywords are names everywhere else.
 ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' | 'paying'

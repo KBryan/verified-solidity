@@ -68,6 +68,11 @@ Every such boundary is enumerated in the verification report so nothing is silen
     "ba_assumed": "havoc: UInt" } ]
 ```
 
+An entry whose `ba_kind` is `tokenPayment` is an assumption about a token, and `ba_callee` is the program's name for it.
+The verifier assumes that the payment does not make the contract's balance of that token exceed `UInt.max`, so `total + amount` can verify without a check.
+A token that keeps its balances in a `uint256`, as ERC-20 describes, satisfies this.
+The same is assumed of the network token but not listed, because its supply is far too small to break it.
+
 The companion source is also copied into the output directory as `<src>.<app>.companion.<Contract>.sol` so the artifact set is self-contained.
 
 ## Check levels

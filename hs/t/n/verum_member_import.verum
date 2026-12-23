@@ -1,0 +1,5 @@
+verum 0.1
+// `import` after `.` is a member name to Verum, but Reach's JavaScript
+// parser refuses it, so Verum refuses it first, with a reason.
+let r = array(UInt, [1, 2])
+let a = r.import

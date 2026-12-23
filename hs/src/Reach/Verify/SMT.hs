@@ -1488,6 +1488,9 @@ smt_e at_dv mdv de = do
       let ca' = smtEq amta' paya'
       let msg_ = maybe "" (const "non-") mtok
       let mmsg = Just $ msg_ <> "network token pay amount"
+      case amta of
+        DLA_Literal (DLL_Int _ _ 0) -> mempty
+        _ -> forM_ mtok $ recordTokenPayment at
       doClaim at f CT_Require ca' mmsg
     DLE_Wait {} ->
       mempty
@@ -1510,9 +1513,10 @@ smt_e at_dv mdv de = do
     DLE_MapSet at mpv fa _ mna ->
       smtMapUpdate at mpv fa mna
     DLE_Remote at _ _ rng_ty dr -> do
-      recordHavoc at "remote" (T.pack $ fromMaybe "<raw call>" $ dr_mfun dr) $
+      recordBoundary at "remote" (T.pack $ fromMaybe "<raw call>" $ dr_mfun dr) $
         "havoc: " <> (T.pack $ show $ pretty rng_ty)
           <> maybe "" (\pd -> "; then assumed after a runtime check of its Refine postcondition: " <> T.pack pd) (dr_post dr)
+      forM_ (dwb_tok_billed $ dr_bills dr) $ recordTokenPayment at
       unbound at
     DLE_TokenNew at _ -> unbound at
     DLE_TokenBurn at _ _ -> unbound at
@@ -1553,17 +1557,17 @@ smt_e at_dv mdv de = do
       let nonec = List [nonep, da']
       bound at $ smtApply "match" [mo', List [nonec, somec]]
     DLE_ContractNew at _ _ -> do
-      recordHavoc at "contractNew" "new Contract" "havoc: Contract"
+      recordBoundary at "contractNew" "new Contract" "havoc: Contract"
       unbound at
     DLE_ContractFromAddress at _addr -> do
-      recordHavoc at "contractFromAddress" "Contract.fromAddress" "havoc: Contract"
+      recordBoundary at "contractFromAddress" "Contract.fromAddress" "havoc: Contract"
       unbound at
   where
     bound at se = pathAddBound at mdv (Just $ SMTProgram de) se Context
     unbound at = pathAddUnbound at mdv (Just $ SMTProgram de)
-    -- Observation only: record that this result is unconstrained in the
-    -- verification model, so verify.json can enumerate the trust boundary.
-    recordHavoc at kind callee assumed = do
+    -- Observation only: record what the verification model takes from another
+    -- contract, so verify.json can enumerate the trust boundary.
+    recordBoundary at kind callee assumed = do
       VerifyOpts {..} <- (vst_vo . ctxt_vst) <$> ask
       forM_ vo_report $ \vrr -> liftIO $ do
         cwd <- getCurrentDirectory
@@ -1575,6 +1579,17 @@ smt_e at_dv mdv de = do
               , ba_callee = callee
               , ba_assumed = T.pack $ redactAbsStr cwd $ T.unpack assumed
               }
+    -- `doBalanceUpdate` in Reach.Eval.Core assumes this of every payment when
+    -- arithmetic is verified, except of a literal 0. It is not recorded for
+    -- the network token, whose supply bounds it.
+    recordTokenPayment at tok = do
+      VerifyOpts {..} <- (vst_vo . ctxt_vst) <$> ask
+      let name = case tok of
+            DLA_Var (DLVar _ (Just (_, v)) _ _) -> v
+            _ -> "<token>"
+      when vo_verifyArithmetic $
+        recordBoundary at "tokenPayment" (T.pack name) $
+          "the contract's balance of this token, with the payment, is at most UInt.max"
     doClaim at f ct ca' mmsg = do
       let check_m = verify1 at f (TClaim ct) ca' mmsg
       let assert_m = smtAssertCtxt ca'

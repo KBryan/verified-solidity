@@ -28,7 +28,7 @@ Status on 2026-12-22.
 | Commitments and `unknowable` | Tested | levels 05 and 06 |
 | Tokens other than the network token | Thin | inherited from Reach; no Verum program uses them |
 | Calls to other contracts | Thin | through Reach; no Verum program uses them |
-| `Array.reduce` and similar functions taking a Reach `reduce` | Unsupported | `reduce` is a Verum keyword; use an imported `.rsh` module |
+| `Array.reduce`, `xs.reduce` and other members named by a keyword | Tested | `hs/t/y/verum_reference`; after `.` a keyword is a member name |
 | Importing `.rsh` modules | Tested | `verum_helper`; Verum's refusals do not apply inside |
 
 ## Verification
@@ -39,14 +39,15 @@ Status on 2026-12-22.
 | Refusing to compile with verification off | Tested | `reachc --diagnostics` specs |
 | Undecided claims rejected | Tested | specs with a solver that answers `unknown` |
 | Authorization stated with `assert` | Tested | level 10, treasury, [limits](evidence/limits) |
-| Authorization that was forgotten | Unsupported | [`anyone-can-withdraw.verum`](evidence/limits/anyone-can-withdraw.verum) verifies |
-| Liveness: money can be withdrawn | Unsupported | [`never-pays-out.verum`](evidence/limits/never-pays-out.verum) verifies |
+| Authorization that was forgotten | Unsupported | [`anyone-can-withdraw.verum`](evidence/limits/anyone-can-withdraw.verum) verifies. In the playground every function has a tested table of who may call it |
+| Liveness: money can be withdrawn | Unsupported | [`never-pays-out.verum`](evidence/limits/never-pays-out.verum) verifies. [Findings F4 to F6](evaluation/README.md#findings) are cases in the playground, found by tests |
+| The bound on payments | Partial | assumed. `verify.json` lists it for tokens, and not for ether: [`payment-bound.verum`](evidence/limits/payment-bound.verum) |
 
 ## Tools
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Verified Solidity (`--sol`) | Tested | golden tests, 24 behavioural tests |
+| Verified Solidity (`--sol`) | Tested | golden tests; behavioural tests and a comparison with hand-written contracts for 13 programs |
 | Algorand TEAL | Thin | the escrow compiles for both; no Verum contract is run on a devnet |
 | JSON diagnostics | Tested | specs; every rejected variant's category |
 | Diagnostics that name the source variable | Partial | network balance is `netBalance`; some computed values keep names such as `v1506` |

@@ -30,5 +30,5 @@ The `enforce` before the addition aborts the deposit if the sum would overflow, 
 
 ## What is not proved
 
-+ **Token behaviour.** `tokenA` and `tokenB` are external ERC-20 contracts. The proofs assume they move balances as ERC-20 describes; a fee-on-transfer, rebasing or malicious token breaks that assumption.
++ **Token behaviour.** `vr_assumptions` lists the payment of each token. `tokenA` and `tokenB` are external ERC-20 contracts. The proofs assume they move balances as ERC-20 describes; a fee-on-transfer, rebasing or malicious token breaks that assumption.
 + **Liveness.** If the taker never accepts, the Maker waits until the deadline for the refund. Someone has to call `Anyone_refund`; the contract never acts on its own.

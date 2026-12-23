@@ -226,7 +226,15 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         env:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
-        run: scripts/check-verum-playground.sh
+        run: scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
+
+      # Remove each guard in turn: the verifier or a test must notice, or
+      # examples/verum/foundry-test/guards.json must say why nothing does.
+      - name: Check that every playground guard matters
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
+        run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
 
       # The testnet driver, on local chains with Anvil's public key: CI holds
       # no key and never contacts a public chain.
@@ -307,6 +315,34 @@ jobs:
       # it must be up to date, build, and agree with the corpus.
       - name: Check the editor parser (vsce/server/src/verum)
         run: scripts/check-verum-editor-parser.sh
+
+  sh-lint:
+    name: Shell scripts (shellcheck)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # The runner has a shellcheck of its own, whose version changes with
+      # the image, and each version warns about different things. The
+      # checksum in DEPS is that of this archive.
+      - name: Install shellcheck
+        run: |
+          . ./DEPS
+          name="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -fsSL -o "$RUNNER_TEMP/$name" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${name}"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/$name" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xJf "$RUNNER_TEMP/$name" -C "$HOME/.local/bin" --strip-components=1 \
+            "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Lint the shell scripts (make sh-lint)
+        run: |
+          . ./DEPS
+          shellcheck --version | grep -Fx "version: ${SHELLCHECK_VERSION}"
+          make sh-lint
 
   docs:
     name: Docs build

@@ -45,7 +45,7 @@ to_Bob() {
     echo "$@" >&5
 }
 
-while [ "x$REPLY" != "xAre you Alice?" ] ; do
+while [ "$REPLY" != "Are you Alice?" ] ; do
   get_Alice
 done
 to_Alice y
@@ -58,7 +58,7 @@ to_Alice 10
 get_Alice
 INFO=$(echo "$REPLY" | awk -F= '{print $2}')
 
-while [ "x$REPLY" != "xAre you Alice?" ] ; do
+while [ "$REPLY" != "Are you Alice?" ] ; do
   get_Bob
 done
 to_Bob n

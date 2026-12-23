@@ -1,4 +1,6 @@
 #!/bin/bash -e
+# The steps after the first `exit 0` are kept to be run by hand.
+# shellcheck disable=SC2317
 
 HT="${HOME}/Dev/dist/hub-tool/hub-tool"
 FILE=dockerhub

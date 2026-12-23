@@ -88,7 +88,7 @@ components:
 validation:
   test: "cd hs && make hs-test"
   test-accept: "cd hs && make hs-test-accept"   # HAZARD: corrupts t/n goldens if Docker/goal is down — see AGENTS.md
-  lint: "make sh-lint"                # requires shellcheck (installed)
+  lint: "make sh-lint"                # requires shellcheck; CI uses SHELLCHECK_VERSION from DEPS
   format: "cd hs && make hs-format"   # ormolu fork built in hs/ormolu-tool/, formats in place (no check-only mode)
   typecheck: "cd hs && make hs-check" # stack build --fast + stack test --no-run-tests
   build: "cd hs && make hs-build"
@@ -101,6 +101,8 @@ run:
   compile-interop-example: "REACH_DOCKER=0 ./reach sol examples/verified-solidity-interop/index.rsh"  # companion Solidity (ContractCode) + SMTChecker; adds .companion.<Contract>.sol
   foundry-test-interop: "examples/verified-solidity-interop/foundry-test/run.sh"
   check-verum-playground: "scripts/check-verum-playground.sh"  # examples/verum: verify, reject variants for the expected category, forge tests
+  check-verum-guards: "scripts/check-verum-guards.py"  # examples/verum: remove each guard; the verifier or a test must notice (guards.json)
+  check-verum-agent-repair: "scripts/verum-agent-repair.py --self-test"  # the repair harness, without a model; a real run costs money
   check-verum-testnet: "scripts/check-verum-testnet.sh"  # the Base Sepolia driver, on local Anvil chains
   deploy-verum-testnet: "scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum"  # simulates; --broadcast sends (needs AA_DEPLOYER_KEY)
   check-verified-examples: "scripts/check-verified-examples.sh"  # curated examples/verified-*: --sol, require vr_verified, build .sol with solc

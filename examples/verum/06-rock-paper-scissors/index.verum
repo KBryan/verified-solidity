@@ -33,6 +33,8 @@ protocol main {
     checking {
       check(stake <= UInt.max / 2, "stake too large")
       check(playBy <= UInt.max and revealBy <= UInt.max, "deadlines are block numbers")
+      // Otherwise Bob could play when it is too late for Alice to reveal.
+      check(playBy < revealBy, "time to reveal")
     }
     paying stake
 

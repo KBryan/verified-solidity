@@ -1,0 +1,8 @@
+reachc: error[RE0025]: not is not a field of Array(UInt, 2). Did you mean: ["or","set","all","and","any"]
+
+  ./verum_member_keyword_layout.verum:6:13:dot
+
+  6| let a = r.not
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0025
+

@@ -23,3 +23,5 @@ DOTNET_RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:${DOTNET_SDK_VERSION}
 PYTHON_IMAGE_VERSION=3.8-alpine3.15
 PYTHON_IMAGE=python:${PYTHON_IMAGE_VERSION}
 MO_URL=https://raw.githubusercontent.com/tests-always-included/mo/master/mo
+SHELLCHECK_VERSION=0.12.0
+SHELLCHECK_SHA256=28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754

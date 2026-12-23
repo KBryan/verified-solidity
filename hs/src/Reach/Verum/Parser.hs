@@ -169,6 +169,8 @@ memberWhy :: String -> Maybe String
 memberWhy f
   | f `elem` ["assume", "fail", "setOptions", "unstrict"] =
     Just $ "`." <> f <> "` is not part of Verum"
+  | f == "import" =
+    Just "`.import` cannot be lowered: `import` is a JavaScript keyword that Reach does not accept after `.`"
   | f `elem` ["publish", "pay", "only", "timeout", "throwTimeout", "case", "api", "api_", "check"] =
     Just $ "`." <> f <> "` is a protocol step; write it with Verum's step syntax (`publishes`, `pays`, `at`, `within`, `checking`, `reduce`)"
   | otherwise = Nothing

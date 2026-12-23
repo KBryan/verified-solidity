@@ -1,0 +1,295 @@
+#!/usr/bin/env python3
+"""Check that every guard in the Verum playground matters, and that something notices.
+
+usage: check-verum-guards.py [OUTDIR]
+       check-verum-guards.py --self-test
+
+For each `check(...)` and `enforce(...)` in examples/verum/*/index.verum, this
+replaces that one condition by `true` and finds out what notices: the verifier,
+a behavioural test, or nothing. The result must match the ledger,
+examples/verum/foundry-test/guards.json, in which "nothing" needs a reason.
+
+It also checks that every function of every contract that can change state has a
+row in examples/verum/foundry-test/test/Authority.t.sol.
+
+OUTDIR is the directory that scripts/check-verum-playground.sh filled. Without
+it, that script runs first. Needs the same tools, and forge.
+"""
+
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLAY = os.path.join(ROOT, "examples", "verum")
+LEDGER = os.path.join(PLAY, "foundry-test", "guards.json")
+AUTHORITY = os.path.join(PLAY, "foundry-test", "test", "Authority.t.sol")
+REASONS = ("redundant", "off-chain")
+
+
+class Broken(Exception):
+    """The check itself did not work, which is never a result about a guard."""
+
+
+def blank(src):
+    """`src` with comments and strings replaced by spaces, at the same offsets."""
+    pat = r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/'
+    return re.sub(pat, lambda m: re.sub(r"[^\n]", " ", m.group()), src, flags=re.S)
+
+
+def find_guards(src):
+    """(start, end, function, normalised text, occurrence) for each guard."""
+    code, out, seen = blank(src), [], Counter()
+    for m in re.finditer(r"(?<![\w.])(check|enforce)\s*\(", code):
+        i, depth = m.end(), 1
+        while depth:
+            if i >= len(code):
+                raise Broken("unbalanced parentheses after offset %d" % m.start())
+            depth += {"(": 1, ")": -1}.get(code[i], 0)
+            i += 1
+        text = " ".join(src[m.start():i].split())
+        seen[text] += 1
+        out.append((m.start(), i, m.group(1), text, seen[text]))
+    return out
+
+
+def without(src, guard):
+    return src[: guard[0]] + guard[2] + "(true)" + src[guard[1]:]
+
+
+def compile_program(reachc, src, d):
+    """Compile the text `src` in `d`: (diagnostics, path of the Solidity or None)."""
+    os.makedirs(d)
+    with open(os.path.join(d, "index.verum"), "w") as f:
+        f.write(src)
+    diag = os.path.join(d, "diagnostics.json")
+    subprocess.run(
+        [reachc, "--disable-reporting", "--sol", "--diagnostics", diag,
+         "--dir-dot-reach", os.path.join(d, ".reach"), "-o", os.path.join(d, "out"), "index.verum"],
+        cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        with open(diag) as f:
+            doc = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Broken("no diagnostics: %s" % e)
+    sol = glob.glob(os.path.join(d, "out", "*.sol"))
+    if doc["outcome"] == "success" and not (doc["verified"] and len(sol) == 1):
+        raise Broken("success without one verified contract")
+    if doc["outcome"] != "success" and sol:
+        raise Broken("Solidity was emitted for a program that did not verify")
+    return doc, (sol[0] if sol else None)
+
+
+def run_tests(project, pattern):
+    """Did a test matching `pattern` fail? Raises unless at least one test ran."""
+    p = subprocess.run(["forge", "test", "--json", "--match-contract", pattern],
+                       cwd=project, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    results = None
+    for line in p.stdout.splitlines():
+        if line.startswith("{"):
+            try:
+                results = json.loads(line)
+            except ValueError:
+                pass
+    tests = [t["status"] for suite in (results or {}).values()
+             if isinstance(suite, dict) for t in suite.get("test_results", {}).values()]
+    if not tests:
+        raise Broken("no test ran for %s: %s" % (pattern, (p.stderr or p.stdout)[-600:]))
+    failed = "Failure" in tests
+    if failed == (p.returncode == 0):
+        raise Broken("forge's exit status does not match its results")
+    return failed
+
+
+def replace_contract(base, project, contract, sol):
+    """A copy of the built Foundry project in which `contract` is `sol`."""
+    shutil.copytree(base, project)
+    shutil.copy(sol, os.path.join(project, "src", contract + ".sol"))
+    return project
+
+
+def tests_that_fail(project, prefix):
+    out = []
+    if run_tests(project, "^(Corrected)?%s(Limit)?(Test|Balance|Authority|Liveness)$" % prefix):
+        out.append("behaviour")
+    if run_tests(project, "^%sDifferential$" % prefix):
+        out.append("differential")
+    return out
+
+
+def stable(text):
+    """Some names in obligations are numbered by the compiler."""
+    if text is None:
+        return None
+    return re.sub(r"\bv\d+\b", "v_", re.sub(r"\bapi\d+\b", "api_", re.sub(r"(?<=[\w$])/\d+", "", text)))
+
+
+def observe(reachc, base, prefix, contract, src, guard, d):
+    """What notices that `guard` is gone, as a ledger entry."""
+    entry = {"contract": contract, "guard": guard[3], "occurrence": guard[4]}
+    doc, sol = compile_program(reachc, without(src, guard), d)
+    errors = [x for x in doc["diagnostics"] if x["severity"] == "error"]
+    if doc["outcome"] == "rejected":
+        e = errors[0]
+        entry.update(caught_by="verifier", category=e["category"],
+                     source=(e["source"] or {}).get("excerpt"), obligation=stable(e["obligation"]))
+    elif doc["outcome"] == "success":
+        failing = tests_that_fail(replace_contract(base, os.path.join(d, "foundry"), contract, sol), prefix)
+        shutil.rmtree(os.path.join(d, "foundry"))
+        entry.update({"caught_by": "tests", "tests": failing} if failing else {"caught_by": "none"})
+    elif doc["outcome"] == "undecided":
+        entry.update(caught_by="undecided")
+    else:
+        raise Broken("outcome %s" % doc["outcome"])
+    return entry
+
+
+def key(e):
+    return e["contract"], e["guard"], e["occurrence"]
+
+
+def compare(ledger, observed):
+    """Problems, as text. Empty if the ledger describes exactly what was observed."""
+    out = []
+    for k, n in Counter(map(key, ledger)).items():
+        if n > 1:
+            out.append("%s: %s (%d): %d ledger entries" % (k + (n,)))
+    book = {key(e): e for e in ledger}
+    for e in observed:
+        want = book.pop(key(e), None)
+        if want is None:
+            out.append("no ledger entry; observed:\n%s" % json.dumps(e, indent=2))
+            continue
+        notes = {"reason", "explanation"}
+        if {k: v for k, v in want.items() if k not in notes} != e:
+            out.append("the ledger says\n%s\nbut observed\n%s" % (json.dumps(want, indent=2), json.dumps(e, indent=2)))
+        if want["caught_by"] == "none" and (
+                want.get("reason") not in REASONS or not want.get("explanation", "").strip()):
+            out.append("%s: %s: nothing notices, so `reason` (%s) and `explanation` are needed"
+                       % (e["contract"], e["guard"], " or ".join(REASONS)))
+    for k in book:
+        out.append("%s: %s (%d): the ledger has it, but no program does" % k)
+    return out
+
+
+def signature(f):
+    def t(i):
+        if i["type"].startswith("tuple"):
+            return "(" + ",".join(map(t, i["components"])) + ")" + i["type"][5:]
+        return i["type"]
+    return f["name"] + "(" + ",".join(map(t, f["inputs"])) + ")"
+
+
+def missing_rows(abis, table):
+    """(contract, function) pairs that change state and have no authority row."""
+    code = re.sub(r"//[^\n]*|/\*.*?\*/", "", table, flags=re.S)
+    rows = set(re.findall(r'\brow\(\s*"([^"]+)",\s*"([^"]+)"', code))
+    need = {(c, signature(f)) for c, abi in abis.items() for f in abi
+            if f["type"] == "function" and f["stateMutability"] not in ("view", "pure")}
+    if not need:
+        raise Broken("no function that changes state was found")
+    return sorted(need - rows)
+
+
+def self_test():
+    src = 'check(a)\n// check(b)\nlet s = "check(c)"\nenforce(f(x, (y)),\n  "a ) in text")\ncheck(a)\nprecheck(z)\n'
+    got = [g[3:] for g in find_guards(src)]
+    assert got == [("check(a)", 1), ('enforce(f(x, (y)), "a ) in text")', 1), ("check(a)", 2)], got
+    assert without(src, find_guards(src)[1]).count("enforce(true)\n") == 1
+    v = {"contract": "c", "guard": "check(a)", "occurrence": 1, "caught_by": "verifier", "category": "x"}
+    n = {"contract": "c", "guard": "check(b)", "occurrence": 1, "caught_by": "none"}
+    ok = dict(n, reason="redundant", explanation="because")
+    assert compare([v, ok], [v, n]) == []
+    assert len(compare([ok], [v, n])) == 1, "a guard without an entry"
+    assert len(compare([v, ok], [n])) == 1, "an entry without a guard"
+    assert len(compare([dict(v, category="y"), ok], [v, n])) == 1, "another category"
+    assert len(compare([v, ok], [v, dict(n, caught_by="undecided")])) == 1, "undecided is not `none`"
+    assert len(compare([v, dict(ok, explanation=" ")], [v, n])) == 1, "no explanation"
+    assert len(compare([v, dict(ok, reason="fine")], [v, n])) == 1, "an unknown reason"
+    assert len(compare([v, v, ok], [v, n])) == 1, "two entries for one guard"
+    assert stable("(.api101.dom/232[0] <= (UInt.max / 2)) ? v12 : p$/4") == "(.api_.dom[0] <= (UInt.max / 2)) ? v_ : p$"
+    f = {"type": "function", "name": "f", "stateMutability": "payable",
+         "inputs": [{"type": "tuple", "components": [{"type": "uint256"}, {"type": "bool"}]}]}
+    view = dict(f, name="g", stateMutability="view")
+    assert missing_rows({"c": [f, view]}, 'row("c", "f((uint256,bool))", x);') == []
+    assert missing_rows({"c": [f]}, '// row("c", "f((uint256,bool))", x);') == [("c", "f((uint256,bool))")]
+    assert missing_rows({"c": [f]}, 'row("d", "f((uint256,bool))", x);') == [("c", "f((uint256,bool))")]
+
+
+def find_reachc():
+    found = shutil.which("reachc")
+    if found:
+        return found
+    p = subprocess.run(["stack", "exec", "--", "which", "reachc"], cwd=os.path.join(ROOT, "hs"),
+                       stdout=subprocess.PIPE, universal_newlines=True)
+    if p.returncode:
+        raise Broken("reachc not found")
+    return p.stdout.strip()
+
+
+def main(out, work):
+    base = os.path.join(out, "foundry")
+    if not os.path.isdir(os.path.join(base, "out")):
+        raise Broken("no built Foundry project in %s; is forge installed?" % out)
+    with open(LEDGER) as f:
+        book = json.load(f)
+    prefixes, reachc = book["tests"], find_reachc()
+
+    abis = {}
+    for c in prefixes:
+        with open(os.path.join(out, c, "index", "index.main.abi.json")) as f:
+            abis[c] = json.load(f)
+    with open(AUTHORITY) as f:
+        problems = ["%s: %s: no row in Authority.t.sol" % m for m in missing_rows(abis, f.read())]
+
+    programs = sorted(glob.glob(os.path.join(PLAY, "*", "index.verum")))
+    names = [os.path.basename(os.path.dirname(p)) for p in programs]
+    if set(names) != set(prefixes):
+        raise Broken("guards.json names other contracts than examples/verum has")
+    jobs = []
+    for c, p in zip(names, programs):
+        with open(p) as f:
+            src = f.read()
+        for g in find_guards(src):
+            jobs.append((reachc, base, prefixes[c], c, src, g, os.path.join(work, "m%02d" % len(jobs))))
+    if not jobs:
+        raise Broken("no guards were found")
+    with ThreadPoolExecutor(int(os.environ.get("JOBS", "6"))) as ex:
+        observed = list(ex.map(lambda j: observe(*j), jobs))
+    for e in observed:
+        print("%-9s %s: %s" % (e["caught_by"], e["contract"], e["guard"]))
+    print(", ".join("%s %d" % kv for kv in sorted(Counter(e["caught_by"] for e in observed).items())))
+    return problems + compare(book["guards"], observed)
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if len(args) > 1 or (args and args[0].startswith("-") and args[0] != "--self-test"):
+        sys.exit(__doc__)
+    self_test()
+    if args == ["--self-test"]:
+        print("ok")
+        sys.exit(0)
+    tmp = tempfile.mkdtemp(prefix="verum-guards-")
+    try:
+        if args:
+            outdir = os.path.abspath(args[0])
+        else:
+            outdir = os.path.join(tmp, "playground")
+            subprocess.run([os.path.join(ROOT, "scripts", "check-verum-playground.sh"), outdir],
+                           check=True, stdout=subprocess.DEVNULL)
+        found = main(outdir, os.path.join(tmp, "work"))
+    except (Broken, subprocess.CalledProcessError) as e:
+        sys.exit("check-verum-guards: the check did not work: %s" % e)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if found:
+        sys.exit("\n".join(found + ["%d problems" % len(found)]))
+    print("the ledger is right, and every function that changes state has an authority row")

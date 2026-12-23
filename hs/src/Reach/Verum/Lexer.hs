@@ -182,7 +182,7 @@ badSymbol = \case
 lexVerum :: String -> Either VerumError [Tok]
 lexVerum src = do
   raw <- go 1 1 src
-  return $ layout raw
+  return $ layout $ memberNames raw
   where
     err l c m = Left $ VerumError l (Just c) m
     go :: Int -> Int -> String -> Either VerumError [Tok]
@@ -267,12 +267,15 @@ lexVerum src = do
               (v, r2) = span (\x -> isDigit x || x == '.') r1
               vc' = vc + length sp
            in case v of
-                [] -> (Tok (Pos l c) (TKw "verum") :) <$> go vl vc r
-                _
-                  | not (validVersion v) -> err vl vc' "the version must be numbers separated by dots, as in `verum 0.1`"
-                  | otherwise ->
-                    ([Tok (Pos l c) (TKw "verum"), Tok (Pos vl vc') (TVersion v)] <>)
-                      <$> go vl (vc' + length v) r2
+                -- Not a version unless it starts with a digit: in
+                -- `r.verum.x` the `.` is a member access.
+                d : _ | isDigit d -> versionTok vl v vc' r2
+                _ -> (Tok (Pos l c) (TKw "verum") :) <$> go vl vc r
+        versionTok vl v vc' r2
+          | not (validVersion v) = err vl vc' "the version must be numbers separated by dots, as in `verum 0.1`"
+          | otherwise =
+            ([Tok (Pos l c) (TKw "verum"), Tok (Pos vl vc') (TVersion v)] <>)
+              <$> go vl (vc' + length v) r2
         validVersion v = case splitDots v of
           ds@(_ : _ : _) -> all (\d -> not (null d) && all isDigit d) ds
           _ -> False
@@ -294,6 +297,19 @@ lexVerum src = do
     nonAscii ch = "names may only use ASCII letters, digits and `_` (a look-alike letter from another script would hide a different name); found `" <> [ch] <> "` (" <> codePoint ch <> ")"
     codePoint ch = "U+" <> pad (map toUpper (showHex (ord ch) ""))
     pad h = replicate (4 - length h) '0' <> h
+
+-- | A keyword after @.@ is a member name, as in @xs.reduce(...)@ or
+-- @Array.reduce@: it lowers to a JavaScript member, where any word is a
+-- name. Newlines between are skipped, as the layout drops them after @.@.
+memberNames :: [Tok] -> [Tok]
+memberNames = go False
+  where
+    go _ [] = []
+    go afterDot (t : ts) = case tok_k t of
+      TKw k | afterDot -> t {tok_k = TIdent k} : go False ts
+      TNL -> t : go afterDot ts
+      TSym "." -> t : go True ts
+      _ -> t : go False ts
 
 -- | Drop newlines that do not separate items.
 layout :: [Tok] -> [Tok]

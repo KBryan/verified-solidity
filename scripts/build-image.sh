@@ -92,7 +92,7 @@ build_image () {
     LAYER=$1
     TARGET=()
     TAG="--tag=${IMAGEC}-${LAYER}-${MD5_BRANCH}"
-    if [ "x${LAYER}" != "x" ]; then
+    if [ "${LAYER}" != "" ]; then
       TARGET+=("--target=${LAYER}")
     fi
 
