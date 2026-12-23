@@ -17,19 +17,19 @@ It does not mean that nothing is wrong.
 
 | Contract | 1. Language | 2. Verification | 3. Runtime | 4. Agents |
 |---|---|---|---|---|
-| 01-hello | [pass](requirements.md#01-hello) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 02-calculator | [pass](requirements.md#02-calculator) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 03-health | [pass](requirements.md#03-health) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 04-inventory | [finding F3](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 05-coin-toss | [finding F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 06-rock-paper-scissors | [finding F4, F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 07-merchant-shop | [pass](requirements.md#07-merchant-shop) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 08-escrow | [finding F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 09-auction | [finding F4, F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 10-multisig-treasury | [pass](requirements.md#10-multisig-treasury) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 11-village-granary | [finding F1](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| 12-agent-coordination | [finding F4, F5](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
-| merchant-treasury | [finding F4](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 01-hello | [pass](requirements.md#01-hello) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
+| 02-calculator | [pass](requirements.md#02-calculator) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
+| 03-health | [pass](requirements.md#03-health) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
+| 04-inventory | [finding F3](#findings) | [pass](#layer-2) | [pass](#layer-3) | [finding F11](#findings) |
+| 05-coin-toss | [finding F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
+| 06-rock-paper-scissors | [finding F4, F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [finding F11](#findings) |
+| 07-merchant-shop | [pass](requirements.md#07-merchant-shop) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
+| 08-escrow | [finding F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
+| 09-auction | [finding F4, F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
+| 10-multisig-treasury | [pass](requirements.md#10-multisig-treasury) | [finding F10](#findings) | [pass](#layer-3) | [pass](#layer-4) |
+| 11-village-granary | [finding F1](#findings) | [finding F10](#findings) | [pass](#layer-3) | [finding F11](#findings) |
+| 12-agent-coordination | [finding F4, F5](#findings) | [finding F10](#findings) | [pass](#layer-3) | [pass](#layer-4) |
+| merchant-treasury | [finding F4](#findings) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
 
 Findings F7 and F9 are about how ether is counted, and hold for every generated contract.
 They are not in the table, because the generated contracts do what the verifier's model says about the ether it knows of.
@@ -70,9 +70,9 @@ A misreading shared by the program and the reference would go unnoticed.
 
 ### Layer 4
 
-Not evaluated, because no session has been run: 39 sessions cost money, and need the repository owner's approval.
-`scripts/verum-agent-repair.py` has the 13 tasks and the score, and its self-test passes.
-The only record so far is [one repair of the treasury](../evidence/merchant-treasury/README.md).
+[39 repair sessions](../evidence/agent-repair/README.md) with `claude-sonnet-5-6`, three for each contract: 32 passed, and no answer weakened a guarantee.
+`pass` means three of three.
+The tasks are easy, so this says little about harder repairs.
 
 ## Findings
 
@@ -83,11 +83,12 @@ The only record so far is [one repair of the treasury](../evidence/merchant-trea
 | F3 | 04 | A potion with 0 doses can be used once, for 10 points | `InventoryTest.test_known_limit_an_empty_potion_works_once` | document limit |
 | F4 | 06, 09, 12, treasury | A recipient that refuses ether stops the step that pays it, and with it everyone else paid in that step. In a draw (06) both stakes are locked; in 12 the other worker loses their share | four `test_known_limit_*` in `Liveness.t.sol`, `AuctionLimitTest` | document limit |
 | F5 | 08, 09, 12 | After the deadline only one named account can end the program. In 08 and 12 the money is theirs. In 09 it is the highest bidder's, and an absent seller locks it | three `test_known_limit_*` in `Liveness.t.sol` | document limit |
-| F6 | 05, 06 | Nothing limits the deadlines, so Alice can choose one that never comes. Bob can see it before he plays | two `test_known_limit_*` in `Liveness.t.sol` | document limit |
+| F6 | 05, 06 | Nothing limits the deadlines, so Alice can choose one that never comes. Bob can see it before he plays. Nor are they compared: if the second is not after the first, Bob can play and take both stakes at once | four `test_known_limit_*` in `Liveness.t.sol` | document limit |
 | F7 | all | Ether sent outside the program is accepted, even after the program has ended, and can never leave. So is ether sent with a misspelled function name | `Balance.t.sol` | fix docs (done) |
 | F8 | 10 | **`approve()` did not say what it approved.** An owner could propose a small payment, wait for another to approve it, and replace the proposal first. The approval then paid the new one, so one dishonest owner could take everything. The verifier's claim, that two owners agreed, was proved and was not what was meant | `MultisigLiveness.test_a_replaced_proposal_cannot_use_the_approval`, `test_a_repeated_proposal_cannot_use_a_late_approval` | fix example (done) |
 | F9 | all | The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`, so `total + amount` needs no guard when an invariant ties `total` to the balance. This is true of ether. For a token it relies on the token. The assumption is not in `verify.json` | [`payment-bound.verum`](../evidence/limits/payment-bound.verum) | fix docs (done), compiler issue ([#69](https://github.com/KBryan/verified-solidity/issues/69)) |
 | F10 | 10, 11, 12 | The verifier does not notice when the rule for who may act is removed from `propose`, `takeRation`, `accept` or `cancel`, because no `assert` states it | `guards.json`, entries caught by tests only | document limit |
+| F11 | 04, 06, 11 | An agent that repaired the program also changed what it does, in 7 of 39 sessions. In 04 and 11 it did what the requirement says and the program does not (F3, F1), so the hidden tests and the requirements disagree | [agent-repair](../evidence/agent-repair/README.md) | document limit; recommended: fix examples 04 and 11 |
 
 For F10, adding `assert(isOwner(this))` to `propose`, `assert(this == first or this == second)` to `accept`, and `assert(this == Proposer)` to `cancel` was tried.
 Each program still verified, and was rejected once the `check` was removed.
