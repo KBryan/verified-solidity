@@ -122,7 +122,7 @@ cd hs && make hs-format
 scripts/build-ormolu.sh
 ln -s ../../scripts/git-hooks/pre-push .git/hooks/pre-push
 
-# Shell script lint (requires shellcheck — installed)
+# Shell script lint (requires shellcheck; CI uses SHELLCHECK_VERSION from DEPS)
 make sh-lint
 
 # Dockerfile lint (requires hadolint — installed; currently fails on pre-existing

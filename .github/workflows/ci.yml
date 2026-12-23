@@ -316,6 +316,34 @@ jobs:
       - name: Check the editor parser (vsce/server/src/verum)
         run: scripts/check-verum-editor-parser.sh
 
+  sh-lint:
+    name: Shell scripts (shellcheck)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      # The runner has a shellcheck of its own, whose version changes with
+      # the image, and each version warns about different things. The
+      # checksum in DEPS is that of this archive.
+      - name: Install shellcheck
+        run: |
+          . ./DEPS
+          name="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          curl -fsSL -o "$RUNNER_TEMP/$name" \
+            "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${name}"
+          echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/$name" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin"
+          tar -xJf "$RUNNER_TEMP/$name" -C "$HOME/.local/bin" --strip-components=1 \
+            "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Lint the shell scripts (make sh-lint)
+        run: |
+          . ./DEPS
+          shellcheck --version | grep -Fx "version: ${SHELLCHECK_VERSION}"
+          make sh-lint
+
   docs:
     name: Docs build
     runs-on: ubuntu-22.04
