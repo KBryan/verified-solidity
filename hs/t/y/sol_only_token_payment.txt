@@ -1,0 +1,13 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 28 theorems; No failures!
+Artifacts: sol_only_token_payment.main.abi.json sol_only_token_payment.main.sol sol_only_token_payment.main.verify.json
+Assumption: tokenPayment gold at ./sol_only_token_payment.rsh:27:5:dot: the contract's balance of this token, with the payment, is at most UInt.max
+Assumption: tokenPayment iron at ./sol_only_token_payment.rsh:27:5:dot: the contract's balance of this token, with the payment, is at most UInt.max
+Assumption: remote f at ./sol_only_token_payment.rsh:35:27:application: havoc: Null
+Assumption: tokenPayment gold at ./sol_only_token_payment.rsh:35:27:application: the contract's balance of this token, with the payment, is at most UInt.max
+Assumption: remote g at ./sol_only_token_payment.rsh:36:49:application: havoc: Null
+Assumption: tokenPayment iron at ./sol_only_token_payment.rsh:36:49:application: the contract's balance of this token, with the payment, is at most UInt.max

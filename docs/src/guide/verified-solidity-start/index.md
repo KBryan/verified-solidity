@@ -377,7 +377,8 @@ $ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount > 0' build/i
 `jq -e` exits nonzero when the expression is false or a field is missing.
 
 Review `vr_assumptions` as well.
-Each entry is a call whose result the verifier did not prove: it marks where your trust in another contract begins.
+Each entry is a call whose result the verifier did not prove, or a payment of a token whose balances it assumed do not overflow.
+It marks where your trust in another contract begins.
 To make the pipeline fail on any unreviewed trust boundary, add `and (.vr_assumptions | length == 0)` to the expression.
 
 ## Next steps

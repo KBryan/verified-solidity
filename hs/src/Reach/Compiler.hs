@@ -290,6 +290,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           let vo_timeout = ccVerifyTimeout
           let vo_smt_cache = ccSmtCacheDir
           let vo_first_fail_quit = ccVerifyFirstFailQuit
+          let vo_verifyArithmetic = dlo_verifyArithmetic
           acc_r <- newIORef emptyVerifyReportAccum
           let vo_report = Just acc_r
           let wantReport = ccSolOnly || ccVerifyReport
