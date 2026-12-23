@@ -262,7 +262,11 @@ class CanLift a where
   canLift :: a -> Bool
 
 instance CanLift DLExpr where
-  canLift = isLocal
+  canLift = \case
+    -- This is about what is known here, and about variables that the local steps
+    -- before it may define, which are not lifted
+    DLE_Claim _ _ (CT_Unknowable {}) _ _ -> False
+    e -> isLocal e
 
 instance CanLift a => CanLift (SwitchCases a) where
   canLift (SwitchCases m) = getAll $ mconcatMap (All . canLift) $ M.elems m

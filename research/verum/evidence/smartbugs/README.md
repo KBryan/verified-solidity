@@ -14,18 +14,18 @@ Of a sample of 19 contracts, two from each category but one:
 |---|---|
 | The mistake cannot be written | 8 |
 | Rejected, with no property from the author | 2 |
-| Rejected only if the author states the property | 2 |
-| **Accepted** | **6** |
+| Rejected only if the author states the property | 3 |
+| **Accepted** | **5** |
 | Verum cannot express the contract | 1 |
 
 - **Verum is strong against reentrancy, ignored failures, unbounded loops, uninitialized variables and arithmetic.** Most of this is the design of the language, not the verifier.
-- **Verum does nothing about front-running, block time, weak randomness, or a recipient that refuses payment.** All six accepted mistakes are of these kinds.
+- **Verum does nothing about front-running, block time, or a recipient that refuses payment.** All five accepted mistakes are of these kinds.
 - **Missing authorization is accepted unless the author states the rule**, as [finding F10](../../evaluation/README.md#findings) says.
-- **`unknowable` accepted a false claim**; see [A gap in `unknowable`](#a-gap-in-unknowable).
+- **This found a bug in Verum**: `unknowable` accepted false claims. It is fixed, which moved one contract from accepted to rejected if stated; see [A gap in `unknowable`](#a-gap-in-unknowable).
 
 Slither reports the labelled mistake in 8 of the same 19 contracts.
-The two are complementary: Slither reports the two uses of block time that Verum accepts, and Verum stops the arithmetic and authorization mistakes that Slither does not report.
-Neither notices the other four that Verum accepts.
+The two are complementary: Slither reports the two uses of block time that Verum accepts, and Verum stops the arithmetic, authorization and randomness mistakes that Slither does not report, the last two if the rule is stated.
+Neither notices the other three that Verum accepts.
 
 ## The sample
 
@@ -35,7 +35,7 @@ Neither notices the other four that Verum accepts.
 | [constructor name](ports/access_control-constructor_name/mistake.verum): anyone can become the owner | rejected if stated (1) | missed | the effect, yes |
 | [multitx](ports/arithmetic-multitx/mistake.verum): underflow | rejected | no detector | reverts |
 | [mapping](ports/arithmetic-mapping/mistake.verum): underflow | rejected | no detector | reverts |
-| [guess the number](ports/bad_randomness-guess/mistake.verum): the answer comes from the block | **accepted** | missed | yes |
+| [guess the number](ports/bad_randomness-guess/mistake.verum): the answer comes from the block | rejected if stated (5) | missed | yes |
 | [old blockhash](ports/bad_randomness-old_blockhash/refused.verum) | not expressible | missed | yes |
 | [dos_number](ports/denial_of_service-dos_number/refused.verum): a loop as long as the caller asks | impossible | missed | yes |
 | [auction](ports/denial_of_service-auction/mistake.verum): a leader who refuses the refund | **accepted** | missed | yes |
@@ -55,6 +55,7 @@ Neither notices the other four that Verum accepts.
 2. Because of solc, whose decoder has refused short calls since 0.5, and not because of Verum.
 3. Whether this is a mistake is doubtful: the crowdsale compares the block's time with a date, which most reviewers would accept. By the protocol the label is kept.
 4. A call with any data to any contract cannot be written, so the port has no counterpart of `Command`.
+5. Accepted when first recorded, because of the bug below. There is no corrected twin, because a fair game needs a commitment and so another protocol.
 
 Three of the eight impossible mistakes are impossible in current Solidity too, and the two arithmetic ones revert.
 The dataset is written in Solidity 0.4, so it makes any newer language look good.
@@ -62,24 +63,23 @@ The dataset is written in Solidity 0.4, so it makes any newer language look good
 ## A gap in `unknowable`
 
 In the guessing game the answer is the block's time modulo 256.
-Stating that a player cannot know it, `unknowable(Guesser, Host(answer))`, **is accepted as proved**, and [`test_guess_works`](test/Attacks.t.sol) computes the answer and wins.
+When this was first recorded, stating that a player cannot know it, `unknowable(Guesser, Host(answer))`, **was accepted as proved**, and [`test_guess_works`](test/Attacks.t.sol) computes the answer and wins.
+Looking for the cause found a worse case: publishing `fromSome(_s, 0)`, which is the secret itself, was accepted too.
+Both are now rejected.
 
-The programs in [`secrecy/`](secrecy) look for the cause:
+There were four causes, all inherited from Reach:
 
-| | Verdict | Right? |
+| Cause | Where | Example that was accepted |
 |---|---|---|
-| [`secret_*`](secrecy): a secret is published itself, plus one, doubled, as a comparison, in a tuple, or through an `if` | rejected (6 of 6) | yes |
-| [`salted_hash`](secrecy/salted_hash.verum) | accepted | yes |
-| [`published_value`](secrecy/published_value.verum) | rejected | yes |
-| [`gap_computed_from_published`](secrecy/gap_computed_from_published.verum): `m` is published, and the claim is about `m % 256` | accepted | **no** |
-| [`gap_time_of_the_block`](secrecy/gap_time_of_the_block.verum) | accepted | **no** |
-| [`gap_unsalted_hash`](secrecy/gap_unsalted_hash.verum): a hash of one of 1000 secrets | accepted | **no**, but [documented](../../../../docs/src/guide/verum-guarantees/index.md) as an assumption |
+| The results of `fromSome`, `isSome` and similar were not linked to what they were computed from | `Verify/Knowledge.hs` | [`secret_from_some`](secrecy/secret_from_some.verum), [`secret_is_some`](secrecy/secret_is_some.verum) |
+| Nothing followed what can be computed from a known value | `Verify/Knowledge.hs` | [`computed_from_published`](secrecy/computed_from_published.verum), [`time_of_the_block`](secrecy/time_of_the_block.verum) |
+| A variable that only the claim mentions was removed before the claim was checked | `CollectCounts.hs` | the same |
+| The claim was moved before the local step that defines its variable | `Linearize.hs` | `hs/t/n/verum_unknowable_local.verum` |
 
-The check in `hs/src/Reach/Verify/Knowledge.hs` follows what a published value was computed *from*, which is why secrets are protected.
-It does not follow what can be computed *from* a published value.
-So a private value that is published in any way but a hash is caught, and a value that was never private can be claimed to be secret.
-It has always been so in Reach, which Verum inherits this from.
-It is not fixed here: the file decides what is proved, so a change needs its own review.
+[`secrecy/`](secrecy) has the probes, and `hs/t/{y,n}/verum_unknowable_*` are regression tests.
+One gap is left, which is [documented](../../../../docs/src/guide/verum-guarantees/index.md) as an assumption: [`gap_unsalted_hash`](secrecy/gap_unsalted_hash.verum) is accepted, although Bob can hash all 1000 possible secrets.
+
+The probes were chosen by looking for mistakes, and do not show that the check is now complete.
 
 ## Slither on the whole dataset
 

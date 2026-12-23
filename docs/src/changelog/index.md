@@ -10,8 +10,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
-+ 2026/12/23: Tried Verum on a sample of 19 vulnerable contracts from SmartBugs Curated, in `research/verum/evidence/smartbugs`: it stops 10 of the mistakes, stops 2 more if the rule is stated, and accepts 6.
-  @{seclink("guide-verum-guarantees")} now says that `unknowable` does not notice values that can be computed from public ones.
++ 2026/12/23: **Security:** `unknowable` accepted some false claims, in Verum and in Reach programs, and now rejects them.
+  A secret published through `fromSome`, `isSome` or similar was said to be unknowable, and so was a value that anyone can compute from public ones, such as one taken from the time of the block.
+  Generated contracts do not change.
+  If a program that uses `unknowable` is now rejected, the claim was false: check whether a deployed contract relies on it.
++ 2026/12/23: Tried Verum on a sample of 19 vulnerable contracts from SmartBugs Curated, in `research/verum/evidence/smartbugs`: it stops 10 of the mistakes, stops 3 more if the rule is stated, and accepts 5.
 + 2026/12/23: Compared Verum with Solidity's own tools on the thirteen mistakes in `examples/verum`, in `research/verum/evidence/solidity-tools`.
   Without a written property, solc, Slither and SMTChecker report five of them; with the right property, twelve.
 + 2026/12/23: The VS Code extension's language ID for Verum is now `reach-verum`, and its grammar's scope is `source.reach-verum`, so that it does not conflict with the extension of an unrelated language that is also named Verum.

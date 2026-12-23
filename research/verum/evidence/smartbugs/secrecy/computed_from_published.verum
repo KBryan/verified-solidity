@@ -1,10 +1,11 @@
 verum 0.1
-// Everyone can see the time of the block. Verum accepts this.
+// Anyone who sees `m` can compute the answer.
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Host { n: UInt }
   participant Guesser { }
-  Host publishes () { let answer = thisConsensusTime() % 256 }
+  at Host { let m = reveal(interact.n) }
+  Host publishes m { let answer = m % 256 }
   unknowable(Guesser, Host(answer))
   Host publishes () { }
 }

@@ -170,6 +170,9 @@ instance Countable DLExpr where
     DLE_ObjectRef _ aa _ -> counts aa
     DLE_Interact _ _ _ _ _ as -> counts as
     DLE_Digest _ as -> counts as
+    -- Otherwise a variable that only an `unknowable` mentions is removed before
+    -- the claim is checked, and the claim holds of nothing
+    DLE_Claim _ _ (CT_Unknowable _ whats) a _ -> counts whats <> counts a
     DLE_Claim _ _ _ a _ -> counts a
     DLE_Transfer _ x y z -> counts [x, y] <> counts z
     DLE_TokenInit _ x -> counts x
