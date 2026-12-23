@@ -101,6 +101,8 @@ run:
   compile-interop-example: "REACH_DOCKER=0 ./reach sol examples/verified-solidity-interop/index.rsh"  # companion Solidity (ContractCode) + SMTChecker; adds .companion.<Contract>.sol
   foundry-test-interop: "examples/verified-solidity-interop/foundry-test/run.sh"
   check-verum-playground: "scripts/check-verum-playground.sh"  # examples/verum: verify, reject variants for the expected category, forge tests
+  check-verum-testnet: "scripts/check-verum-testnet.sh"  # the Base Sepolia driver, on local Anvil chains
+  deploy-verum-testnet: "scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum"  # simulates; --broadcast sends (needs AA_DEPLOYER_KEY)
   check-verified-examples: "scripts/check-verified-examples.sh"  # curated examples/verified-*: --sol, require vr_verified, build .sol with solc
   compile-example: "REACH_DOCKER=0 ./reach compile examples/argz/index.rsh"
   docs-build: "cd docs && make build"     # Docker required

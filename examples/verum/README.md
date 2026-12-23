@@ -27,6 +27,37 @@ The last command exits with status 1, emits no Solidity, and explains why in `ou
 Every program here also gets the proofs that Verum always requires: arithmetic cannot overflow, wrap or divide by zero; no transfer exceeds the balance; and no funds are left when the program ends.
 "Proved" below lists what a level adds.
 
+## Deploying to a testnet
+
+`scripts/verum-testnet.sh` verifies a program, deploys it to Base Sepolia, and checks that the code on chain is the code it built.
+It needs `forge` and `cast`, and an account that holds only test funds.
+
+| Variable | Meaning |
+|---|---|
+| `AA_DEPLOYER_KEY` | The account's private key |
+| `AA_SEPOLIA_RPC_URL` | RPC of Ethereum Sepolia, not Base; only `fund` uses it |
+| `BASE_SEPOLIA_RPC_URL` | RPC of Base Sepolia; `https://sepolia.base.org` if unset |
+
+They are read from the environment, or else from `.env` in the repository root, which git ignores.
+
+```bash
+scripts/verum-testnet.sh fund                                          # bridge 0.01 ETH from Ethereum Sepolia
+scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum
+scripts/verum-testnet.sh wave ADDRESS                                  # Hello only
+```
+
+Each command only simulates its transaction, and sends nothing, unless you add `--broadcast`.
+
+Hello answers one wave and then ends, after which its greeting can no longer be read.
+To see the greeting, read it before you wave:
+
+```bash
+cast call ADDRESS 'Hello_greeting()(bytes12)' --rpc-url https://sepolia.base.org | cast to-ascii
+```
+
+`deploy` accepts programs that publish nothing when they are deployed, because it cannot guess the values.
+`scripts/check-verum-testnet.sh` tests the command on local chains.
+
 ## Levels
 
 | Level | What it does | New idea | Proved | Rejected variant | Behavioural tests |

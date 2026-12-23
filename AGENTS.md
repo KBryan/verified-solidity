@@ -156,6 +156,12 @@ scripts/check-verified-examples.sh
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
 
+# Test the Base Sepolia driver on local Anvil chains (no real key, no public network)
+scripts/check-verum-testnet.sh
+
+# Deploy a verified Verum program to Base Sepolia; simulates unless given --broadcast
+scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum
+
 # Compile any example with a locally built compiler (no Docker)
 REACH_DOCKER=0 ./reach compile examples/argz/index.rsh
 
@@ -267,6 +273,9 @@ cd hs && make watch-reachc     # or watch, watch-reach-cli
 | `REACH_VERSION` | Pin the Reach image version the CLI uses | No |
 | `REACH_ALLOW_SU` | Set `1` to permit running the CLI as root (discouraged) | No |
 | `HS_TEST_ARGS` | Filter the Haskell test suite (tasty `-p` patterns) | No |
+| `AA_DEPLOYER_KEY` | Private key that `scripts/verum-testnet.sh` signs with; test funds only | For testnet deploys |
+| `AA_SEPOLIA_RPC_URL` | RPC of **Ethereum** Sepolia (not Base), from which `verum-testnet.sh fund` bridges | For `fund` |
+| `BASE_SEPOLIA_RPC_URL` | RPC of Base Sepolia; default `https://sepolia.base.org` | No |
 
 ---
 

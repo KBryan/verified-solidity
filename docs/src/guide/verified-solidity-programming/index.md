@@ -440,6 +440,7 @@ Emit an event instead.
 3. Use the same settings in your own tooling: solc 0.8.26, `evm_version = "paris"`, and the optimizer on. Large contracts exceed the 24 KB limit without it.
 4. Run the Foundry tests against the exact `.sol` you will deploy.
 5. Deploy to a testnet, read every `View`, and take every path to `exit()`, including the timeouts.
+   For a Verum program that publishes nothing at deployment, `scripts/verum-testnet.sh` verifies it and deploys it to Base Sepolia; see `examples/verum/README.md`.
 6. Never edit the emitted `.sol`. The proof is about the program it came from.
 
 If several programs or checkouts share work, set `REACH_SMT_CACHE` to a directory to reuse the solver's answers.
