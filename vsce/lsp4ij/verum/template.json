@@ -1,0 +1,17 @@
+{
+  "id": "verum",
+  "name": "Verum",
+  "programArgs": {
+    "default": "node \"$PROJECT_DIR$/vsce/server/out/server.js\" --stdio"
+  },
+  "fileTypeMappings": [
+    {
+      "fileType": {
+        "patterns": [
+          "*.verum"
+        ]
+      },
+      "languageId": "verum"
+    }
+  ]
+}
