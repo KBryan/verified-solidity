@@ -28,7 +28,7 @@ Status on 2026-12-22.
 | Commitments and `unknowable` | Tested | levels 05 and 06 |
 | Tokens other than the network token | Thin | inherited from Reach; no Verum program uses them |
 | Calls to other contracts | Thin | through Reach; no Verum program uses them |
-| `Array.reduce` and similar functions taking a Reach `reduce` | Unsupported | `reduce` is a Verum keyword; use an imported `.rsh` module |
+| `Array.reduce`, `xs.reduce` and other members named by a keyword | Tested | `hs/t/y/verum_reference`; after `.` a keyword is a member name |
 | Importing `.rsh` modules | Tested | `verum_helper`; Verum's refusals do not apply inside |
 
 ## Verification

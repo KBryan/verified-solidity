@@ -82,6 +82,10 @@ function sampleChecks(grammar) {
   for (const w of reserved) {
     const s = scopesOf(grammar, `${w} x`)[0](0);
     if (!isKeyword(s)) { fail(`reserved word \`${w}\` is not highlighted: ${s.join(' ')}`); }
+    // After `.` it is a member name (the g4 `member` rule).
+    for (const n of [`x.${w}`, `x.${w}(1)`, `x .${w}`, `if x.${w} { 1 } else { 2 }`]) {
+      if (isKeyword(scopesOf(grammar, n)[0](n.indexOf(`.${w}`) + 1))) { fail(`the member \`${w}\` is highlighted as a keyword in \`${n}\``); }
+    }
   }
   for (const w of contextual) {
     const use = KEYWORD_USE[w];
@@ -118,12 +122,14 @@ function parse(src) {
   parser.addErrorListener(new (class extends antlr4.ErrorListener { syntaxError() { errors++; } })());
   const tree = parser.module_();
   const names = new Set();
+  const members = new Set();
   const walk = (node) => {
     if (node instanceof VerumParser.IdentContext) { names.add(node.start.tokenIndex); return; }
+    if (node instanceof VerumParser.MemberContext) { members.add(node.start.tokenIndex); }
     for (const c of node.children || []) { if (c.children) { walk(c); } }
   };
   walk(tree);
-  return { toks, names, errors };
+  return { toks, names, members, errors };
 }
 
 // Each contextual word as a name in every position the grammar allows one
@@ -190,7 +196,7 @@ function corpusChecks(grammar) {
   {
     for (const [rel, src] of sources) {
       const st = rel.startsWith('synthetic(') ? stats.synthetic : stats.corpus;
-      const { toks, names, errors } = parse(src);
+      const { toks, names, members, errors } = parse(src);
       if (errors > 0) { fail(`${rel} does not parse`); continue; }
       st.files++;
       const lines = scopesOf(grammar, src);
@@ -209,7 +215,9 @@ function corpusChecks(grammar) {
           ok = isKeyword(s) !== asName;
           want = asName ? 'a name' : 'a keyword';
         } else if (words.has(t.text) && !contextual.has(t.text)) {
-          ok = isKeyword(s); want = 'a keyword';
+          // A reserved word after `.` is a member name.
+          const asMember = members.has(t.tokenIndex);
+          ok = isKeyword(s) !== asMember; want = asMember ? 'a member name' : 'a keyword';
         } else if (t.type === VerumLexer.STRING) {
           ok = s.some(x => x.startsWith('string.')); want = 'a string';
         } else if (t.type === VerumLexer.NUMBER) {
