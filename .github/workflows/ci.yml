@@ -228,6 +228,12 @@ jobs:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: scripts/check-verum-playground.sh
 
+      # The testnet driver, on local chains with Anvil's public key: CI holds
+      # no key and never contacts a public chain.
+      - name: Check the testnet driver
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: scripts/check-verum-testnet.sh
+
   format:
     name: Haskell formatting (ormolu)
     runs-on: ubuntu-22.04
