@@ -46,6 +46,7 @@ Two things here are not part of the requirement: every name is written three tim
 - **Proposed:** `api Owner by Merchant { spend: (UInt) -> UInt }`, and `by anyone` for an open one.
   An `api` without `by` would get a warning.
 - **Motivation:** the most serious mistake found here that the compiler accepts.
+  In the playground, removing the rule from `propose` (level 10), `accept` or `cancel` (level 12) still verifies; with an `assert` as below, each is rejected ([F10](../evaluation/README.md#findings)).
 - **Formal semantics:** `api A by P` means that each call to a function of `A` has the precondition `this == P`.
 - **Lowering:** add `check(this == P, "only P may call A")` first in every `checking` block for `A`, and `assert(this == P)` at the start of the case.
 - **Verification:** two more claims for each case; no new assumptions.

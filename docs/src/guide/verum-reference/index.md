@@ -180,7 +180,7 @@ These are the ones Verum programs use most:
 | `balance()` | Consensus blocks | The contract's balance. |
 | `thisConsensusTime()` | Consensus blocks | The time of this consensus step. |
 | `absoluteTime(t)` | `within` | A time limit at time `t`. |
-| `closeTo(P, f)` | `within` | Ends the program: `P` publishes, receives the balance and runs `f`. |
+| `closeTo(P, f)` | `within` | Ends the program: any participant of the program can publish, `P` receives the balance, and `f` runs. |
 | `makeCommitment(interact, x)` | `at` blocks | Returns a commitment to `x` and a random salt. Needs `..hasRandom` in the interface. |
 | `checkCommitment(c, salt, x)` | Consensus blocks | Checks that `salt` and `x` match the commitment `c`. |
 | `makeEnum(n)` | Anywhere | Returns a predicate and `n` distinct values: `let (isHand, ROCK, PAPER, SCISSORS) = makeEnum(3)`. |

@@ -1,0 +1,136 @@
+# Evaluation of the playground
+
+Recorded on 2026-12-22, with `reachc` built from `767b097`, Z3 4.12.5, solc 0.8.26 and forge 1.10.1 on macOS (arm64).
+It covers the twelve levels and the merchant treasury in [`examples/verum`](../../../examples/verum/README.md).
+
+Four questions, each answered separately for each contract:
+
+1. **Language**: does the source express the [requirements](requirements.md)?
+2. **Verification**: does the compiler reject mistakes, for the right reason?
+3. **Runtime**: does the generated Solidity do what the source says?
+4. **Agents**: can an AI agent repair a rejected program without weakening its guarantees?
+
+## Scorecard
+
+`pass` means that the checks named under the table found nothing wrong.
+It does not mean that nothing is wrong.
+
+| Contract | 1. Language | 2. Verification | 3. Runtime | 4. Agents |
+|---|---|---|---|---|
+| 01-hello | [pass](requirements.md#01-hello) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 02-calculator | [pass](requirements.md#02-calculator) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 03-health | [pass](requirements.md#03-health) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 04-inventory | [finding F3](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 05-coin-toss | [finding F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 06-rock-paper-scissors | [finding F4, F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 07-merchant-shop | [pass](requirements.md#07-merchant-shop) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 08-escrow | [finding F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 09-auction | [finding F4, F5](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 10-multisig-treasury | [finding F8](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 11-village-granary | [finding F1](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| 12-agent-coordination | [finding F4, F5](#findings) | [finding F10](#findings) | [pass](#layer-3) | [not evaluated](#layer-4) |
+| merchant-treasury | [finding F4](#findings) | [pass](#layer-2) | [pass](#layer-3) | [not evaluated](#layer-4) |
+
+Findings F7 and F9 are about how ether is counted, and hold for every generated contract.
+They are not in the table, because the generated contracts do what the verifier's model says about the ether it knows of.
+
+### Layer 1
+
+The requirements were written from the README and the header comments, before the reference contracts and before the emitted Solidity was read.
+Each is linked to a proof, a test or a finding.
+Who may call each function, in each state, is in `Authority.t.sol`; whether money can leave is in `Liveness.t.sol`.
+
+### Layer 2
+
+- The rejected variant of each contract is refused with the category it names (`scripts/check-verum-playground.sh`).
+- Each of the 36 `check` and `enforce` conditions was replaced by `true`, one at a time (`scripts/check-verum-guards.py`).
+
+| What notices | Guards |
+|---|---|
+| The verifier | 18 |
+| Only a test | 13 |
+| Nothing | 5 |
+
+All 18 obligations were read, and each is the fact that the missing guard supplied.
+The five that nothing notices cannot be observed on chain, for the reasons in [`guards.json`](../../../examples/verum/foundry-test/guards.json).
+Before this evaluation there were ten.
+The other five were gaps in the tests, now closed: repeated owners (level 10), one worker named twice (level 12), a stake above the limit (levels 05 and 06), and opening a hand that does not exist (level 06).
+
+### Layer 3
+
+- **Against a second implementation.** `Reference.sol` has an ordinary Solidity contract for each program, written by hand from the requirements.
+  `Differential.t.sol` runs random calls on both, and compares whether each is accepted, what it returns, who is paid, and what is held.
+  1,000 sequences of 16 calls for each contract, and of 64 for the treasury, found no difference, after one correction (F2).
+  Every function is accepted at least once, and the comparison fails for all 13 guards in the "only a test" row.
+- **Against the actual balance.** `Balance.t.sol` sends ether to each contract outside the program, by three routes, between all steps.
+  Nobody is paid differently, and the actual balance is always the recorded one plus the stray ether.
+
+This is evidence, and not a proof that compilation preserves meaning.
+A misreading shared by the program and the reference would go unnoticed.
+
+### Layer 4
+
+Not evaluated, because no session has been run: 39 sessions cost money, and need the repository owner's approval.
+`scripts/verum-agent-repair.py` has the 13 tasks and the score, and its self-test passes.
+The only record so far is [one repair of the treasury](../evidence/merchant-treasury/README.md).
+
+## Findings
+
+| | Contract | Finding | Evidence | Disposition |
+|---|---|---|---|---|
+| F1 | 11 | The README said that members take equal shares. Each share is what is there, divided by everyone who ever joined, so two members receive 50 and 25 of 100, and 25 stays until someone new joins | `GranaryLiveness.test_known_limit_shares_are_unequal_and_leave_a_remainder` | fix docs (done), document limit |
+| F2 | 05, 06, 08 | The Verum reference said that in `closeTo(P, f)`, `P` publishes. Any participant of the program can, and `P` is paid. Accounts that are not participants cannot | found by the comparison, as a mistake in the reference contracts; `Authority.t.sol` | fix docs (done) |
+| F3 | 04 | A potion with 0 doses can be used once, for 10 points | `InventoryTest.test_known_limit_an_empty_potion_works_once` | document limit |
+| F4 | 06, 09, 12, treasury | A recipient that refuses ether stops the step that pays it, and with it everyone else paid in that step. In a draw (06) both stakes are locked; in 12 the other worker loses their share | four `test_known_limit_*` in `Liveness.t.sol`, `AuctionLimitTest` | document limit |
+| F5 | 08, 09, 12 | After the deadline only one named account can end the program. In 08 and 12 the money is theirs. In 09 it is the highest bidder's, and an absent seller locks it | three `test_known_limit_*` in `Liveness.t.sol` | document limit |
+| F6 | 05, 06 | Nothing limits the deadlines, so Alice can choose one that never comes. Bob can see it before he plays | two `test_known_limit_*` in `Liveness.t.sol` | document limit |
+| F7 | all | Ether sent outside the program is accepted, even after the program has ended, and can never leave. So is ether sent with a misspelled function name | `Balance.t.sol` | fix docs (done) |
+| F8 | 10 | **`approve()` does not say what it approves.** An owner can propose a small payment, wait for another to approve it, and replace the proposal first. The approval then pays the new one, so one dishonest owner can take everything. The verifier's claim, that two owners agreed, is proved and is not what was meant | `MultisigLiveness.test_known_limit_an_approval_does_not_name_the_payment` | document limit; recommended: fix example |
+| F9 | all | The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`, so `total + amount` needs no guard when an invariant ties `total` to the balance. This is true of ether. For a token it relies on the token. The assumption is not in `verify.json` | [`payment-bound.verum`](../evidence/limits/payment-bound.verum) | fix docs (done), compiler issue ([#69](https://github.com/KBryan/verified-solidity/issues/69)) |
+| F10 | 10, 11, 12 | The verifier does not notice when the rule for who may act is removed from `propose`, `takeRation`, `accept` or `cancel`, because no `assert` states it | `guards.json`, entries caught by tests only | document limit |
+
+For F10, adding `assert(isOwner(this))` to `propose`, `assert(this == first or this == second)` to `accept`, and `assert(this == Proposer)` to `cancel` was tried.
+Each program still verified, and was rejected once the `check` was removed.
+[Proposal 2](../proposals/README.md#2-say-who-may-call-an-api) would add both together.
+
+F8 can be fixed in the program: let `approve` take the payee and the amount, and `enforce` that they match the proposal.
+
+## Size and gas
+
+Generated contract / hand-written reference, for one successful use of each (`Scenarios.sol`).
+Both are compiled by solc 0.8.26 for `paris`, with `via_ir` and the optimizer at its default of 200 runs.
+Each call is a transaction of its own, so its gas includes the 21,000 that every transaction costs.
+
+| Contract | Size, bytes | Ratio | Deployment gas | Ratio | Gas of each call, in order | Ratio of the sums |
+|---|---|---|---|---|---|---|
+| 01-hello | 1,703 / 259 | 6.6 | 559,530 / 141,357 | 4.0 | 44,893 / 43,512 | 1.0 |
+| 02-calculator | 2,818 / 289 | 9.8 | 800,231 / 147,879 | 5.4 | 40,037 / 21,773; 40,050 / 21,718 | 1.8 |
+| 03-health | 2,889 / 290 | 10.0 | 837,466 / 170,197 | 4.9 | 42,227 / 26,587; 42,000 / 26,602 | 1.6 |
+| 04-inventory | 4,559 / 550 | 8.3 | 1,176,696 / 203,895 | 5.8 | 108,720 / 65,964; 55,448 / 28,813; 74,689 / 31,723 | 1.9 |
+| 05-coin-toss | 3,469 / 1,746 | 2.0 | 1,055,233 / 464,724 | 2.3 | 108,634 / 50,564; 88,435 / 36,631 | 2.3 |
+| 06-rock-paper-scissors | 3,690 / 1,919 | 1.9 | 1,102,931 / 501,730 | 2.2 | 88,674 / 52,719; 83,265 / 36,228 | 1.9 |
+| 07-merchant-shop | 2,516 / 681 | 3.7 | 811,345 / 258,953 | 3.1 | 65,835 / 44,190; 78,961 / 44,190 | 1.6 |
+| 08-escrow | 1,789 / 825 | 2.2 | 669,091 / 264,618 | 2.5 | 96,755 / 53,149 | 1.8 |
+| 09-auction | 2,911 / 704 | 4.1 | 919,026 / 283,630 | 3.2 | 105,524 / 65,243; 78,007 / 54,823; 79,770 / 52,553 | 1.5 |
+| 10-multisig-treasury | 5,399 / 1,033 | 5.2 | 1,455,381 / 312,569 | 4.7 | 110,613 / 50,375; 145,120 / 88,161; 115,704 / 45,355 | 2.0 |
+| 11-village-granary | 4,185 / 679 | 6.2 | 1,103,118 / 231,688 | 4.8 | 87,198 / 65,907; 70,098 / 48,807; 90,947 / 50,383; 63,354 / 40,684 | 1.5 |
+| 12-agent-coordination | 9,236 / 1,631 | 5.7 | 2,409,211 / 440,256 | 5.5 | 94,289 / 43,919; 97,177 / 26,766; 127,643 / 45,309 | 2.8 |
+| merchant-treasury | 3,143 / 513 | 6.1 | 897,899 / 195,890 | 4.6 | 90,853 / 50,361; 57,128 / 33,569 | 1.8 |
+
+All are well under the limit of 24,576 bytes.
+Over a whole use, calls cost from 1.0 to 2.8 times as much as the reference, and deployment from 2.2 to 5.8 times.
+
+The generated contracts do more.
+Each step checks that the contract is at that step and not locked, reads and writes its whole saved state, can refuse a call made for an older state, and logs the call.
+Each `api` can be called in two ways.
+The references were written to be compared and not to be small, so read the ratios as rough.
+
+## Reproducing it
+
+```bash
+export FOUNDRY_SOLC_VERSION=0.8.26
+FOUNDRY_FUZZ_RUNS=1000 scripts/check-verum-playground.sh out
+python3 scripts/check-verum-guards.py out
+(cd out/foundry && forge test --isolate --match-test test_benchmark -vvvv | grep -E 'emit (Size|Create|Step)')
+python3 scripts/verum-agent-repair.py --self-test
+```

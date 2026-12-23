@@ -48,6 +48,7 @@ An `assert` costs nothing when the contract runs.
 | A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
 | A participant cannot lock the others out | **only if you write** `within` | not checked; the compiler does not ask for a deadline |
 | Money can eventually be withdrawn | **not checked** | test it |
+| The contract holds only what the program knows of | **no** | see [below](##guide-verum-guarantees-outside) |
 | The contract does what you meant | **not checked** | review and test it |
 
 A claim that the solver cannot decide counts as a failure, so it is never accepted.
@@ -58,6 +59,18 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   The verifier proves that every step that happens is safe.
   A contract that never pays anyone verifies if it never ends.
   A transfer to a contract that refuses it reverts the step, so avoid paying others in a step that must succeed.
+- **Ether that arrives outside the program.**
+  `balance()` is what the program recorded, not what the contract holds.
+  Ether sent without calling a function, or with a misspelled function name, is accepted and can never leave, even after the program has ended.
+  It does not change what the program does.
+  See @{seclink("guide-verified-solidity-programming")}.
+- **The size of payments.**
+  The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`.
+  This is true of ether, of which there is far less.
+  For a token it relies on the token.
+- **What an approval was for.**
+  A proof that two owners agreed says nothing about whether they saw the same payment.
+  Let a call that approves something say what it approves.
 - **Order and timing.**
   Front-running, delays and the choice of transactions by block producers.
 - **Hashes.**

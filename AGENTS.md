@@ -43,7 +43,7 @@
 | `examples/verified-solidity/` | example | Worked verified-Solidity example incl. Foundry deploy test | `examples/verified-solidity/index.rsh` |
 | `examples/verified-solidity-interop/` | example | Companion-Solidity example: hand-written `Vault.sol` deployed/called from Reach, SMTChecker-verified | `examples/verified-solidity-interop/index.rsh` |
 | `examples/verified-*/` | example | Curated set that verifies under `--sol` (escrow, ERC-20, ERC-721, name registry, games, DeFi), catalogued in `docs/src/guide/verified-solidity-examples/`; checked by `scripts/check-verified-examples.sh` | `examples/verified-escrow/index.rsh` |
-| `examples/verum/` | example | Verum playground: twelve levels and a merchant treasury, each with a `rejected-*.verum` variant and behavioural tests; checked by `scripts/check-verum-playground.sh` | `examples/verum/README.md` |
+| `examples/verum/` | example | Verum playground: twelve levels and a merchant treasury, each with a `rejected-*.verum` variant and behavioural tests; checked by `scripts/check-verum-playground.sh` and `scripts/check-verum-guards.py` | `examples/verum/README.md` |
 | `research/verum/` | docs | Verum design principles, capability matrix, trusted base, proposals and recorded evidence | `research/verum/README.md` |
 | `specs/` | docs | Design specs (verified-Solidity compiler, toolchain upgrades) | `specs/verified-solidity-compiler.md` |
 | `docs/` | docs | Documentation site source | `docs/src/` |
@@ -155,6 +155,12 @@ scripts/check-verified-examples.sh
 
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
+
+# Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
+scripts/check-verum-guards.py
+
+# Test the agent repair harness without a model (a real run costs money: ask first)
+scripts/verum-agent-repair.py --self-test
 
 # Test the Base Sepolia driver on local Anvil chains (no real key, no public network)
 scripts/check-verum-testnet.sh
