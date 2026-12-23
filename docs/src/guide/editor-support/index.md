@@ -1,6 +1,6 @@
 # {#guide-editor-support} IDE/Text Editor Support
 
-For Verum, the VS Code extension in this repository's `vsce/` highlights `.verum` files, marks syntax errors as you type, and completes code; see [Verum](##guide-verum).
+For Verum, the VS Code extension in this repository's `vsce/` highlights `.verum` files, marks syntax errors as you type, completes code, and describes the word you hover over; see [Verum](##guide-verum).
 In JetBrains IDEs such as WebStorm, the same language server runs through the LSP4IJ plugin; see [Verum in JetBrains IDEs](##guide-install-JetBrains-verum).
 The plugins below are for Reach `.rsh` files.
 
@@ -67,7 +67,7 @@ With the `Reach IDE VSCode extension` installed, VSCode compiles automatically i
 
 # {#guide-install-JetBrains-verum} Verum in JetBrains IDEs
 
-JetBrains IDEs such as WebStorm and IntelliJ IDEA run Verum's language server through the [LSP4IJ](https://github.com/redhat-developer/lsp4ij) plugin, which gives `.verum` files the same syntax errors and completion as VS Code.
+JetBrains IDEs such as WebStorm and IntelliJ IDEA run Verum's language server through the [LSP4IJ](https://github.com/redhat-developer/lsp4ij) plugin, which gives `.verum` files the same syntax errors, completion and hover documentation as VS Code.
 No Verum plugin is published in the JetBrains Marketplace; you install LSP4IJ and import the server from a template in this repository.
 The server runs from a checkout of this repository and needs Node.js.
 

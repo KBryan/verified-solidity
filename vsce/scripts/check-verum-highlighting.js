@@ -11,6 +11,7 @@
 // 2. On the .verum corpus, every token the parser reads as a contextual word
 //    is highlighted as a keyword exactly when the parser does not read it as
 //    a name; reserved words are keywords, strings strings, numbers numbers.
+//    Hover (server/src/verum/hover.ts) makes the same distinction.
 
 'use strict';
 
@@ -22,6 +23,7 @@ const antlr4 = require('../server/node_modules/antlr4');
 const VerumLexer = require('../server/out/verum/gen/VerumLexer.js').default;
 const VerumParser = require('../server/out/verum/gen/VerumParser.js');
 const { layout } = require('../server/out/verum/syntax.js');
+const { verumHover } = require('../server/out/verum/hover.js');
 
 const root = process.argv[2];
 let bad = 0;
@@ -192,7 +194,7 @@ function corpusChecks(grammar) {
     }
   }
   for (const w of contextual) { sources.push([`synthetic(${w})`, synthetic(w)]); }
-  const stats = { corpus: { files: 0, checked: 0, nameUses: 0, adjacent: 0 }, synthetic: { files: 0, checked: 0, nameUses: 0, adjacent: 0 } };
+  const stats = { corpus: { files: 0, hovers: 0, checked: 0, nameUses: 0, adjacent: 0 }, synthetic: { files: 0, hovers: 0, checked: 0, nameUses: 0, adjacent: 0 } };
   {
     for (const [rel, src] of sources) {
       const st = rel.startsWith('synthetic(') ? stats.synthetic : stats.corpus;
@@ -200,6 +202,15 @@ function corpusChecks(grammar) {
       if (errors > 0) { fail(`${rel} does not parse`); continue; }
       st.files++;
       const lines = scopesOf(grammar, src);
+      // Hover describes a contextual word as a keyword exactly when the
+      // parser reads it as one.
+      for (const t of toks) {
+        if (!contextual.has(t.text) || t.type === VerumLexer.STRING) { continue; }
+        const isName = names.has(t.tokenIndex) || members.has(t.tokenIndex);
+        const h = verumHover(src, t.start);
+        st.hovers++;
+        if ((h !== undefined && h.kind === 'keyword') === isName) { fail(`${rel}:${t.line}:${t.column + 1}: hover reads \`${t.text}\` as a ${isName ? 'keyword' : 'name'}`); }
+      }
       for (const t of toks) {
         if (t.type === antlr4.Token.EOF || t.type === VerumLexer.NL) { continue; }
         const s = lines[t.line - 1](t.column);
@@ -253,7 +264,7 @@ function corpusChecks(grammar) {
     }
   }
   for (const [k, v] of Object.entries(stats)) {
-    console.log(`${k}: ${v.files} sources, ${v.checked} tokens and comments checked against the parser, ${v.nameUses} contextual words used as names; ${v.adjacent} clause words next to another not checked`);
+    console.log(`${k}: ${v.files} sources, ${v.checked} tokens and comments checked against the parser, ${v.nameUses} contextual words used as names; ${v.adjacent} clause words next to another not checked; ${v.hovers} contextual words hovered`);
   }
 }
 

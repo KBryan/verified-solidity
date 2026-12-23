@@ -13,7 +13,9 @@
 #      (vsce/scripts/check-verum-highlighting.js);
 #   5. code completion (vsce/server/src/verum/completion.ts) offers what its
 #      cases expect, and no cursor position in the corpus makes it throw
-#      (vsce/server/src/verum/checkCompletion.ts).
+#      (vsce/server/src/verum/checkCompletion.ts);
+#   6. hover (vsce/server/src/verum/hover.ts) says what its cases expect, and
+#      no word in the corpus makes it throw (vsce/server/src/verum/checkHover.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -61,3 +63,4 @@ npm run compile
 node server/out/verum/checkCorpus.js "$ROOT"
 node scripts/check-verum-highlighting.js "$ROOT"
 node server/out/verum/checkCompletion.js "$ROOT"
+node server/out/verum/checkHover.js "$ROOT"
