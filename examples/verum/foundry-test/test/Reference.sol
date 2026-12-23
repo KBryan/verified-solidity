@@ -261,8 +261,9 @@ contract RefMultisig {
     address immutable c;
     uint256 funds;
     address by;
-    address payee;
-    uint256 amount;
+    uint256 public count;
+    address public payee;
+    uint256 public amount;
 
     constructor(address a_, address b_, address c_) payable {
         require(msg.value == 0 && a_ != b_ && b_ != c_ && a_ != c_, "three different owners");
@@ -280,13 +281,15 @@ contract RefMultisig {
         return funds;
     }
 
-    function propose(address payee_, uint256 amount_) external onlyOwner {
+    function propose(address payee_, uint256 amount_) external onlyOwner returns (uint256) {
         (by, payee, amount) = (msg.sender, payee_, amount_);
+        return ++count;
     }
 
-    function approve() external onlyOwner returns (uint256) {
+    function approve(uint256 id, address to, uint256 value) external onlyOwner returns (uint256) {
         if (by == address(0)) return funds;
         require(msg.sender != by, "a different owner approves");
+        require(id == count && to == payee && value == amount, "another payment");
         require(amount <= funds, "not enough funds");
         funds -= amount;
         by = address(0);

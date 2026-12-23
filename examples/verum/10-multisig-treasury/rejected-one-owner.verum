@@ -11,8 +11,8 @@ protocol main {
   participant Deployer { a: Address, b: Address, c: Address }
   api Anyone { deposit: (UInt) -> UInt }
   api Owner {
-    propose: (Address, UInt) -> ()
-    approve: () -> UInt
+    propose: (Address, UInt) -> UInt
+    approve: (UInt, Address, UInt) -> UInt
   }
 
   at Deployer { let (a, b, c) = reveal((interact.a, interact.b, interact.c)) }
@@ -20,7 +20,8 @@ protocol main {
     checking { check(a != b and b != c and a != c, "three different owners") } {
     fn isOwner(who: Address) -> Bool = who == a or who == b or who == c
 
-    reduce (funds = 0, proposal = Nothing)
+    // `count` is the number of the last proposal.
+    reduce (funds = 0, count = 0, proposal = Nothing)
       invariant balance() == funds, "the treasury is the balance"
       while true {
         on api Anyone.deposit(amount)
@@ -28,29 +29,36 @@ protocol main {
           paying amount
           as k {
           k(funds + amount)
-          next (funds + amount, proposal)
+          next (funds + amount, count, proposal)
         }
         on api Owner.propose(payee, amount)
-          checking { check(isOwner(this), "only an owner") }
+          checking {
+            check(isOwner(this), "only an owner")
+            check(count < UInt.max, "no numbers are left")
+          }
           as k {
-          k(())
-          next (funds, Pay { by: this, payee, amount })
+          k(count + 1)
+          next (funds, count + 1, Pay { by: this, payee, amount })
         }
-        on api Owner.approve()
+        on api Owner.approve(id, to, value)
           checking { check(isOwner(this), "only an owner") }
           as k {
           let left = match proposal {
             Nothing => funds
             Pay { by, payee, amount } => {
+              // Otherwise the proposer could replace the payment, or repeat it,
+              // while an approval is on its way.
+              enforce(id == count and to == payee and value == amount, "the payment that was approved")
               enforce(amount <= funds, "not enough funds")
               // What every payment relies on, proved rather than trusted.
               assert(isOwner(this) and this != by, "two owners agreed")
+              assert(id == count and to == payee and value == amount, "on this payment")
               transfer amount to payee
               funds - amount
             }
           }
           k(left)
-          next (left, Nothing)
+          next (left, count, Nothing)
         }
       }
   }

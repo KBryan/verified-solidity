@@ -309,7 +309,10 @@ contract AuctionLimitTest is Playground {
 
 contract MultisigTest is Playground {
     address constant payee = address(0x9A7EE);
-    bytes constant approve = abi.encodeWithSignature("Owner_approve()");
+
+    function approve(uint256 id, uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Owner_approve(uint256,address,uint256)", id, payee, n);
+    }
 
     function propose(uint256 n) internal pure returns (bytes memory) {
         return abi.encodeWithSignature("Owner_propose(address,uint256)", payee, n);
@@ -325,15 +328,16 @@ contract MultisigTest is Playground {
         deploy("10-multisig-treasury", 0, abi.encode(0, alice, bob, carol));
         yes(host, 100, abi.encodeWithSignature("Anyone_deposit(uint256)", 100));
         no(host, 0, propose(1));
-        yes(alice, 0, propose(60));
-        no(alice, 0, approve);
-        no(host, 0, approve);
-        require(yes(bob, 0, approve) == 40, "left");
+        require(yes(alice, 0, propose(60)) == 1, "the first proposal");
+        no(alice, 0, approve(1, 60));
+        no(host, 0, approve(1, 60));
+        no(bob, 0, approve(1, 59));
+        require(yes(bob, 0, approve(1, 60)) == 40, "left");
         require(payee.balance == 60 && app.balance == 40, "paid");
-        yes(carol, 0, approve);
-        require(payee.balance == 60, "an approval is used once");
-        yes(carol, 0, propose(41));
-        no(alice, 0, approve);
+        yes(carol, 0, approve(1, 60));
+        require(payee.balance == 60, "a proposal is paid once");
+        require(yes(carol, 0, propose(41)) == 2, "the second proposal");
+        no(alice, 0, approve(2, 41));
     }
 }
 

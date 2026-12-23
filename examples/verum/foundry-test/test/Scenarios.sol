@@ -243,7 +243,13 @@ abstract contract MultisigScenario is Scenario {
             abi.encodeCall(RefMultisig.propose, (payee, 60)),
             100
         );
-        step(bob, 0, abi.encodeWithSignature("Owner_approve()"), abi.encodeCall(RefMultisig.approve, ()), 40);
+        step(
+            bob,
+            0,
+            abi.encodeWithSignature("Owner_approve(uint256,address,uint256)", 1, payee, 60),
+            abi.encodeCall(RefMultisig.approve, (1, payee, 60)),
+            40
+        );
     }
 }
 
