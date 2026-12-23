@@ -88,7 +88,7 @@ components:
 validation:
   test: "cd hs && make hs-test"
   test-accept: "cd hs && make hs-test-accept"   # HAZARD: corrupts t/n goldens if Docker/goal is down — see AGENTS.md
-  lint: "make sh-lint"                # requires shellcheck (installed)
+  lint: "make sh-lint"                # requires shellcheck; CI uses SHELLCHECK_VERSION from DEPS
   format: "cd hs && make hs-format"   # ormolu fork built in hs/ormolu-tool/, formats in place (no check-only mode)
   typecheck: "cd hs && make hs-check" # stack build --fast + stack test --no-run-tests
   build: "cd hs && make hs-build"
