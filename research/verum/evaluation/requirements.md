@@ -40,7 +40,7 @@ All 13 are also checked against a hand-written contract, in `Differential.t.sol`
 |---|---|---|
 | 04-R1 | Each player holds one item of their own; taking an item replaces it. | `InventoryTest` |
 | 04-R2 | Using a sword returns its damage, any number of times. Using nothing returns 0. | `InventoryTest` |
-| 04-R3 | A potion with `n` doses can be used `n` times, for 10 points each. | finding F3 |
+| 04-R3 | A potion with `n` doses can be used `n` times, for 10 points each. | `InventoryTest` |
 
 ## 05-coin-toss
 
@@ -53,6 +53,7 @@ All 13 are also checked against a hand-written contract, in `Differential.t.sol`
 | 05-R5 | If nobody guesses in time, Alice recovers her stake. If Alice does not open it in time, Bob receives both. | `CoinTossLiveness` |
 | 05-R6 | Neither player can lock up the other's stake. | finding F6 |
 | 05-R7 | Nothing is left when the program ends. | proved; `CoinTossBalance` |
+| 05-R8 | However late Bob plays, Alice has time to reveal. Deadlines in another order are refused. | `CoinTossTest`, `CoinTossLiveness` |
 
 ## 06-rock-paper-scissors
 
@@ -64,6 +65,7 @@ All 13 are also checked against a hand-written contract, in `Differential.t.sol`
 | 06-R4 | If nobody plays in time, Alice recovers her stake. If Alice does not open her hand in time, Bob receives both. | `RpsLiveness` |
 | 06-R5 | Neither player can lock up the other's stake. | finding F6 |
 | 06-R6 | Nothing is left when the program ends. | proved; `RpsBalance` |
+| 06-R7 | However late Bob plays, Alice has time to reveal. Deadlines in another order are refused. | `RpsTest`, `RpsLiveness` |
 
 ## 07-merchant-shop
 
@@ -114,7 +116,7 @@ All 13 are also checked against a hand-written contract, in `Differential.t.sol`
 | 11-R1 | Anyone can join, once. | `GranaryTest` |
 | 11-R2 | Anyone can donate. | `GranaryAuthority` |
 | 11-R3 | Each member can take one ration. | `GranaryTest`, `GranaryAuthority` |
-| 11-R4 | Each member takes an equal share. | finding F1 |
+| 11-R4 | Each member takes an equal share of what is there, with the members who have not taken theirs. | `GranaryTest`, `GranaryLiveness`; finding F1 |
 | 11-R5 | The granary holds exactly what is recorded. | proved; `GranaryBalance` |
 
 ## 12-agent-coordination

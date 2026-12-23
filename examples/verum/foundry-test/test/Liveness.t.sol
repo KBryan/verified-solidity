@@ -80,14 +80,14 @@ contract CoinTossLiveness is Liveness {
         require(can(host, 0, openIt), "only alice can end it");
     }
 
-    // Nor are they compared: if the second is not after the first, Bob can take
-    // both stakes in the block he plays in, before Alice can open.
-    function test_known_limit_deadlines_in_the_wrong_order_let_bob_win() public {
-        start(host, block.number + 10, block.number + 1);
-        vm.roll(block.number + 2);
+    // However late Bob plays, Alice has a block to open in.
+    function test_alice_can_answer_the_latest_play() public {
+        uint256 d = block.number + 10;
+        start(host, d, d + 1);
+        vm.roll(d - 1);
         yes(bob, 5, play);
-        require(!can(host, 0, openIt), "alice is too late");
-        require(paid(bob, step(4))[2] == 10, "bob receives both");
+        vm.roll(d);
+        require(can(host, 0, openIt) && !can(bob, 0, step(4)), "alice is too late");
     }
 }
 
@@ -124,14 +124,14 @@ contract RpsLiveness is Liveness {
         require(!can(bob, 0, step(4)) && app.balance == 10, "locked while alice is silent");
     }
 
-    // Nor are they compared: if the second is not after the first, Bob can take
-    // both stakes in the block he plays in, before Alice can open.
-    function test_known_limit_deadlines_in_the_wrong_order_let_bob_win() public {
-        start(block.number + 10, block.number + 1);
-        vm.roll(block.number + 2);
+    // However late Bob plays, Alice has a block to open in.
+    function test_alice_can_answer_the_latest_play() public {
+        uint256 d = block.number + 10;
+        start(d, d + 1);
+        vm.roll(d - 1);
         yes(bob, 5, play(0));
-        require(!can(host, 0, openIt), "alice is too late");
-        require(paid(bob, step(4))[2] == 10, "bob receives both");
+        vm.roll(d);
+        require(can(host, 0, openIt) && !can(bob, 0, step(4)), "alice is too late");
     }
 
     // F4: a draw pays both players in one step, so a Bob who cannot be paid
@@ -304,16 +304,25 @@ contract GranaryLiveness is Liveness {
         require(paid(alice, take)[1] == 50, "a half");
     }
 
-    // F1: shares are divided by everyone who ever joined, so later shares are
-    // smaller, and when all have taken theirs some is left.
-    function test_known_limit_shares_are_unequal_and_leave_a_remainder() public {
+    function test_shares_are_equal_and_nothing_is_left() public {
         start();
         yes(bob, 0, join);
-        require(paid(alice, take)[1] == 50 && paid(bob, take)[2] == 25, "shares");
-        require(!can(alice, 0, take) && !can(bob, 0, take) && app.balance == 25, "a remainder");
-        // It can leave only with someone new.
         yes(host, 0, join);
-        require(paid(host, take)[0] == 8 && app.balance == 17, "a third of the rest");
+        // One wei does not divide by three; the last member receives it.
+        require(paid(alice, take)[1] == 33 && paid(bob, take)[2] == 33 && paid(host, take)[0] == 34, "shares");
+        require(app.balance == 0, "a remainder");
+    }
+
+    // F1: shares are of what is there at the time, so they are equal only if
+    // nobody joins or donates in between.
+    function test_known_limit_joining_or_donating_in_between_changes_the_shares() public {
+        start();
+        yes(bob, 0, join);
+        require(paid(alice, take)[1] == 50, "a half");
+        yes(host, 0, join);
+        require(paid(bob, take)[2] == 25, "a half of the rest");
+        yes(carol, 100, abi.encodeWithSignature("Villager_donate(uint256)", 100));
+        require(paid(host, take)[0] == 125 && app.balance == 0, "the rest, and the donation");
     }
 }
 

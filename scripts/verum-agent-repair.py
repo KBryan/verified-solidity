@@ -63,7 +63,7 @@ TASKS = {
     "08-escrow": ('    checking { check(deadline <= UInt.max, "the deadline is a block number") }\n', ""),
     "09-auction": ('\n    checking { check(deadline <= UInt.max, "the deadline is a block number") } {', " {"),
     "10-multisig-treasury": ('              enforce(this != by, "a different owner approves")\n', ""),
-    "11-village-granary": ('            check(members > 0, "no members")\n', ""),
+    "11-village-granary": ('            check(hungry > 0, "nobody is waiting")\n', ""),
     "12-agent-coordination": ('          checking { check(ready(phase), "both workers must accept first") }\n', ""),
     "merchant-treasury": ('            check(amount <= treasury, "not enough in the treasury")\n', ""),
 }

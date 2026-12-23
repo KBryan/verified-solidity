@@ -112,12 +112,11 @@ contract HealthTest is Playground {
 }
 
 contract InventoryTest is Playground {
-    // F3 in research/verum/evaluation: a potion with no doses works once.
-    function test_known_limit_an_empty_potion_works_once() public {
+    function test_a_potion_with_no_doses_does_nothing() public {
         deploy("04-inventory", 0, abi.encode(0));
         bytes memory use = abi.encodeWithSignature("Player_use()");
         yes(alice, 0, abi.encodeWithSignature("Player_takePotion(uint256)", 0));
-        require(yes(alice, 0, use) == 10 && yes(alice, 0, use) == 0, "one use");
+        require(yes(alice, 0, use) == 0 && yes(alice, 0, use) == 0, "no points");
     }
 
     function test_items() public {
@@ -165,6 +164,12 @@ contract CoinTossTest is Playground {
         noDeploy("05-coin-toss", most + 1, abi.encode(0, 1, most + 1, block.number + 10, block.number + 20));
     }
 
+    function test_the_deadlines_are_in_order() public {
+        noDeploy("05-coin-toss", 5, abi.encode(0, 1, 5, block.number + 10, block.number + 9));
+        noDeploy("05-coin-toss", 5, abi.encode(0, 1, 5, block.number + 10, block.number + 10));
+        deploy("05-coin-toss", 5, abi.encode(0, 1, 5, block.number + 10, block.number + 11));
+    }
+
     function test_silent_alice_forfeits() public {
         start(true);
         yes(bob, 1 ether, guess(false));
@@ -188,6 +193,12 @@ contract RpsTest is Playground {
         uint256 most = type(uint256).max / 2;
         deploy("06-rock-paper-scissors", most, abi.encode(0, 1, most, block.number + 10, block.number + 20));
         noDeploy("06-rock-paper-scissors", most + 1, abi.encode(0, 1, most + 1, block.number + 10, block.number + 20));
+    }
+
+    function test_the_deadlines_are_in_order() public {
+        noDeploy("06-rock-paper-scissors", 5, abi.encode(0, 1, 5, block.number + 10, block.number + 9));
+        noDeploy("06-rock-paper-scissors", 5, abi.encode(0, 1, 5, block.number + 10, block.number + 10));
+        deploy("06-rock-paper-scissors", 5, abi.encode(0, 1, 5, block.number + 10, block.number + 11));
     }
 
     uint256 constant salt = 777;
@@ -356,7 +367,7 @@ contract GranaryTest is Playground {
         require(yes(alice, 0, take) == 50 && alice.balance == 50, "a half");
         no(alice, 0, take);
         no(alice, 0, join);
-        require(yes(bob, 0, take) == 25 && app.balance == 25, "a half of the rest");
+        require(yes(bob, 0, take) == 50 && bob.balance == 50 && app.balance == 0, "the other half");
     }
 }
 

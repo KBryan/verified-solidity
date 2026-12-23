@@ -15,10 +15,12 @@ fn use(item: Item) -> Used =
     Empty => ({ left: Empty, points: 0 })
     Potion { doses } =>
       if doses > 1 { ({ left: Potion { doses: doses - 1 }, points: 10 }) }
-      else { ({ left: Empty, points: 10 }) }
+      else if doses == 1 { ({ left: Empty, points: 10 }) }
+      else { ({ left: Empty, points: 0 }) }
     Sword { damage } => ({ left: item, points: damage })
   }
 
+assert(use(Potion { doses: 0 }).points == 0)
 assert(use(Potion { doses: 1 }).points == 10)
 assert(use(Sword { damage: 7 }).points == 7)
 

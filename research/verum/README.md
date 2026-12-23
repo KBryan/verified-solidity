@@ -22,7 +22,7 @@ The programs are in `examples/verum`.
 
 | Goal | Evidence so far | Not shown |
 |---|---|---|
-| Safer than Solidity | Thirteen programs with a plausible mistake are each rejected, with no Solidity emitted. Of 38 guards, the verifier notices when 20 are removed. The contracts agree with hand-written ones on random calls | No comparison with Solidity's analysis tools. Missing authorization, and approvals that do not say what they approve, are not caught |
+| Safer than Solidity | Thirteen programs with a plausible mistake are each rejected, with no Solidity emitted. Of 40 guards, the verifier notices when 20 are removed. The contracts agree with hand-written ones on random calls | No comparison with Solidity's analysis tools. Missing authorization, and approvals that do not say what they approve, are not caught |
 | Easier than Reach | None measured | Any comparison of people or agents writing the same contract in both |
 | Predictable for agents | One model repaired 32 of 39 rejected programs [as the tests require](evidence/agent-repair/README.md), at the first answer. The other 7 also changed what the contract does | Harder repairs, other models, and other languages |
 

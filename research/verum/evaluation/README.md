@@ -20,7 +20,7 @@ It does not mean that nothing is wrong.
 | 01-hello | [pass](requirements.md#01-hello) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
 | 02-calculator | [pass](requirements.md#02-calculator) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
 | 03-health | [pass](requirements.md#03-health) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
-| 04-inventory | [finding F3](#findings) | [pass](#layer-2) | [pass](#layer-3) | [finding F11](#findings) |
+| 04-inventory | [pass](requirements.md#04-inventory) | [pass](#layer-2) | [pass](#layer-3) | [finding F11](#findings) |
 | 05-coin-toss | [finding F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
 | 06-rock-paper-scissors | [finding F4, F6](#findings) | [pass](#layer-2) | [pass](#layer-3) | [finding F11](#findings) |
 | 07-merchant-shop | [pass](requirements.md#07-merchant-shop) | [pass](#layer-2) | [pass](#layer-3) | [pass](#layer-4) |
@@ -43,12 +43,12 @@ Who may call each function, in each state, is in `Authority.t.sol`; whether mone
 ### Layer 2
 
 - The rejected variant of each contract is refused with the category it names (`scripts/check-verum-playground.sh`).
-- Each of the 38 `check` and `enforce` conditions was replaced by `true`, one at a time (`scripts/check-verum-guards.py`).
+- Each of the 40 `check` and `enforce` conditions was replaced by `true`, one at a time (`scripts/check-verum-guards.py`).
 
 | What notices | Guards |
 |---|---|
 | The verifier | 20 |
-| Only a test | 13 |
+| Only a test | 15 |
 | Nothing | 5 |
 
 All 20 obligations were read, and each is the fact that the missing guard supplied.
@@ -61,7 +61,7 @@ The other five were gaps in the tests, now closed: repeated owners (level 10), o
 - **Against a second implementation.** `Reference.sol` has an ordinary Solidity contract for each program, written by hand from the requirements.
   `Differential.t.sol` runs random calls on both, and compares whether each is accepted, what it returns, who is paid, and what is held.
   1,000 sequences of 16 calls for each contract, and of 64 for the treasury, found no difference, after one correction (F2).
-  Every function is accepted at least once, and the comparison fails for all 13 guards in the "only a test" row.
+  Every function is accepted at least once, and the comparison fails for all 15 guards in the "only a test" row.
 - **Against the actual balance.** `Balance.t.sol` sends ether to each contract outside the program, by three routes, between all steps.
   Nobody is paid differently, and the actual balance is always the recorded one plus the stray ether.
 
@@ -78,26 +78,27 @@ The tasks are easy, so this says little about harder repairs.
 
 | | Contract | Finding | Evidence | Disposition |
 |---|---|---|---|---|
-| F1 | 11 | The README said that members take equal shares. Each share is what is there, divided by everyone who ever joined, so two members receive 50 and 25 of 100, and 25 stays until someone new joins | `GranaryLiveness.test_known_limit_shares_are_unequal_and_leave_a_remainder` | fix docs (done), document limit |
+| F1 | 11 | Members did not take equal shares. Each was what was there, divided by everyone who ever joined, so two members received 50 and 25 of 100, and 25 stayed. Now it is divided among those who have not taken theirs. Someone who joins or donates in between still changes the later shares | `GranaryLiveness.test_shares_are_equal_and_nothing_is_left`, `test_known_limit_joining_or_donating_in_between_changes_the_shares` | fix example (done), document limit |
 | F2 | 05, 06, 08 | The Verum reference said that in `closeTo(P, f)`, `P` publishes. Any participant of the program can, and `P` is paid. Accounts that are not participants cannot | found by the comparison, as a mistake in the reference contracts; `Authority.t.sol` | fix docs (done) |
-| F3 | 04 | A potion with 0 doses can be used once, for 10 points | `InventoryTest.test_known_limit_an_empty_potion_works_once` | document limit |
+| F3 | 04 | A potion with 0 doses could be used once, for 10 points | `InventoryTest.test_a_potion_with_no_doses_does_nothing` | fix example (done) |
 | F4 | 06, 09, 12, treasury | A recipient that refuses ether stops the step that pays it, and with it everyone else paid in that step. In a draw (06) both stakes are locked; in 12 the other worker loses their share | four `test_known_limit_*` in `Liveness.t.sol`, `AuctionLimitTest` | document limit |
 | F5 | 08, 09, 12 | After the deadline only one named account can end the program. In 08 and 12 the money is theirs. In 09 it is the highest bidder's, and an absent seller locks it | three `test_known_limit_*` in `Liveness.t.sol` | document limit |
-| F6 | 05, 06 | Nothing limits the deadlines, so Alice can choose one that never comes. Bob can see it before he plays. Nor are they compared: if the second is not after the first, Bob can play and take both stakes at once | four `test_known_limit_*` in `Liveness.t.sol` | document limit |
+| F6 | 05, 06 | Nothing limits the deadlines, so Alice can choose one that never comes. Bob can see it before he plays. Nor were they compared: if the second was not after the first, Bob could play and take both stakes at once. This is now refused | two `test_known_limit_a_far_deadline_*` in `Liveness.t.sol`; `test_the_deadlines_are_in_order`, `test_alice_can_answer_the_latest_play` | fix example (order, done), document limit |
 | F7 | all | Ether sent outside the program is accepted, even after the program has ended, and can never leave. So is ether sent with a misspelled function name | `Balance.t.sol` | fix docs (done) |
 | F8 | 10 | **`approve()` did not say what it approved.** An owner could propose a small payment, wait for another to approve it, and replace the proposal first. The approval then paid the new one, so one dishonest owner could take everything. The verifier's claim, that two owners agreed, was proved and was not what was meant | `MultisigLiveness.test_a_replaced_proposal_cannot_use_the_approval`, `test_a_repeated_proposal_cannot_use_a_late_approval` | fix example (done) |
 | F9 | all | The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`, so `total + amount` needs no guard when an invariant ties `total` to the balance. This is true of ether. For a token it relies on the token. The assumption is not in `verify.json` | [`payment-bound.verum`](../evidence/limits/payment-bound.verum) | fix docs (done), compiler issue ([#69](https://github.com/KBryan/verified-solidity/issues/69)) |
 | F10 | 10, 11, 12 | The verifier does not notice when the rule for who may act is removed from `propose`, `takeRation`, `accept` or `cancel`, because no `assert` states it | `guards.json`, entries caught by tests only | document limit |
-| F11 | 04, 06, 11 | An agent that repaired the program also changed what it does, in 7 of 39 sessions. In 04 and 11 it did what the requirement says and the program does not (F3, F1), so the hidden tests and the requirements disagree | [agent-repair](../evidence/agent-repair/README.md) | document limit; recommended: fix examples 04 and 11 |
+| F11 | 04, 06, 11 | An agent that repaired the program also changed what it does, in 7 of 39 sessions. In 04 and 11 it did what the requirement says and the program does not (F3, F1), so the hidden tests and the requirements disagreed | [agent-repair](../evidence/agent-repair/README.md) | fix examples (done); the sessions were not repeated |
 
 For F10, adding `assert(isOwner(this))` to `propose`, `assert(this == first or this == second)` to `accept`, and `assert(this == Proposer)` to `cancel` was tried.
 Each program still verified, and was rejected once the `check` was removed.
 [Proposal 2](../proposals/README.md#2-say-who-may-call-an-api) would add both together.
 
-F8 was fixed after the evaluation.
-An approval now gives the number, payee and amount of the proposal, and an `assert` makes the verifier prove that they are those of the payment.
+F1, F3, F8 and the order of the deadlines in F6 were fixed after the evaluation, and the figures in this report include the fixes.
+The agent sessions ran before all of these but F8.
+
+For F8, an approval now gives the number, payee and amount of the proposal, and an `assert` makes the verifier prove that they are those of the payment.
 The number is needed as well as the terms: without it, a proposer could repeat a payment and use an approval that arrived late.
-The figures in this report include the fix.
 
 ## Size and gas
 
@@ -110,19 +111,19 @@ Each call is a transaction of its own, so its gas includes the 21,000 that every
 | 01-hello | 1,703 / 259 | 6.6 | 559,530 / 141,357 | 4.0 | 44,893 / 43,512 | 1.0 |
 | 02-calculator | 2,818 / 289 | 9.8 | 800,231 / 147,879 | 5.4 | 40,037 / 21,773; 40,050 / 21,718 | 1.8 |
 | 03-health | 2,889 / 290 | 10.0 | 837,466 / 170,197 | 4.9 | 42,227 / 26,587; 42,000 / 26,602 | 1.6 |
-| 04-inventory | 4,559 / 550 | 8.3 | 1,176,696 / 203,895 | 5.8 | 108,720 / 65,964; 55,448 / 28,813; 74,689 / 31,723 | 1.9 |
-| 05-coin-toss | 3,469 / 1,746 | 2.0 | 1,055,233 / 464,724 | 2.3 | 108,634 / 50,564; 88,435 / 36,631 | 2.3 |
-| 06-rock-paper-scissors | 3,690 / 1,919 | 1.9 | 1,102,931 / 501,730 | 2.2 | 88,674 / 52,719; 83,265 / 36,228 | 1.9 |
+| 04-inventory | 4,608 / 484 | 9.5 | 1,187,275 / 189,651 | 6.3 | 108,727 / 65,964; 56,012 / 28,674; 74,696 / 31,723 | 1.9 |
+| 05-coin-toss | 3,469 / 1,746 | 2.0 | 1,055,740 / 465,709 | 2.3 | 108,634 / 50,564; 88,435 / 36,631 | 2.3 |
+| 06-rock-paper-scissors | 3,690 / 1,919 | 1.9 | 1,103,450 / 502,715 | 2.2 | 88,674 / 52,719; 83,265 / 36,228 | 1.9 |
 | 07-merchant-shop | 2,516 / 681 | 3.7 | 811,345 / 258,953 | 3.1 | 65,835 / 44,190; 78,961 / 44,190 | 1.6 |
 | 08-escrow | 1,789 / 825 | 2.2 | 669,091 / 264,618 | 2.5 | 96,755 / 53,149 | 1.8 |
 | 09-auction | 2,911 / 704 | 4.1 | 919,026 / 283,630 | 3.2 | 105,524 / 65,243; 78,007 / 54,823; 79,770 / 52,553 | 1.5 |
 | 10-multisig-treasury | 5,849 / 1,341 | 4.4 | 1,555,867 / 379,061 | 4.1 | 114,028 / 50,449; 168,507 / 110,330; 120,374 / 48,367 | 1.9 |
-| 11-village-granary | 4,185 / 679 | 6.2 | 1,103,118 / 231,688 | 4.8 | 87,198 / 65,907; 70,098 / 48,807; 90,947 / 50,383; 63,354 / 40,684 | 1.5 |
+| 11-village-granary | 4,190 / 712 | 5.9 | 1,104,186 / 238,870 | 4.6 | 87,198 / 65,907; 70,098 / 48,807; 90,947 / 50,383; 66,166 / 43,611 | 1.5 |
 | 12-agent-coordination | 9,236 / 1,631 | 5.7 | 2,409,211 / 440,256 | 5.5 | 94,289 / 43,919; 97,177 / 26,766; 127,643 / 45,309 | 2.8 |
 | merchant-treasury | 3,143 / 513 | 6.1 | 897,899 / 195,890 | 4.6 | 90,853 / 50,361; 57,128 / 33,569 | 1.8 |
 
 All are well under the limit of 24,576 bytes.
-Over a whole use, calls cost from 1.0 to 2.8 times as much as the reference, and deployment from 2.2 to 5.8 times.
+Over a whole use, calls cost from 1.0 to 2.8 times as much as the reference, and deployment from 2.2 to 6.3 times.
 
 The generated contracts do more.
 Each step checks that the contract is at that step and not locked, reads and writes its whole saved state, can refuse a call made for an older state, and logs the call.
