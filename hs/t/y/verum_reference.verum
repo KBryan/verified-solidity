@@ -44,6 +44,12 @@ let found = arr.includes(2)
 let anyBig = arr.any(fn(x) => x > 2)
 let allSmall = arr.all(fn(x) => x < 10)
 let biggest = Array.max(arr)
+// A keyword after `.` names a member.
+let product = arr.reduce(1, fn(acc, x) => acc * x)
+let folded = Array.reduce(arr, 0, fn(acc, x) => acc + x)
+// A keyword member can end a line: the next line is a new item.
+let andAll = array(Bool, [true, true]).and
+assert(andAll())
 
 // Maybe
 let got = fromSome(mval, 0)
@@ -72,7 +78,7 @@ assert(half(4) == 2)
 assert(area(Square(3)) == 9 and area(Dot) == 0)
 assert(total == 6 and len == 3 and got == 4 and isIt and found)
 assert(biggest == 3 and anyBig and allSmall and isColor(GREEN) and not isColor(2))
-assert(f(1) == 2 and UInt.max >= 1)
+assert(f(1) == 2 and UInt.max >= 1 and product == 6 and folded == 6)
 assert(doubled[0] == 2 and idx[2] == 2 and digest(1, 2) == d)
 
 protocol main {

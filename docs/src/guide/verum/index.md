@@ -409,6 +409,7 @@ See @{seclink("guide-verum-guarantees")}.
 The VS Code extension in `vsce/` recognizes `.verum` files, highlights them, and marks syntax errors as you type, without running the compiler.
 Contextual words (`at`, `on`, `to`, `view`, `within` and the rest) are highlighted as keywords only where they act as keywords; elsewhere they are names.
 Highlighting is a pattern match, not a parse, so a contextual word used as a name can still be colored as a keyword in unusual places: next to a clause keyword (`paying within within else`), or as a lowercase constructor (`then { a: 1 }`).
+A keyword member such as `reduce` is colored as a name after `.` on the same line, but as a keyword when it starts the next line.
 It uses a parser generated from `hs/grammar/Verum.g4`, the grammar that CI checks against the compiler's parser on the test corpus.
 It shows the first syntax error only, because the errors after it are mostly consequences of the first.
 Type errors, refusals and verification failures still come from the compiler.

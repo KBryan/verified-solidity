@@ -7,6 +7,7 @@
         { "include": "#comment" },
         { "include": "#string" },
         { "include": "#number" },
+        { "include": "#member" },
         { "include": "#declaration" },
         { "include": "#contextual" },
         { "include": "#reserved" },
@@ -109,6 +110,19 @@
                 { "name": "keyword.operator.spread.verum", "match": "\\.\\." },
                 { "name": "keyword.operator.arithmetic.verum", "match": "[+\\-*/%]" },
                 { "name": "keyword.operator.assignment.verum", "match": "=" }
+            ]
+        },
+        "member": {
+            "comment": "after `.` (not `..`), a lowercase word is a member name, keywords included (`xs.reduce`); a capitalized one is left to #name",
+            "patterns": [
+                {
+                    "match": "(?<!\\.)\\.\\s*([a-z_][A-Za-z0-9_]*)(?=\\s*\\()",
+                    "captures": { "1": { "name": "entity.name.function.call.verum" } }
+                },
+                {
+                    "match": "(?<!\\.)\\.\\s*([a-z_][A-Za-z0-9_]*)\\b",
+                    "captures": { "1": { "name": "variable.other.member.verum" } }
+                }
             ]
         },
         "name": {

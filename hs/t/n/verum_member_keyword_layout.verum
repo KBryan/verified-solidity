@@ -1,0 +1,7 @@
+verum 0.1
+// A keyword after `.` is a member name, so a line can end with one: the
+// next line is a new item, and the error is the missing field, not a parse
+// error from joining the lines.
+let r = array(UInt, [1, 2])
+let a = r.not
+let b = 1

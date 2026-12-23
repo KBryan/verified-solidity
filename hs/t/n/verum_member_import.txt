@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `.import` cannot be lowered: `import` is a JavaScript keyword that Reach does not accept after `.`
+
+  ./verum_member_import.verum:5:11
+
+  5| let a = r.import
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

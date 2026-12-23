@@ -58,8 +58,14 @@ def layout(toks):
         elif t.text in (")", "]", "}"):
             stack = stack[:-1]
         out.append(t)
-        # A string literal never matches a symbol or keyword.
-        prev = t.text if t.type != VerumLexer.STRING else "<string>"
+        # A string literal never matches a symbol or keyword, and a word
+        # after `.` is a member name (`xs.reduce`), even a keyword.
+        if t.type == VerumLexer.STRING:
+            prev = "<string>"
+        elif prev == "." and (t.text[:1].isalpha() or t.text[:1] == "_"):
+            prev = "<member>"
+        else:
+            prev = t.text
     return out
 
 

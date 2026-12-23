@@ -1,0 +1,5 @@
+verum 0.1
+// `verum` after `.` is a member name, not the start of a version header:
+// the error is the missing field.
+let r = array(UInt, [1, 2])
+let a = r.verum.length
