@@ -153,6 +153,7 @@ function describeMember(a: Analysis, c: Completer, dot: number, name: string): T
   const m = c.result().filter(x => x.label === name)[0];
   if (m === undefined) { return undefined; }
   if (obj === 'interact' || a.decls.has(obj)) {
+    if (m.detail === undefined) { return { signature: `${obj}.${name}`, documentation: m.documentation }; }
     return { signature: m.kind === 'event' ? `${obj}.${m.detail}` : `${obj}.${name}: ${m.detail}` };
   }
   if (BUILTIN_MEMBERS[obj]) {
