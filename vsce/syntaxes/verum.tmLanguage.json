@@ -1,7 +1,7 @@
 {
     "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
     "name": "Verum",
-    "scopeName": "source.verum",
+    "scopeName": "source.reach-verum",
     "comment": "Syntax highlighting for Verum (.verum). The keywords are those of hs/grammar/Verum.g4: reserved words always, contextual words (the g4 `ident` rule) only where they act as keywords, since they are names everywhere else. vsce/scripts/check-verum-highlighting.js checks both against the grammar.",
     "patterns": [
         { "include": "#comment" },

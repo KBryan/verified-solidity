@@ -1014,7 +1014,7 @@ function verumLocations(spans: VerumReference[]): Location[] {
   const docs = new Map<string, TextDocument>();
   return spans.map(s => {
     const doc = docs.get(s.file) || openDocument(s.file)
-      || TextDocument.create(pathToFileURL(s.file).href, 'verum', 0, verumFiles.read(s.file) || '');
+      || TextDocument.create(pathToFileURL(s.file).href, 'reach-verum', 0, verumFiles.read(s.file) || '');
     docs.set(s.file, doc);
     return { uri: doc.uri, range: { start: doc.positionAt(s.start), end: doc.positionAt(s.end) } };
   });
@@ -1067,7 +1067,7 @@ function verumDocumentHover(doc: TextDocument, position: HoverParams['position']
     });
     if (h === undefined) { return null; }
     const parts: string[] = [];
-    if (h.signature) { parts.push('```verum\n' + h.signature + '\n```'); }
+    if (h.signature) { parts.push('```reach-verum\n' + h.signature + '\n```'); }
     if (h.documentation) { parts.push(h.documentation); }
     return {
       contents: { kind: 'markdown', value: parts.join('\n\n') },

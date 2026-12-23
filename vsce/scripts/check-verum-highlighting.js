@@ -269,17 +269,18 @@ function corpusChecks(grammar) {
 }
 
 // The extension must contribute the language and this grammar (a regenerated
-// package.json once dropped them).
+// package.json once dropped them). The ID and scope are `reach-verum` because
+// the extension of an unrelated language named Verum (`.vr` files) uses `verum`.
 const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'));
-const lang = ((pkg.contributes || {}).languages || []).find(l => l.id === 'verum');
-const gram = ((pkg.contributes || {}).grammars || []).find(g => g.language === 'verum');
-if (!lang || !(lang.extensions || []).includes('.verum')) { fail('vsce/package.json does not contribute the verum language'); }
-if (!gram || gram.scopeName !== 'source.verum' || path.normalize(gram.path) !== path.normalize('./syntaxes/verum.tmLanguage.json')) {
-  fail('vsce/package.json does not contribute syntaxes/verum.tmLanguage.json for verum');
+const lang = ((pkg.contributes || {}).languages || []).find(l => l.id === 'reach-verum');
+const gram = ((pkg.contributes || {}).grammars || []).find(g => g.language === 'reach-verum');
+if (!lang || !(lang.extensions || []).includes('.verum')) { fail('vsce/package.json does not contribute the reach-verum language'); }
+if (!gram || gram.scopeName !== 'source.reach-verum' || path.normalize(gram.path) !== path.normalize('./syntaxes/verum.tmLanguage.json')) {
+  fail('vsce/package.json does not contribute syntaxes/verum.tmLanguage.json for reach-verum');
 }
 if (lang && !fs.existsSync(path.join(__dirname, '..', lang.configuration || ''))) { fail('the verum language configuration file is missing'); }
 
-registry.loadGrammar('source.verum').then(grammar => {
+registry.loadGrammar('source.reach-verum').then(grammar => {
   sampleChecks(grammar);
   corpusChecks(grammar);
   console.log(`${reserved.length} reserved and ${contextual.size} contextual words, ${bad} failures`);
