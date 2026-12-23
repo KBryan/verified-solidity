@@ -79,6 +79,16 @@ contract CoinTossLiveness is Liveness {
         require(!can(bob, 0, step(4)) && app.balance == 10, "locked while alice is silent");
         require(can(host, 0, openIt), "only alice can end it");
     }
+
+    // Nor are they compared: if the second is not after the first, Bob can take
+    // both stakes in the block he plays in, before Alice can open.
+    function test_known_limit_deadlines_in_the_wrong_order_let_bob_win() public {
+        start(host, block.number + 10, block.number + 1);
+        vm.roll(block.number + 2);
+        yes(bob, 5, play);
+        require(!can(host, 0, openIt), "alice is too late");
+        require(paid(bob, step(4))[2] == 10, "bob receives both");
+    }
 }
 
 contract RpsLiveness is Liveness {
@@ -112,6 +122,16 @@ contract RpsLiveness is Liveness {
         yes(bob, 5, play(0));
         vm.roll(1e15);
         require(!can(bob, 0, step(4)) && app.balance == 10, "locked while alice is silent");
+    }
+
+    // Nor are they compared: if the second is not after the first, Bob can take
+    // both stakes in the block he plays in, before Alice can open.
+    function test_known_limit_deadlines_in_the_wrong_order_let_bob_win() public {
+        start(block.number + 10, block.number + 1);
+        vm.roll(block.number + 2);
+        yes(bob, 5, play(0));
+        require(!can(host, 0, openIt), "alice is too late");
+        require(paid(bob, step(4))[2] == 10, "bob receives both");
     }
 
     // F4: a draw pays both players in one step, so a Bob who cannot be paid
