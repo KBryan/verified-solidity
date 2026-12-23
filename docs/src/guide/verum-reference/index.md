@@ -64,7 +64,7 @@ Reach's other built-in types (`BytesDyn`, `StringDyn`, `Token`, `Contract`, `Obj
 
 | Form | Meaning |
 |---|---|
-| `x`, `M.x`, `e.f`, `e[i]`, `f(a, b)` | A name, a member, an index, a call. |
+| `x`, `M.x`, `e.f`, `e[i]`, `f(a, b)` | A name, a member, an index, a call. After `.` a keyword is a member name too (`xs.reduce`); the members Verum refuses, such as `.publish` or `.import`, stay refused. |
 | `0`, `1_000`, `0xff_ff`, `"text"`, `true`, `()` | Literals. |
 | `(a, b)`, `{ f: a, g }`, `{ ..r, f: a }` | A tuple, a record (`g` is short for `g: g`), and a copy of `r` with `f` changed. |
 | `fn(a) => e`, `fn(a: T) { ... }`, `fn(_) => e` | Lambdas. `_` ignores an argument. |
@@ -186,8 +186,8 @@ These are the ones Verum programs use most:
 | `makeEnum(n)` | Anywhere | Returns a predicate and `n` distinct values: `let (isHand, ROCK, PAPER, SCISSORS) = makeEnum(3)`. |
 | `digest(a, b)` | Anywhere | A hash of its arguments, of type `Digest`. |
 | `array(T, [a, b])` | Anywhere | An array. |
-| `Array.map(xs, f)`, `Array.sum(xs)`, `Array.max(xs)`, `Array.iota(n)` | Anywhere | Arrays; written `xs \|> Array.map(f)` in a pipeline. |
-| `xs.length`, `xs.includes(x)`, `xs.any(f)`, `xs.all(f)` | Anywhere | Array members. |
+| `Array.map(xs, f)`, `Array.sum(xs)`, `Array.max(xs)`, `Array.iota(n)`, `Array.reduce(xs, z, f)` | Anywhere | Arrays; written `xs \|> Array.map(f)` in a pipeline. |
+| `xs.length`, `xs.includes(x)`, `xs.any(f)`, `xs.all(f)`, `xs.reduce(z, f)` | Anywhere | Array members. `reduce` folds: `xs.reduce(0, fn(acc, x) => acc + x)`. |
 | `fromSome(m, d)`, `isSome(m)` | Anywhere | The value in a `Maybe`, or `d`; whether it has one. |
 | `Map.new(V)`, `Map.new(K, V)` | Consensus blocks | A map to values of `V`, from addresses or from keys of `K`. |
 | `Set.new()`, `s.insert(x)`, `s.member(x)` | Consensus blocks | A set of addresses. |
@@ -198,6 +198,4 @@ Reach's step builders (`.publish`, `.pay`, `.only`, `.timeout` and the rest), `c
 
 ### Known gaps
 
-+ `Array.reduce` and the `.reduce` member cannot be written, because `reduce` is a keyword.
-  Use `Array.sum`, `Array.any` or `Array.all` where they fit, or write the fold in an imported `.rsh` module.
 + Reach has no `max` or `min` on two numbers; write `if a > b { a } else { b }`.
