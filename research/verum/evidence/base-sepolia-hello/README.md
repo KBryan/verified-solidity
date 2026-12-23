@@ -16,6 +16,7 @@ The deployment was confirmed at 2026-12-23 01:10:30 UTC.
 | `wave --broadcast` again | none sent; the deployer's nonce did not change | refused with `ReachError(7)` |
 
 - Contract: [`0x7a7b712f71f98875c5b8e77a8a85161d48ca7b97`](https://sepolia.basescan.org/address/0x7a7b712f71f98875c5b8e77a8a85161d48ca7b97)
+- Source: [verified on Basescan](https://sepolia.basescan.org/address/0x7a7b712f71f98875c5b8e77a8a85161d48ca7b97#code) after the deployment, with `forge verify-contract` and the build settings of `scripts/verum-testnet.sh`
 - Deployer: `0xF29b60d327205BEE5dFDCC8c221f6af3f426d6B1`
 - SHA-256 of the emitted `index.main.sol`, compiled again after the deployment with the command below: `a4bb26e711f41fe00619a7dfff6982a63e055802e65e3832154880c74827bc3c`
 
@@ -33,5 +34,4 @@ cast code 0x7a7b712f71f98875c5b8e77a8a85161d48ca7b97 --rpc-url https://sepolia.b
 ## What this does not show
 
 - It is one small contract that holds no money, on a test network, run once.
-- The source is not verified on a block explorer.
 - The proofs are about the program. That the chain runs the same code rests on the comparison with the build, and on solc.
