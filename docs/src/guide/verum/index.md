@@ -437,6 +437,12 @@ Find references lists the places that use a declaration, the reverse of go to de
 For a `pub` name it searches every `.verum` file in the open folders, except in `node_modules` and hidden folders.
 It does not find uses that depend on a value's type, such as a record's field in `r.f`, or uses inside `.rsh` files.
 
+Rename symbol changes a name at its declaration and at every use that find references finds, in the same files.
+In a record `{ amount }` it changes the value and keeps the field, so renaming `amount` to `bid` writes `{ amount: bid }`.
+It changes nothing, and says why, when the result could be wrong: the new name is reserved, built in, or already declared where the two would meet; a file it would edit has a syntax error; or some uses cannot be found, as for a field of a record type.
+It does not change `.rsh` files that import the program, or JavaScript.
+A frontend uses the names of participants, constructors, and the fields of `interact`, APIs, views and events, so after renaming one of these, update the frontend too.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap

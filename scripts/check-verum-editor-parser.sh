@@ -21,7 +21,10 @@
 #      the same name or nowhere (vsce/server/src/verum/checkDefinition.ts);
 #   8. find references (vsce/server/src/verum/references.ts) finds what its
 #      cases expect, and the same set from every reference in the corpus
-#      (vsce/server/src/verum/checkReferences.ts).
+#      (vsce/server/src/verum/checkReferences.ts);
+#   9. rename (vsce/server/src/verum/rename.ts) edits or refuses as its cases
+#      expect, and renames the names in the corpus and back
+#      (vsce/server/src/verum/checkRename.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -72,3 +75,4 @@ node server/out/verum/checkCompletion.js "$ROOT"
 node server/out/verum/checkHover.js "$ROOT"
 node server/out/verum/checkDefinition.js "$ROOT"
 node server/out/verum/checkReferences.js "$ROOT"
+node server/out/verum/checkRename.js "$ROOT"

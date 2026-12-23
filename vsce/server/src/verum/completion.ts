@@ -334,6 +334,9 @@ export class Analysis {
   readonly typeAt = new Map<string, Span>();
   readonly ctorAt = new Map<string, Span>();
   readonly bindings: Binding[] = [];
+  // The innermost scope at each token, and the scope around each scope.
+  readonly scopeAt: number[] = [];
+  readonly scopeParent = new Map<number, number>();
   scopesAtCursor: Set<number> = new Set([0]);
 
   constructor(readonly src: string, readonly cursorTok: number) {
@@ -405,10 +408,17 @@ export class Analysis {
     const closePseudo = (): void => {
       while (chain.length > 1 && chain[chain.length - 1].pseudo && chain[chain.length - 1].depth >= stack.length) { chain.pop(); }
     };
-    const pushPseudo = (): number => { const id = nextId++; chain.push({ id, depth: stack.length, pseudo: true }); return id; };
+    const push = (depth: number, pseudo: boolean): number => {
+      const id = nextId++;
+      this.scopeParent.set(id, scope());
+      chain.push({ id, depth, pseudo });
+      return id;
+    };
+    const pushPseudo = (): number => push(stack.length, true);
 
     for (let i = 0; i <= T.length; i++) {
       this.stackAt[i] = stack.slice();
+      this.scopeAt[i] = scope();
       if (i === this.cursorTok) { this.scopesAtCursor = new Set(chain.map(c => c.id)); }
       if (i === T.length) { break; }
       const t = T[i];
@@ -436,7 +446,7 @@ export class Analysis {
         const parent = nearestBraceKind(stack);
         const c = this.classify(i, parent);
         stack.push({ ch: '{', idx: i, kind: c.kind, participants: c.participants });
-        if (c.scope) { chain.push({ id: nextId++, depth: stack.length, pseudo: false }); }
+        if (c.scope) { push(stack.length, false); }
         for (const b of pendingBlock.get(i) || []) { this.bindings.push({ ...b, scope: scope() }); }
         armStart = c.kind === 'arms';
         continue;
@@ -456,7 +466,12 @@ export class Analysis {
           if (isName(T[i + 1]) && this.text(i + 2) === '.') { this.onApiCase(i + 1, bind, pushPseudo, pendingBlock, clauseScopes); }
           break;
         case 'on':
-          if (this.text(i + 1) === 'api') { this.onApiCase(i + 2, bind, pushPseudo, pendingBlock, clauseScopes); }
+          if (this.text(i + 1) === 'api') {
+            this.onApiCase(i + 2, bind, pushPseudo, pendingBlock, clauseScopes);
+          } else if (nearestBraceKind(stack) === 'cases' && (isSep(T[i - 1]) || this.text(i - 1) === '{')) {
+            // What `on P { let x = ... }` binds is in scope in its case only.
+            pushPseudo();
+          }
           break;
         case 'loop':
         case 'reduce':
@@ -689,6 +704,19 @@ export class Analysis {
     return out;
   }
 
+  // `loop` or `reduce`, for the `while` at index k. An item ends at a comma for
+  // itemBack, but `invariant c, "msg"` has one.
+  private whileHead(k: number): string | undefined {
+    for (let j = k; j >= 0;) {
+      const items = this.itemBack(j);
+      const head = items.filter(i => this.text(i) === 'loop' || this.text(i) === 'reduce')[0];
+      if (head !== undefined) { return this.text(head); }
+      j = (items.length > 0 ? items[items.length - 1] : j) - 1;
+      if (this.text(j) !== ',') { break; }
+    }
+    return undefined;
+  }
+
   // What kind of block the `{` at index i opens, given its parent's kind.
   private classify(i: number, parent: BlockKind): { kind: BlockKind; scope: boolean; participants?: string[] } {
     const T = this.T;
@@ -730,7 +758,7 @@ export class Analysis {
         case 'pays':
         case 'when':
         case 'as': return consensus();
-        case 'while': return { kind: has('reduce') ? 'cases' : 'steps', scope: true };
+        case 'while': return { kind: this.whileHead(j) === 'reduce' ? 'cases' : 'steps', scope: true };
         case 'each': {
           const o = j + 1;
           const ps = this.text(o) === '[' ? this.groupNames(o).map(n => n.text) : undefined;
