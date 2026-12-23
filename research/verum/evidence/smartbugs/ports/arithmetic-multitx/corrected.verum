@@ -1,0 +1,21 @@
+verum 0.1
+// From dataset/arithmetic/integer_overflow_multitx_onefunc_feasible.sol.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Anyone { run: (UInt) -> () }
+
+  Deployer publishes () {
+    reduce (initialized = false, count = 1)
+      invariant balance() == 0
+      while true {
+        on api Anyone.run(input)
+          checking { check(not initialized or input <= count, "too much") }
+          as k {
+          k(())
+          next (true, if initialized { count - input } else { count })
+        }
+      }
+  }
+}

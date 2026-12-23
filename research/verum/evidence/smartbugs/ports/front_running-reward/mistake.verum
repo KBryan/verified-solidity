@@ -1,0 +1,38 @@
+verum 0.1
+// From dataset/front_running/eth_tx_order_dependence_minimal.sol.
+// The owner can lower the reward while a claim is on its way.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Anyone {
+    setReward: (UInt) -> ()
+    claimReward: (UInt) -> ()
+  }
+
+  Owner publishes () {
+    reduce (reward = 0, claimed = false)
+      invariant balance() == reward
+      invariant not claimed or reward == 0
+      while not claimed {
+        on api Anyone.setReward(amount)
+          checking {
+            check(this == Owner, "only the owner")
+            check(amount <= UInt.max - reward, "too large")
+          }
+          paying amount
+          as k {
+          transfer reward to Owner
+          k(())
+          next (amount, false)
+        }
+        on api Anyone.claimReward(submission)
+          checking { check(submission < 10, "not a solution") }
+          as k {
+          transfer reward to this
+          k(())
+          next (0, true)
+        }
+      }
+  }
+}

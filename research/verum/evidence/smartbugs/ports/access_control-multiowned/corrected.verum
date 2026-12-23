@@ -1,0 +1,58 @@
+verum 0.1
+// From dataset/access_control/multiowned_vulnerable.sol.
+// Owners can add owners and take the money.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Root { }
+  api Anyone {
+    deposit: (UInt) -> ()
+    newOwner: (Address) -> ()
+    deleteOwner: (Address) -> ()
+    withdrawAll: () -> ()
+  }
+
+  Root publishes () {
+    // owner => parent of owner
+    let owners = Map.new(Address)
+    owners[Root] = Root
+    fn isOwner(who: Address) -> Bool = isSome(owners[who])
+
+    reduce (funds = 0)
+      invariant balance() == funds
+      while true {
+        on api Anyone.deposit(amount)
+          checking { check(amount <= UInt.max - funds, "full") }
+          paying amount
+          as k {
+          k(())
+          next funds + amount
+        }
+        on api Anyone.newOwner(who)
+          checking { check(isOwner(this), "only an owner") }
+          as k {
+          //@ assert(isOwner(this), "only an owner adds owners")
+          owners[who] = this
+          k(())
+          next funds
+        }
+        on api Anyone.deleteOwner(who)
+          checking {
+            check(isOwner(this), "only an owner")
+            check(isOwner(who) and (fromSome(owners[who], who) == this or this == Root), "not yours to delete")
+          }
+          as k {
+          delete owners[who]
+          k(())
+          next funds
+        }
+        on api Anyone.withdrawAll()
+          checking { check(isOwner(this), "only an owner") }
+          as k {
+          transfer funds to this
+          k(())
+          next 0
+        }
+      }
+  }
+}

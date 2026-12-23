@@ -1,0 +1,41 @@
+verum 0.1
+// From dataset/access_control/incorrect_constructor_name2.sol.
+// `missing` was meant to be the constructor `Missing`, so anyone can call it.
+// Verum has no constructor to misspell, but the effect can be written.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Anyone {
+    deposit: (UInt) -> ()
+    missing: () -> ()
+    withdraw: () -> ()
+  }
+
+  Deployer publishes () {
+    reduce (funds = 0, owner = Deployer)
+      invariant balance() == funds
+      while true {
+        on api Anyone.deposit(amount)
+          checking { check(amount <= UInt.max - funds, "full") }
+          paying amount
+          as k {
+          k(())
+          next (funds + amount, owner)
+        }
+        on api Anyone.missing()
+          as k {
+          //@ assert(this == Deployer, "only the deployer becomes the owner")
+          k(())
+          next (funds, this)
+        }
+        on api Anyone.withdraw()
+          checking { check(this == owner, "only the owner") }
+          as k {
+          transfer funds to owner
+          k(())
+          next (0, owner)
+        }
+      }
+  }
+}

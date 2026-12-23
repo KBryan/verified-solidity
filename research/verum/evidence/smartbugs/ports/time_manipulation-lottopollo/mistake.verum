@@ -1,0 +1,36 @@
+verum 0.1
+// From dataset/time_manipulation/lottopollo.sol.
+// Whoever led for a day takes the pot. The time is the block's.
+
+let ether = 1_000_000_000_000_000_000
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Player { draw: (UInt) -> () }
+
+  Deployer publishes () {
+    reduce (pot = 0, leader = Deployer, since = thisConsensusSecs())
+      invariant balance() == pot
+      while true {
+        on api Player.draw(amount)
+          checking { check(amount <= UInt.max - pot, "full") }
+          paying amount
+          as k {
+          let now = thisConsensusSecs()
+          enforce(now >= since, "time")
+          let over = now - since > 86400
+          let leads = not over and amount >= ether
+          if over {
+            transfer amount to this
+            transfer pot to leader
+          }
+          k(())
+          next (
+            if over { 0 } else { pot + amount },
+            if leads { this } else { leader },
+            if leads { now } else { since })
+        }
+      }
+  }
+}

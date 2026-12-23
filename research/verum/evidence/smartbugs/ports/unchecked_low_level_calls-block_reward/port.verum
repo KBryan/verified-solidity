@@ -1,0 +1,26 @@
+verum 0.1
+// From dataset/unchecked_low_level_calls/0xf2570186500a46986f3139f65afedc2afe4f445d.sol.
+// Each call calls the other contract once, because Verum has no loop inside a
+// call. A failure there cannot be ignored: it reverts this call too.
+
+interface Reward { giveBlockReward: () -> () }
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { target: Contract }
+  api Anyone { makeReward: () -> () }
+
+  at Deployer { let target = reveal(interact.target) }
+  Deployer publishes target {
+    let other = remote(target, Reward)
+    reduce (rounds = true)
+      invariant balance() == 0
+      while true {
+        on api Anyone.makeReward() as k {
+          other.giveBlockReward()
+          k(())
+          next rounds
+        }
+      }
+  }
+}

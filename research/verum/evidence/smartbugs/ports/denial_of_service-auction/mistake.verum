@@ -1,0 +1,27 @@
+verum 0.1
+// From dataset/denial_of_service/auction.sol.
+// A leader who refuses the refund stops every later bid.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Bidder { bid: (UInt) -> () }
+
+  Deployer publishes () {
+    reduce (leader = Deployer, highest = 0)
+      invariant balance() == highest
+      while true {
+        on api Bidder.bid(amount)
+          checking {
+            check(amount > highest, "bid more")
+            check(amount <= UInt.max - highest, "too large")
+          }
+          paying amount
+          as k {
+          transfer highest to leader
+          k(())
+          next (this, amount)
+        }
+      }
+  }
+}

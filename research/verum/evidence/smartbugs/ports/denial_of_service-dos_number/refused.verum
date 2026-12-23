@@ -1,0 +1,27 @@
+verum 0.1
+// From dataset/denial_of_service/dos_number.sol: a loop as long as the caller
+// asks for, in one call.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Anyone { insert: (UInt, UInt) -> () }
+
+  Deployer publishes () {
+    let array1 = Map.new(UInt, UInt)
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api Anyone.insert(value, numbers) as k {
+          loop (i = 0)
+            invariant balance() == 0
+            while i < numbers {
+              array1[i] = value
+              next i + 1
+            }
+          k(())
+          next n
+        }
+      }
+  }
+}

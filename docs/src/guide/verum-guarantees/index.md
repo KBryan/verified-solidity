@@ -45,7 +45,7 @@ An `assert` costs nothing when the contract runs.
 | Steps happen in the protocol's order | always | generated code checks it at run time |
 | Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
 | Only the right account can act | **only if you write it** | `check` enforces it; `assert` makes the verifier prove it |
-| A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
+| A secret stays secret until it is published | **only if you write** `unknowable` | proved for a participant's private values, assuming the hash is ideal |
 | A participant cannot lock the others out | **only if you write** `within` | not checked; the compiler does not ask for a deadline |
 | Money can eventually be withdrawn | **not checked** | test it |
 | The contract holds only what the program knows of | **no** | see [below](##guide-verum-guarantees-outside) |
@@ -75,6 +75,10 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   Front-running, delays and the choice of transactions by block producers.
 - **Hashes.**
   A commitment needs a random salt; `makeCommitment` adds one.
+- **Values that were never secret.**
+  `unknowable` proves that nothing published gives away a participant's private value.
+  It does not notice that a value can be computed from public ones: a number taken from the time of the block, or from a published value, is accepted as unknowable although anyone can work it out.
+  Use it only for values that start as a participant's secret, and never take randomness from the block.
 - **Other contracts and tokens.**
   Calls to them are trusted to behave as declared.
 - **Sums over a `Map`.**
