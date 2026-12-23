@@ -1,0 +1,13 @@
+reachc: error[RE0074]: Switch missing cases: ["Sword"]
+
+  ./rejected-missing-case.verum:11:56:switch
+
+  11|   match item {
+
+Trace:
+  in [unknown function] from (./rejected-missing-case.verum:11:56:function exp) at (./rejected-missing-case.verum:11:56:application)
+  in [unknown function] from (./rejected-missing-case.verum:11:17:function exp) at (./rejected-missing-case.verum:13:47:application)
+  in "points" from (./rejected-missing-case.verum:10:27:function exp) at (./rejected-missing-case.verum:22:49:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0074
+

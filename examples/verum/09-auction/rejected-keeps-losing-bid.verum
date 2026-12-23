@@ -1,0 +1,32 @@
+verum 0.1
+// expect: invariant_not_preserved
+// The losing bidder is never paid back.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { reserve: UInt, deadline: UInt }
+  api Bidder { bid: (UInt) -> () }
+
+  at Seller { let (reserve, deadline) = reveal((interact.reserve, interact.deadline)) }
+  Seller publishes (reserve, deadline)
+    checking { check(deadline <= UInt.max, "the deadline is a block number") } {
+    reduce (highest = reserve, held = 0, open = true)
+      invariant balance() == held, "the contract holds the highest bid"
+      while open {
+        on api Bidder.bid(amount)
+          checking {
+            check(amount > highest, "bid more than the highest bid")
+            check(amount <= UInt.max - held, "bid too large")
+          }
+          paying amount
+          as k {
+          k(())
+          next (amount, amount, true)
+        }
+        within absoluteTime(deadline) else Seller publishes () {
+          next (highest, held, false)
+        }
+      }
+    transfer held to Seller
+  }
+}

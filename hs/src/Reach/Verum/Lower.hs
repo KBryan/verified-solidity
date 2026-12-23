@@ -883,7 +883,8 @@ pType (Type p t) = case t of
     pType ty
     txt $ ", ((" <> x <> ") => "
     withScope $ bind p x >> pE e
-    txt "))"
+    -- The message is how a failed proof says that it is about a refinement.
+    txt $ "), " <> jsStr ("refinement on `" <> x <> "`") <> ")"
   TTuple ts -> do
     txt "Tuple("
     commaSep pType ts

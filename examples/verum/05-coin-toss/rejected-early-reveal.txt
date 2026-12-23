@@ -1,0 +1,17 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verification failed:
+  of theorem unknowable("Bob", _heads/171)
+  at ./rejected-early-reveal.verum:22:11:application
+
+  Bob could learn of _heads/171 via heads/178.
+
+  heads/178 was published at ./rejected-early-reveal.verum:15:7:dot
+  ^ which contains info about _heads/171 (defined at ./rejected-early-reveal.verum:11:7:id)
+
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 28 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

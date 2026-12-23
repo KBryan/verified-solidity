@@ -1,0 +1,55 @@
+verum 0.1
+// Villagers share a granary. Anyone can join and anyone can donate. Each
+// member can take one ration: an equal share of what is there at the time.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Founder { }
+  api Villager {
+    join: () -> UInt
+    donate: (UInt) -> UInt
+    takeRation: () -> UInt
+  }
+
+  Founder publishes () {
+    // Members who have not taken their ration yet.
+    let waiting = Map.new(Bool)
+    fn isWaiting(who: Address) -> Bool = fromSome(waiting[who], false)
+
+    reduce (grain = 0, members = 0)
+      invariant balance() == grain, "the granary is the balance"
+      while true {
+        on api Villager.join()
+          checking {
+            check(isNone(waiting[this]), "already a member")
+            check(members < UInt.max, "the village is full")
+          }
+          as k {
+          waiting[this] = true
+          k(members + 1)
+          next (grain, members + 1)
+        }
+        on api Villager.donate(amount)
+          checking { check(amount <= UInt.max - grain, "the granary is full") }
+          paying amount
+          as k {
+          k(grain + amount)
+          next (grain + amount, members)
+        }
+        on api Villager.takeRation()
+          checking {
+            check(isWaiting(this), "one ration for each member")
+            // True whenever someone is waiting, but the verifier cannot count
+            // a Map, so the contract checks it.
+            check(members > 0, "no members")
+          }
+          as k {
+          let ration = grain / members
+          waiting[this] = false
+          transfer ration to this
+          k(ration)
+          next (grain - ration, members)
+        }
+      }
+  }
+}

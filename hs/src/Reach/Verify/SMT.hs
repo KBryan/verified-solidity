@@ -11,14 +11,15 @@ import Crypto.Hash (SHA256 (..), hashFinalize, hashInitWith, hashUpdate)
 import Data.Bits (popCount)
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as BL
-import Data.Char (isDigit)
+import Data.Char (isAlphaNum, isDigit)
 import Data.Containers.ListUtils (nubOrd)
 import Data.Digest.CRC32 (crc32)
 import Data.Foldable
 import Data.Functor
 import Data.IORef
+import Data.List (stripPrefix)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import qualified Data.Sequence as Seq
 import qualified Data.Set as S
 import qualified Data.Text as T
@@ -31,6 +32,7 @@ import Reach.AddCounts (add_counts)
 import Reach.CollectTypes
 import Reach.Connector
 import Reach.Counter
+import Reach.Diagnostics
 import Reach.EmbeddedFiles
 import Reach.Freshen
 import Reach.Optimize
@@ -236,8 +238,9 @@ data SharedChecks
 -- its rendered message and report entry.
 type HeldFailure = (SExpr, Bool, RenderedFailure)
 
--- | A failure's message, the same as a JSON error, and its report entry.
-type RenderedFailure = (String, String, VerifyFailure)
+-- | A failure's message, the same as a JSON error, its report entry and its
+-- diagnostic.
+type RenderedFailure = (String, String, VerifyFailure, Diagnostic)
 
 instance HasCounter SMTCtxt where
   getCounter = ctxt_idx
@@ -485,6 +488,8 @@ smtDigestCombine at args =
 data ResultDesc
   = -- = RD_UnsatCore [String]
     RD_Model SExpr
+  | -- | Why the solver answered `unknown`
+    RD_Unknown String
   deriving (Show, Read)
 
 type SResult = (SMT.Result, Maybe ResultDesc)
@@ -742,15 +747,17 @@ render_fail tat f tk mmsg mrd mdv timeout = do
   putLine $ redactAbsStr cwd $ "  at " ++ show tat
   mapM_ (putLine . ("  " ++) . show) f
   putLine $ ""
-  case mdv of
+  parts <- case mdv of
     Nothing -> do
       putLine $ show $ "  " <> pretty tk <> parens "false" <> ";" <> hardline
+      return Nothing
     Just dv -> do
       let pm = case mrd of
             Nothing -> mempty
             --- XXX Gather these and use them
             -- Just (RD_UnsatCore _uc) -> mempty
             Just (RD_Model m) -> parseModel m
+            Just (RD_Unknown _) -> mempty
       pm_str_val <- parseModel2 pm
       lets <- (liftIO . readIORef) =<< asks ctxt_smt_trace
       let lets' = reverse $ nubOrd $ dropConstants pm_str_val lets
@@ -770,6 +777,7 @@ render_fail tat f tk mmsg mrd mdv timeout = do
             []
             (M.toList pm_str_val)
       putLine $ show $ showTrace pm_dv_val smtTrace
+      return $ Just (dv, traceParts pm_dv_val smtTrace)
   finishedMessage <- liftIO $ readIORef messageRef
   return
     ( finishedMessage
@@ -782,13 +790,97 @@ render_fail tat f tk mmsg mrd mdv timeout = do
         , vf_timeout = timeout
         , vf_witness = T.pack finishedMessage
         }
+    , failureDiagnostic tat f tk mmsg mrd (show $ pretty mode) parts timeout
     )
+
+failureDiagnostic :: SrcLoc -> [SLCtxtFrame] -> TheoremKind -> Maybe B.ByteString -> Maybe ResultDesc -> String -> Maybe (DLVar, TraceParts) -> Bool -> Diagnostic
+failureDiagnostic dg_at dg_stack tk mmsg mrd mode mparts undecided = Diagnostic {..}
+  where
+    dg_code = Just $ errCode $ SMTError ""
+    dg_severity = "error"
+    dg_phase = "verification"
+    dg_category = case tk of
+      TInvariant False -> "invariant_not_established"
+      TInvariant True -> "invariant_not_preserved"
+      TWhen -> "when_not_analyzable"
+      TClaim CT_Require -> "honest_requirement"
+      TClaim CT_Possible -> "impossible_condition"
+      TClaim _ -> theoremCategory mmsg
+    dg_status = if undecided then unknownStatus dg_solverReason else DS_Failed
+    dg_solverReason = case mrd of
+      Just (RD_Unknown r) -> Just r
+      _ -> Nothing
+    theorem = show $ pretty tk
+    dg_label = B.unpack <$> mmsg
+    dg_message = concat [verb, theorem, maybe "" (\l -> " (" <> l <> ")") dg_label, maybe "" (": " <>) dg_obligation]
+    verb = if undecided then "Could not decide " else "Cannot prove "
+    dg_theorem = Just theorem
+    dg_mode = Just mode
+    dg_alternatives = []
+    line d = foldr shortName (unwords $ words $ show d) shorts
+    -- Names from the compiler, the standard library or Verum's lowering are
+    -- not names in the source.
+    name (DLVar _ ml _ _) =
+      case ml of
+        Just (SrcLoc _ _ msrc, n)
+          | msrc /= Just ReachStdLib && notElem '$' n && n /= "_" && n /= "data_id" && take 1 n /= "." -> Just n
+        _ -> Nothing
+    -- A variable prints as `name/id`. The id is noise unless the trace has
+    -- two variables of that name.
+    shorts =
+      [ (show v, n)
+      | Just (_, TraceParts {..}) <- [mparts]
+      , let vs = nubOrd $ [v | (_, Just v, _, _) <- tp_witness] <> [v | (v, _, _) <- tp_context]
+      , v <- vs
+      , Just n <- [name v]
+      , length (filter ((== Just n) . name) vs) == 1
+      ]
+    shortName (long, short) = go
+      where
+        inName x = isAlphaNum x || x == '_'
+        go s = case stripPrefix long s of
+          Just r | not (any isDigit (take 1 r)) -> short <> go r
+          _ -> case s of
+            [] -> []
+            c : r
+              -- Do not match in the middle of a longer name.
+              | inName c ->
+                let (w, r') = span (\x -> inName x || x == '/') s in w <> go r'
+              | otherwise -> c : go r
+    -- The claim is about one variable: its definition is the obligation.
+    dg_obligation = case mparts of
+      Nothing -> Just "false"
+      Just (dv, TraceParts {..}) ->
+        Just $ fromMaybe (line $ viaShow dv) $ listToMaybe [line e | (v, e, _) <- tp_context, v == dv]
+    dg_derivation = case mparts of
+      Nothing -> []
+      Just (dv, TraceParts {..}) ->
+        [ Binding (name v) (show v) (line e) (line . pretty <$> mv) Nothing
+        | (v, e, mv) <- tp_context
+        , v /= dv
+        ]
+    dg_counterexample = case (mrd, mparts) of
+      (Just (RD_Model _), Just (dv', TraceParts {..})) ->
+        Just $
+          -- The named values first: they are the ones in the source.
+          [ Binding (name v) (show v) (line e) (Just $ line $ pretty val) (Just $ srclocOf v)
+          | (v, e, Just val) <- tp_context
+          , v /= dv'
+          , isJust $ name v
+          ]
+            <> [ case mdv of
+                 Just v -> Binding (name v) (show v) (line e) (Just $ line $ pretty val) mat
+                 Nothing -> Binding (Just $ line e) (line e) (line e) (Just $ line $ pretty val) mat
+               | (mat, mdv, e, Just val) <- tp_witness
+               ]
+      _ -> Nothing
 
 -- | Show a failure rendered by `render_fail`.
 emit_fail :: RenderedFailure -> App ()
-emit_fail (finishedMessage, errJson, vf) = do
+emit_fail (finishedMessage, errJson, vf, dg) = do
   VerifyOpts {..} <- (vst_vo . ctxt_vst) <$> ask
   liftIO $ do
+    recordDiagnostic dg
     case unsafeIsErrorFormatJson of
       True -> hPutStrLn stderr $ "error: " ++ errJson
       False -> do
@@ -852,6 +944,20 @@ deriving instance Read Result
 
 deriving instance Read SExpr
 
+-- | The text of an answer to `(get-info :reason-unknown)`. The reader does
+-- not know string literals, so one with spaces or parentheses, such as
+-- "(incomplete (theory arithmetic))", arrives in pieces.
+unknownReason :: String -> String
+unknownReason s = balance $ foldr close "" $ unwords $ words $ filter (/= '"') body
+  where
+    body = fromMaybe s $ stripPrefix "(:reason-unknown " s
+    close ' ' r@(')' : _) = r
+    close c r = c : r
+    count c = length . filter (== c)
+    balance t
+      | count ')' t > count '(' t = balance $ safeInit t
+      | otherwise = t
+
 checkUsing :: TheoremKind -> App SResult
 checkUsing tk = do
   smt <- ctxt_smt <$> ask
@@ -899,12 +1005,12 @@ verify1r at mf tk se mmsg r = do
   case isPossible tk of
     True ->
       case r of
-        (Unknown, _) -> bady Nothing
+        (Unknown, mrd) -> bady mrd
         (Unsat, mrd) -> badn mrd
         (Sat, _) -> good
     False ->
       case r of
-        (Unknown, _) -> bady Nothing
+        (Unknown, mrd) -> bady mrd
         (Unsat, _) -> good
         (Sat, mrd) -> badn mrd
   where
@@ -2137,6 +2243,9 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
                   case (iptk, r) of
                     -- (True, Unsat) -> f RD_UnsatCore "get-unsat-core"
                     (False, Sat) -> f RD_Model "get-model"
+                    (_, Unknown) -> do
+                      why <- ac $ List [Atom "get-info", Atom ":reason-unknown"]
+                      return $ Just $ RD_Unknown $ unknownReason $ SMT.showsSExpr why ""
                     _ -> return Nothing
                 return $ show (r, mrd)
           let after ac rs = Atom <$> after_ ac rs

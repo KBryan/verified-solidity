@@ -7,6 +7,8 @@ module Reach.Verify.SMTAst
   , SynthExpr (..)
   , SMTCat (..)
   , SMTVal (..)
+  , TraceParts (..)
+  , traceParts
   )
 where
 
@@ -171,6 +173,18 @@ needsParens = \case
   SMTProgram (DLE_PrimOp _ _ args) -> length args <= 2
   _ -> False
 
+-- | The text to use in place of a variable, if its binding is not shown.
+inlineContext :: PrettySubstEnv -> DLLetVar -> Bool -> SMTExpr -> Doc -> Maybe Doc
+inlineContext env lv isLast se se' =
+  case (lv, isLast, se) of
+    (DLV_Eff, _, _) ->
+      impossible "PrettySubst [SMTLet]: AC did not remove Eff bindings"
+    (_, _, SMTProgram (DLE_Arg _ (DLA_Var rhs))) ->
+      Just $ fromMaybe (viaShow rhs) $ M.lookup rhs env
+    (DLV_Let DVC_Once _, False, _) ->
+      Just $ if needsParens se then parens se' else se'
+    _ -> Nothing
+
 -- Don't inline tail so we can show final value of assertion variable
 -- Inline variables that are equal to variables
 -- Don't inline variables used many times
@@ -185,20 +199,10 @@ instance PrettySubst [SMTLet] where
     SMTLet _ dv lv Context se : tl -> do
       se' <- prettySubst se
       env <- ask
-      let (isInlinable, env') =
-            case (lv, null tl, se) of
-              (DLV_Eff, _, _) ->
-                impossible "PrettySubst [SMTLet]: AC did not remove Eff bindings"
-              (_, _, SMTProgram (DLE_Arg _ (DLA_Var rhs))) ->
-                (True, M.insert dv (fromMaybe (viaShow rhs) $ M.lookup rhs env) env)
-              (DLV_Let DVC_Once _, False, _) ->
-                (True, M.insert dv (if needsParens se then parens se' else se') env)
-              (_, _, _) ->
-                (False, env)
-      case isInlinable of
-        True ->
-          return $ prettySubstWith env' tl
-        False -> do
+      case inlineContext env lv (null tl) se se' of
+        Just rhs ->
+          return $ prettySubstWith (M.insert dv rhs env) tl
+        Nothing -> do
           let wouldBe x = hardline <> "  //    ^ would be " <> viaShow x
           let info = maybe "" wouldBe (M.lookup dv env)
           let msg = "  const" <+> viaShow dv <+> "=" <+> se' <> ";" <> info
@@ -252,6 +256,34 @@ instance PrettySubst SMTTrace where
       collectVars acc = \case
         SMTLet _ ldv _ _ _ -> ldv : acc
         _ -> acc
+
+-- | A trace as data. It inlines the same bindings as the 'Pretty' instance,
+-- except that a variable named in the source keeps its name.
+data TraceParts = TraceParts
+  { tp_witness :: [(Maybe SrcLoc, Maybe DLVar, Doc, Maybe SMTVal)]
+  , tp_context :: [(DLVar, Doc, Maybe SMTVal)]
+  }
+
+traceParts :: M.Map DLVar SMTVal -> SMTTrace -> TraceParts
+traceParts vals (SMTTrace lets _ _) = TraceParts {..}
+  where
+    tp_witness = mapMaybe witness lets
+    witness = \case
+      SMTLet at dv _ Witness se -> Just (Just at, Just dv, prettySubstWith mempty se, M.lookup dv vals)
+      SMTCon _ mv se -> Just (Nothing, Nothing, prettySubstWith mempty se, mv)
+      _ -> Nothing
+    named (DLVar _ ml _ _) = isJust ml
+    isAlias = \case
+      SMTProgram (DLE_Arg _ (DLA_Var _)) -> True
+      _ -> False
+    tp_context = context mempty [l | l@(SMTLet _ _ _ Context _) <- lets]
+    context env = \case
+      SMTLet _ dv lv _ se : tl ->
+        let se' = prettySubstWith env se
+         in case inlineContext env lv (null tl) se se' of
+              Just rhs | isAlias se || not (named dv) -> context (M.insert dv rhs env) tl
+              _ -> (dv, se', M.lookup dv vals) : context env tl
+      _ -> []
 
 data SMTVal
   = SMV_Bool Bool

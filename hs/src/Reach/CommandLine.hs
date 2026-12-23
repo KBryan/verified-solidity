@@ -39,6 +39,7 @@ data CompilerOpts = CompilerOpts
   , co_verifyReport :: Bool
   , co_companionCheck :: Maybe String
   , co_companionNoSolver :: Bool
+  , co_diagnostics :: Maybe FilePath
   }
 
 newtype SupportToolArgs = SupportToolArgs {sta_so :: SupportOpts}
@@ -113,7 +114,12 @@ compiler =
                         <> help "SMTChecker level for companion Solidity (ContractCode sources): require, warn, or off (default: warn; require with --sol)")))
            <*> (switch
                   (long "companion-check-no-solver"
-                     <> internal)))
+                     <> internal))
+           <*> (optional
+                  (strOption
+                     (long "diagnostics"
+                        <> metavar "FILE"
+                        <> help "Write errors, warnings and failed proof obligations to FILE as one JSON document"))))
 
 getCompilerArgs :: String -> IO CompilerToolArgs
 getCompilerArgs versionCliDisp = do

@@ -1,0 +1,57 @@
+verum 0.1
+// Each player holds one item. The item is a data type, so every use of it
+// has to say what happens for every kind of item.
+
+type Item =
+  | Empty
+  | Potion { doses: UInt }
+  | Sword { damage: UInt }
+
+// What using an item does: the item left, and the points scored.
+type Used = { left: Item, points: UInt }
+
+fn use(item: Item) -> Used =
+  match item {
+    Empty => ({ left: Empty, points: 0 })
+    Potion { doses } =>
+      if doses > 1 { ({ left: Potion { doses: doses - 1 }, points: 10 }) }
+      else { ({ left: Empty, points: 10 }) }
+    Sword { damage } => ({ left: item, points: damage })
+  }
+
+assert(use(Potion { doses: 1 }).points == 10)
+assert(use(Sword { damage: 7 }).points == 7)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Game { }
+  api Player {
+    takePotion: (UInt) -> ()
+    takeSword: (UInt) -> ()
+    use: () -> UInt
+  }
+
+  Game publishes () {
+    let items = Map.new(Item)
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Player.takePotion(doses) as k {
+          items[this] = Potion { doses }
+          k(())
+          next ()
+        }
+        on api Player.takeSword(damage) as k {
+          items[this] = Sword { damage }
+          k(())
+          next ()
+        }
+        on api Player.use() as k {
+          let used = use(fromSome(items[this], Empty))
+          items[this] = used.left
+          k(used.points)
+          next ()
+        }
+      }
+  }
+}

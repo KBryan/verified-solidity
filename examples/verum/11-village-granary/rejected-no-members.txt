@@ -1,0 +1,29 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./rejected-no-members.verum:24:9:application
+  at ./rejected-no-members.verum:23:44:application call to [unknown function] (defined at: ./rejected-no-members.verum:23:44:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const members/182 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./rejected-no-members.verum:14:33:while
+
+  // Theorem Formalization
+
+  const v265 = members/182 > 0;
+  //    ^ would be false
+  assert(v265);
+
+  Verifying when NO participants are honest
+Checked 29 theorems; 3 failures (and 2 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

@@ -5,6 +5,7 @@ Verifying for generic connector
 Verification failed:
   when ALL participants are honest
   of theorem: assert
+  msg: "refinement on `r`"
   at ./verum_refine_return.verum:3:63:application
   at ./verum_refine_return.verum:9:14:application call to "big" (defined at: ./verum_refine_return.verum:3:21:function exp)
 

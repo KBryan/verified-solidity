@@ -1,0 +1,124 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "ready means both accepted"
+  at ./rejected-early-execute.verum:38:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const one/677 = <loop variable>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const two/679 = <loop variable>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const v1506 = <function return>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:33:107:block app
+  const v1511 = <function return>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:34:110:block app
+
+  // Theorem Formalization
+
+  const v1518 = ((v1506 ? true : v1511) ? (one/677 ? two/679 : false) : true);
+  //    ^ would be false
+  assert(v1518);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "ready means both accepted"
+  at ./rejected-early-execute.verum:38:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const one/677 = <loop variable>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const two/679 = <loop variable>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const v1096 = <function return>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:33:107:block app
+  const v1101 = <function return>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:34:110:block app
+
+  // Theorem Formalization
+
+  const v1108 = ((v1096 ? true : v1101) ? (one/677 ? two/679 : false) : true);
+  //    ^ would be false
+  assert(v1108);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "ready means both accepted"
+  at ./rejected-early-execute.verum:38:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const one/677 = <loop variable>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const two/679 = <loop variable>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const v1187 = <function return>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:33:107:block app
+  const v1192 = <function return>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:34:110:block app
+
+  // Theorem Formalization
+
+  const v1199 = ((v1187 ? true : v1192) ? (one/677 ? two/679 : false) : true);
+  //    ^ would be false
+  assert(v1199);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "ready means both accepted"
+  at ./rejected-early-execute.verum:38:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const one/677 = <loop variable>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const two/679 = <loop variable>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:36:41:while
+  const v1278 = <function return>;
+  //    ^ could = false
+  //      from: ./rejected-early-execute.verum:33:107:block app
+  const v1283 = <function return>;
+  //    ^ could = true
+  //      from: ./rejected-early-execute.verum:34:110:block app
+
+  // Theorem Formalization
+
+  const v1290 = ((v1278 ? true : v1283) ? (one/677 ? two/679 : false) : true);
+  //    ^ would be false
+  assert(v1290);
+
+Checked 92 theorems; 4 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

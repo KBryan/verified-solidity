@@ -197,6 +197,8 @@ makeErrorJson src err stackTrace = encodeJSONString $ makeCompilationError src e
 data CompileErrorException = CompileErrorException
   { cee_error :: CompilationError
   , cee_pretty :: String
+  , cee_at :: SrcLoc
+  , cee_stack :: [SLCtxtFrame]
   }
 
 instance Show CompileErrorException where
@@ -215,6 +217,8 @@ instance FromJSON CompileErrorException where
     CompileErrorException
       <$> parseJSON (Object v)
       <*> pure ""
+      <*> pure mempty
+      <*> pure mempty
 
 expect_throw :: (HasErrorCode a, Show a, ErrorMessageForJson a, ErrorSuggestions a) => HasCallStack => Maybe ([SLCtxtFrame]) -> SrcLoc -> a -> b
 expect_throw mCtx src err = throw CompileErrorException {..}
@@ -222,6 +226,8 @@ expect_throw mCtx src err = throw CompileErrorException {..}
     cee_stackTrace = topOfStackTrace $ concat mCtx
     cee_pretty = getErrorMessage mCtx src False err ++ "\n" ++ prettyCallStack callStack
     cee_error = makeCompilationError src err cee_stackTrace
+    cee_at = src
+    cee_stack = concat mCtx
 
 expect_thrown :: (HasErrorCode a, Show a, ErrorMessageForJson a, ErrorSuggestions a) => HasCallStack => SrcLoc -> a -> b
 expect_thrown = expect_throw Nothing

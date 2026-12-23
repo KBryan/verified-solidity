@@ -1,0 +1,43 @@
+verum 0.1
+// A fair coin toss for a stake. Alice commits to a secret bit, Bob guesses in
+// the clear, and Alice reveals. Bob wins if he guessed the bit. Whoever stops
+// responding loses, so no stake can be locked in.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice {
+    ..hasRandom
+    stake: UInt
+    guessBy: UInt     // block numbers
+    revealBy: UInt
+    toss: () -> Bool
+  }
+  participant Bob { guess: (UInt) -> Bool }
+
+  at Alice {
+    let _heads = interact.toss()
+    let (_commit, _salt) = makeCommitment(interact, _heads)
+    let commit1 = reveal(_commit)
+    let (stake, guessBy, revealBy) = reveal((interact.stake, interact.guessBy, interact.revealBy))
+  }
+  Alice publishes (commit1, stake, guessBy, revealBy)
+    checking {
+      check(stake <= UInt.max / 2, "stake too large")
+      check(guessBy <= UInt.max and revealBy <= UInt.max, "deadlines are block numbers")
+    }
+    paying stake
+
+  // Proved: Bob cannot know the bit when he guesses.
+  unknowable(Bob, Alice(_heads, _salt))
+
+  at Bob { let guess = reveal(interact.guess(stake)) }
+  Bob publishes guess paying stake
+    within absoluteTime(guessBy) else closeTo(Alice, fn() => ())
+
+  at Alice { let (salt, heads) = reveal((_salt, _heads)) }
+  Alice publishes (salt, heads)
+    within absoluteTime(revealBy) else closeTo(Bob, fn() => ()) {
+    checkCommitment(commit1, salt, heads)
+    transfer 2 * stake to (if guess == heads { Bob } else { Alice })
+  }
+}

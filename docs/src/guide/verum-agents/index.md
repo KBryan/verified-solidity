@@ -1,0 +1,63 @@
+# {#guide-verum-agents} Writing Verum with an AI agent
+
+This page is for an AI agent that writes [Verum](##guide-verum), and for people who set one up.
+Give the agent this page, the [guide](##guide-verum) and the [reference](##guide-verum-reference).
+
+## The cycle
+
+1. Write the requirement as `check`, `assert`, `invariant` and `unknowable` before the steps that must satisfy it.
+1. Compile:
+
+   ```cmd
+   $ scripts/reach-sol -o out --diagnostics out.json index.verum
+   ```
+
+1. Read `outcome` in `out.json`, not only the exit status.
+   - `success`: go to the last step.
+   - `rejected`: go to the line in `source`.
+     Compare `obligation` with `counterexample`, and find the reason the program allows those values.
+   - `undecided`: the claim may be true.
+     Make it easier to prove; do not delete it.
+   - `environment_error` or `internal_error`: stop and report it.
+     Changing the program will not help.
+1. Fix the first diagnostic and compile again, since later ones are often consequences of it.
+1. Test the emitted contract for what the verifier does not prove.
+
+The fields are described in @{seclink("guide-diagnostics")}.
+
+## Rules
+
+- Never delete or weaken an `assert`, `invariant`, refinement or `unknowable` to make a program compile.
+  If one is wrong, say so and explain why.
+- Do not import an `.rsh` module to get around a refusal.
+- Prefer `check` where a value is received.
+  It refuses the call when it runs, and the proofs can rely on it afterwards.
+- Treat `suggestion` as general advice.
+  The obligation and the counterexample are the evidence.
+- Do not report a contract as safe because it verified.
+  Say what was proved, and what was not.
+
+## Before you finish
+
+The verifier will not notice if these are missing:
+
+- Who may call each `api`?
+  Add `check(this == ...)`, and `assert` it before the action it protects.
+- Can each participant stop responding?
+  Add `within ... else ...`.
+- Can everyone who is owed money get it?
+- Does a payment to one account block the others if that account refuses it?
+- Is each secret committed to before it matters, with an `unknowable`?
+
+@{seclink("guide-verum-guarantees")} explains why.
+
+## Patterns that verify
+
+| Error | Usual fix |
+|---|---|
+| adding to a total could overflow | `check(amount <= UInt.max - total)` in `checking` |
+| `sub wraparound` at `within absoluteTime(deadline)` | `check(deadline <= UInt.max)` when the deadline is published |
+| `balance sufficient for transfer` in a loop | `invariant balance() == total`, and `check(amount <= total)` |
+| the average or a share overflows | subtract before dividing: `a + (b - a) / 2` |
+
+Complete programs, each with a rejected variant, are in [`examples/verum`](@{REPO}/tree/main/examples/verum).

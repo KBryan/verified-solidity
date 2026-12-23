@@ -1,0 +1,74 @@
+# {#guide-verum-guarantees} What Verum guarantees
+
+"Verified" means that specific claims were proved, not that a contract is safe.
+This page says which claims Verum always makes, which you must state yourself, and which are outside the verifier.
+
+## {#guide-verum-guarantees-not} Verified does not mean authorized
+
+This treasury verifies:
+
+```verum
+on api Owner.spend(amount)
+  checking { check(amount <= treasury, "not enough") }
+  as k {
+  transfer amount to this
+  k(treasury - amount)
+  next treasury - amount
+}
+```
+
+Anyone can empty it.
+`Owner` is only the name of an interface; it does not say who may call it.
+The verifier proves that the money is there, and nothing in the program says who should receive it.
+
+State the rule, and the compiler enforces it:
+
+```verum
+assert(this == Merchant, "only the merchant spends")
+```
+
+Now the program is rejected until it also has `check(this == Merchant)`.
+Write an `assert` for each rule about who may do what.
+An `assert` costs nothing when the contract runs.
+
+## {#guide-verum-guarantees-matrix} The guarantees
+
+| Property | Verum | How it is established |
+|---|---|---|
+| Arithmetic does not overflow, wrap or divide by zero | always; cannot be turned off | proved |
+| A transfer never exceeds the balance | always | proved |
+| No funds are left when the program ends | always; says nothing about a program that never ends | proved |
+| Loop invariants hold | always | proved |
+| Refinement types hold | wherever a value is given a refined type | proved |
+| Every case of a data type is handled | always | compiler check |
+| Each step on chain finishes | always: every iteration of a `loop` or `reduce` includes a publication | compiler check |
+| Steps happen in the protocol's order | always | generated code checks it at run time |
+| Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
+| Only the right account can act | **only if you write it** | `check` enforces it; `assert` makes the verifier prove it |
+| A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
+| A participant cannot lock the others out | **only if you write** `within` | not checked; the compiler does not ask for a deadline |
+| Money can eventually be withdrawn | **not checked** | test it |
+| The contract does what you meant | **not checked** | review and test it |
+
+A claim that the solver cannot decide counts as a failure, so it is never accepted.
+
+## {#guide-verum-guarantees-outside} Outside the verifier
+
+- **Whether steps can happen.**
+  The verifier proves that every step that happens is safe.
+  A contract that never pays anyone verifies if it never ends.
+  A transfer to a contract that refuses it reverts the step, so avoid paying others in a step that must succeed.
+- **Order and timing.**
+  Front-running, delays and the choice of transactions by block producers.
+- **Hashes.**
+  A commitment needs a random salt; `makeCommitment` adds one.
+- **Other contracts and tokens.**
+  Calls to them are trusted to behave as declared.
+- **Sums over a `Map`.**
+  The verifier has limited knowledge of a `Map` as a whole.
+  See @{seclink("guide-loop-invs")}.
+- **Imported `.rsh` modules.**
+  Verum's refusals, such as the ban on `assume`, do not apply inside them.
+- **The tools.**
+  The compiler, Z3, `solc` and the target chain are trusted.
+  Proofs are about the program, and the translation to Solidity and TEAL is tested but not proved correct.

@@ -175,7 +175,9 @@ protocol p${w} {
 
 function corpusChecks(grammar) {
   const dirs = [path.join(root, 'hs/t/y')].concat(
-    fs.readdirSync(path.join(root, 'examples')).filter(d => d.endsWith('-verum')).map(d => path.join(root, 'examples', d)));
+    fs.readdirSync(path.join(root, 'examples')).filter(d => d.endsWith('-verum')).map(d => path.join(root, 'examples', d)),
+    fs.readdirSync(path.join(root, 'examples/verum'), { withFileTypes: true }).filter(d => d.isDirectory())
+      .map(d => path.join(root, 'examples/verum', d.name)));
   const sources = [];
   for (const dir of dirs) {
     for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.verum')).sort()) {

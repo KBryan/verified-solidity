@@ -1,0 +1,37 @@
+verum 0.1
+// A health bar that is proved to stay between 0 and 100.
+
+type Health = { hp: UInt | hp <= 100 }
+
+fn damage(h: Health, n: UInt) -> Health = if n >= h { 0 } else { h - n }
+fn heal(h: Health, n: UInt) -> Health = if n >= 100 - h { 100 } else { h + n }
+
+assert(damage(30, 50) == 0)
+assert(heal(90, 50) == 100)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Game { }
+  api Player {
+    hit: (UInt) -> UInt
+    drink: (UInt) -> UInt
+  }
+
+  Game publishes () {
+    reduce (hp = 100)
+      invariant balance() == 0
+      invariant hp <= 100, "health is in range"
+      while true {
+        on api Player.hit(n) as k {
+          let now = damage(hp, n)
+          k(now)
+          next now
+        }
+        on api Player.drink(n) as k {
+          let now = heal(hp, n)
+          k(now)
+          next now
+        }
+      }
+  }
+}

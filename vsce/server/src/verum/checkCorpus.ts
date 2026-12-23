@@ -16,7 +16,10 @@ function verumFiles(dir: string): string[] {
 
 const examples = path.join(root, 'examples');
 const accept = verumFiles(path.join(root, 'hs/t/y')).concat(
-  ...fs.readdirSync(examples).filter(d => d.endsWith('-verum')).sort().map(d => verumFiles(path.join(examples, d))));
+  ...fs.readdirSync(examples).filter(d => d.endsWith('-verum')).sort().map(d => verumFiles(path.join(examples, d))),
+  // The playground's rejected variants are refused after parsing.
+  ...fs.readdirSync(path.join(examples, 'verum'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name).sort()
+    .map(d => verumFiles(path.join(examples, 'verum', d))));
 const reject = fs.readFileSync(path.join(root, 'hs/grammar/verum-syntax-negatives.txt'), 'utf-8')
   .split('\n').map(l => l.trim()).filter(l => l !== '' && !l.startsWith('#'))
   .map(n => path.join(root, 'hs/t/n', n));
