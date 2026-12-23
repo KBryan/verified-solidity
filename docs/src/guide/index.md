@@ -11,6 +11,9 @@ The following guides are available:
 + @{seclink("guide-verified-solidity-start")}
 + @{seclink("guide-verum")}
 + @{seclink("guide-verum-reference")}
++ @{seclink("guide-verum-guarantees")}
++ @{seclink("guide-verum-agents")}
++ @{seclink("guide-diagnostics")}
 + @{seclink("guide-verified-solidity-programming")}
 + @{seclink("guide-verified-solidity")}
 + @{seclink("guide-verified-solidity-examples")}

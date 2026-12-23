@@ -1,0 +1,31 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "sub wraparound"
+  at ./rejected-oversell.verum:17:15:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const left/97 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./rejected-oversell.verum:13:58:while
+  const .api37.dom/107 = protect<Tuple(UInt)>("Customer_buy".interact.in());
+  //    ^ could = [2 ]
+  //      from: ./rejected-oversell.verum:15:11:application
+
+  // Theorem Formalization
+
+  const v126 = left/97 >= .api37.dom/107[0];
+  //    ^ would be false
+  assert(v126);
+
+  Verifying when NO participants are honest
+Checked 15 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

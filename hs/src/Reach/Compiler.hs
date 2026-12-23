@@ -31,6 +31,7 @@ import Reach.Connector
 import Reach.Connector.ALGO
 import Reach.Connector.ETH_SolCheck
 import Reach.Connector.ETH_Solidity
+import Reach.Diagnostics
 import Reach.EPP
 import Reach.EditorInfo
 import Reach.EraseLogic
@@ -47,6 +48,7 @@ import Reach.UnsafeUtil
 import Reach.Util
 import Reach.Verify
 import Reach.VerifyReport
+import Reach.Verum (isVerumPath)
 import System.Directory
 import System.Exit
 import System.FilePath
@@ -116,9 +118,6 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
         return x
   p <- showp "dl" dl
   let DLProg {dlp_opts = DLOpts {..}} = p
-  let solDie msg = do
-        hPutStrLn stderr msg
-        exitWith $ ExitFailure 1
   when (ccSolOnly && not ccShouldVerify) $
     solDie "reachc: --sol requires verification; it cannot be combined with disabling verification, because --sol output is verified-or-absent by construction"
   dlo_connectors' <-
@@ -291,10 +290,9 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           let vo_timeout = ccVerifyTimeout
           let vo_smt_cache = ccSmtCacheDir
           let vo_first_fail_quit = ccVerifyFirstFailQuit
-          vo_report <-
-            case ccSolOnly || ccVerifyReport of
-              True -> Just <$> newIORef emptyVerifyReportAccum
-              False -> return Nothing
+          acc_r <- newIORef emptyVerifyReportAccum
+          let vo_report = Just acc_r
+          let wantReport = ccSolOnly || ccVerifyReport
           ec <- verify (VerifyOpts {..}) p
           -- Companion Solidity modules (ContractCode sources) were registered
           -- and SMTChecked while this app was evaluated; drain them here.
@@ -313,11 +311,22 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                   (\smr -> map ((,) smr) $ solCheckFatalProps ccCompanionCheck ccSolOnly smr)
                   companions
           let writeReport ok =
-                forM_ vo_report $ \r -> do
-                  acc <- readIORef r
+                when wantReport $ do
+                  acc <- readIORef acc_r
                   let (_, vrf) = ccOutput' True "verify.json"
                   writeVerifyReport vrf $
                     mkVerifyReport (T.pack ccSource) (T.pack outputFile) ok dlo_verifyArithmetic companions acc
+          VerifyReportAccum {..} <- readIORef acc_r
+          recordApp $
+            AppResult
+              { ar_app = outputFile
+              , ar_verified = ec == ExitSuccess && null fatals
+              , ar_verifyArithmetic = dlo_verifyArithmetic
+              , ar_proved = vra_succ
+              , ar_failed = vra_fail
+              , ar_undecided = vra_time
+              , ar_omittedRepeats = vra_reps
+              }
           -- On failure the report (vr_verified: false) is the only artifact.
           unless (ec == ExitSuccess && null fatals) $ writeReport False
           maybeDie ec
@@ -496,6 +505,9 @@ compile (CompilerConfig {..}) = do
       , scc_timeout = ccVerifyTimeout
       , scc_noSolver = ccCompanionNoSolver
       }
+  -- Verum promises that verification cannot be switched off.
+  when (isVerumPath ccSource && not ccShouldVerify) $
+    solDie "reachc: a Verum program is always verified; it cannot be compiled with verification disabled"
   let source = ReachSourceFile ccSource
   let ccSourceRoot = takeBaseName ccSource
   let ccOutput' = wrapOutput (T.pack $ ccSourceRoot <> ".") ccOutput
@@ -544,6 +556,13 @@ compile (CompilerConfig {..}) = do
   -- `compileProg` is embedded into `compileDApp`, and will be called on
   -- the resulting DLProg.
   mapM_ compileDApp $ S.toAscList $ fromMaybe avail ccTops
+
+-- | Refuse to go on, for a reason that is not a coded error.
+solDie :: String -> IO a
+solDie msg = do
+  recordStop msg
+  hPutStrLn stderr msg
+  exitWith $ ExitFailure 1
 
 doIf :: a -> Bool -> Maybe a
 doIf b = \case

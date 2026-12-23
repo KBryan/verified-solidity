@@ -1,0 +1,109 @@
+{
+    "apps": [
+        {
+            "app": "main",
+            "theorems": {
+                "failed": 3,
+                "omittedRepeats": 2,
+                "proved": 43,
+                "total": 46,
+                "undecided": 0
+            },
+            "verified": false,
+            "verifyArithmetic": true
+        }
+    ],
+    "compiler": {
+        "name": "reachc",
+        "version": "0.1.13"
+    },
+    "diagnostics": [
+        {
+            "alternatives": [],
+            "callStack": [],
+            "category": "insufficient_balance",
+            "code": "RV0000",
+            "counterexample": [
+                {
+                    "expression": "data_id/419[0]",
+                    "name": "amount",
+                    "source": {
+                        "column": null,
+                        "excerpt": "on api Owner.spend(amount)",
+                        "file": "rejected-overspend.verum",
+                        "line": 22
+                    },
+                    "value": "18446744073709551615",
+                    "variable": "amount/455"
+                },
+                {
+                    "expression": "UInt.max",
+                    "name": "UInt.max",
+                    "source": null,
+                    "value": "18446744073709551615",
+                    "variable": "UInt.max"
+                },
+                {
+                    "expression": "<loop variable>",
+                    "name": "netBalance",
+                    "source": {
+                        "column": null,
+                        "excerpt": "reduce (treasury = 0)",
+                        "file": "rejected-overspend.verum",
+                        "line": 12
+                    },
+                    "value": "18446744073709551614",
+                    "variable": "netBalance/317"
+                },
+                {
+                    "expression": "protect<Tuple(UInt)>(\"Owner_spend\".interact.in())",
+                    "name": null,
+                    "source": null,
+                    "value": "[18446744073709551615 ]",
+                    "variable": "_/338"
+                },
+                {
+                    "expression": "<switch case binding for .fork32.msg/358>",
+                    "name": null,
+                    "source": {
+                        "column": null,
+                        "excerpt": "reduce (treasury = 0)",
+                        "file": "rejected-overspend.verum",
+                        "line": 12
+                    },
+                    "value": "[18446744073709551615 ]",
+                    "variable": "data_id/419"
+                }
+            ],
+            "derivation": [
+                {
+                    "expression": "data_id/419[0]",
+                    "name": "amount",
+                    "source": null,
+                    "value": "18446744073709551615",
+                    "variable": "amount/455"
+                }
+            ],
+            "label": "balance sufficient for transfer",
+            "message": "Cannot prove assert (balance sufficient for transfer): amount <= netBalance",
+            "obligation": "amount <= netBalance",
+            "participantModel": "ALL participants are honest",
+            "phase": "verification",
+            "severity": "error",
+            "solverReason": null,
+            "source": {
+                "column": null,
+                "excerpt": "transfer amount to Merchant",
+                "file": "rejected-overspend.verum",
+                "line": 28
+            },
+            "status": "failed",
+            "suggestion": "Require the obligation before the transfer: `check` it when the amount is received, or transfer only inside an `if` that implies it. If the program already implies it, state how the balance relates to your state in the loop's invariant.",
+            "theorem": "assert"
+        }
+    ],
+    "outcome": "rejected",
+    "schemaVersion": "1.0",
+    "source": "rejected-overspend.verum",
+    "verified": false
+}

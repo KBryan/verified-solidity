@@ -11,6 +11,7 @@ import Reach.AST.Base
 import Reach.AST.DLBase
 import Reach.AST.LL
 import Reach.Counter
+import Reach.Diagnostics
 import Reach.IORefRef
 import Reach.Texty
 import Reach.Util
@@ -129,8 +130,32 @@ query ctxt at f mmsg who whats = do
         mapM_ (putStrLn . ("  " ++) . show) f
         putStrLn $ ""
         mapM_ (displayPath who) $ zip whatsl mpaths
+  let theorem = "unknowable(" <> show who <> ", " <> show (hcat $ punctuate " , " $ map pretty whatsl) <> ")"
+  let leak =
+        Diagnostic
+          { dg_code = Just "RV0000"
+          , dg_severity = "error"
+          , dg_phase = "verification"
+          , dg_category = "information_leak"
+          , dg_status = DS_Failed
+          , dg_message = "Cannot prove " <> theorem
+          , dg_at = at
+          , dg_stack = f
+          , dg_theorem = Just "unknowable"
+          , dg_label = B.unpack <$> mmsg
+          , dg_mode = Nothing
+          , dg_obligation = Just theorem
+          , -- how the participant learns each value, from the value it sees
+            dg_derivation =
+              [ Binding Nothing (show $ pretty w) (intercalate " <- " $ map (show . pretty) $ reverse ps) Nothing Nothing
+              | (w, Just ps) <- zip whatsl mpaths
+              ]
+          , dg_counterexample = Nothing
+          , dg_solverReason = Nothing
+          , dg_alternatives = []
+          }
   case getAll $ mconcatMap (All . (maybe False (const True))) mpaths of
-    True -> bad >> disp
+    True -> bad >> disp >> recordDiagnostic leak
     False -> good
 
 knows :: KCtxt -> Point -> S.Set Point -> IO ()

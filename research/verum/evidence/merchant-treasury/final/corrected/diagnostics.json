@@ -1,0 +1,25 @@
+{
+    "apps": [
+        {
+            "app": "main",
+            "theorems": {
+                "failed": 0,
+                "omittedRepeats": 0,
+                "proved": 48,
+                "total": 48,
+                "undecided": 0
+            },
+            "verified": true,
+            "verifyArithmetic": true
+        }
+    ],
+    "compiler": {
+        "name": "reachc",
+        "version": "0.1.13"
+    },
+    "diagnostics": [],
+    "outcome": "success",
+    "schemaVersion": "1.0",
+    "source": "corrected.verum",
+    "verified": true
+}

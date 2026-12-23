@@ -1,0 +1,58 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "the contract holds the highest bid"
+  at ./rejected-keeps-losing-bid.verum:14:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const netBalance/350 = <loop variable>;
+  //    ^ could = 18446744073709551614
+  //      from: ./rejected-keeps-losing-bid.verum:13:45:while
+  const .api63.dom/360 = protect<Tuple(UInt)>("Bidder_bid".interact.in());
+  //    ^ could = [1 ]
+  //      from: ./rejected-keeps-losing-bid.verum:1:23:application
+
+  // Theorem Formalization
+
+  const amount/384 = .api63.dom/360[0];
+  //    ^ would be 1
+  const v490 = (netBalance/350 + amount/384) == amount/384;
+  //    ^ would be false
+  assert(v490);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "the contract holds the highest bid"
+  at ./rejected-keeps-losing-bid.verum:14:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const netBalance/350 = <loop variable>;
+  //    ^ could = 18446744073709551614
+  //      from: ./rejected-keeps-losing-bid.verum:13:45:while
+  const .fork72.msg/380 = <a publication>;
+  //    ^ could = [1 ]
+  //      from: ./rejected-keeps-losing-bid.verum:13:45:dot
+
+  // Theorem Formalization
+
+  const amount/384 = .fork72.msg/380[0];
+  //    ^ would be 1
+  const v457 = (netBalance/350 + amount/384) == amount/384;
+  //    ^ would be false
+  assert(v457);
+
+Checked 30 theorems; 2 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

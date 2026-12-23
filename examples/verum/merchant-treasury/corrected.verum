@@ -1,0 +1,35 @@
+verum 0.1
+// rejected-overspend.verum as an AI agent repaired it, from the compiler's
+// diagnostics (research/verum/evidence/merchant-treasury).
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Merchant { }
+  api Customer { pay: (UInt) -> UInt }
+  api Owner { spend: (UInt) -> UInt }
+
+  Merchant publishes () {
+    reduce (treasury = 0)
+      invariant balance() == treasury, "the treasury is the balance"
+      while true {
+        on api Customer.pay(amount)
+          checking { check(amount <= UInt.max - treasury, "the treasury is full") }
+          paying amount
+          as k {
+          k(treasury + amount)
+          next treasury + amount
+        }
+        on api Owner.spend(amount)
+          checking {
+            check(this == Merchant, "only the merchant")
+            check(amount <= treasury, "the treasury covers it")
+          }
+          as k {
+          assert(this == Merchant, "only the merchant spends")
+          transfer amount to Merchant
+          k(treasury - amount)
+          next treasury - amount
+        }
+      }
+  }
+}

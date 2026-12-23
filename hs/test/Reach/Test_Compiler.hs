@@ -169,8 +169,10 @@ test_examples = goldenTests "../examples" f
         , "./overview/index-error.rsh"
         , "./rsvp-5-cede/index-fail.rsh"
         ]
+    -- The Verum playground keeps its broken variants beside each example.
+    rejected fp = "rejected-" `isPrefixOf` takeBaseName fp
     f fp =
-      case S.member fp fails of
+      case S.member fp fails || rejected fp of
         True -> testFail
         False -> testSucc
 

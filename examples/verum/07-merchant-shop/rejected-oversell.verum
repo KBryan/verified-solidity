@@ -1,0 +1,22 @@
+verum 0.1
+// expect: arithmetic_underflow
+// Nothing stops a customer from buying more than the stock.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Merchant { price: UInt, stock: UInt }
+  api Customer { buy: (UInt) -> UInt }
+
+  at Merchant { let (price, stock) = reveal((interact.price, interact.stock)) }
+  Merchant publishes (price, stock) {
+    loop (left = stock)
+      invariant balance() == 0
+      while left > 0 {
+        call Customer.buy(quantity) paying price as receipt {
+          transfer price to Merchant
+          receipt(left - quantity)
+          next left - quantity
+        }
+      }
+  }
+}

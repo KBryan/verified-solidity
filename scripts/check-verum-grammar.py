@@ -82,6 +82,8 @@ def parses(path):
 def main():
     accept = sorted(glob.glob(os.path.join(root, "hs/t/y/*.verum")))
     accept += sorted(glob.glob(os.path.join(root, "examples/*-verum/*.verum")))
+    # The playground's rejected variants are refused after parsing.
+    accept += sorted(glob.glob(os.path.join(root, "examples/verum/*/*.verum")))
     with open(os.path.join(root, "hs/grammar/verum-syntax-negatives.txt")) as f:
         names = [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
     reject = [os.path.join(root, "hs/t/n", n) for n in names]

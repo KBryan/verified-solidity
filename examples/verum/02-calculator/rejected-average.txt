@@ -1,0 +1,29 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./rejected-average.verum:5:106:application
+  at ./rejected-average.verum:15:59:application call to "average" (defined at: ./rejected-average.verum:5:32:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const .api25.dom/66 = protect<Tuple(UInt, UInt)>("Calc_average".interact.in());
+  //    ^ could = [1, 18446744073709551615 ]
+  //      from: ./rejected-average.verum:15:1:application
+
+  // Theorem Formalization
+
+  const v76 = .api25.dom/66[0] <= (UInt.max - .api25.dom/66[1]);
+  //    ^ would be false
+  assert(v76);
+
+  Verifying when NO participants are honest
+Checked 8 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

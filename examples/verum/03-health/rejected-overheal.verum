@@ -1,0 +1,29 @@
+verum 0.1
+// expect: refinement_violation
+// A potion heals at most 50, but nothing stops 90 + 50.
+
+type Health = { hp: UInt | hp <= 100 }
+type Potion = { n: UInt | n <= 50 }
+
+fn heal(h: Health, n: Potion) -> Health = h + n
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Game { }
+  api Player { drink: (UInt) -> UInt }
+
+  Game publishes () {
+    reduce (hp = 100)
+      invariant balance() == 0
+      invariant hp <= 100, "health is in range"
+      while true {
+        on api Player.drink(n)
+          checking { check(n <= 50, "a potion heals at most 50") }
+          as k {
+          let now = heal(hp, n)
+          k(now)
+          next now
+        }
+      }
+  }
+}

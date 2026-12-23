@@ -158,7 +158,8 @@ The cases of a `fork` or a `reduce`:
 | `on api A.f(x) paying e as k { ... }` | An API call, answered with `k(r)`. |
 | `... then { steps }` | In a `fork` only: after the case's block, run steps and end the program. |
 
-A case has no `checking` clause: write its `check`s first in its block.
+An `on P` case has no `checking` clause: write its `check`s first in its block.
+An `on api` case takes `checking`, as `call` does.
 The [guide](##guide-verum) covers `fork` and `reduce` in full.
 
 The compiler inserts the steps' bookkeeping: `init()` after the declarations, a `commit()` after each consensus block, and `exit()` at the end.

@@ -1,0 +1,31 @@
+verum 0.1
+// An open auction. A higher bid replaces the last one, which is returned at
+// once. After the deadline the seller closes the auction and is paid.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { reserve: UInt, deadline: UInt }
+  api Bidder { bid: (UInt) -> () }
+
+  at Seller { let (reserve, deadline) = reveal((interact.reserve, interact.deadline)) }
+  Seller publishes (reserve, deadline)
+    checking { check(deadline <= UInt.max, "the deadline is a block number") } {
+    // `held` is what the contract holds: 0 until the first bid.
+    reduce (leader = Seller, highest = reserve, held = 0, open = true)
+      invariant balance() == held, "the contract holds the highest bid"
+      while open {
+        on api Bidder.bid(amount)
+          checking { check(amount > highest, "bid more than the highest bid") }
+          paying amount
+          as k {
+          transfer held to leader
+          k(())
+          next (this, amount, amount, true)
+        }
+        within absoluteTime(deadline) else Seller publishes () {
+          next (leader, highest, held, false)
+        }
+      }
+    transfer held to Seller
+  }
+}

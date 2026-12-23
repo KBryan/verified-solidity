@@ -1,0 +1,58 @@
+verum 0.1
+// A treasury with three owners. One owner proposes a payment, and it is made
+// when a different owner approves it.
+
+type Proposal =
+  | Nothing
+  | Pay { by: Address, payee: Address, amount: UInt }
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { a: Address, b: Address, c: Address }
+  api Anyone { deposit: (UInt) -> UInt }
+  api Owner {
+    propose: (Address, UInt) -> ()
+    approve: () -> UInt
+  }
+
+  at Deployer { let (a, b, c) = reveal((interact.a, interact.b, interact.c)) }
+  Deployer publishes (a, b, c)
+    checking { check(a != b and b != c and a != c, "three different owners") } {
+    fn isOwner(who: Address) -> Bool = who == a or who == b or who == c
+
+    reduce (funds = 0, proposal = Nothing)
+      invariant balance() == funds, "the treasury is the balance"
+      while true {
+        on api Anyone.deposit(amount)
+          checking { check(amount <= UInt.max - funds, "the treasury is full") }
+          paying amount
+          as k {
+          k(funds + amount)
+          next (funds + amount, proposal)
+        }
+        on api Owner.propose(payee, amount)
+          checking { check(isOwner(this), "only an owner") }
+          as k {
+          k(())
+          next (funds, Pay { by: this, payee, amount })
+        }
+        on api Owner.approve()
+          checking { check(isOwner(this), "only an owner") }
+          as k {
+          let left = match proposal {
+            Nothing => funds
+            Pay { by, payee, amount } => {
+              enforce(this != by, "a different owner approves")
+              enforce(amount <= funds, "not enough funds")
+              // What every payment relies on, proved rather than trusted.
+              assert(isOwner(this) and this != by, "two owners agreed")
+              transfer amount to payee
+              funds - amount
+            }
+          }
+          k(left)
+          next (left, Nothing)
+        }
+      }
+  }
+}

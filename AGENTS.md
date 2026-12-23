@@ -27,6 +27,7 @@
 | `hs/src/Reach/Connector/` | module | Blockchain backends (ETH/Solidity, ALGO/TEAL) | `hs/src/Reach/Connector.hs` |
 | `hs/src/Reach/Verify/` | module | Formal verification via Z3 SMT | — |
 | `hs/src/Reach/Verum/` | module | Verum (`.verum`) frontend: lexer, parser, lowering to `.rsh` (keeps lines; enforces Verum's safety rules) | `hs/src/Reach/Verum.hs` |
+| `hs/src/Reach/Diagnostics.hs` | module | JSON diagnostics (`reachc --diagnostics FILE`), recorded where the text errors are printed; documented in `docs/src/guide/compiler-diagnostics/` | `hs/src/Reach/Diagnostics.hs` |
 | `hs/grammar/` | spec | Normative ANTLR 4 grammar of Verum, checked against the corpus by `scripts/check-verum-grammar.sh` | `hs/grammar/Verum.g4` |
 | `hs/app/reach/` | cli | The `reach` CLI tool (Haskell) | `hs/app/reach/Main.hs` |
 | `hs/rsh/` | stdlib | Reach language standard library | `hs/rsh/stdlib.rsh` |
@@ -42,6 +43,8 @@
 | `examples/verified-solidity/` | example | Worked verified-Solidity example incl. Foundry deploy test | `examples/verified-solidity/index.rsh` |
 | `examples/verified-solidity-interop/` | example | Companion-Solidity example: hand-written `Vault.sol` deployed/called from Reach, SMTChecker-verified | `examples/verified-solidity-interop/index.rsh` |
 | `examples/verified-*/` | example | Curated set that verifies under `--sol` (escrow, ERC-20, ERC-721, name registry, games, DeFi), catalogued in `docs/src/guide/verified-solidity-examples/`; checked by `scripts/check-verified-examples.sh` | `examples/verified-escrow/index.rsh` |
+| `examples/verum/` | example | Verum playground: twelve levels and a merchant treasury, each with a `rejected-*.verum` variant and behavioural tests; checked by `scripts/check-verum-playground.sh` | `examples/verum/README.md` |
+| `research/verum/` | docs | Verum design principles, capability matrix, trusted base, proposals and recorded evidence | `research/verum/README.md` |
 | `specs/` | docs | Design specs (verified-Solidity compiler, toolchain upgrades) | `specs/verified-solidity-compiler.md` |
 | `docs/` | docs | Documentation site source | `docs/src/` |
 | `rpc-client/` | libraries | RPC clients for C#, Go, JS, Python | — |
@@ -149,6 +152,9 @@ examples/verified-solidity-interop/foundry-test/run.sh
 
 # Curated verified-Solidity examples: --sol + verify.json gate + solc build
 scripts/check-verified-examples.sh
+
+# Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
+scripts/check-verum-playground.sh
 
 # Compile any example with a locally built compiler (no Docker)
 REACH_DOCKER=0 ./reach compile examples/argz/index.rsh

@@ -1,0 +1,23 @@
+verum 0.1
+// expect: invalid_program
+// `points` forgets the Sword.
+
+type Item =
+  | Empty
+  | Potion { doses: UInt }
+  | Sword { damage: UInt }
+
+fn points(item: Item) -> UInt =
+  match item {
+    Empty => 0
+    Potion { doses } => 10
+  }
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Game { }
+  api Player { drink: (UInt) -> UInt }
+
+  Game publishes ()
+  call Player.drink(doses) as k { k(points(if doses > 0 { Potion { doses } } else { Empty })) }
+}

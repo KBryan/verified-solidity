@@ -110,7 +110,7 @@ jobs:
           # inside --test-arguments, so a quoted -p pattern fails to parse.
           # /verum/ and /Verum/ select the Verum goldens (all ETH-only), its
           # examples, and the lowering spec.
-          TASTY_PATTERN: /algoSourceMap/ || /sol_only/ || /sol_companion/ || /solCheck/ || /companion-check/ || /VerifyReport/ || /reachc --sol/ || /verum/ || /Verum/
+          TASTY_PATTERN: /algoSourceMap/ || /sol_only/ || /sol_companion/ || /solCheck/ || /companion-check/ || /VerifyReport/ || /reachc --sol/ || /verum/ || /Verum/ || /diagnostics/
           TASTY_NO_CREATE: "true"
         run: stack test --fast reach:test:reach-test
 
@@ -219,6 +219,14 @@ jobs:
       - name: Verify curated verified-Solidity examples
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: scripts/check-verified-examples.sh
+
+      # examples/verum: each program verifies, each rejected variant is
+      # refused for the reason it names, and the contracts pass their tests.
+      - name: Check the Verum playground
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
+        run: scripts/check-verum-playground.sh
 
   format:
     name: Haskell formatting (ormolu)

@@ -14,6 +14,7 @@ import Reach.AST.Base
 import Reach.CommandLine
 import Reach.Compiler
 import Reach.Connector.ETH_SolCheck
+import Reach.Diagnostics
 import Reach.Report
 import Reach.Version
 import Safe
@@ -93,6 +94,10 @@ main = do
   let outd = fromMaybe (takeDirectory co_source </> "build") co_moutputDir
   createDirectoryIfMissing True outd
   let ccTops = if null co_topl then Nothing else Just (S.fromList co_topl)
+  -- A document left by an earlier run must not survive a crash of this one.
+  forM_ co_diagnostics $ \f -> do
+    stale <- doesFileExist f
+    when stale $ removeFile f
   (e :: Either SomeException ()) <-
     try $
       case co_printKeywordInfo of
@@ -104,6 +109,10 @@ main = do
                     wr = opt || co_intermediateFiles || cte_REACH_DEBUG
                     p = (if wr then outd else tmp) </> T.unpack f
             compile $ CompilerConfig {..}
+  forM_ co_diagnostics $ \f ->
+    writeDiagnostics f co_source $ case e of
+      Left x | fromException x /= Just ExitSuccess -> Just x
+      _ -> Nothing
   case shouldReport args env of
     False -> pure ()
     True -> case e of

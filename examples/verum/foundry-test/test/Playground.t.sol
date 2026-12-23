@@ -1,0 +1,388 @@
+// SPDX-License-Identifier: Apache-2.0
+pragma solidity ^0.8.26;
+
+// Behavioural tests of the Verum playground. The verifier proves that funds
+// are conserved and arithmetic is exact; these check what it does not: who is
+// paid, who is refused, and what a caller sees.
+//
+// The generated struct names (T0, T3...) change when a program changes, so
+// steps are called by signature. The first word of each step is the time of
+// the state it expects; 0 means any.
+
+interface Vm {
+    function deal(address who, uint256 balance) external;
+    function prank(address sender) external;
+    function roll(uint256 blockNumber) external;
+    function getCode(string calldata artifact) external view returns (bytes memory);
+}
+
+abstract contract Playground {
+    Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
+    address constant alice = address(0xA11CE);
+    address constant bob = address(0xB0B);
+    address constant carol = address(0xCA401);
+    address constant host = address(0x4057);
+    address app;
+
+    function deploy(string memory name, uint256 value, bytes memory args) internal {
+        bytes memory code = abi.encodePacked(vm.getCode(string.concat(name, ".sol:ReachContract")), args);
+        address a;
+        vm.deal(host, value);
+        vm.prank(host);
+        assembly {
+            a := create(value, add(code, 0x20), mload(code))
+        }
+        require(a != address(0), "deploy");
+        app = a;
+    }
+
+    function attempt(address who, uint256 value, bytes memory data) internal returns (bool ok, bytes memory ret) {
+        vm.deal(who, who.balance + value);
+        vm.prank(who);
+        (ok, ret) = app.call{value: value}(data);
+        if (!ok) vm.deal(who, who.balance - value);
+    }
+
+    function yes(address who, uint256 value, bytes memory data) internal returns (uint256) {
+        (bool ok, bytes memory ret) = attempt(who, value, data);
+        require(ok, "a legitimate step was refused");
+        return abi.decode(ret, (uint256));
+    }
+
+    function no(address who, uint256 value, bytes memory data) internal {
+        (bool ok,) = attempt(who, value, data);
+        require(!ok, "an illegitimate step was accepted");
+    }
+
+    function read(string memory sig) internal returns (uint256) {
+        return yes(address(this), 0, abi.encodeWithSignature(sig));
+    }
+}
+
+contract HelloTest is Playground {
+    function test_greets_and_answers_once() public {
+        deploy("01-hello", 0, abi.encode(0));
+        require(read("Hello_greeting()") == uint256(bytes32("Hello, Verum")), "greeting");
+        require(yes(alice, 0, abi.encodeWithSignature("Guest_wave()")) == 42, "answer");
+        no(alice, 0, abi.encodeWithSignature("Guest_wave()"));
+    }
+}
+
+contract CalculatorTest is Playground {
+    function testFuzz_average(uint256 a, uint256 b) public {
+        deploy("02-calculator", 0, abi.encode(0));
+        uint256 expected = (a & b) + (a ^ b) / 2;
+        require(yes(alice, 0, abi.encodeWithSignature("Calc_average(uint256,uint256)", a, b)) == expected, "average");
+    }
+
+    function test_divide() public {
+        deploy("02-calculator", 0, abi.encode(0));
+        require(yes(alice, 0, abi.encodeWithSignature("Calc_divide(uint256,uint256)", 7, 2)) == 3, "truncates");
+        no(alice, 0, abi.encodeWithSignature("Calc_divide(uint256,uint256)", 7, 0));
+    }
+}
+
+contract HealthTest is Playground {
+    function testFuzz_stays_in_range(uint256 hit, uint256 drink) public {
+        deploy("03-health", 0, abi.encode(0));
+        uint256 hp = yes(alice, 0, abi.encodeWithSignature("Player_hit(uint256)", hit));
+        require(hp == (hit >= 100 ? 0 : 100 - hit), "hit");
+        uint256 healed = yes(alice, 0, abi.encodeWithSignature("Player_drink(uint256)", drink));
+        require(healed == (drink >= 100 - hp ? 100 : hp + drink), "drink");
+    }
+}
+
+contract InventoryTest is Playground {
+    function test_items() public {
+        deploy("04-inventory", 0, abi.encode(0));
+        bytes memory use = abi.encodeWithSignature("Player_use()");
+        require(yes(alice, 0, use) == 0, "empty");
+        yes(alice, 0, abi.encodeWithSignature("Player_takePotion(uint256)", 2));
+        yes(bob, 0, abi.encodeWithSignature("Player_takeSword(uint256)", 7));
+        require(yes(alice, 0, use) == 10 && yes(alice, 0, use) == 10, "two doses");
+        require(yes(alice, 0, use) == 0, "used up");
+        require(yes(bob, 0, use) == 7 && yes(bob, 0, use) == 7, "a sword lasts");
+    }
+}
+
+contract CoinTossTest is Playground {
+    uint256 constant salt = 12345;
+
+    function start(bool heads) internal {
+        uint256 c = uint256(keccak256(abi.encode(salt, heads)));
+        deploy("05-coin-toss", 1 ether, abi.encode(0, c, 1 ether, block.number + 10, block.number + 20));
+    }
+
+    function guess(bool g) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("_reachp_1((uint256,bool))", 0, g);
+    }
+
+    function openCommit(uint256 s, bool heads) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("_reachp_3((uint256,uint256,bool))", 0, s, heads);
+    }
+
+    function testFuzz_winner_takes_both(bool heads, bool g) public {
+        start(heads);
+        no(bob, 1 ether - 1, guess(g));
+        yes(bob, 1 ether, guess(g));
+        no(host, 0, openCommit(salt, !heads));
+        no(host, 0, openCommit(salt + 1, heads));
+        yes(host, 0, openCommit(salt, heads));
+        require((g == heads ? bob : host).balance == 2 ether, "winner");
+        require((g == heads ? host : bob).balance == 0, "loser");
+    }
+
+    function test_silent_alice_forfeits() public {
+        start(true);
+        yes(bob, 1 ether, guess(false));
+        vm.roll(block.number + 25);
+        no(host, 0, openCommit(salt, true));
+        yes(bob, 0, abi.encodeWithSignature("_reachp_4((uint256))", 0));
+        require(bob.balance == 2 ether, "bob is paid");
+    }
+}
+
+contract RpsTest is Playground {
+    uint256 constant salt = 777;
+
+    function round(uint256 a, uint256 b) internal {
+        uint256 c = uint256(keccak256(abi.encode(salt, a)));
+        deploy("06-rock-paper-scissors", 5, abi.encode(0, c, 5, block.number + 10, block.number + 20));
+        vm.deal(bob, 0);
+        yes(bob, 5, abi.encodeWithSignature("_reachp_1((uint256,uint256))", 0, b));
+        yes(host, 0, abi.encodeWithSignature("_reachp_3((uint256,uint256,uint256))", 0, salt, a));
+    }
+
+    function test_every_outcome() public {
+        for (uint256 a = 0; a < 3; a++) {
+            for (uint256 b = 0; b < 3; b++) {
+                round(a, b);
+                uint256 expected = a == b ? 5 : (a == (b + 1) % 3 ? 10 : 0);
+                require(host.balance == expected && bob.balance == 10 - expected, "outcome");
+            }
+        }
+    }
+
+    function test_a_fourth_hand_is_refused() public {
+        deploy("06-rock-paper-scissors", 5, abi.encode(0, 1, 5, block.number + 10, block.number + 20));
+        no(bob, 5, abi.encodeWithSignature("_reachp_1((uint256,uint256))", 0, 3));
+    }
+}
+
+contract ShopTest is Playground {
+    function test_sells_the_stock_and_no_more() public {
+        deploy("07-merchant-shop", 0, abi.encode(0, 3, 10));
+        require(read("Shop_price()") == 3 && read("Shop_stock()") == 10, "views");
+        no(alice, 11, abi.encodeWithSignature("Customer_buy(uint256)", 4));
+        no(alice, 33, abi.encodeWithSignature("Customer_buy(uint256)", 11));
+        require(yes(alice, 12, abi.encodeWithSignature("Customer_buy(uint256)", 4)) == 6, "left");
+        require(host.balance == 12 && app.balance == 0, "merchant is paid at once");
+        yes(alice, 18, abi.encodeWithSignature("Customer_buy(uint256)", 6));
+        no(alice, 3, abi.encodeWithSignature("Customer_buy(uint256)", 1));
+    }
+}
+
+contract EscrowTest is Playground {
+    function start() internal {
+        deploy("08-escrow", 1 ether, abi.encode(0, bob, 1 ether, block.number + 10));
+    }
+
+    function approve(bool ok) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("_reachp_1((uint256,bool))", 0, ok);
+    }
+
+    bytes constant recover = abi.encodeWithSignature("_reachp_2((uint256))", 0);
+
+    function test_buyer_authorises_payment() public {
+        start();
+        no(bob, 0, approve(true));
+        yes(host, 0, approve(true));
+        require(bob.balance == 1 ether && app.balance == 0, "seller is paid");
+    }
+
+    function test_buyer_declines() public {
+        start();
+        yes(host, 0, approve(false));
+        require(host.balance == 1 ether && bob.balance == 0, "buyer is refunded");
+    }
+
+    function test_deadline() public {
+        start();
+        no(host, 0, recover);
+        vm.roll(block.number + 10);
+        no(host, 0, approve(true));
+        yes(host, 0, recover);
+        require(host.balance == 1 ether && bob.balance == 0, "buyer recovers the deposit");
+    }
+}
+
+contract AuctionTest is Playground {
+    function bid(uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Bidder_bid(uint256)", n);
+    }
+
+    function test_highest_bid_wins() public {
+        deploy("09-auction", 0, abi.encode(0, 5, block.number + 10));
+        no(alice, 5, bid(5));
+        yes(alice, 6, bid(6));
+        no(bob, 6, bid(6));
+        no(bob, 6, bid(9));
+        yes(bob, 9, bid(9));
+        require(alice.balance == 6 && app.balance == 9, "the losing bid is returned");
+        bytes memory close = abi.encodeWithSignature("_reachp_3((uint256))", 0);
+        no(host, 0, close);
+        vm.roll(block.number + 10);
+        no(alice, 20, bid(20));
+        yes(host, 0, close);
+        require(host.balance == 9 && app.balance == 0, "seller is paid");
+    }
+}
+
+// Outside the proof: a transfer to an account that refuses it reverts the
+// whole step. An auction that pushes refunds can be blocked by its leader.
+contract RefusesMoney {
+    function bid(address app, uint256 n) external payable {
+        (bool ok,) = app.call{value: n}(abi.encodeWithSignature("Bidder_bid(uint256)", n));
+        require(ok);
+    }
+}
+
+contract AuctionLimitTest is Playground {
+    function test_known_limit_a_leader_that_refuses_refunds_blocks_bids() public {
+        deploy("09-auction", 0, abi.encode(0, 5, block.number + 10));
+        RefusesMoney griefer = new RefusesMoney();
+        vm.deal(address(this), 6);
+        griefer.bid{value: 6}(app, 6);
+        no(bob, 100, abi.encodeWithSignature("Bidder_bid(uint256)", 100));
+        vm.roll(block.number + 10);
+        yes(host, 0, abi.encodeWithSignature("_reachp_3((uint256))", 0));
+        require(host.balance == 6, "the auction still settles, at the low price");
+    }
+}
+
+contract MultisigTest is Playground {
+    address constant payee = address(0x9A7EE);
+    bytes constant approve = abi.encodeWithSignature("Owner_approve()");
+
+    function propose(uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Owner_propose(address,uint256)", payee, n);
+    }
+
+    function test_two_owners_are_needed() public {
+        deploy("10-multisig-treasury", 0, abi.encode(0, alice, bob, carol));
+        yes(host, 100, abi.encodeWithSignature("Anyone_deposit(uint256)", 100));
+        no(host, 0, propose(1));
+        yes(alice, 0, propose(60));
+        no(alice, 0, approve);
+        no(host, 0, approve);
+        require(yes(bob, 0, approve) == 40, "left");
+        require(payee.balance == 60 && app.balance == 40, "paid");
+        yes(carol, 0, approve);
+        require(payee.balance == 60, "an approval is used once");
+        yes(carol, 0, propose(41));
+        no(alice, 0, approve);
+    }
+}
+
+contract GranaryTest is Playground {
+    bytes constant join = abi.encodeWithSignature("Villager_join()");
+    bytes constant take = abi.encodeWithSignature("Villager_takeRation()");
+
+    function test_one_ration_each() public {
+        deploy("11-village-granary", 0, abi.encode(0));
+        no(alice, 0, take);
+        yes(alice, 0, join);
+        no(alice, 0, join);
+        yes(bob, 0, join);
+        yes(carol, 100, abi.encodeWithSignature("Villager_donate(uint256)", 100));
+        no(carol, 0, take);
+        require(yes(alice, 0, take) == 50 && alice.balance == 50, "a half");
+        no(alice, 0, take);
+        no(alice, 0, join);
+        require(yes(bob, 0, take) == 25 && app.balance == 25, "a half of the rest");
+    }
+}
+
+contract CoordinationTest is Playground {
+    bytes constant accept = abi.encodeWithSignature("Worker_accept()");
+    bytes constant execute = abi.encodeWithSignature("Agent_execute()");
+    bytes constant cancel = abi.encodeWithSignature("Agent_cancel()");
+    bytes constant expire = abi.encodeWithSignature("_reachp_3((uint256))", 0);
+
+    function start() internal {
+        deploy("12-agent-coordination", 20, abi.encode(0, alice, bob, 10, block.number + 10));
+    }
+
+    function test_propose_accept_ready_execute() public {
+        start();
+        no(carol, 0, accept);
+        no(alice, 0, execute);
+        require(yes(alice, 0, accept) == 0, "not ready");
+        require(yes(alice, 0, accept) == 0, "accepting twice is not two acceptances");
+        require(yes(bob, 0, accept) == 1, "ready");
+        no(host, 0, cancel);
+        yes(carol, 0, execute);
+        require(alice.balance == 10 && bob.balance == 10 && app.balance == 0, "both are paid");
+        no(carol, 0, execute);
+    }
+
+    function test_cancel() public {
+        start();
+        yes(alice, 0, accept);
+        no(alice, 0, cancel);
+        yes(host, 0, cancel);
+        require(host.balance == 20, "refunded");
+        no(bob, 0, accept);
+    }
+
+    function test_expiry() public {
+        start();
+        yes(alice, 0, accept);
+        no(host, 0, expire);
+        vm.roll(block.number + 10);
+        no(bob, 0, accept);
+        yes(host, 0, expire);
+        require(host.balance == 20, "refunded");
+    }
+}
+
+contract TreasuryTest is Playground {
+    function name() internal pure virtual returns (string memory) {
+        return "merchant-treasury";
+    }
+
+    function testFuzz_never_overspends(uint96 paid, uint96 first, uint96 second) public {
+        deploy(name(), 0, abi.encode(0));
+        require(yes(alice, paid, abi.encodeWithSignature("Customer_pay(uint256)", paid)) == paid, "paid in");
+        uint256 left = spend(first, paid);
+        left = spend(second, left);
+        require(app.balance == left && host.balance == paid - left, "conserved");
+    }
+
+    // Spending succeeds exactly when the treasury holds enough.
+    function spend(uint256 n, uint256 held) internal returns (uint256) {
+        bytes memory data = abi.encodeWithSignature("Owner_spend(uint256)", n);
+        no(alice, 0, data);
+        if (n > held) {
+            no(host, 0, data);
+            return held;
+        }
+        require(yes(host, 0, data) == held - n, "left");
+        return held - n;
+    }
+
+    function test_legitimate_spending() public {
+        deploy(name(), 0, abi.encode(0));
+        yes(alice, 100, abi.encodeWithSignature("Customer_pay(uint256)", 100));
+        require(spend(60, 100) == 40, "part");
+        require(spend(41, 40) == 40, "too much");
+        require(spend(40, 40) == 0, "the rest");
+    }
+}
+
+// The repaired program must pass the same tests.
+contract CorrectedTreasuryTest is TreasuryTest {
+    function name() internal pure override returns (string memory) {
+        return "merchant-treasury-corrected";
+    }
+}

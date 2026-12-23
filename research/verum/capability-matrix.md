@@ -1,0 +1,55 @@
+# Capability matrix
+
+Status on 2026-12-22.
+"Tested" means that a test in this repository fails if the feature breaks.
+
+- **Tested**: positive and negative tests.
+- **Thin**: works, with few tests or no negative ones.
+- **Partial**: works in some cases.
+- **Proposed**: described in [proposals](proposals/README.md); not in the language.
+- **Unsupported**: not available, and not planned here.
+
+## Language
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Functions, immutable values, no shadowing or recursion | Tested | `hs/t/y/verum_core`, `hs/t/n/verum_*`, level 02 |
+| Records, data types, exhaustive `match`, nested and literal patterns, guards | Tested | `hs/t/y/verum_patterns`, `verum_lit_patterns`, level 04 |
+| Refinement types on values | Tested | `hs/t/y/verum_refine`, `hs/t/n/verum_refine_*`, level 03 |
+| Refinement types in interfaces, function types and payloads | Unsupported | refused, because Reach would assume them |
+| `publishes`, `pays`, `checking`, `transfer` | Tested | `hs/t/y/verum_protocol`, levels 05 to 09 |
+| `within`, with `closeTo` or a block of steps | Tested | `verum_reduce_timeout`, levels 05, 06, 08, 09 and 12 |
+| `loop` and `reduce` with invariants | Tested | `verum_loop`, `verum_reduce`, levels 03, 07 and 09 to 12 |
+| `fork` | Tested | `hs/t/y/verum_fork*` |
+| `call` and `api` | Tested | levels 01 to 04 and 07 |
+| `Map` | Tested | levels 04 and 11 |
+| Invariants over the sum of a `Map` | Partial | limited in Reach's verifier; not tried in the playground |
+| Views and events | Thin | levels 01 and 07; a view cannot be set inside a `reduce` case |
+| Commitments and `unknowable` | Tested | levels 05 and 06 |
+| Tokens other than the network token | Thin | inherited from Reach; no Verum program uses them |
+| Calls to other contracts | Thin | through Reach; no Verum program uses them |
+| `Array.reduce` and similar functions taking a Reach `reduce` | Unsupported | `reduce` is a Verum keyword; use an imported `.rsh` module |
+| Importing `.rsh` modules | Tested | `verum_helper`; Verum's refusals do not apply inside |
+
+## Verification
+
+| Capability | Status | Evidence |
+|---|---|---|
+| Arithmetic, balance and end-of-program claims | Tested | levels 02, 06 to 08, treasury |
+| Refusing to compile with verification off | Tested | `reachc --diagnostics` specs |
+| Undecided claims rejected | Tested | specs with a solver that answers `unknown` |
+| Authorization stated with `assert` | Tested | level 10, treasury, [limits](evidence/limits) |
+| Authorization that was forgotten | Unsupported | [`anyone-can-withdraw.verum`](evidence/limits/anyone-can-withdraw.verum) verifies |
+| Liveness: money can be withdrawn | Unsupported | [`never-pays-out.verum`](evidence/limits/never-pays-out.verum) verifies |
+
+## Tools
+
+| Capability | Status | Evidence |
+|---|---|---|
+| Verified Solidity (`--sol`) | Tested | golden tests, 24 behavioural tests |
+| Algorand TEAL | Thin | the escrow compiles for both; no Verum contract is run on a devnet |
+| JSON diagnostics | Tested | specs; every rejected variant's category |
+| Diagnostics that name the source variable | Partial | network balance is `netBalance`; some computed values keep names such as `v1506` |
+| Exact columns in Verum errors | Partial | only for syntax errors and refusals |
+| Editor support | Tested | grammar and highlighting checks over the whole corpus |
+| Lowering straight into the evaluator | Proposed | the guide's roadmap |
