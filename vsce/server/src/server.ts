@@ -29,6 +29,7 @@ import {
   WorkspaceEdit,
   HoverParams,
   Hover,
+  InsertTextFormat,
 } from 'vscode-languageserver';
 
 // edit env variable to track extension usage; see
@@ -42,7 +43,8 @@ import {
   spawnSync
 } from "child_process";
 import { tmpdir } from 'os';
-import { join, resolve } from 'path';
+import { dirname, isAbsolute, join, resolve } from 'path';
+import { fileURLToPath } from 'url';
 
 // Do this import from vscode-languageserver/node instead of
 // vscode-languageserver to avoid
@@ -58,6 +60,7 @@ import {
 import { KEYWORD_TO_COMPLETION_ITEM_KIND, REACH_KEYWORDS } from './keywordCompletion';
 import KEYWORD_TO_DOCUMENTATION from './keywordToDocumentation';
 import { verumSyntaxErrors } from './verum/syntax';
+import { CompletionKind, verumCompletions } from './verum/completion';
 
 // for "smart auto-complete" for things like
 // Reach.App, Participant.Set, Array.zip, etc.
@@ -71,6 +74,15 @@ import { For } from './constants';
 // Also include all preview / proposed LSP features.
 let connection = createConnection(ProposedFeatures.all);
 
+// Under --stdio (how editors other than VS Code, such as LSP4IJ, start the
+// server) stdout carries the protocol, so a bare console call would corrupt
+// it. Send console output to the client's log instead.
+console.log = (...a: unknown[]) => connection.console.log(a.map(String).join(' '));
+console.info = (...a: unknown[]) => connection.console.info(a.map(String).join(' '));
+console.debug = console.log;
+console.warn = (...a: unknown[]) => connection.console.warn(a.map(String).join(' '));
+console.error = (...a: unknown[]) => connection.console.error(a.map(String).join(' '));
+
 // Create a simple text document manager. The text document manager
 // supports full document sync only
 let documents: TextDocuments<TextDocument> = new TextDocuments(TextDocument);
@@ -78,6 +90,7 @@ let documents: TextDocuments<TextDocument> = new TextDocuments(TextDocument);
 let hasConfigurationCapability: boolean = false;
 let hasWorkspaceFolderCapability: boolean = false;
 let hasDiagnosticRelatedInformationCapability: boolean = false;
+let hasSnippetCapability: boolean = false;
 
 const DIAGNOSTIC_SOURCE: string = 'Reach';
 const DID_YOU_MEAN_PREFIX = 'Did you mean: ';
@@ -125,6 +138,12 @@ connection.onInitialize((params: InitializeParams) => {
     capabilities.textDocument &&
     capabilities.textDocument.publishDiagnostics &&
     capabilities.textDocument.publishDiagnostics.relatedInformation
+  );
+  hasSnippetCapability = !!(
+    capabilities.textDocument &&
+    capabilities.textDocument.completion &&
+    capabilities.textDocument.completion.completionItem &&
+    capabilities.textDocument.completion.completionItem.snippetSupport
   );
 
   const result: InitializeResult = {
@@ -838,7 +857,25 @@ connection.onCompletion((
   console.debug(position);
 
   if (isVerum(textDocument.uri)) {
-    return [];
+    const doc = documents.get(textDocument.uri);
+    if (doc === undefined) { return []; }
+    try {
+      return verumCompletions(doc.getText(), doc.offsetAt(position), {
+        snippets: hasSnippetCapability,
+        readImport: path => readVerumImport(textDocument.uri, path),
+      }).map(c => ({
+        label: c.label,
+        kind: VERUM_COMPLETION_KIND[c.kind],
+        detail: c.detail,
+        documentation: c.documentation === undefined ? undefined : { kind: 'markdown', value: c.documentation },
+        insertText: c.insertText,
+        insertTextFormat: c.kind === 'snippet' ? InsertTextFormat.Snippet : undefined,
+      }));
+    } catch (e) {
+      // As with the editor parser: say so in the log, offer nothing.
+      connection.console.error(`Verum completion failed on ${textDocument.uri}: ${e}`);
+      return [];
+    }
   }
 
   const currentDocument = documents.get(
@@ -886,6 +923,35 @@ connection.onCompletion((
     },
   }));
 });
+
+const VERUM_COMPLETION_KIND: { [k in CompletionKind]: CompletionItemKind } = {
+  keyword: CompletionItemKind.Keyword,
+  snippet: CompletionItemKind.Snippet,
+  function: CompletionItemKind.Function,
+  value: CompletionItemKind.Variable,
+  type: CompletionItemKind.Struct,
+  constructor: CompletionItemKind.EnumMember,
+  module: CompletionItemKind.Module,
+  field: CompletionItemKind.Field,
+  participant: CompletionItemKind.Constant,
+  interface: CompletionItemKind.Interface,
+  event: CompletionItemKind.Event,
+};
+
+// The text of a file a Verum document imports (`import "f" as M`), for the
+// completion of `M.`: a path relative to the document's folder (not a
+// package, `@account/repo...`), of at most 1 MiB; undefined if it cannot be
+// read.
+function readVerumImport(uri: string, path: string): string | undefined {
+  if (!uri.startsWith('file:') || path.startsWith('@') || isAbsolute(path)) { return undefined; }
+  try {
+    const file = resolve(dirname(fileURLToPath(uri)), path);
+    if (fs.statSync(file).size > 1 << 20) { return undefined; }
+    return fs.readFileSync(file, 'utf-8');
+  } catch (e) {
+    return undefined;
+  }
+}
 
 function insertSnippet(_textDocumentPosition: TextDocumentPositionParams, snippetText: string, completionItems: CompletionItem[], imports: string | undefined, label: string, sortOrder: number) {
   let textEdit: TextEdit = {

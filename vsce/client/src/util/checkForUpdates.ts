@@ -1,4 +1,5 @@
 import { spawnSync } from 'child_process';
+import { readFileSync } from 'fs';
 import {
   ConfigurationTarget,
   window,
@@ -39,8 +40,28 @@ const HANDLE_HIDE_REQUEST = (
   return response;
 };
 
+/**
+ * `version-compare` also exits with 60 when only the `reach`
+ * script differs from the latest one, which this extension
+ * doesn't update.
+ */
+const IMAGES_ARE_OUT_OF_DATE = (
+  { dockerH }: VersionCompareJson
+): boolean => {
+  const { newDigest, newTag } =
+    JSON.parse(readFileSync(dockerH, 'utf8'));
+
+  return newDigest.length > 0 || newTag.length > 0;
+};
+
+/**
+ * Offers to update Reach's Docker images.
+ * @param requested whether the user asked for this check,
+ * and so should hear its result either way
+ */
 export default async (
-  pathToScript: string
+  pathToScript: string,
+  requested: boolean = false
 ): Promise<string | void> => {
   const thisExtensionsSettings =
     workspace.getConfiguration('reachide');
@@ -58,7 +79,7 @@ export default async (
   );
 
   // Respect the user's preferences.
-  if (showUpdateNotifications === false) return;
+  if (showUpdateNotifications === false && !requested) return;
 
   OUTPUT_CHANNEL.appendLine(
     'Starting update check using'
@@ -105,64 +126,62 @@ export default async (
           new Date().toLocaleTimeString()
         }.\n`
       );
-      if (versionCompareJsonDoesntWork) {
-        OUTPUT_CHANNEL.appendLine(
-          'This likely means your reach script,'
+
+      const reportFailure = () => {
+        if (requested) window.showErrorMessage(
+          'Checking for Reach updates failed. See ' +
+          '"Reach update status" in the Output panel.'
         );
-        OUTPUT_CHANNEL.appendLine(pathToScript);
-        OUTPUT_CHANNEL.appendLine(
-          `is very old. ${
-            new Date().toLocaleTimeString()
-          }.`
-        );
-      }
+      };
+
+      // The script is missing, or too old to compare versions.
+      // Don't offer to replace it; there's a command for that.
+      if (versionCompareJsonDoesntWork) return reportFailure();
 
       let jsonFromVersCompJson: VersionCompareJson = null;
+      let outOfDate: boolean = false;
 
-      const versionCompareJsonWorks =
-        !versionCompareJsonDoesntWork;
-
-      if (versionCompareJsonWorks) {
-        try {
-          jsonFromVersCompJson =
-            await VERSION_COMPARE_JSON_USING(
-              pathToScript,
-              OUTPUT_CHANNEL
-            );
-        } catch (error) {
-          OUTPUT_CHANNEL.appendLine(
-            'Checking for updates failed. ' +
-            `${new Date().toLocaleTimeString()}: ${error}`
+      try {
+        jsonFromVersCompJson =
+          await VERSION_COMPARE_JSON_USING(
+            pathToScript,
+            OUTPUT_CHANNEL
           );
-        }
+        outOfDate = jsonFromVersCompJson !== null &&
+          IMAGES_ARE_OUT_OF_DATE(jsonFromVersCompJson);
+      } catch (error) {
+        OUTPUT_CHANNEL.appendLine(
+          'Checking for updates failed. ' +
+          `${new Date().toLocaleTimeString()}: ${error}`
+        );
+        return reportFailure();
       }
 
-      let response: string = null;
-
-      if (
-        versionCompareJsonDoesntWork ||
-        jsonFromVersCompJson
-      ) {
-        response = await window.showInformationMessage(
-          'Updates for Reach are available;' +
-          '\nwould you like to update now?\n' +
-          `This could overwrite ${
-            pathToScript
-          }`,
-          'Yes',
-          'No (Esc)',
-          HIDE_NOTIFICATION_TEXT
-        ).then(response => HANDLE_HIDE_REQUEST(
-          response,
-          thisExtensionsSettings
-        ));
+      if (!outOfDate) {
+        OUTPUT_CHANNEL.appendLine(
+          'Reach\'s Docker images are up to date.'
+        );
+        if (requested) window.showInformationMessage(
+          'Reach\'s Docker images are up to date.'
+        );
+        return;
       }
+
+      const response = await window.showInformationMessage(
+        'Updates for Reach\'s Docker images are available;' +
+        '\nwould you like to update now?',
+        'Yes',
+        'No (Esc)',
+        HIDE_NOTIFICATION_TEXT
+      ).then(response => HANDLE_HIDE_REQUEST(
+        response,
+        thisExtensionsSettings
+      ));
 
       if (response === 'Yes')
         UPDATE_USING(
           pathToScript,
           jsonFromVersCompJson,
-          versionCompareJsonDoesntWork,
           OUTPUT_CHANNEL
         );
     });

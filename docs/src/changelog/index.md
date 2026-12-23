@@ -10,6 +10,14 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/23: The VS Code extension no longer replaces your `reach` script when it updates Reach.
+  The update ran in the published `reach-cli` image, which installed the upstream script, telemetry included; it now updates Docker images only, and the command that downloads the script fetches this fork's.
++ 2026/12/23: The VS Code extension no longer discards the settings in a folder's `.vscode/settings.json` when the file contains comments, and it keeps settings you already have.
++ 2026/12/23: The VS Code extension no longer fails to start when a file is open without a folder, which left Verum files with highlighting but no completion.
++ 2026/12/23: The Verum language server no longer writes debug output to standard output, which broke clients that start it with `--stdio`.
+  It now runs in JetBrains IDEs through LSP4IJ, from a server template in `vsce/lsp4ij/verum` that you import; see @{seclink("guide-install-JetBrains-verum")}.
++ 2026/12/23: The VS Code extension completes Verum code: keywords and snippets for where the cursor is, names in scope, types, participants, `interact.` fields, API, view and event members, and the members of imported modules.
+  See @{seclink("guide-verum")}.
 + 2026/12/22: Added a page on JavaScript frontends for Verum programs (@{seclink("guide-verum-frontend")}), with frontends for `examples/rps-5-loop-verum` and `examples/verum/07-merchant-shop`.
 + 2026/12/22: `vr_assumptions` in `verify.json` lists every payment of a non-network token, with `ba_kind` `tokenPayment`, because the verifier assumes that it does not overflow the contract's balance of that token.
   A pipeline that requires the list to be empty now fails for programs that accept tokens; review the entries instead.

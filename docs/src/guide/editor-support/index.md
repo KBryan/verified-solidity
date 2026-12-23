@@ -1,6 +1,7 @@
 # {#guide-editor-support} IDE/Text Editor Support
 
-For Verum, the VS Code extension in this repository's `vsce/` highlights `.verum` files and marks syntax errors as you type; see [Verum](##guide-verum).
+For Verum, the VS Code extension in this repository's `vsce/` highlights `.verum` files, marks syntax errors as you type, and completes code; see [Verum](##guide-verum).
+In JetBrains IDEs such as WebStorm, the same language server runs through the LSP4IJ plugin; see [Verum in JetBrains IDEs](##guide-install-JetBrains-verum).
 The plugins below are for Reach `.rsh` files.
 
 There are a number of text editor plugins available to provide a better development experience for Reach.
@@ -63,3 +64,29 @@ With the `Reach IDE VSCode extension` installed, VSCode compiles automatically i
 ![Set Syntax:Reach](/guide/editor-support/ReachSyntax.png)
 
 7. Repeat 5 and then select `Reach - Compile` to build with `Reach`.
+
+# {#guide-install-JetBrains-verum} Verum in JetBrains IDEs
+
+JetBrains IDEs such as WebStorm and IntelliJ IDEA run Verum's language server through the [LSP4IJ](https://github.com/redhat-developer/lsp4ij) plugin, which gives `.verum` files the same syntax errors and completion as VS Code.
+No Verum plugin is published in the JetBrains Marketplace; you install LSP4IJ and import the server from a template in this repository.
+The server runs from a checkout of this repository and needs Node.js.
+
+1. Build the language server:
+
+```cmd
+$ cd vsce
+$ npm ci
+$ npm run compile
+```
+
+2. Install LSP4IJ from `Settings\Plugins`, or from the command line (for WebStorm on macOS, `/Applications/WebStorm.app/Contents/MacOS/webstorm installPlugins com.redhat.devtools.lsp4ij`), and restart the IDE.
+3. In `Settings\Languages & Frameworks\Language Servers`, click `+`, choose `Import from custom template...` in the `Template` list, and select the `vsce/lsp4ij/verum` directory of your checkout.
+The template sets the command to `node "$PROJECT_DIR$/vsce/server/out/server.js" --stdio` and maps `*.verum` files to language id `verum`.
+4. If the checkout is not the project you have open, replace `$PROJECT_DIR$` in the command with the absolute path to your checkout.
+5. For syntax highlighting, add the `vsce` directory of your checkout in `Settings\Editor\TextMate Bundles`; the IDE reads the Verum grammar from the extension's `package.json`.
+
+Instead of the template, you can add the server by hand: name it `Verum`, set the command to `node /path/to/checkout/vsce/server/out/server.js --stdio`, and in the `Mappings` tab add the file name pattern `*.verum` with language id `verum`.
+
+Open a `.verum` file, such as `examples/arbiter-escrow-verum/index.verum`, to start the server.
+The `Language Servers` tool window shows its log and the messages it exchanges with the IDE.
+After changing or updating the server, run `npm run compile` again and restart the server from that window.

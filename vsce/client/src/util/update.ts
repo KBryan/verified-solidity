@@ -1,4 +1,4 @@
-import { execSync, spawn } from 'child_process';
+import { spawn } from 'child_process';
 import {
   OutputChannel,
   ProgressLocation,
@@ -6,29 +6,28 @@ import {
   window
 } from 'vscode';
 
-import VERSION_COMPARE_JSON_USING
-  from './spawnVersionCompareJson';
-
+/**
+ * Updates the Docker images only, never the `reach` script.
+ * `update-ide --script` and `reach update` run in the published
+ * reach-cli image, which is upstream's: they replace the script
+ * with the one from docs.reach.sh.
+ */
 const ASYNC_UPDATE_USING = (
   pathToScript: string,
   versionCompareJson: VersionCompareJson,
   outputChannel: OutputChannel
 ): Promise<boolean> => {
   const {
-    dockerC, dockerH, noDiff, script
+    dockerC, dockerH
   } = versionCompareJson;
   outputChannel.appendLine('dockerC ' + dockerC);
   outputChannel.appendLine('dockerH ' + dockerH);
-  outputChannel.appendLine('noDiff ' + noDiff);
-  outputChannel.appendLine('script ' + script);
 
   const argsArray: string[] = [
     'update-ide',
     `--json=${dockerC}`,
     '--rm-json'
   ];
-
-  if (noDiff || script) argsArray.push('--script');
 
   return new Promise(resolve => {
     const process = spawn(
@@ -96,34 +95,9 @@ const ASYNC_UPDATE_USING = (
   });
 };
 
-/**
- * @param pathToScript the path to download the script to
- * @returns an error if something went wrong
- */
-const UPDATE_SCRIPT_AND_CLI_IMAGE_USING = (
-  pathToScript: string
-) => {
-  try {
-    execSync('docker pull "reachsh/reach-cli:latest"');
-
-    execSync(`curl https://docs.reach.sh/reach -o "${
-      pathToScript
-    }"`);
-
-    execSync(`chmod +x "${pathToScript}"`);
-
-  } catch (error) {
-
-    return error;
-  }
-
-  return null;
-};
-
 export default async (
   pathToScript: string,
   jsonFromVersionCompareJson: VersionCompareJson,
-  versionCompareJsonDoesntWork: boolean,
   outputChannel: OutputChannel
 ) => {
   const cancellable: boolean = false;
@@ -131,7 +105,7 @@ export default async (
   const location: ProgressLocation =
     ProgressLocation.Notification;
 
-  const title: string = "Updating Reach...";
+  const title: string = "Updating Reach's Docker images...";
 
   const progressOptions: ProgressOptions = {
     cancellable, location, title
@@ -141,43 +115,6 @@ export default async (
   window.withProgress(progressOptions, () =>
     new Promise<boolean>((resolve, reject) => setTimeout(
       async () => {
-        if (versionCompareJsonDoesntWork) {
-          outputChannel.appendLine(
-            '\nAbout to update your reach ' +
-            'script,'
-          );
-          outputChannel.appendLine(pathToScript);
-          outputChannel.append(
-            'and reach-cli Docker image... '
-          );
-          outputChannel.appendLine(
-            new Date().toLocaleTimeString()
-          );
-
-          const error = UPDATE_SCRIPT_AND_CLI_IMAGE_USING(
-            pathToScript
-          );
-
-          if (error) {
-            return reject(error);
-          }
-
-          outputChannel.appendLine(
-            'version-compare --json ' +
-            'originally didn\'t work, ' +
-            'but it should, now.'
-          );
-          outputChannel.appendLine(
-            new Date().toLocaleTimeString()
-          );
-
-          jsonFromVersionCompareJson =
-            await VERSION_COMPARE_JSON_USING(
-              pathToScript,
-              outputChannel
-            );
-        }
-
         if (jsonFromVersionCompareJson) {
           outputChannel.appendLine(
             '\nStarting update... ' +
@@ -207,7 +144,7 @@ export default async (
     ))
   ).then(success => success &&
     window.showInformationMessage(
-      'Reach is now up to date.', 'Close (Esc)'
+      'Reach\'s Docker images are now up to date.', 'Close (Esc)'
     ),
     (reason) => {
       outputChannel.appendLine(

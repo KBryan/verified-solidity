@@ -10,7 +10,10 @@
 #   4. the syntax highlighting (vsce/syntaxes/verum.tmLanguage.json) is
 #      contributed, covers the grammar's keywords, and agrees with the editor
 #      parser on which contextual words are keywords
-#      (vsce/scripts/check-verum-highlighting.js).
+#      (vsce/scripts/check-verum-highlighting.js);
+#   5. code completion (vsce/server/src/verum/completion.ts) offers what its
+#      cases expect, and no cursor position in the corpus makes it throw
+#      (vsce/server/src/verum/checkCompletion.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -57,3 +60,4 @@ npm run webpack
 npm run compile
 node server/out/verum/checkCorpus.js "$ROOT"
 node scripts/check-verum-highlighting.js "$ROOT"
+node server/out/verum/checkCompletion.js "$ROOT"

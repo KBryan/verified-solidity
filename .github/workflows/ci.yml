@@ -312,7 +312,8 @@ jobs:
           node-version: '24'
 
       # The VS Code extension's editor parser is generated from Verum.g4:
-      # it must be up to date, build, and agree with the corpus.
+      # it must be up to date, build, and agree with the corpus. Completion
+      # must pass its cases and not throw anywhere in the corpus.
       - name: Check the editor parser (vsce/server/src/verum)
         run: scripts/check-verum-editor-parser.sh
 

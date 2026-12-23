@@ -416,6 +416,15 @@ Type errors, refusals and verification failures still come from the compiler.
 The editor checks the grammar, not the rules the compiler checks after reading the syntax, so it accepts a few programs the compiler refuses: a reserved word used as a name, an argument to a type that takes none, `Name { ... }` when `Name` is not a declared constructor, and `setOptions(...)` anywhere but among a protocol's declarations.
 A file nested very deeply (brackets more than 200 deep, or an `if` more than 16 deep when there is an error) is left to the compiler, with a warning.
 
+The extension also completes code.
+It offers the keywords and snippets that fit where the cursor is: top-level items, a protocol's declarations, steps, the cases of a `fork` or `reduce`, clause keywords after a step (`checking`, `paying`, `within`), and patterns in a `match` arm.
+It offers the names in scope there, following the scoping rules above, with the built-in functions that apply: `reveal` and `interact` in `at` blocks, `balance()` and `enforce` in consensus blocks.
+After `at` and `on` it offers participants, after `call` the APIs, and where a type is written the types.
+After `.` it offers the fields of `interact` for the participant whose block it is, the members of an API, view or events declaration, of `Array`, `Map`, `Set` and `UInt`, and the exports of a module imported with `import "file" as M`.
+Like highlighting, completion reads tokens, not a parse, so it works in a half-typed file; it never refuses anything, and it can offer a name the compiler would then reject.
+It does not infer types, so after a value's `.` (`xs.`) it offers nothing.
+The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
+
 ## Roadmap
 
 - Lowering straight into the evaluator instead of `.rsh` text.
