@@ -1,0 +1,351 @@
+{
+  "tests": {
+    "01-hello": "Hello",
+    "02-calculator": "Calculator",
+    "03-health": "Health",
+    "04-inventory": "Inventory",
+    "05-coin-toss": "CoinToss",
+    "06-rock-paper-scissors": "Rps",
+    "07-merchant-shop": "Shop",
+    "08-escrow": "Escrow",
+    "09-auction": "Auction",
+    "10-multisig-treasury": "Multisig",
+    "11-village-granary": "Granary",
+    "12-agent-coordination": "Coordination",
+    "merchant-treasury": "Treasury"
+  },
+  "guards": [
+    {
+      "contract": "02-calculator",
+      "guard": "check(b > 0, \"division by zero\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "division_by_zero",
+      "source": "answer(a / b)",
+      "obligation": "b > 0"
+    },
+    {
+      "contract": "05-coin-toss",
+      "guard": "check(stake <= UInt.max / 2, \"stake too large\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "05-coin-toss",
+      "guard": "check(guessBy <= UInt.max and revealBy <= UInt.max, \"deadlines are block numbers\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_underflow",
+      "source": "within absoluteTime(guessBy) else closeTo(Alice, fn() => ())",
+      "obligation": "UInt.max >= guessBy"
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "guard": "check(isHand(_a))",
+      "occurrence": 1,
+      "caught_by": "none",
+      "reason": "off-chain",
+      "explanation": "It runs in Alice's own frontend, before she commits, so it is not in the Solidity. The step in which she opens the commitment checks the hand."
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "guard": "check(stake <= UInt.max / 2, \"stake too large\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "guard": "check(playBy <= UInt.max and revealBy <= UInt.max, \"deadlines are block numbers\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_underflow",
+      "source": "within absoluteTime(playBy) else closeTo(Alice, fn() => ())",
+      "obligation": "UInt.max >= playBy"
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "guard": "check(isHand(b))",
+      "occurrence": 1,
+      "caught_by": "none",
+      "reason": "off-chain",
+      "explanation": "It runs in the participant's own frontend, before anything is published, so it is not in the Solidity. The step that receives the hand checks it again."
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "guard": "check(isHand(b), \"not a hand\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "guard": "check(isHand(a), \"not a hand\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "07-merchant-shop",
+      "guard": "check(price > 0, \"the price is positive\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "division_by_zero",
+      "source": "check(stock <= UInt.max / price, \"the stock is worth at most UInt.max\")",
+      "obligation": "price > 0"
+    },
+    {
+      "contract": "07-merchant-shop",
+      "guard": "check(stock <= UInt.max / price, \"the stock is worth at most UInt.max\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_overflow",
+      "source": "paying quantity * price",
+      "obligation": "((0 == price) ? true : (.api_.dom[0] <= (UInt.max / price)))"
+    },
+    {
+      "contract": "07-merchant-shop",
+      "guard": "check(quantity <= left, \"not enough stock\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_overflow",
+      "source": "paying quantity * price",
+      "obligation": "((0 == price) ? true : (.api_.dom[0] <= (UInt.max / price)))"
+    },
+    {
+      "contract": "08-escrow",
+      "guard": "check(deadline <= UInt.max, \"the deadline is a block number\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_underflow",
+      "source": "within absoluteTime(deadline) else closeTo(Buyer, fn() => ()) {",
+      "obligation": "UInt.max >= deadline"
+    },
+    {
+      "contract": "09-auction",
+      "guard": "check(deadline <= UInt.max, \"the deadline is a block number\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_underflow",
+      "source": "within absoluteTime(deadline) else Seller publishes () {",
+      "obligation": "UInt.max >= deadline"
+    },
+    {
+      "contract": "09-auction",
+      "guard": "check(amount > highest, \"bid more than the highest bid\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "guard": "check(a != b and b != c and a != c, \"three different owners\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "guard": "check(amount <= UInt.max - funds, \"the treasury is full\")",
+      "occurrence": 1,
+      "caught_by": "none",
+      "reason": "redundant",
+      "explanation": "Money paid in cannot push the total past UInt.max: all ether is far less, and the verifier assumes it for every payment (finding F9). The guard repeats that where a reader can see it."
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "guard": "check(isOwner(this), \"only an owner\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "guard": "check(isOwner(this), \"only an owner\")",
+      "occurrence": 2,
+      "caught_by": "verifier",
+      "category": "assertion",
+      "source": "assert(isOwner(this) and this != by, \"two owners agreed\")",
+      "obligation": "(((this == a) ? true : (this == b)) ? true : (this == c))"
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "guard": "enforce(this != by, \"a different owner approves\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "assertion",
+      "source": "assert(isOwner(this) and this != by, \"two owners agreed\")",
+      "obligation": "(x ? false : true)"
+    },
+    {
+      "contract": "10-multisig-treasury",
+      "guard": "enforce(amount <= funds, \"not enough funds\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "insufficient_balance",
+      "source": "transfer amount to payee",
+      "obligation": "amount <= netBalance"
+    },
+    {
+      "contract": "11-village-granary",
+      "guard": "check(isNone(waiting[this]), \"already a member\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "11-village-granary",
+      "guard": "check(members < UInt.max, \"the village is full\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_overflow",
+      "source": "k(members + 1)",
+      "obligation": "members <= (UInt.max - 1)"
+    },
+    {
+      "contract": "11-village-granary",
+      "guard": "check(amount <= UInt.max - grain, \"the granary is full\")",
+      "occurrence": 1,
+      "caught_by": "none",
+      "reason": "redundant",
+      "explanation": "Money paid in cannot push the total past UInt.max: all ether is far less, and the verifier assumes it for every payment (finding F9). The guard repeats that where a reader can see it."
+    },
+    {
+      "contract": "11-village-granary",
+      "guard": "check(isWaiting(this), \"one ration for each member\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "11-village-granary",
+      "guard": "check(members > 0, \"no members\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "division_by_zero",
+      "source": "let ration = grain / members",
+      "obligation": "members > 0"
+    },
+    {
+      "contract": "12-agent-coordination",
+      "guard": "check(first != second, \"two different workers\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "12-agent-coordination",
+      "guard": "check(share <= UInt.max / 2, \"share too large\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_overflow",
+      "source": "paying 2 * share {",
+      "obligation": "((0 == share) ? true : (2 <= (UInt.max / share)))"
+    },
+    {
+      "contract": "12-agent-coordination",
+      "guard": "check(deadline <= UInt.max, \"the deadline is a block number\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_underflow",
+      "source": "within absoluteTime(deadline) else Proposer publishes () {",
+      "obligation": "UInt.max >= deadline"
+    },
+    {
+      "contract": "12-agent-coordination",
+      "guard": "check(this == first or this == second, \"only a named worker\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "12-agent-coordination",
+      "guard": "check(ready(phase), \"both workers must accept first\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant (if ready(phase) or executed(phase) { one and two } else { true }), \"ready means both accepted\"",
+      "obligation": "((v_ ? true : v_) ? (one ? two : false) : true)"
+    },
+    {
+      "contract": "12-agent-coordination",
+      "guard": "check(this == Proposer, \"only the proposer\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "12-agent-coordination",
+      "guard": "check(not ready(phase), \"too late: both workers accepted\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "merchant-treasury",
+      "guard": "check(amount <= UInt.max - treasury, \"the treasury is full\")",
+      "occurrence": 1,
+      "caught_by": "none",
+      "reason": "redundant",
+      "explanation": "Money paid in cannot push the total past UInt.max: all ether is far less, and the verifier assumes it for every payment (finding F9). The guard repeats that where a reader can see it."
+    },
+    {
+      "contract": "merchant-treasury",
+      "guard": "check(this == Merchant, \"only the merchant\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "assertion",
+      "source": "assert(this == Merchant, \"only the merchant spends\")",
+      "obligation": "p$ == Merchant"
+    },
+    {
+      "contract": "merchant-treasury",
+      "guard": "check(amount <= treasury, \"not enough in the treasury\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "insufficient_balance",
+      "source": "transfer amount to Merchant",
+      "obligation": "amount <= netBalance"
+    }
+  ]
+}
