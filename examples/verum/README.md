@@ -74,7 +74,7 @@ cast call ADDRESS 'Hello_greeting()(bytes12)' --rpc-url https://sepolia.base.org
 | [07-merchant-shop](07-merchant-shop/index.verum) | Sells a limited stock at a fixed price | `loop`, `events`, payment that depends on an argument | never sells more than the stock; never holds money | `rejected-oversell`: no stock check (`arithmetic_underflow`) | sells the stock and no more |
 | [08-escrow](08-escrow/index.verum) | The buyer pays the seller before a deadline, or recovers the deposit | choosing a payee, `closeTo` | the deposit always leaves the contract when it ends | `rejected-stuck-funds`: ends without a refund (`funds_left_in_contract`) | payment, refusal and the deadline |
 | [09-auction](09-auction/index.verum) | The highest bid wins; losing bids are returned at once | a `reduce` with a time limit | the contract holds exactly the highest bid | `rejected-keeps-losing-bid`: no refund (`invariant_not_preserved`) | the highest bid wins; a known limit, below |
-| [10-multisig-treasury](10-multisig-treasury/index.verum) | One owner proposes a payment and another approves it | `Maybe` state, `enforce`, `assert` for authorisation | two different owners agreed to every payment | `rejected-one-owner`: approving one's own proposal (`assertion`) | one owner is not enough |
+| [10-multisig-treasury](10-multisig-treasury/index.verum) | One owner proposes a numbered payment and another approves it by number, payee and amount | `Maybe` state, `enforce`, `assert` for authorisation | two different owners agreed to every payment, and to its payee and amount | `rejected-one-owner`: approving one's own proposal (`assertion`) | one owner is not enough |
 | [11-village-granary](11-village-granary/index.verum) | Members each take one share of what is there | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
 | [12-agent-coordination](12-agent-coordination/index.verum) | Propose, accept, ready, execute, in the shape of ERC-8001 | a state machine as a data type | nobody is paid unless both workers accepted | `rejected-early-execute`: runs before acceptance (`invariant_not_preserved`) | the full path, cancelling, and expiry |
 
@@ -93,9 +93,6 @@ In level 11, the verifier cannot relate the number of members to the entries of 
 
 These are teaching examples, and each of the following is accepted by the verifier and shown by a test whose name starts with `test_known_limit`:
 
-- **Level 10: an approval does not name the payment.**
-  An owner can replace a proposal just before another owner's approval arrives, and the approval then pays the new one.
-  Do not use this contract for real money; let `approve` take the payee and the amount, and compare them with the proposal.
 - **Levels 06, 09, 12 and the treasury: a recipient that refuses ether.**
   The step that pays it fails, for everyone else that step pays too.
   In a draw in level 06, both stakes are then locked.

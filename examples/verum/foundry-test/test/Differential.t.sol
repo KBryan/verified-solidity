@@ -541,15 +541,25 @@ contract MultisigDifferential is Differential {
                 payment(r, 0),
                 abi.encodeWithSignature("Owner_propose(address,uint256)", to, n),
                 abi.encodeCall(RefMultisig.propose, (to, n)),
-                false
+                true
             );
         } else {
+            // Usually the current proposal; sometimes one part of it is wrong.
+            RefMultisig m = RefMultisig(ref);
+            (uint256 id, address to, uint256 value) = (m.count(), m.payee(), m.amount());
+            uint256 wrong = pick(r, 7, 8);
+            unchecked {
+                if (wrong == 0) id--;
+                if (wrong == 1) id++;
+                if (wrong == 2) to = watched[pick(r, 8, 5)];
+                if (wrong == 3) value = n;
+            }
             both(
                 "approve",
                 someone(r),
                 payment(r, 0),
-                abi.encodeWithSignature("Owner_approve()"),
-                abi.encodeCall(RefMultisig.approve, ()),
+                abi.encodeWithSignature("Owner_approve(uint256,address,uint256)", id, to, value),
+                abi.encodeCall(RefMultisig.approve, (id, to, value)),
                 true
             );
         }

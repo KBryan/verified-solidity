@@ -105,7 +105,7 @@ contract MultisigBalance is Balance, MultisigScenario {
         complete(Stray.Plain);
         require(app.balance == 40 + stray, "held");
         require(run(app, alice, 0, abi.encodeWithSignature("Owner_propose(address,uint256)", payee, 41)).ok, "propose");
-        require(!run(app, bob, 0, abi.encodeWithSignature("Owner_approve()")).ok, "spent stray ether");
+        require(!run(app, bob, 0, abi.encodeWithSignature("Owner_approve(uint256,address,uint256)", 2, payee, 41)).ok, "spent stray ether");
     }
 }
 
