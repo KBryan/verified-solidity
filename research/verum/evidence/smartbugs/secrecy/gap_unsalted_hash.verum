@@ -1,0 +1,17 @@
+verum 0.1
+// Bob can hash the 1000 possible secrets and compare. Verum accepts this: it
+// takes a hash to reveal nothing.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { ..hasRandom
+    secret: UInt }
+  participant Bob { }
+  at Alice {
+    let _s = interact.secret
+    check(_s < 1000)
+    let x = reveal(digest(_s))
+  }
+  Alice publishes x
+  unknowable(Bob, Alice(_s))
+  Bob publishes ()
+}

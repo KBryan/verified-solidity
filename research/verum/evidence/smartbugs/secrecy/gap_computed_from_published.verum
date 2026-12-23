@@ -1,0 +1,11 @@
+verum 0.1
+// Anyone who sees `m` can compute the answer. Verum accepts this.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Host { n: UInt }
+  participant Guesser { }
+  at Host { let m = reveal(interact.n) }
+  Host publishes m { let answer = m % 256 }
+  unknowable(Guesser, Host(answer))
+  Host publishes () { }
+}

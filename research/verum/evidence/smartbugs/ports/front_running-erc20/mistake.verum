@@ -1,0 +1,55 @@
+verum 0.1
+// From dataset/front_running/ERC20.sol.
+// `approve` replaces an allowance, so a spender who sees the change coming can
+// use the old one first and then the new one.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { totalSupply: UInt }
+  api Holder {
+    transferTo: (Address, UInt) -> Bool
+    approve: (Address, UInt) -> Bool
+    transferFrom: (Address, Address, UInt) -> Bool
+  }
+
+  at Deployer { let totalSupply = reveal(interact.totalSupply) }
+  Deployer publishes totalSupply {
+    let balances = Map.new(UInt)
+    let allowed = Map.new(Tuple(Address, Address), UInt)
+    balances[Deployer] = totalSupply
+    fn held(who: Address) -> UInt = fromSome(balances[who], 0)
+    fn allowance(owner: Address, spender: Address) -> UInt = fromSome(allowed[(owner, spender)], 0)
+
+    reduce (rounds = true)
+      invariant balance() == 0
+      while true {
+        on api Holder.transferTo(payee, value)
+          checking { check(value <= held(this), "not enough") }
+          as k {
+          balances[this] = held(this) - value
+          enforce(value <= UInt.max - held(payee), "too much")
+          balances[payee] = held(payee) + value
+          k(true)
+          next rounds
+        }
+        on api Holder.approve(spender, value) as k {
+          allowed[(this, spender)] = value
+          k(true)
+          next rounds
+        }
+        on api Holder.transferFrom(owner, payee, value)
+          checking {
+            check(value <= held(owner), "not enough")
+            check(value <= allowance(owner, this), "not allowed")
+          }
+          as k {
+          balances[owner] = held(owner) - value
+          enforce(value <= UInt.max - held(payee), "too much")
+          balances[payee] = held(payee) + value
+          allowed[(owner, this)] = allowance(owner, this) - value
+          k(true)
+          next rounds
+        }
+      }
+  }
+}

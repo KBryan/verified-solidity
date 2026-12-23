@@ -1,0 +1,15 @@
+verum 0.1
+// From dataset/other/crypto_roulette.sol: a variable that is used without being
+// given a value, and so overwrites the secret number.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Player { play: (UInt) -> UInt }
+
+  Deployer publishes ()
+  call Player.play(number) as k {
+    let game
+    k(game)
+  }
+}

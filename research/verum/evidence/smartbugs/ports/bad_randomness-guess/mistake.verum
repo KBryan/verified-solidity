@@ -1,0 +1,35 @@
+verum 0.1
+// From dataset/bad_randomness/guess_the_random_number.sol.
+// The answer comes from the block, so it is no secret. The original also
+// hashes the block's parent; Verum cannot read that.
+
+let ether = 1_000_000_000_000_000_000
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Host { }
+  //@ participant Guesser { }
+  api Player { guess: (UInt) -> Bool }
+
+  Host publishes () paying ether { let answer = thisConsensusTime() % 256 }
+  //@ unknowable(Guesser, Host(answer))
+
+  Host publishes () {
+    reduce (pot = ether)
+      invariant balance() == pot
+      while true {
+        on api Player.guess(n)
+          checking {
+            check(n != answer or pot >= ether, "the prize is gone")
+            check(pot <= UInt.max - ether, "full")
+          }
+          paying ether
+          as k {
+          let won = n == answer
+          k(won)
+          if won { transfer 2 * ether to this }
+          next (if won { pot - ether } else { pot + ether })
+        }
+      }
+  }
+}

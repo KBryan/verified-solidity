@@ -1,0 +1,63 @@
+verum 0.1
+// From dataset/other/open_address_lottery.sol, without the overwritten state.
+// Verum cannot turn a hash into a number, so who is lucky depends on the seed
+// and not on the address.
+
+let price = 100_000_000_000_000_000
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Player {
+    fund: (UInt) -> ()
+    participate: (UInt) -> Bool
+  }
+  api Admin {
+    forceReseed: () -> ()
+    kill: () -> ()
+  }
+
+  Owner publishes () {
+    let winners = Set.new()
+    reduce (pot = 0, seed = thisConsensusTime(), alive = true)
+      invariant balance() == pot
+      while alive {
+        on api Player.fund(amount)
+          checking { check(amount <= UInt.max - pot, "full") }
+          paying amount
+          as k {
+          k(())
+          next (pot + amount, seed, true)
+        }
+        on api Player.participate(bet)
+          checking {
+            check(bet >= price and bet <= UInt.max / 7, "not a bet")
+            check(bet <= UInt.max - pot, "full")
+            check(not winners.member(this), "you have won already")
+          }
+          paying bet
+          as k {
+          let lucky = seed % 8 == 7
+          let all = pot + bet
+          let win = if not lucky { 0 } else if 7 * bet > all { all } else { 7 * bet }
+          if lucky { winners.insert(this) }
+          transfer win to this
+          k(lucky)
+          next (all - win, thisConsensusTime(), true)
+        }
+        on api Admin.forceReseed()
+          checking { check(this == Owner, "only the owner") }
+          as k {
+          k(())
+          next (pot, thisConsensusTime(), true)
+        }
+        on api Admin.kill()
+          checking { check(this == Owner, "only the owner") }
+          as k {
+          k(())
+          next (pot, seed, false)
+        }
+      }
+    transfer pot to Owner
+  }
+}
