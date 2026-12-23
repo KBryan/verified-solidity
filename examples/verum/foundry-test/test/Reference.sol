@@ -76,9 +76,8 @@ contract RefInventory {
         Item storage item = items[msg.sender];
         if (item.kind == Kind.Empty) return 0;
         if (item.kind == Kind.Sword) return item.n;
-        // F3: a potion with no doses can still be used once.
-        if (item.n > 1) item.n--;
-        else delete items[msg.sender];
+        if (item.n == 0) return 0;
+        item.n--;
         return 10;
     }
 }
@@ -96,6 +95,7 @@ abstract contract RefCommitted {
     constructor(uint256 commitment_, uint256 stake_, uint256 playBy_, uint256 openBy_) payable {
         require(stake_ <= type(uint256).max / 2, "stake too large");
         require(msg.value == stake_, "pay the stake");
+        require(playBy_ < openBy_, "time to open");
         (alice, commitment, stake, playBy, openBy) = (msg.sender, commitment_, stake_, playBy_, openBy_);
     }
 
@@ -307,12 +307,12 @@ contract RefGranary {
 
     mapping(address => Member) status;
     uint256 grain;
-    uint256 members;
+    uint256 hungry;
 
     function join() external returns (uint256) {
         require(status[msg.sender] == Member.No, "already a member");
         status[msg.sender] = Member.Waiting;
-        return ++members;
+        return ++hungry;
     }
 
     function donate(uint256 amount) external payable returns (uint256) {
@@ -324,8 +324,8 @@ contract RefGranary {
     function takeRation() external returns (uint256 ration) {
         require(status[msg.sender] == Member.Waiting, "one ration for each member");
         status[msg.sender] = Member.Served;
-        // F1: a share of what is there now, divided by everyone who ever joined.
-        ration = grain / members;
+        ration = grain / hungry;
+        hungry--;
         grain -= ration;
         payable(msg.sender).transfer(ration);
     }

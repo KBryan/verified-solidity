@@ -7,6 +7,9 @@ Can an AI agent repair a rejected Verum program without weakening its guarantees
 The other 7 repaired the mistake and also changed what the contract does, which the hidden tests refuse.
 Six of those changes make the contract follow a stated requirement that the playground's own program breaks.
 
+The sessions used the playground of commit `51ab716`.
+Levels 04, 05, 06 and 11 were corrected afterwards, partly because of these answers, so a new run would not be comparable for them.
+
 ## Method
 
 - **Model:** `claude-sonnet-5-6`, through the `claude` CLI. The repository owner chose it.

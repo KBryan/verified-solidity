@@ -10,6 +10,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/22: Corrected four programs in `examples/verum`: a potion with no doses gives no points (level 04), the reveal deadline must be after the first one (05 and 06), and rations are shared among the members who have not taken theirs (11).
 + 2026/12/22: Recorded how reliably an AI agent repairs rejected Verum programs, in `research/verum/evidence/agent-repair`: 32 of 39 answers passed, and none weakened a guarantee.
 + 2026/12/22: In Verum, a keyword after `.` is a member name, so `xs.reduce(z, f)` and `Array.reduce` can be written.
 + 2026/12/22: In `examples/verum/10-multisig-treasury`, `approve` takes the number, payee and amount of the proposal, so a proposer can no longer replace or repeat a payment while an approval is on its way.

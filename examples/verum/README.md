@@ -75,7 +75,7 @@ cast call ADDRESS 'Hello_greeting()(bytes12)' --rpc-url https://sepolia.base.org
 | [08-escrow](08-escrow/index.verum) | The buyer pays the seller before a deadline, or recovers the deposit | choosing a payee, `closeTo` | the deposit always leaves the contract when it ends | `rejected-stuck-funds`: ends without a refund (`funds_left_in_contract`) | payment, refusal and the deadline |
 | [09-auction](09-auction/index.verum) | The highest bid wins; losing bids are returned at once | a `reduce` with a time limit | the contract holds exactly the highest bid | `rejected-keeps-losing-bid`: no refund (`invariant_not_preserved`) | the highest bid wins; a known limit, below |
 | [10-multisig-treasury](10-multisig-treasury/index.verum) | One owner proposes a numbered payment and another approves it by number, payee and amount | `Maybe` state, `enforce`, `assert` for authorisation | two different owners agreed to every payment, and to its payee and amount | `rejected-one-owner`: approving one's own proposal (`assertion`) | one owner is not enough |
-| [11-village-granary](11-village-granary/index.verum) | Members each take one share of what is there | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
+| [11-village-granary](11-village-granary/index.verum) | Members share what is there equally | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
 | [12-agent-coordination](12-agent-coordination/index.verum) | Propose, accept, ready, execute, in the shape of ERC-8001 | a state machine as a data type | nobody is paid unless both workers accepted | `rejected-early-execute`: runs before acceptance (`invariant_not_preserved`) | the full path, cancelling, and expiry |
 
 Level 12 follows the shape of ERC-8001 only.
@@ -89,7 +89,7 @@ The verifier accepts this program, because it proves who holds the money and not
 `test_known_limit_a_leader_that_refuses_refunds_blocks_bids` demonstrates it.
 For real use, let losing bidders withdraw their own money instead.
 
-In level 11, the verifier cannot relate the number of members to the entries of the `Map`, so the contract checks `members > 0` when it runs.
+In level 11, the verifier cannot relate the number of members to the entries of the `Map`, so the contract checks `hungry > 0` when it runs.
 
 These are teaching examples, and each of the following is accepted by the verifier and shown by a test whose name starts with `test_known_limit`:
 
@@ -100,10 +100,8 @@ These are teaching examples, and each of the following is accepted by the verifi
   In level 09 that is the seller, so an absent seller locks the highest bid.
 - **Levels 05 and 06: Alice chooses the deadlines.**
   Bob should read them before he plays, since one that is far away locks his stake while Alice is silent.
-  Alice should put the second after the first, or Bob can take both stakes as soon as he plays.
-- **Level 11: shares are not equal.**
-  Each is what is there, divided by everyone who ever joined, so later shares are smaller and some always stays.
-- **Level 04: a potion with no doses works once.**
+- **Level 11: the shares depend on when they are taken.**
+  They are equal, up to rounding, unless someone joins or donates in between.
 - **Every level: ether sent without calling a function, or with a misspelled function name, is accepted and can never leave.**
 
 ## Merchant treasury

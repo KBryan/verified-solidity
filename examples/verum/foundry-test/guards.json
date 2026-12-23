@@ -44,6 +44,16 @@
       "obligation": "UInt.max >= guessBy"
     },
     {
+      "contract": "05-coin-toss",
+      "guard": "check(guessBy < revealBy, \"time to reveal\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
       "contract": "06-rock-paper-scissors",
       "guard": "check(isHand(_a))",
       "occurrence": 1,
@@ -69,6 +79,16 @@
       "category": "arithmetic_underflow",
       "source": "within absoluteTime(playBy) else closeTo(Alice, fn() => ())",
       "obligation": "UInt.max >= playBy"
+    },
+    {
+      "contract": "06-rock-paper-scissors",
+      "guard": "check(playBy < revealBy, \"time to reveal\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
     },
     {
       "contract": "06-rock-paper-scissors",
@@ -238,12 +258,12 @@
     },
     {
       "contract": "11-village-granary",
-      "guard": "check(members < UInt.max, \"the village is full\")",
+      "guard": "check(hungry < UInt.max, \"the village is full\")",
       "occurrence": 1,
       "caught_by": "verifier",
       "category": "arithmetic_overflow",
-      "source": "k(members + 1)",
-      "obligation": "members <= (UInt.max - 1)"
+      "source": "k(hungry + 1)",
+      "obligation": "hungry <= (UInt.max - 1)"
     },
     {
       "contract": "11-village-granary",
@@ -265,12 +285,12 @@
     },
     {
       "contract": "11-village-granary",
-      "guard": "check(members > 0, \"no members\")",
+      "guard": "check(hungry > 0, \"nobody is waiting\")",
       "occurrence": 1,
       "caught_by": "verifier",
       "category": "division_by_zero",
-      "source": "let ration = grain / members",
-      "obligation": "members > 0"
+      "source": "let ration = grain / hungry",
+      "obligation": "hungry > 0"
     },
     {
       "contract": "12-agent-coordination",

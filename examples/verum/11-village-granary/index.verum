@@ -1,6 +1,7 @@
 verum 0.1
 // Villagers share a granary. Anyone can join and anyone can donate. Each
-// member can take one ration: an equal share of what is there at the time.
+// member can take one ration. What is there is shared equally among the members
+// who have not taken theirs.
 
 protocol main {
   setOptions({ connectors: [ETH] })
@@ -16,39 +17,40 @@ protocol main {
     let waiting = Map.new(Bool)
     fn isWaiting(who: Address) -> Bool = fromSome(waiting[who], false)
 
-    reduce (grain = 0, members = 0)
+    // `hungry` is how many of them there are.
+    reduce (grain = 0, hungry = 0)
       invariant balance() == grain, "the granary is the balance"
       while true {
         on api Villager.join()
           checking {
             check(isNone(waiting[this]), "already a member")
-            check(members < UInt.max, "the village is full")
+            check(hungry < UInt.max, "the village is full")
           }
           as k {
           waiting[this] = true
-          k(members + 1)
-          next (grain, members + 1)
+          k(hungry + 1)
+          next (grain, hungry + 1)
         }
         on api Villager.donate(amount)
           checking { check(amount <= UInt.max - grain, "the granary is full") }
           paying amount
           as k {
           k(grain + amount)
-          next (grain + amount, members)
+          next (grain + amount, hungry)
         }
         on api Villager.takeRation()
           checking {
             check(isWaiting(this), "one ration for each member")
             // True whenever someone is waiting, but the verifier cannot count
             // a Map, so the contract checks it.
-            check(members > 0, "no members")
+            check(hungry > 0, "nobody is waiting")
           }
           as k {
-          let ration = grain / members
+          let ration = grain / hungry
           waiting[this] = false
           transfer ration to this
           k(ration)
-          next (grain - ration, members)
+          next (grain - ration, hungry - 1)
         }
       }
   }

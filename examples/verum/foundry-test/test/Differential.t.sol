@@ -285,9 +285,9 @@ abstract contract CommittedDifferential is Differential {
         secret = pick(r, 6, choices());
         stake = pick(r, 7, 8) == 0 ? type(uint256).max / 2 + pick(r, 8, 2) : pick(r, 8, 50);
         uint256 c = uint256(keccak256(abi.encode(salt, secret)));
-        // Deadlines in any order, and possibly already past.
-        uint256 d1 = block.number + pick(r, 9, 10);
-        uint256 d2 = block.number + pick(r, 10, 20);
+        // Usually in order and close, so that both can pass; sometimes neither.
+        uint256 d1 = block.number + pick(r, 9, 8);
+        uint256 d2 = pick(r, 12, 6) == 0 ? block.number + pick(r, 10, 10) : d1 + 1 + pick(r, 10, 5);
         uint256 value = pick(r, 11, 8) == 0 && stake > 0 ? stake - 1 : stake;
         return open(
             level(),
