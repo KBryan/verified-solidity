@@ -33,10 +33,10 @@
    }
   },
   "bad_randomness-guess": {
-   "outcome": "accepted",
+   "outcome": "rejected if stated",
    "results": {
     "mistake": "verified",
-    "mistake, stated": "verified"
+    "mistake, stated": "information_leak: Cannot prove unknowable(\"Guesser\", q$/323)"
    }
   },
   "bad_randomness-old_blockhash": {
@@ -129,16 +129,18 @@
   }
  },
  "secrecy": {
-  "gap_computed_from_published": "verified",
-  "gap_time_of_the_block": "verified",
+  "computed_from_published": "information_leak: Cannot prove unknowable(\"Guesser\", answer/51)",
   "gap_unsalted_hash": "verified",
   "published_value": "information_leak: Cannot prove unknowable(\"Guesser\", answer/47)",
   "salted_hash": "verified",
   "secret_doubled": "information_leak: Cannot prove unknowable(\"Bob\", _s/64)",
+  "secret_from_some": "information_leak: Cannot prove unknowable(\"Bob\", _s/49)",
   "secret_in_a_tuple": "information_leak: Cannot prove unknowable(\"Bob\", _s/59)",
   "secret_is_even": "information_leak: Cannot prove unknowable(\"Bob\", _s/61)",
+  "secret_is_some": "information_leak: Cannot prove unknowable(\"Bob\", _s/51)",
   "secret_itself": "information_leak: Cannot prove unknowable(\"Bob\", _s/58)",
   "secret_plus_one": "information_leak: Cannot prove unknowable(\"Bob\", _s/61)",
-  "secret_through_an_if": "information_leak: Cannot prove unknowable(\"Bob\", _s/61)"
+  "secret_through_an_if": "information_leak: Cannot prove unknowable(\"Bob\", _s/61)",
+  "time_of_the_block": "information_leak: Cannot prove unknowable(\"Guesser\", answer/46)"
  }
 }

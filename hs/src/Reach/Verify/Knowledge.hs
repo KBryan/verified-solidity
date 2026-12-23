@@ -41,7 +41,11 @@ data KCtxt = KCtxt
   , ctxt_vst :: VerifySt
   , ctxt_ps :: [SLPart]
   , ctxt_back_ptrs :: S.Set Point
-  , ctxt_kg :: IORefRef (M.Map Point (S.Set Point))
+  , -- | `p` to the points that reveal `p`: who learns one of them may learn `p`
+    ctxt_kg :: IORefRef (M.Map Point (S.Set Point))
+  , -- | A variable to the points that it can be computed from: who knows all of
+    -- them knows the variable. Results of the frontend are not in it.
+    ctxt_defs :: IORefRef (M.Map Point (S.Set Point))
   }
 
 class KGQ a where
@@ -57,11 +61,12 @@ klog ctxt msg =
 
 ctxtNewScope :: KCtxt -> IO a -> IO a
 ctxtNewScope ctxt m =
-  paramIORefRef (ctxt_kg ctxt) $ do
-    let llr = (ctxt_loglvl ctxt)
-    paramIORefRef llr $ do
-      modifyIORefRef llr (1 +)
-      m
+  paramIORefRef (ctxt_kg ctxt) $
+    paramIORefRef (ctxt_defs ctxt) $ do
+      let llr = (ctxt_loglvl ctxt)
+      paramIORefRef llr $ do
+        modifyIORefRef llr (1 +)
+        m
 
 ctxt_restrict :: KCtxt -> SLPart -> KCtxt
 ctxt_restrict ctxt who = ctxt {ctxt_ps = [who]}
@@ -77,6 +82,36 @@ know1 ctxt from to = do
         Just x -> Just $ S.insert from x
   modifyIORefRef (ctxt_kg ctxt) (M.alter f to)
 
+-- | Records that `v` can be computed from `from`. If it is set in more than one
+-- place, all of them are needed.
+computes :: KCtxt -> DLVar -> S.Set Point -> IO ()
+computes ctxt v from =
+  modifyIORefRef (ctxt_defs ctxt) $ M.insertWith S.union (P_Var v) from
+
+-- | Adds to the graph what `who` can compute from what they know, until there is
+-- nothing more, and returns the points added.
+learnComputed :: KCtxt -> SLPart -> IO (S.Set Point)
+learnComputed ctxt who = go mempty
+  where
+    go added = do
+      kg <- readIORefRef $ ctxt_kg ctxt
+      defs <- readIORefRef $ ctxt_defs ctxt
+      let reveals =
+            M.fromListWith S.union $
+              [(from, S.singleton to) | (to, froms) <- M.toList kg, from <- S.toList froms]
+      let reach seen = \case
+            [] -> seen
+            p : ps
+              | p `S.member` seen -> reach seen ps
+              | otherwise -> reach (S.insert p seen) $ S.toList (M.findWithDefault mempty p reveals) <> ps
+      let known = reach mempty [P_Part who]
+      let new = M.keysSet $ M.filterWithKey (\v from -> not (v `S.member` known) && from `S.isSubsetOf` known) defs
+      case S.null new of
+        True -> return added
+        False -> do
+          mapM_ (know1 ctxt (P_Part who)) $ S.toList new
+          go $ added <> new
+
 query1 :: KCtxt -> SLPart -> Point -> IO (Maybe [Point])
 query1 ctxt who what = do
   klog ctxt $ show $ "$" <+> pretty what <+> "->" <+> pretty who <+> "?"
@@ -86,8 +121,11 @@ query1 ctxt who what = do
         Nothing -> mempty
   return $ G.dfs look (== (P_Part who)) what
 
-displayPath :: SLPart -> (Point, Maybe [Point]) -> IO ()
-displayPath who = \case
+displayPath :: SLPart -> S.Set Point -> (Point, Maybe [Point]) -> IO ()
+displayPath who computed = \case
+  (up, Just _)
+    | up `S.member` computed ->
+      putStrLn $ "  " <> B.unpack who <> " can compute " <> sp up <> " from what is public.\n"
   (up, Just ps)
     | length ps > 1 -> do
       let ps' = drop 1 $ reverse ps
@@ -116,6 +154,7 @@ displayPath who = \case
 query :: KCtxt -> SrcLoc -> [SLCtxtFrame] -> Maybe B.ByteString -> SLPart -> S.Set Point -> IO ()
 query ctxt at f mmsg who whats = do
   let whatsl = S.toList whats
+  computed <- learnComputed ctxt who
   mpaths <- mapM (query1 ctxt who) whatsl
   let good = void $ incCounter $ vst_res_succ $ ctxt_vst ctxt
   let bad = void $ incCounter $ vst_res_fail $ ctxt_vst ctxt
@@ -129,7 +168,7 @@ query ctxt at f mmsg who whats = do
           Just x -> putStrLn $ "  msg: " <> show x
         mapM_ (putStrLn . ("  " ++) . show) f
         putStrLn $ ""
-        mapM_ (displayPath who) $ zip whatsl mpaths
+        mapM_ (displayPath who computed) $ zip whatsl mpaths
   let theorem = "unknowable(" <> show who <> ", " <> show (hcat $ punctuate " , " $ map pretty whatsl) <> ")"
   let leak =
         Diagnostic
@@ -216,6 +255,63 @@ kgq_v_onlym ctxt mv ps =
     Nothing -> mempty
     Just v -> knows ctxt (P_Var v) ps
 
+-- | What the value of an expression can be computed from, or `Nothing` if it
+-- comes from elsewhere, such as the frontend.
+computedFrom :: DLExpr -> Maybe (S.Set Point)
+computedFrom = \case
+  DLE_Arg _ a -> args [a]
+  DLE_LArg _ la -> case la of
+    DLLA_Array _ as -> args as
+    DLLA_Tuple as -> args as
+    DLLA_Obj m -> args $ M.elems m
+    DLLA_Data _ _ a -> args [a]
+    DLLA_Struct kvs -> args $ map snd kvs
+    DLLA_Bytes _ -> args []
+    DLLA_BytesDyn _ -> args []
+    DLLA_StringDyn _ -> args []
+  DLE_PrimOp _ _ as -> args as
+  DLE_ArrayRef _ a e -> args [a, e]
+  DLE_ArraySet _ a e n -> args [a, e, n]
+  DLE_ArrayConcat _ x y -> args [x, y]
+  DLE_BytesDynCast _ a -> args [a]
+  DLE_TupleRef _ a _ -> args [a]
+  DLE_TupleSet _ t _ v -> args [t, v]
+  DLE_ObjectRef _ a _ -> args [a]
+  DLE_ObjectSet _ o _ v -> args [o, v]
+  -- A hash does not reveal what was hashed, but who knows that knows the hash
+  DLE_Digest _ as -> args as
+  DLE_DataTag _ d -> args [d]
+  DLE_FromSome _ mo da -> args [mo, da]
+  DLE_ContractFromAddress _ a -> args [a]
+  DLE_Impossible {} -> Nothing
+  DLE_VerifyMuldiv {} -> Nothing
+  DLE_Interact {} -> Nothing
+  DLE_Claim {} -> Nothing
+  DLE_Transfer {} -> Nothing
+  DLE_TokenInit {} -> Nothing
+  DLE_TokenAccepted {} -> Nothing
+  DLE_CheckPay {} -> Nothing
+  DLE_Wait {} -> Nothing
+  DLE_PartSet {} -> Nothing
+  DLE_MapRef {} -> Nothing
+  DLE_MapSet {} -> Nothing
+  DLE_Remote {} -> Nothing
+  DLE_TokenNew {} -> Nothing
+  DLE_TokenBurn {} -> Nothing
+  DLE_TokenDestroy {} -> Nothing
+  DLE_TimeOrder {} -> Nothing
+  DLE_EmitLog {} -> Nothing
+  DLE_setApiDetails {} -> Nothing
+  DLE_GetUntrackedFunds {} -> Nothing
+  DLE_ContractNew {} -> Nothing
+  where
+    args = Just . all_points
+
+-- | Whoever runs the code that defines a variable knows it: one participant in
+-- local code, and everyone elsewhere, where the values are on chain.
+kgq_def :: KCtxt -> Maybe DLVar -> IO ()
+kgq_def ctxt = maybe mempty (kgq_a_all ctxt . DLA_Var)
+
 kgq_la :: KCtxt -> Maybe DLVar -> DLLargeArg -> IO ()
 kgq_la ctxt mv = \case
   DLLA_Array _ as -> moreas as
@@ -293,8 +389,10 @@ kgq_e ctxt mv = \case
   DLE_setApiDetails {} -> mempty
   DLE_GetUntrackedFunds _ mt _ -> kgq_a_all ctxt mt
   DLE_DataTag _ d -> do
+    kgq_a_onlym ctxt mv d
     kgq_a_all ctxt d
   DLE_FromSome _ mo da -> do
+    kgq_la ctxt mv (DLLA_Tuple [mo, da])
     kgq_a_all ctxt mo
     kgq_a_all ctxt da
   DLE_ContractNew _ cns dr -> do
@@ -302,7 +400,7 @@ kgq_e ctxt mv = \case
     kgq_a_all ctxt dr
   DLE_ObjectSet _ o _ v -> kgq_la ctxt mv (DLLA_Tuple [o, v])
   DLE_TupleSet _ t _ v -> kgq_la ctxt mv (DLLA_Tuple [t, v])
-  DLE_ContractFromAddress _ a -> kgq_a_all ctxt a
+  DLE_ContractFromAddress _ a -> kgq_a_onlym ctxt mv a >> kgq_a_all ctxt a
 
 -- mapM_ cm1 csm
 --   where
@@ -325,6 +423,7 @@ instance KGQ a => KGQ (SwitchCaseUse a) where
   kgq ctxt (SwitchCaseUse ov _ (SwitchCase {..})) =
     ctxtNewScope ctxt $
       kgq_a_only ctxt (varLetVar sc_vl) (DLA_Var ov)
+        >> computes ctxt (varLetVar sc_vl) (S.singleton $ P_Var ov)
         >> kgq ctxt sc_k
 
 instance KGQ DLStmt where
@@ -339,20 +438,37 @@ instance KGQ LLConsensus where
 kgq_m :: KCtxt -> DLStmt -> IO ()
 kgq_m ctxt = \case
   DL_Nop _ -> mempty
-  DL_Let _ lv de -> kgq_e ctxt (lv2mdv lv) de
+  DL_Let _ lv de -> do
+    let mv = lv2mdv lv
+    kgq_e ctxt mv de
+    forM_ mv $ \v -> mapM_ (computes ctxt v) $ computedFrom de
+    kgq_def ctxt mv
   DL_ArrayMap _ ans xs as i (DLBlock _ _ f r) ->
     zipWithM (kgq_a_only ctxt) (map vl2v as) xs
       >> kgq_a_all ctxt (DLA_Var $ vl2v i)
+      >> zipWithM (computes ctxt) (map vl2v as) (map all_points xs)
+      >> forM_ (lv2mdv ans) (flip (computes ctxt) (all_points r))
       >> kgq_a_onlym ctxt (lv2mdv ans) r
+      >> kgq_def ctxt (lv2mdv ans)
       >> kgq_l ctxt f
   DL_ArrayReduce _ ans xs z b as i (DLBlock _ _ f r) ->
     kgq_a_onlym ctxt (vl2mdv b) z
       >> zipWithM (kgq_a_only ctxt) (map vl2v as) xs
       >> kgq_a_all ctxt (DLA_Var $ vl2v i)
+      >> zipWithM (computes ctxt) (map vl2v as) (map all_points xs)
+      -- By induction: the accumulator is the initial value at first, and then
+      -- the step's result, which the last line requires to be known. If `b`
+      -- needed `r` too, neither would ever be learned, as `r` is computed
+      -- from `b`.
+      >> forM_ (vl2mdv b) (flip (computes ctxt) (all_points z))
+      >> forM_ (lv2mdv ans) (flip (computes ctxt) (all_points z <> all_points r))
       >> kgq_a_onlym ctxt (lv2mdv ans) r
+      >> kgq_def ctxt (lv2mdv ans)
       >> kgq_l ctxt f
-  DL_Var {} -> mempty
-  DL_Set _ dv da -> kgq_a_only ctxt dv da
+  DL_Var _ dv -> kgq_def ctxt $ Just dv
+  DL_Set _ dv da -> do
+    kgq_a_only ctxt dv da
+    computes ctxt dv $ all_points da <> ctxt_back_ptrs ctxt
   DL_LocalIf _ _ ca t f -> kgq_l ctxt' t >> kgq_l ctxt' f
     where
       ctxt' = ctxt_add_back ctxt ca
@@ -365,6 +481,7 @@ kgq_m ctxt = \case
       >> knows ctxt (P_Var k) (S.singleton (P_Map x))
       >> knows ctxt (P_Var a) (S.singleton (P_Map x))
       >> kgq_a_onlym ctxt (lv2mdv ans) r
+      >> kgq_def ctxt (lv2mdv ans)
       >> kgq_l ctxt f
   DL_LocalDo _ _ t -> kgq_l ctxt t
 
@@ -443,6 +560,7 @@ kgq_lp mh vst (LLProg {llp_parts = (SLParts {..}), llp_step}) = do
   let ps = M.keys sps_ies
   llr <- newIORefRef 0
   kgr <- newIORefRef mempty
+  defsr <- newIORefRef mempty
   let ctxt =
         KCtxt
           { ctxt_mlog = mh
@@ -451,6 +569,7 @@ kgq_lp mh vst (LLProg {llp_parts = (SLParts {..}), llp_step}) = do
           , ctxt_ps = ps
           , ctxt_back_ptrs = mempty
           , ctxt_kg = kgr
+          , ctxt_defs = defsr
           }
   mapM_ (uncurry (kgq_pie ctxt)) $ M.toList sps_ies
   kgq_s ctxt llp_step
