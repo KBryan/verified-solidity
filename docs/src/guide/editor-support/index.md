@@ -67,7 +67,7 @@ With the `Reach IDE VSCode extension` installed, VSCode compiles automatically i
 
 # {#guide-install-JetBrains-verum} Verum in JetBrains IDEs
 
-JetBrains IDEs such as WebStorm and IntelliJ IDEA run Verum's language server through the [LSP4IJ](https://github.com/redhat-developer/lsp4ij) plugin, which gives `.verum` files the same syntax errors, semantic highlighting, completion, signature help, hover documentation, go to definition, find references, rename, document outline, code folding, formatting and quick fixes as VS Code.
+JetBrains IDEs such as WebStorm and IntelliJ IDEA run Verum's language server through the [LSP4IJ](https://github.com/redhat-developer/lsp4ij) plugin, which gives `.verum` files the same syntax errors, semantic highlighting, completion, signature help, hover documentation, go to definition, find references, rename, document outline, code folding, formatting, quick fixes and inlay hints as VS Code.
 No Verum plugin is published in the JetBrains Marketplace; you install LSP4IJ and import the server from a template in this repository.
 The server runs from a checkout of this repository and needs Node.js.
 

@@ -14,6 +14,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Before, such funds were accepted, and by default went to the deployer when the application ended.
   Every program compiled for Algorand grows by about 75 bytes, or more if it uses several kinds of payment.
   Contracts that are already deployed do not change.
++ 2026/12/24: The VS Code extension and the Verum language server show inlay hints in Verum programs: the types of names, and the parameters that literal arguments are for.
+  See @{seclink("guide-verum")}.
 + 2026/12/24: The VS Code extension and the Verum language server offer code actions in Verum programs: fixes for JavaScript spellings and other mistakes with one correction, and a `match`'s missing arms.
   See @{seclink("guide-verum")}.
 + 2026/12/24: The VS Code extension and the Verum language server format Verum programs: their indentation, spacing and blank lines.
