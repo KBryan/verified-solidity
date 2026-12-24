@@ -168,6 +168,7 @@ Reach *assumes* a refinement that appears inside an interface, a function type o
 So Verum refuses refinements in those positions.
 In those positions a type that Verum cannot see, one bound by `let` or imported, counts as possibly refined and is refused too; restate it with `type`.
 Reach neither assumes nor proves a refinement of an array's elements or a map's entries, so `array` and `Map.new` refuse one too.
+They may only be called directly, as in `array(T, [a, b])` and `Map.new(T)`: under another name, Verum would not see their type.
 As a value, a refinement type may only be written where it is proved: in `is(v, T)`, and in `Maybe(T).Some(v)` or `Either(T, U).Left(v)`.
 To constrain a value that a participant supplies, `check` it where it is received.
 
@@ -378,6 +379,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | `paying`, `within`, `checking`, `invariant`, `as`, `when`, `then` as names | a line starting with one continues the line before |
 | a refinement in an interface, function type or payload | Reach would assume it, not prove it |
 | a refinement in the type of `array` or `Map.new`, or under another name (`let P = Positive`) | it would not be proved |
+| `array` or `Map` as a value (`let arr = array`) | a refinement in its type would not be noticed |
 | a name written twice in a record, a pattern, a record type, or the fields of an interface, participant, `api`, `view` or `events` | only one of them would count |
 | `\` in a string | Reach has no escapes: it would keep the backslash |
 | unary minus, float literals | numbers are unsigned integers |

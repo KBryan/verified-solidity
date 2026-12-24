@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: Verum refuses `array` and `Map.new` under another name, as in `let arr = array`, where it did not notice a refinement type that would not be proved.
+  It accepts a name as the length in `Bytes(N)` and `Array(T, N)` where it refused one as a possible refinement: in `array`, `Map.new`, and the fields of interfaces.
+  See @{seclink("guide-verum")}.
 + 2026/12/24: Verum refuses three things that it used to accept while losing part of what was written: a name written twice in a pattern, record or list of fields; a backslash in a string, which Reach would keep as a character; and a refinement type in `array` or `Map.new`, which was not proved.
   A program that uses one must be changed; review any deployed contract whose source does.
   See @{seclink("guide-verum")}.
