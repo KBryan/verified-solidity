@@ -1,0 +1,34 @@
+verum 0.1
+// Every effect happens once, from left to right, and only in the branch
+// taken: the balance after each transfer is the witness.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  A pays 40 {
+    let pay = fn(n: UInt) { transfer n to A
+      balance() }
+    let paid = fn(n: UInt) { transfer n to A
+      true }
+    let both = fn(a: UInt, b: UInt) => a * 100 + b
+    let (p, q) = (pay(1), pay(2))
+    assert(p == 39 and q == 37, "a tuple's parts, left to right")
+    assert(both(pay(1), pay(1)) == 3635, "arguments, left to right")
+    let d = pay(1) - pay(1)
+    assert(d == 1 and balance() == 33, "operands, left to right")
+    assert((pay(1) |> both(pay(1))) == 3231, "the piped value, then the arguments")
+    assert((pay(1) == pay(1)) == false and balance() == 29, "a comparison runs each side once")
+    let r = false and paid(4)
+    let s = true or paid(4)
+    assert(balance() == 29 and not r and s, "and, or stop early")
+    let t = if s { paid(3) } else { paid(5) }
+    assert(balance() == 26 and t, "one branch runs")
+    let u = match (balance() == 26, t) {
+      (true, true) => paid(2)
+      _ => paid(7)
+    }
+    assert(balance() == 24 and u, "one arm runs, once")
+    let v = match pay(1) { 0 => 1, 23 => 2, _ => 3 }
+    assert(v == 2 and balance() == 23, "the subject is evaluated once")
+    transfer 23 to A
+  }
+}

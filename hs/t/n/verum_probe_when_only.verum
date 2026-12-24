@@ -1,0 +1,13 @@
+verum 0.1
+// `when` guides an honest participant only: nobody else has to meet it.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  api Api { g: () -> () }
+  A publishes ()
+  fork {
+    on api Api.g() as k { k(()) }
+    on A { let x = reveal(interact.x) } publishes x when x > 3 { assert(x > 3, "not required") }
+    within absoluteTime(200) else { }
+  }
+}
