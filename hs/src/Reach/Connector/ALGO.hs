@@ -1327,6 +1327,7 @@ data LibFun
   | LF_companionCall
   | LF_timeCheck
   | LF_updateMbr
+  | LF_checkNoExtraTxn
   | LF_blockRead ALGOBlockField
   | LF_blockCheck
   deriving (Eq, Ord, Show)
@@ -3152,7 +3153,7 @@ tokFields = ("axfer", "AssetReceiver", "AssetAmount", "AssetCloseTo")
 checkTxn_lib :: Bool -> App ()
 checkTxn_lib tok = libCall (LF_checkTxn tok) $ do
   let get1 f = code "gtxns" [f]
-  let (vTypeEnum, fReceiver, fAmount, _fCloseTo) =
+  let (vTypeEnum, fReceiver, fAmount, fCloseTo) =
         if tok then tokFields else ntokFields
   -- init: False: [ amt ]
   -- init:  True: [ amt, tok ]
@@ -3174,12 +3175,54 @@ checkTxn_lib tok = libCall (LF_checkTxn tok) $ do
   output $ TConst vTypeEnum
   asserteq
   -- init <> [ id, id? ]
+  -- Closing the sender's account to us would pay more than the amount
+  op "dup"
+  get1 fCloseTo
+  cContractAddr
+  cfrombs T_Address
+  op "!="
+  assert
   when tok $ do
     get1 "XferAsset"
     code "uncover" ["2"]
     asserteq
   get1 fAmount
   asserteq
+  op "retsub"
+
+-- `checkTxn` looks only at the payments that the program expects, and at none
+-- if the amount is statically zero. This refuses a payment just before those.
+-- It must run after every `checkTxn`, which includes the one in `cUpdateMbr`.
+--
+-- It does not look further, because other calls in the same group may have
+-- payments of their own. A payment elsewhere in the group, or in a group with
+-- no call, cannot be refused; see `getUntrackedFunds`.
+checkNoExtraTxn :: App ()
+checkNoExtraTxn = libCall LF_checkNoExtraTxn $ do
+  code "txn" ["GroupIndex"]
+  gvLoad GV_txnCounter
+  op "-"
+  op "dup"
+  code "bz" ["noExtraTxn"]
+  cint 1
+  op "-"
+  -- [ i ], the transaction before the first that we expect
+  forM_ [ntokFields, tokFields] $ \(_, fReceiver, fAmount, fCloseTo) -> do
+    let isUs f = code "gtxns" [f] >> cContractAddr >> cfrombs T_Address >> op "=="
+    op "dup"
+    isUs fReceiver
+    -- A payment of zero is harmless, and `strictPay` sends them
+    code "dig" ["1"]
+    code "gtxns" [fAmount]
+    op "&&"
+    code "dig" ["1"]
+    isUs fCloseTo
+    op "||"
+    op "!"
+    assert
+  code "b" ["noExtraTxn"]
+  label "noExtraTxn"
+  op "pop"
   op "retsub"
 
 checkTxn :: CheckTxn -> App Bool
@@ -3916,6 +3959,7 @@ cp_shell x = do
   -- around that by adjusting `cGetBalance` and pretending that they are given
   -- when we're about to be deleted
   cUpdateMbr
+  checkNoExtraTxn
   do
     incResource R_Account aDeployer
     let mt_at = sb
@@ -3957,6 +4001,7 @@ cp_shell x = do
   asserteq
   output $ TCheckOnCompletion
   cUpdateMbr
+  checkNoExtraTxn
   code "b" ["updateState"]
   label "updateState"
   gvLoad GV_wasntMeth

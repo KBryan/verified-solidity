@@ -38,10 +38,7 @@ puya-sol builds must refuse with the same `ReachError` number as the Solidity.
 The ALGO connector's TEAL gives no error number, so it must only refuse.
 A failure that is not the contract's decision, such as a missing resource, is reported as a failure and never as a refusal.
 
-The known differences are both in the ALGO connector, and concern payments that the program does not expect:
-
-- It accepts a payment sent with a publication whose pay amount is statically zero.
-- It sends leftover funds to the deployer when the application ends, where the Solidity keeps them.
+The known difference is in the ALGO connector: it sends leftover funds to the deployer when the application ends, where the Solidity keeps them.
 
 ## What it does not show
 

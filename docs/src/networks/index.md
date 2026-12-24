@@ -43,8 +43,9 @@ You should read about the `{!rsh} ALGOExitMode` option for `{!rsh} setOptions` f
 
 On Algorand, a payment is a separate transaction from the application call that it accompanies, and anyone can pay the contract account without calling the application.
 This means that the contract cannot reject every unexpected payment.
-In particular, if a publication's pay amount is statically zero, then the contract does not check for a payment, so an extra payment grouped with the publication is accepted.
-In contrast, on Ethereum, the same publication fails if it is sent with any network tokens.
+A publication fails if the transaction just before the payments that it expects also pays the contract, or if one of those payments closes the sender's account to the contract.
+A payment to the contract anywhere else in the transaction group, or without a publication, is accepted.
+In contrast, on Ethereum, a publication fails if it is sent with any other amount of network tokens than it expects.
 
 These extra funds are not included in `{!rsh} balance()` and do not affect the amounts that the program transfers.
 By default, when the application ends, its account is closed out to the deployer, who receives any extra funds that remain.
