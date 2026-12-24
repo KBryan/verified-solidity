@@ -1,0 +1,10 @@
+verum 0.1
+// Reach would keep the backslash, and hash four bytes for three.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    enforce(digest("a\"b") != digest(x), "hash")
+  }
+}

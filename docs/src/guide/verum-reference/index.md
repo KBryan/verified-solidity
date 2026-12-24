@@ -46,7 +46,7 @@ Types are written in function parameters and results, in `type` declarations, in
 | `(T, U) -> R` | Functions. |
 | `Maybe(T)` | Written `Maybe(T).Some(x)` or `Maybe(T).None()`, and matched with `Some(x)` and `None`. |
 | `Either(T, U)` | Written `Either(T, U).Left(x)` or `Either(T, U).Right(y)`, and matched with `Left(x)` and `Right(y)`. |
-| `{ x: T \| c }` | A refinement: the values of `T` for which `c` holds. Allowed only in function parameters, function results and aliases used there; each use is a proof obligation. |
+| `{ x: T \| c }` | A refinement: the values of `T` for which `c` holds. Allowed only in function parameters, function results, `is(v, T)`, a `Maybe` or `Either` that is given a value, and aliases used there; each use is a proof obligation. |
 
 A `type` declaration names a type, or declares a data type with constructors:
 
@@ -211,6 +211,7 @@ These are the ones Verum programs use most:
 | `array(T, [a, b])` | Anywhere | An array. |
 | `Array.map(xs, f)`, `Array.sum(xs)`, `Array.max(xs)`, `Array.iota(n)`, `Array.reduce(xs, z, f)` | Anywhere | Arrays; written `xs \|> Array.map(f)` in a pipeline. |
 | `xs.length`, `xs.includes(x)`, `xs.any(f)`, `xs.all(f)`, `xs.reduce(z, f)` | Anywhere | Array members. `reduce` folds: `xs.reduce(0, fn(acc, x) => acc + x)`. |
+| `is(v, T)` | Anywhere | `v`, checked to be a `T`. A refinement in `T` is proved. |
 | `fromSome(m, d)`, `isSome(m)` | Anywhere | The value in a `Maybe`, or `d`; whether it has one. |
 | `Map.new(V)`, `Map.new(K, V)` | Consensus blocks | A map to values of `V`, from addresses or from keys of `K`. |
 | `Set.new()`, `s.insert(x)`, `s.member(x)` | Consensus blocks | A set of addresses. |

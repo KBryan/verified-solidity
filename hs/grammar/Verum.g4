@@ -176,6 +176,7 @@ NUMBER      : '0' [xX] [0-9a-fA-F]+ ('_' [0-9a-fA-F]+)*
 BADNUMBER   : [0-9] [0-9a-zA-Z_]* ;
 // Comments and strings exclude what an editor shows as a line break or a
 // change of direction: U+2028, U+2029 and the bidirectional controls.
+// The compiler refuses a backslash in a string: Reach does not decode escapes.
 STRING      : '"' ( '\\' [\\"nt] | ~["\\\r\n\u2028\u2029\u202A-\u202E\u2066-\u2069\u061C] )* '"' ;
 IDENT       : [A-Za-z_] [A-Za-z0-9_]* ;
 NL          : '\r'? '\n' ;

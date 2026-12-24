@@ -224,9 +224,9 @@ lexVerum src = do
       '\r' : _ -> err l c "a string may not contain a carriage return"
       ch : _ | hidden ch -> err l c $ hiddenWhy ch
       '"' : r -> (Tok (Pos l c0) (TStr (reverse acc)) :) <$> go l (c + 1) r
-      '\\' : e : r -> case lookup e [('\\', '\\'), ('"', '"'), ('n', '\n'), ('t', '\t')] of
-        Just x -> str l c0 (c + 2) (x : acc) r
-        Nothing -> err l c $ "unknown escape \\" <> [e]
+      -- Reach does not decode escapes: it would keep the backslash, so the
+      -- contract would compare and hash a longer string than the one written.
+      '\\' : _ -> err l c "a string may not contain a backslash: Reach has no escapes, and would keep the backslash as a character of the string"
       ch : r -> str l c0 (c + 1) (ch : acc) r
     number l c s = case s of
       '0' : x : r

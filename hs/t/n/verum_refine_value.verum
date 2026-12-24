@@ -1,0 +1,12 @@
+verum 0.1
+// A name for a refinement type could carry it to an array unseen.
+type Positive = { v: UInt | v > 0 }
+let Alias = Positive
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let a = array(Alias, [0])
+  }
+}

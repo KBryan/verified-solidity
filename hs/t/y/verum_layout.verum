@@ -1,6 +1,6 @@
 verum 0.1
 // A pipe continued on the next line after a function's last expression, digit
-// separators and escapes in strings.
+// separators.
 fn check_pos(x: UInt) -> UInt {
   check(x > 0, "must be positive")
   x
@@ -11,7 +11,6 @@ fn positive(x: UInt) -> UInt {
 }
 let million = 1_000_000
 let mask = 0xff_ff
-let note = "tab\there\\ \"quoted\""
 protocol main {
   setOptions({ connectors: [ETH] })
   participant A { x: UInt }

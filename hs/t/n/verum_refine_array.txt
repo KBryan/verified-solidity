@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this type may have a refinement, which would not be proved of an array's elements or a map's entries: use a type without one, declared with `type`, and `check` or `assert` the condition
+
+  ./verum_refine_array.verum:9:19
+
+  9|     let a = array(Positive, [0])
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

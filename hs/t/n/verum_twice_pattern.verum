@@ -1,0 +1,14 @@
+verum 0.1
+// Only one of the two tests of `a` would count.
+type T = | Two { a: UInt, z: UInt } | One
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let hit = match (Two { a: x, z: 0 }) {
+      Two { a: 1, a: 2 } => true
+      _ => false
+    }
+  }
+}
