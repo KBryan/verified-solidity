@@ -1,0 +1,17 @@
+name: Get the compiler
+description: Unpacks what the build job of ci.yml made, and puts reachc on PATH.
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v7
+      with:
+        name: compiler
+
+    - shell: bash
+      run: |
+        tar -xzf compiler.tar.gz
+        rm compiler.tar.gz
+        # Out of the checkout, which check-goldens.py copies
+        mv compiler "$RUNNER_TEMP/compiler"
+        echo "$RUNNER_TEMP/compiler" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/compiler/reachc" --version

@@ -2,7 +2,8 @@
 """check-goldens: run the whole Haskell test suite, in parallel, with
 Algorand's `goal`.
 
-usage: scripts/check-goldens.py [--jobs N] [--propose DIR] [NAME...]
+usage: scripts/check-goldens.py [--jobs N] [--shard I/N] [--bin DIR]
+                                [--propose DIR] [NAME...]
 
 The suite changes the working directory of its process, and compiling writes
 next to the programs, so its tests cannot run at once in one checkout. This
@@ -11,6 +12,9 @@ tests in them until none is left. It fails unless every test that the suite
 lists has run and passed.
 
   --jobs N       how many workers (default: the number of CPUs, at most 8)
+  --shard I/N    run only the I-th of N parts, for running each on a machine of
+                 its own; together they are the whole suite
+  --bin DIR      use the reachc and reach-test in DIR, not those of `stack`
   --propose DIR  write the goldens of failed tests as they would be after
                  `make hs-test-accept` to DIR, for review: changed.patch, and
                  new files under new/. The checkout is never changed.
@@ -48,7 +52,18 @@ def out(cmd, **kw):
     return subprocess.run(cmd, check=True, stdout=subprocess.PIPE, universal_newlines=True, **kw).stdout
 
 
-def binaries(bin_dir):
+def shard(text):
+    m = re.match(r"(\d+)/(\d+)$", text)
+    if not m or not 1 <= int(m.group(1)) <= int(m.group(2)):
+        raise argparse.ArgumentTypeError("not I/N, with I from 1 to N: " + text)
+    return int(m.group(1)), int(m.group(2))
+
+
+def binaries(bin_dir, given):
+    if given:
+        for name in ("reachc", "reach-test"):
+            shutil.copy(os.path.join(given, name), bin_dir)
+        return
     reachc = out(["stack", "exec", "--", "which", "reachc"], cwd=HS).strip()
     dist = out(["stack", "path", "--dist-dir"], cwd=HS).strip()
     suite = os.path.join(HS, dist, "build", "reach-test", "reach-test")
@@ -139,6 +154,8 @@ def propose(dest, failed, copy, env):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--jobs", type=int, default=min(8, os.cpu_count() or 1))
+    ap.add_argument("--shard", type=shard, default=(1, 1), metavar="I/N")
+    ap.add_argument("--bin", metavar="DIR")
     ap.add_argument("--propose", metavar="DIR")
     ap.add_argument("names", nargs="*", metavar="NAME")
     args = ap.parse_args()
@@ -154,7 +171,7 @@ def main():
         bin_dir, tmp = os.path.join(work, "bin"), os.path.join(work, "tmp")
         os.mkdir(bin_dir)
         os.mkdir(tmp)
-        binaries(bin_dir)
+        binaries(bin_dir, args.bin)
         container = start_goal(work, bin_dir)
         env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ["PATH"], TMPDIR=tmp,
                    TASTY_NO_CREATE="true", TASTY_NUM_THREADS="1")
@@ -180,12 +197,21 @@ def main():
         if len(set(goldens)) != len(goldens):
             sys.exit("check-goldens: two goldens have the same name")
 
-        # Neighbours in the list are similar, so deal them out
+        # Neighbours in the list are similar, so deal them out. Every shard must
+        # deal the same way, so do not rely on the order of the list.
+        goldens.sort()
         n = -(-len(goldens) // BATCH)
         batches = [(pattern_of(goldens[i::n]), len(goldens[i::n])) for i in range(n)]
         if others:
             # With names, this runs all of them, as their names are not unique
             batches.insert(0, (NOT_GOLDEN, sum(1 for l in listed if not GOLDEN.search(l))))
+        part, parts = args.shard
+        whole = sum(c for _, c in batches)
+        batches = batches[part - 1::parts]
+        if not batches:
+            sys.exit("check-goldens: nothing to run in shard %d/%d" % args.shard)
+        if parts > 1:
+            print("shard %d/%d, of %d tests:" % (part, parts, whole), end=" ")
         print("%d tests in %d batches, %d at a time" % (sum(c for _, c in batches), len(batches), args.jobs), flush=True)
 
         free = queue.Queue()

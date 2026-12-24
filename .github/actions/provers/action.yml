@@ -1,0 +1,44 @@
+name: Install solc and z3
+description: The versions pinned in DEPS, on PATH. Also sets SOLC_VERSION, Z3_VERSION and MO_URL.
+runs:
+  using: composite
+  steps:
+    - name: Read pinned versions from DEPS
+      shell: bash
+      run: |
+        . ./DEPS
+        {
+          echo "SOLC_VERSION=$SOLC_VERSION"
+          echo "Z3_VERSION=$Z3_VERSION"
+          echo "MO_URL=$MO_URL"
+        } >> "$GITHUB_ENV"
+        mkdir -p "$HOME/.local/bin"
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Install solc
+      shell: bash
+      run: |
+        curl -fsSL -o "$HOME/.local/bin/solc" \
+          "https://github.com/ethereum/solidity/releases/download/v${SOLC_VERSION}/solc-static-linux"
+        chmod +x "$HOME/.local/bin/solc"
+
+    - name: Install z3
+      shell: bash
+      run: |
+        name="z3-${Z3_VERSION}-x64-glibc-2.35"
+        curl -fsSL -o z3.zip \
+          "https://github.com/Z3Prover/z3/releases/download/z3-${Z3_VERSION}/${name}.zip"
+        unzip -q z3.zip -d "$HOME/z3"
+        rm z3.zip
+        d="$HOME/z3/${name}/bin"
+        ln -s "$d/z3" "$HOME/.local/bin/z3"
+        # solc's SMTChecker loads libz3 dynamically for companion checks.
+        ln -sf libz3.so "$d/libz3.so.4.12"
+        ln -sf libz3.so "$d/libz3.so.4"
+        echo "LD_LIBRARY_PATH=$d" >> "$GITHUB_ENV"
+
+    - name: Check toolchain versions
+      shell: bash
+      run: |
+        solc --version | grep -F "Version: ${SOLC_VERSION}+"
+        z3 --version | grep -F "version ${Z3_VERSION}"
