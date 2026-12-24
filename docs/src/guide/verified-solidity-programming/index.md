@@ -273,15 +273,25 @@ A recipient contract whose `receive` function does more than a trivial amount of
 + **Let recipients withdraw** rather than paying several in one step, so that one who cannot be paid blocks only themselves.
 + If the only way forward is a payment to a fixed address, that address can block the contract. Choose it carefully.
 
-### Stray ether is accepted and lost
+### {#vsp-stray-ether} Stray ether is refused, unless it is forced
 
-The emitted contract has empty `receive` and `fallback` functions, both `payable`.
-Ether sent without calling a function is accepted, is not part of `balance()`, and stays in the contract.
-A call to a function that does not exist also **succeeds**, and keeps any ether sent with it.
+The emitted contract has no `fallback` function, so a call to a function that does not exist reverts, with or without ether.
+Its `receive` function refuses ether that is sent without calling a function, before, during and after the program.
+There are two exceptions, for programs that need them:
 
-So a misspelled function name in a script, or a call through the wrong ABI, looks like it worked.
-Call through the generated ABI, and check for the effect rather than for success.
-If you need to recover stray funds, see `{!rsh} getUntrackedFunds`.
++ **During a remote call that may send ether back**: one that uses `bill` for ether, `withBill` or `{!rsh} Contract.rawCall`.
+  The callee must send it without data.
++ **Until the program ends, if it uses `{!rsh} getUntrackedFunds()`.**
+  Whatever arrives after the last use of it stays in the contract.
+
+If another contract calls yours back, as some tokens do, that call reverts unless you declare its function as an `API`.
+
+Some ether cannot be refused: what is forced in, as by `selfdestruct`, and what arrives before the deployment is complete.
+It is not part of `balance()` and does not change what the program does, but it stays in the contract unless the program uses `{!rsh} getUntrackedFunds()`.
+So do not compare `address(this).balance` with `balance()` in your own tools or tests.
+
+Contracts compiled before 2026/12/24 accept stray ether and unknown functions, and those that are deployed do not change.
+See `examples/stray-ether`, whose tests try each case.
 
 ### Choose tokens carefully
 

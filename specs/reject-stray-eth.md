@@ -1,7 +1,6 @@
 # Feature: generated contracts refuse stray ETH
 
-Status on 2026-12-24: **waiting for approval**. No compiler code has been written.
-[Decisions](#decisions-needed) lists what needs an answer.
+Status on 2026-12-24: **approved**, with the recommendations under [Decisions](#decisions), and implemented.
 This is item 2 of the plan to close the gaps in Verum. It changes every ETH contract, from `.rsh` and `.verum` alike.
 
 ## Feature Description
@@ -134,9 +133,9 @@ The other 45 give none: 37 do not verify or compile, nearly all on purpose, 3 ne
 
 | New `receive` | Contracts | Which |
 |---|---|---|
-| While a remote call may send ETH back | 9 | `remote`, `remote-rsh` (`mainC`), `ctc-reach-app` (`main`), `sha256-rawcall`; and in `hs/t/y`: `gh-1183`, `remote-ALGO-simStandins-2` and `-3`, `remote_branches`, `sol_only_token_payment` |
+| While a remote call may send ETH back | 10 | `remote`, `remote-rsh` (`mainC`), `ctc-reach-app` (`main` and `xtra`), `sha256-rawcall`; and in `hs/t/y`: `gh-1183`, `remote-ALGO-simStandins-2` and `-3`, `remote_branches`, `sol_only_token_payment` |
 | Until the program ends | 4 | `getUntrackedFunds1`, `getUntrackedFunds2`, `pq-authority-account` (`main` and `inspect`) |
-| 0 wei only | 618 | all others, including every Verum program |
+| 0 wei only | 617 | all others, including every Verum program |
 
 The bytecode of all 631 changes.
 The frontends of `getUntrackedFunds1` and `getUntrackedFunds2`, and the Foundry tests of `pq-authority-account`, send plain ETH on purpose, and keep working.
@@ -302,7 +301,9 @@ The rubric suggests 3 to 5, but the parts are not safe apart, and the task asks 
 
 It does not depend on item 1 (#112), but both edit the guarantees page and the changelog.
 
-## Decisions needed
+## Decisions
+
+All three recommendations were accepted.
 
 1. **Accept plain calls that carry 0 wei?** I recommend yes. Your task says that plain *ETH* must revert, and this carries none. Refusing them breaks callees that send 0 to their caller.
 2. **May programs with `getUntrackedFunds()` refuse ETH after they end, although this leaves only 85 gas to spare when they are paid with `.transfer`?** I recommend yes: otherwise that ETH is lost.

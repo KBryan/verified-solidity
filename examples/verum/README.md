@@ -110,7 +110,9 @@ These are teaching examples, and each of the following is accepted by the verifi
   Bob should read them before he plays, since one that is far away locks his stake while Alice is silent.
 - **Level 11: the shares depend on when they are taken.**
   They are equal, up to rounding, unless someone joins or donates in between.
-- **Every level: ether sent without calling a function, or with a misspelled function name, is accepted and can never leave.**
+
+Every level refuses ether that is sent without calling a function, and calls with a misspelled function name.
+Ether can still be forced in, as by `selfdestruct`; it can never leave, and changes nothing that the program does.
 
 ## Merchant treasury
 

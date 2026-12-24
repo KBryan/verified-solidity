@@ -19,7 +19,7 @@ import Data.IORef
 import Data.List (intersperse)
 import Data.List.Extra (splitOn)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isNothing)
 import qualified Data.Set as S
 import Data.String (IsString)
 import qualified Data.Text as T
@@ -268,6 +268,37 @@ type VarMap = M.Map DLVar Doc
 
 type AesonRib = [(T.Text, Aeson.Value)]
 
+-- What `receive` accepts, besides a call that carries nothing. When a program
+-- has reason for more than one, it needs the greatest.
+data Receive
+  = -- | No ETH.
+    R_Nothing
+  | -- | ETH that the remote call which is running may send back.
+    R_FromRemote
+  | -- | ETH from anyone until the program ends, for `getUntrackedFunds`.
+    R_Untracked
+  deriving (Eq, Ord)
+
+-- The states of `locked`. Every entry point requires `lockOpen`, and `receive`
+-- takes ETH back only in `lockPayable`, so anything that must not be re-entered
+-- but has no reason to be sent ETH holds `lockHeld`.
+lockOpen, lockHeld, lockPayable :: Doc
+lockOpen = "0"
+lockHeld = "1"
+lockPayable = "2"
+
+-- It must fit in the 2,300 gas that `.transfer` forwards, of which one cold
+-- storage read takes 2,100. `locked` is warm during the call, and the check of
+-- `current_step` has less than 100 gas to spare: do not add to it.
+solReceive :: Receive -> App Docs
+solReceive r = do
+  c <- solRequireS "this contract does not take ETH now" $
+    case r of
+      R_Nothing -> "msg.value == 0"
+      R_FromRemote -> "msg.value == 0 || locked ==" <+> lockPayable
+      R_Untracked -> "current_step != 0"
+  return ["receive () external payable" <+> solBraces c]
+
 data SolCtxt = SolCtxt
   { ctxt_varm :: IORef VarMap
   , ctxt_mvars :: IORef (S.Set DLVar)
@@ -283,6 +314,7 @@ data SolCtxt = SolCtxt
   , ctxt_requireMsg :: Counter
   , ctxt_which_msg :: IORef (M.Map Int [DLVar])
   , ctxt_view_json :: IORef AesonRib
+  , ctxt_receive :: IORef Receive
   }
 
 instance HasCounter SolCtxt where
@@ -1018,7 +1050,7 @@ instance SolStmts DLStmt where
   solS = \case
     DL_Nop _ -> return $ mempty
     DL_Let _ pv (DLE_Remote at fs av rng_ty dr) -> do
-      let DLRemote mf (DLPayAmt net ks) as (DLWithBill _nRecv nonNetTokRecv nnTokRecvZero) _ _ = dr
+      let DLRemote mf (DLPayAmt net ks) as (DLWithBill netBilled nonNetTokRecv nnTokRecvZero) _ _ = dr
       -- `mf = Nothing` is `Contract.rawCall`: as = [calldata, gas].
       let f = fromMaybe "rawCall" mf
       -- XXX make this not rely on pv
@@ -1099,6 +1131,9 @@ instance SolStmts DLStmt where
             _ -> Nothing
       let call' = ".call{value:" <+> netTokPaid <> maybe "" (\g -> ", gas:" <+> g) mgas' <> "}"
       let meBalance = "address(this).balance"
+      -- Any other call is followed by a check that no ETH came back.
+      let mayBringETH = netBilled || isNothing mf
+      when mayBringETH $ modifyCtxtIO ctxt_receive $ max R_FromRemote
       addMemVar dv
       fresh <- freshObject dv
       sub' <- solPrimApply at (SUB UI_Word PV_Veri) [meBalance, v_before]
@@ -1159,14 +1194,14 @@ instance SolStmts DLStmt where
               <> getDynamicNonNetTokBals
               <> getUnexpectedNonNetTokBals
               <> [ solSet v_before e_before
-                 , solSet "locked" "true"
+                 , solSet "locked" $ if mayBringETH then lockPayable else lockHeld
                  , solSet ("bytes memory" <+> e_data) e_data_e
                  ]
               <> rawPre
               <> [ "(bool " <> v_succ <> ", bytes memory " <> v_return <> ")" <+> "=" <+> av' <> solApply call' [e_data] <> semi
                  ]
               <> rawPost
-              <> [ solSet "locked" "false"
+              <> [ solSet "locked" lockOpen
                  ]
               <> concat checkUnexpectedNonNetTokBals
               -- The result's object, before any of its fields is written.
@@ -1223,7 +1258,9 @@ instance SolStmts DLStmt where
       actBalV <- allocRawVar
       tb' <- solF tb
       bal <- case mtok of
-        Nothing -> return "address(this).balance"
+        Nothing -> do
+          modifyCtxtIO ctxt_receive $ max R_Untracked
+          return "address(this).balance"
         Just tok -> getBalance <$> solF tok
       sub <- solPrimApply at (SUB UI_Word PV_Veri) [actBalV, tb']
       zero <- solF $ DLA_Literal $ DLL_Int at UI_Word 0
@@ -1834,7 +1871,7 @@ instance SolStmts CLStmt where
       let ed = ["event" <+> solApply e ["address _who", msg_ty' <+> "_a"] <> semi]
       modifyCtxtIO ctxt_outputs $ M.insert (show e) ed
       -- We are relying on knowing that this is always used for effectful funs
-      s <- solRequireS "locked" "! locked"
+      s <- solRequireS "locked" $ "locked ==" <+> lockOpen
       return $ s <> ["emit" <+> solApply e ["msg.sender", "_a"] <> semi]
     CLTimeCheck at given -> do
       let actual' = "current_time"
@@ -2042,20 +2079,25 @@ solProg p = do
   ctxt_typef <- newIORef mempty
   ctxt_typed <- newIORef mempty
   ctxt_view_json <- newIORef mempty
+  ctxt_receive <- newIORef R_Nothing
   ctxt_typeidx <- newCounter 0
   ctxt_requireMsg <- newCounter 7 -- +1 the num used in stdlib_reach.sol
   ctxt_ints <- newIORef mempty
   ctxt_outputs <- newIORef mempty
   ctxt_which_msg <- newIORef mempty
   let ctxt_varidx = getCounter p
-  p' <- flip runReaderT (SolCtxt {..}) $ solS p
+  -- There is no `fallback`, so a call to an unknown function reverts.
+  (p', receive) <- flip runReaderT (SolCtxt {..}) $ do
+    d <- solS p
+    r <- solReceive =<< liftIO (readIORef ctxt_receive)
+    return (d, r)
   -- XXX current_time should be part of CLike (AVM uses it too)
   let state_defn :: Docs =
         [ "uint256 current_step;"
         , "uint256 current_time;"
         , "  bytes current_svbs;"
         , "uint256 creation_time;"
-        , "   bool locked;"
+        , "   uint8 locked; /* 0: open, 1: held, 2: held, and the call may send ETH back */"
         , "function _reachCreationTime() external view returns (uint256) { return creation_time; }"
         , "function _reachCurrentTime() external view returns (uint256) { return current_time; }"
         , "function _reachCurrentState() external view returns (uint256, bytes memory) { return (current_step, current_svbs); }"
@@ -2065,11 +2107,7 @@ solProg p = do
   typefsp <- getm ctxt_typef
   intsp <- getm ctxt_ints
   outputsp <- getm ctxt_outputs
-  let defp =
-        [ "receive () external payable {}"
-        , "fallback () external payable {}"
-        ]
-  let ctcbody = state_defn <> typefsp <> outputsp <> defp <> p'
+  let ctcbody = state_defn <> typefsp <> outputsp <> receive <> p'
   let ctcp = ["contract" <+> pretty contractId <+> "is Stdlib" <+> solBraces ctcbody]
   view_json <- readIORef ctxt_view_json
   let cinfo =
