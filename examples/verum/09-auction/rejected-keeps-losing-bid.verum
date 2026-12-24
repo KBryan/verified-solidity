@@ -5,7 +5,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Seller { reserve: UInt, deadline: UInt }
-  api Bidder { bid: (UInt) -> () }
+  api Bidder by anyone { bid: (UInt) -> () }
 
   at Seller { let (reserve, deadline) = reveal((interact.reserve, interact.deadline)) }
   Seller publishes (reserve, deadline)

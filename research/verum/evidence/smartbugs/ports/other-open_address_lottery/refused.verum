@@ -9,7 +9,7 @@ fn mix(s: Seed) -> Digest = digest(s.component1, s.component2)
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { }
-  api Admin { forceReseed: () -> Digest }
+  api Admin by Owner { forceReseed: () -> Digest }
 
   Owner publishes ()
   call Admin.forceReseed() as k {

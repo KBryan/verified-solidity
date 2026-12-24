@@ -112,7 +112,9 @@ A protocol starts with its declarations, separated by newlines or `;`:
 |---|---|
 | `setOptions({ connectors: [ETH] })` | Options for the compile, such as the target networks. |
 | `participant P { f: T, ..I }` | A participant and its interact interface: values and functions its frontend supplies. |
-| `api A { f: (T) -> R }` | Functions anyone may call, named `A_f` in the contract's ABI. |
+| `api A by P { f: (T) -> R }` | Functions that only the participant `P` may call, named `A_f` in the contract's ABI. |
+| `api A by anyone { ... }` | Functions that everyone may call. |
+| `api A by rule { ... }` | Functions that each say who may call, with `allowing`. |
 | `view V { f: T }` | Values and functions frontends and other contracts can read, named `V_f`. |
 | `events E { f(T, U) }` | Events the contract emits. |
 
@@ -132,6 +134,7 @@ The clauses after `publishes`, `pays` and `call` come in this order, and each is
 
 | Clause | Meaning |
 |---|---|
+| `allowing c` | Who may call: a condition on `this`, or `true` for anyone. Enforced by the contract, and proved to be. Required on each `call` and `on api` of an `api` declared `by rule`, and refused elsewhere. |
 | `checking { check(c, "msg") }` | Enforced by the contract, and assumed of an honest publisher. |
 | `paying e` | The publisher or caller pays `e` into the contract. |
 | `within t else h` | A time limit `t`, such as `absoluteTime(deadline)`, and what happens after it: an expression such as `closeTo(P, f)`, or a block of steps that ends the program. Not on `call`. |
@@ -159,7 +162,7 @@ The cases of a `fork` or a `reduce`:
 | `... then { steps }` | In a `fork` only: after the case's block, run steps and end the program. |
 
 An `on P` case has no `checking` clause: write its `check`s first in its block.
-An `on api` case takes `checking`, as `call` does.
+An `on api` case takes `allowing` and `checking`, as `call` does.
 The [guide](##guide-verum) covers `fork` and `reduce` in full.
 
 The compiler inserts the steps' bookkeeping: `init()` after the declarations, a `commit()` after each consensus block, and `exit()` at the end.
@@ -173,10 +176,10 @@ These words are Verum's syntax, and cannot name a value, function, type, paramet
 | A file's items | `verum`, `import`, `as`, `pub`, `let`, `fn`, `type`, `interface`, `protocol` |
 | Declarations | `participant`, `api`, `setOptions` |
 | Steps | `publishes`, `pays`, `call`, `fork`, `loop`, `reduce`, `next`, `transfer`, `delete` |
-| Clauses | `checking`, `paying`, `within`, `invariant`, `while`, `when`, `then` |
+| Clauses | `allowing`, `checking`, `paying`, `within`, `invariant`, `while`, `when`, `then` |
 | Expressions | `if`, `else`, `match`, `and`, `or`, `not`, `true`, `false` |
 
-These words are keywords only where the syntax expects them, and can be used as names elsewhere: `at`, `each`, `on`, `to`, `view`, `events`.
+These words are keywords only where the syntax expects them, and can be used as names elsewhere: `at`, `by`, `each`, `on`, `to`, `view`, `events`; and `anyone` and `rule` after `by`.
 
 These words are not Verum syntax, but the compiler refuses them as names too:
 

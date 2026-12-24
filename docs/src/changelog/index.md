@@ -10,6 +10,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: Every `api` in a Verum program must say who may call it: `api Owner by Merchant { ... }`, `api Shop by anyone { ... }`, or `api Buyer by rule { ... }` with `allowing this == buyer` on each function.
+  The contract enforces the rule, and the verifier proves that it does.
+  A program without `by` no longer compiles; review any deployed contract whose source does not check `this`.
+  `allowing` can no longer be a name.
+  See @{seclink("guide-verum-allowing")}.
 + 2026/12/24: Verum refuses a spread that replaces a field written before it, or could: `{ a: 7, ..r }` in a record, and `{ w: Bool, ..I }` where the interface `I` has a `w` or is imported.
   Write the spread first, and the field written by name counts.
   See @{seclink("guide-verum")}.

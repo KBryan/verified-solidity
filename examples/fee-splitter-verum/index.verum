@@ -11,7 +11,7 @@ fn feeOf(amt: UInt, bps: UInt) -> UInt = amt * bps / BPS
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { bps: UInt }
-  api Payer { pay: (Address, UInt) -> UInt }
+  api Payer by anyone { pay: (Address, UInt) -> UInt }
 
   at Owner { let bps = reveal(interact.bps) }
   Owner publishes bps checking { check(bps <= BPS, "fee is at most 100%") } {

@@ -71,7 +71,7 @@ The differences from 105 and 95 are the gas each player paid.
 
 ## APIs, views and events
 
-`examples/verum/07-merchant-shop` is a shop: a `Merchant` participant, an `api Customer { buy: (UInt) -> UInt }`, a `view Shop` and an `events Log`.
+`examples/verum/07-merchant-shop` is a shop: a `Merchant` participant, an `api Customer by anyone { buy: (UInt) -> UInt }`, a `view Shop` and an `events Log`.
 Its frontend, `examples/verum/07-merchant-shop/index.mjs`, has the merchant open the shop and a customer use it:
 
 ```
@@ -85,7 +85,7 @@ md5: 25359b2f5ff939b7647d86183d502fdf
 + Line 33 calls `buy`.
   The call pays what the `call`'s `paying` clause asks for, `quantity * price`, and returns the value passed to its `as` name: `receipt(left - quantity)` returns the stock left.
 + Lines 38–42: `buy(5)` asks for more than is left.
-  The customer's frontend runs the `call`'s `checking` block first, so the call is refused before any transaction is sent, and costs nothing.
+  The customer's frontend runs the `call`'s `allowing` rule and `checking` block first, so the call is refused before any transaction is sent, and costs nothing.
   The contract runs the same checks, so a caller with another frontend is refused on chain.
 + Lines 45–46 read the first `sold` event: an event stream starts at the contract's first event, so it sees the purchase made before it was opened.
 + Lines 48–49 buy the last item, which ends the program, and wait for the merchant's promise.
@@ -118,9 +118,9 @@ The refusal names the failed `check`; the error's next lines give its line in `i
 
 ## What a frontend is trusted with
 
-The verifier proves the contract's properties for every frontend, honest or not: a frontend cannot make the contract break an `invariant`, overspend its balance, or skip a `checking` block.
+The verifier proves the contract's properties for every frontend, honest or not: a frontend cannot make the contract break an `invariant`, overspend its balance, or skip an `allowing` rule or a `checking` block.
 It can still harm the program in three ways.
 It can lie about its own participant: a `check` in an `at` block is a promise of the honest frontend, which the contract does not enforce.
 It can stop responding: only a `within` deadline lets the others recover their money.
-And anyone can call an API, such as `Customer.buy`, with any frontend or none: who may act is enforced only where the program checks it.
+And anyone can call an API, such as `Customer.buy`, with any frontend or none: the contract refuses only the callers that the `api`'s `by` excludes.
 The page [What Verum guarantees](##guide-verum-guarantees) lists which properties are proved and which are assumed.

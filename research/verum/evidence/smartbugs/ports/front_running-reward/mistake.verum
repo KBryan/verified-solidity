@@ -5,7 +5,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { }
-  api Anyone {
+  api Anyone by rule {
     setReward: (UInt) -> ()
     claimReward: (UInt) -> ()
   }
@@ -16,10 +16,8 @@ protocol main {
       invariant not claimed or reward == 0
       while not claimed {
         on api Anyone.setReward(amount)
-          checking {
-            check(this == Owner, "only the owner")
-            check(amount <= UInt.max - reward, "too large")
-          }
+          allowing this == Owner
+          checking { check(amount <= UInt.max - reward, "too large") }
           paying amount
           as k {
           transfer reward to Owner
@@ -27,6 +25,7 @@ protocol main {
           next (amount, false)
         }
         on api Anyone.claimReward(submission)
+          allowing true
           checking { check(submission < 10, "not a solution") }
           as k {
           transfer reward to this

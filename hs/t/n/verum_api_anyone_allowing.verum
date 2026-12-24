@@ -1,0 +1,8 @@
+verum 0.1
+// The declaration already says that anyone may call.
+protocol main {
+  participant M { }
+  api A by anyone { f: () -> () }
+  M publishes ()
+  call A.f() allowing this == M as k { k(()) }
+}

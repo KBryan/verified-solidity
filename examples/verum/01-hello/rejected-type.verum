@@ -5,7 +5,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Host { }
-  api Guest { wave: () -> UInt }
+  api Guest by anyone { wave: () -> UInt }
   view Hello { greeting: UInt }
 
   Host publishes () { Hello.greeting = "Hello, Verum" }

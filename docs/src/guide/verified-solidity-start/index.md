@@ -144,7 +144,7 @@ protocol main {
     price: UInt
     ready: () -> ()
   }
-  api Buyer {
+  api Buyer by rule {
     deposit: () -> ()
     settle: (Bool) -> ()
   }
@@ -154,15 +154,15 @@ protocol main {
     Seller.interact.ready()
   }
 
-  call Buyer.deposit() paying price as k1 {
+  call Buyer.deposit() allowing true paying price as k1 {
     let buyer = this
     k1(())
   }
 
-  // `checking` on a call is enforced by the contract as well as assumed of
-  // an honest caller, so it needs no second `check` in the block.
+  // `allowing` says who may call. The contract enforces it, and the verifier
+  // proves that it does.
   call Buyer.settle(release)
-    checking { check(this == buyer, "only the buyer") }
+    allowing this == buyer
     as k2 {
     if release {
       transfer price to Seller
@@ -175,9 +175,9 @@ protocol main {
 ```
 
 A `participant` is an account the program expects to take part, here the deployer.
-An `api` becomes an ordinary named contract function that anyone can call.
+An `api` becomes an ordinary named contract function, and says who may call it: `by rule` means that each function has its own rule.
 `at Seller { ... }` runs on the Seller's own machine, where `reveal` makes its private `price` public, and `Seller publishes price` puts it on chain.
-`call ... paying price` requires the caller to send exactly `price`, and `checking` rejects a call that fails the condition.
+`call ... paying price` requires the caller to send exactly `price`, and `allowing this == buyer` rejects every other caller.
 The steps run in order: the contract accepts `Buyer_deposit` only after deployment, and `Buyer_settle` only after the deposit.
 The compiler inserts the bookkeeping between steps, such as committing the transaction and ending the program, so it cannot be forgotten.
 
@@ -208,15 +208,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const price/137 = "Seller".interact.price;
+  const price/139 = "Seller".interact.price;
   //    ^ could = 18446744073709551615
   //      from: ./index.verum:9:7:property binding
 
   // Theorem Formalization
 
-  const v180 = price/137 <= (UInt.max - 1);
+  const v183 = price/139 <= (UInt.max - 1);
   //    ^ would be false
-  assert(v180);
+  assert(v183);
 
 Verification failed:
   when ALL participants are honest
@@ -224,7 +224,7 @@ Verification failed:
   msg: "balance sufficient for transfer"
   at ./index.verum:33:25:application
 ...
-Checked 15 theorems; 4 failures (and 2 omitted repeats) :'(
+Checked 16 theorems; 4 failures (and 2 omitted repeats) :'(
 ```
 
 The errors name the `.verum` file and line, even though the verifier works on the program after it is lowered to Reach.
@@ -246,14 +246,14 @@ No Solidity was written.
 Restore `transfer price to Seller` and compile again:
 
 ```
-Checked 13 theorems; No failures!
+Checked 14 theorems; No failures!
 ```
 
 `build/` now holds three files:
 
 + `index.main.sol`: the contract, about 860 lines of Solidity.
 + `index.main.abi.json`: its ABI.
-+ `index.main.verify.json`: the report, with `"vr_verified": true`, `"vr_theoremCount": 13`, `"vr_verifyArithmetic": true` and an empty `vr_assumptions`, because this program calls no other contract.
++ `index.main.verify.json`: the report, with `"vr_verified": true`, `"vr_theoremCount": 14`, `"vr_verifyArithmetic": true` and an empty `vr_assumptions`, because this program calls no other contract.
 
 ### What the ABI looks like
 
@@ -318,9 +318,9 @@ In the Verum version, the step order is the program's structure, and the payout 
 ### For comparison: the same escrow in Reach
 
 Verum lowers to Reach, and the same contract written in Reach directly is `examples/verified-escrow`.
-It produces the same ABI and checks the same 13 theorems.
+It produces the same ABI and checks 13 theorems; Verum's 14th is that only the buyer settles.
 Reach writes out the steps' bookkeeping (`init()`, `commit()`, `exit()`).
-Its `.assume` only assumes a condition of an honest caller, so the contract needs its own `check` as well; Verum's `checking` does both:
+Its `.assume` only assumes a condition of an honest caller, so the contract needs its own `check` as well; Verum's `allowing` and `checking` do both:
 
 ```reach
 'reach 0.1';

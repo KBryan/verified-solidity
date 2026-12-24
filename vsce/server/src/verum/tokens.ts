@@ -9,9 +9,9 @@
 
 import {
   Analysis, BUILTIN_MEMBERS, BUILTIN_TYPES, BUILTINS, Completer, CompletionKind, CompletionOptions,
-  interactParticipants, isTypePosition, moduleExports, RESERVED, Span, STDLIB_INTERFACES, VerumCompletion,
+  interactParticipants, isApiBy, isTypePosition, moduleExports, RESERVED, Span, STDLIB_INTERFACES, VerumCompletion,
 } from './completion';
-import { isKeyword, isRefinement } from './hover';
+import { CALLERS, isKeyword, isRefinement } from './hover';
 import { exported, functionType } from './signature';
 
 // LSP's standard token types and modifiers, which themes know.
@@ -30,7 +30,7 @@ const kind = (type: TokenType, ...modifiers: TokenModifier[]): Kind => ({ type, 
 
 // The contextual words that are names in some places (Verum.g4's `ident`).
 export const CONTEXTUAL = new Set([
-  'as', 'at', 'each', 'call', 'on', 'to', 'checking', 'paying', 'within', 'invariant', 'while',
+  'as', 'at', 'each', 'call', 'on', 'to', 'by', 'allowing', 'checking', 'paying', 'within', 'invariant', 'while',
   'delete', 'when', 'then', 'view', 'events', 'setOptions',
 ]);
 // As keywords, these have colors of their own in the grammar, which finds them
@@ -65,7 +65,9 @@ class Classifier {
     this.a.T.forEach((t, k) => {
       if (t.kind !== 'word' || t.text === '_') { return; }
       let c: Kind | undefined;
-      if (isKeyword(this.a.T, k)) {
+      if (isApiBy(this.a.T, k - 1) && CALLERS.has(t.text)) {
+        c = kind('keyword');
+      } else if (isKeyword(this.a.T, k)) {
         c = RESERVED.has(t.text) || LEFT_TO_GRAMMAR.has(t.text) ? undefined : kind('keyword');
       } else {
         c = this.name(k) || (CONTEXTUAL.has(t.text) ? kind(this.a.text(k + 1) === '(' ? 'function' : 'variable') : undefined);

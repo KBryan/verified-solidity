@@ -8,7 +8,7 @@ interface Reward { giveBlockReward: () -> () }
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Deployer { target: Contract }
-  api Anyone { makeReward: () -> () }
+  api Anyone by anyone { makeReward: () -> () }
 
   at Deployer { let target = reveal(interact.target) }
   Deployer publishes target {

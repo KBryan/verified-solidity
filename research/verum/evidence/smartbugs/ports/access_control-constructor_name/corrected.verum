@@ -6,7 +6,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Deployer { }
-  api Anyone {
+  api Anyone by rule {
     deposit: (UInt) -> ()
     missing: () -> ()
     withdraw: () -> ()
@@ -17,6 +17,7 @@ protocol main {
       invariant balance() == funds
       while true {
         on api Anyone.deposit(amount)
+          allowing true
           checking { check(amount <= UInt.max - funds, "full") }
           paying amount
           as k {
@@ -24,14 +25,14 @@ protocol main {
           next (funds + amount, owner)
         }
         on api Anyone.missing()
-          checking { check(this == Deployer, "only the deployer") }
+          allowing this == Deployer
           as k {
           //@ assert(this == Deployer, "only the deployer becomes the owner")
           k(())
           next (funds, this)
         }
         on api Anyone.withdraw()
-          checking { check(this == owner, "only the owner") }
+          allowing this == owner
           as k {
           transfer funds to owner
           k(())

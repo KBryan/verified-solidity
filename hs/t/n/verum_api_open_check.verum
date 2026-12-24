@@ -1,0 +1,8 @@
+verum 0.1
+// `by anyone` is not true of a function that checks its caller.
+protocol main {
+  participant M { }
+  api A by anyone { f: (UInt) -> () }
+  M publishes ()
+  call A.f(x) checking { check(x < 5 and this == M, "only M") } as k { k(()) }
+}

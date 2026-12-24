@@ -1,7 +1,6 @@
 # Feature: every `api` says who may call it
 
-Status on 2026-12-24: **waiting for approval**. No compiler code has been written.
-[Decisions](#decisions-needed) lists what needs an answer.
+Status on 2026-12-24: **approved and implemented**, with the recommendations in [Decisions](#decisions).
 
 ## Feature Description
 
@@ -109,7 +108,7 @@ An author who gets an error about `by` could write `by anyone` and keep `check(t
 The declaration would then be false, and the `assert` missing.
 So in a handler that is open (`by anyone`, or `allowing true`), a `check` or `enforce` that decides on the caller is refused.
 
-A condition is split at each `and`.
+A condition is split at each `and`, `or` and `not`.
 A part decides on the caller if it mentions `this` and is not an ordering (`<`, `<=`, `>`, `>=`).
 
 | Part | |
@@ -122,6 +121,10 @@ An `assert` on the caller is not refused, because in an open handler the verifie
 This test reads the text and is not a proof.
 It misses a condition that is first given a name (`let ok = this == buyer`), hidden in a function without `this` as an argument, or written as an ordering.
 It also refuses some harmless conditions, such as `held(this) == 0`; `by rule` with `allowing held(this) == 0` is then the way to write them.
+
+**An `api` is not a value.**
+Found while implementing: `serve(A)`, where `serve` is imported from a `.rsh` file and does `call(A.f)`, compiled and lost the rule.
+So the name of an `api` is refused everywhere but in `call A.f(...)` and `on api A.f(...)`.
 
 ### Error or warning
 
@@ -375,7 +378,9 @@ The rubric suggests 3 to 5, but the error and the migration cannot ship apart, a
 - Participants' own steps, which Reach already restricts.
 - `.rsh` programs, where an `API` has no such declaration.
 
-## Decisions needed
+## Decisions
+
+Approved as recommended. Closing #108 is left to its author.
 
 1. **`by` as here, or #108's `allowing` alone with its warning made an error?** I recommend `by`: your task asks for it, and it puts the answer where the function is declared.
 2. **If `by`, may #108 be closed once this replaces it?** I have not changed or commented on it.

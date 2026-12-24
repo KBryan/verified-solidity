@@ -1,0 +1,24 @@
+verum 0.1
+// Verifies, although any caller can empty the treasury: it says so.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Merchant { }
+  api Customer by anyone { pay: (UInt) -> UInt }
+  api Owner by anyone { spend: (UInt) -> UInt }
+  Merchant publishes () {
+    reduce (treasury = 0)
+      invariant balance() == treasury, "b"
+      while true {
+        on api Customer.pay(amount)
+          checking { check(amount <= UInt.max - treasury, "full") }
+          paying amount
+          as k { k(treasury + amount)
+          next treasury + amount }
+        on api Owner.spend(amount)
+          checking { check(amount <= treasury, "not enough") }
+          as k { transfer amount to this
+          k(treasury - amount)
+          next treasury - amount }
+      }
+  }
+}

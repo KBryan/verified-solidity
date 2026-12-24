@@ -8,7 +8,7 @@ let ether = 1_000_000_000_000_000_000
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { }
-  api Anyone {
+  api Anyone by rule {
     deposit: (UInt) -> ()
     getHoneyFromJar: (UInt) -> ()
     withdraw: () -> ()
@@ -19,6 +19,7 @@ protocol main {
       invariant balance() == funds
       while true {
         on api Anyone.deposit(amount)
+          allowing true
           checking { check(amount <= UInt.max - funds, "full") }
           paying amount
           as k {
@@ -26,6 +27,7 @@ protocol main {
           next funds + amount
         }
         on api Anyone.getHoneyFromJar(amount)
+          allowing true
           checking {
             check(amount > ether, "too little")
             check(amount <= UInt.max - funds, "full")
@@ -37,7 +39,7 @@ protocol main {
           next 0
         }
         on api Anyone.withdraw()
-          checking { check(this == Owner, "only the owner") }
+          allowing this == Owner
           as k {
           transfer funds to Owner
           k(())

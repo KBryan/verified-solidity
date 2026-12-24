@@ -1,0 +1,6 @@
+verum 0.1
+// Only an `api` has callers.
+protocol main {
+  participant M { }
+  M publishes () allowing this == M
+}

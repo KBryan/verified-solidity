@@ -9,7 +9,7 @@ assert(average(2, 6) == 4)
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { }
-  api Calc { average: (UInt, UInt) -> UInt }
+  api Calc by anyone { average: (UInt, UInt) -> UInt }
 
   Owner publishes ()
   call Calc.average(a, b) as answer { answer(average(a, b)) }

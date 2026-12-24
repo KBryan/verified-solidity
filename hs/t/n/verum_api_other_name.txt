@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `A` is an `api`, and not a value: use it in `call A.f(...)` or `on api A.f(...)`, where its rule about who may call applies
+
+  ./verum_api_other_name.verum:6:28
+
+  6|   M publishes () { let B = A }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

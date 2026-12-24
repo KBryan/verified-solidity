@@ -93,7 +93,8 @@ data ItemK
 
 data Decl
   = DParticipant Pos String [Field] Pos
-  | DApi Pos String [Field] Pos
+  | -- | @api A by W { ... }@: who may call it, if the program says
+    DApi Pos String (Maybe (Pos, String)) [Field] Pos
   | DView Pos String [Field] Pos
   | -- | @events E { f(T, U), g() }@
     DEvents Pos String [(Pos, String, [Type])] Pos
@@ -104,13 +105,14 @@ data Field
   | FInclude Pos Expr
 
 data Clauses = Clauses
-  { c_check :: Maybe Block
+  { c_allow :: Maybe Expr -- who may call: only on `call` and `on api`
+  , c_check :: Maybe Block
   , c_pay :: Maybe Expr
   , c_within :: Maybe (Expr, Else)
   }
 
 noClauses :: Clauses
-noClauses = Clauses Nothing Nothing Nothing
+noClauses = Clauses Nothing Nothing Nothing Nothing
 
 data Else
   = ElseExpr Expr
