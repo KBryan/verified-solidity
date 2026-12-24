@@ -1,0 +1,19 @@
+verum 0.1
+// Forms that no other golden test uses: a whole-module import, spread
+// arguments, and an interface that is accepted.
+import "verum_helper.rsh" as Helper
+
+interface Player { x: UInt }
+
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { ..Player }
+  at A { let x = reveal(interact.x) }
+  A publishes x checking { check(x < 100, "x is small") } {
+    assert(Helper.triple(x) == x * 3, "a member of an imported module")
+    let rest = (2, 3)
+    let (p, q, r) = [x, ..rest]
+    assert(p == x and q == 2 and r == 3, "a spread keeps the order")
+    assert(digest(..rest, x) == digest(2, 3, x), "spread arguments keep the order")
+  }
+}

@@ -1,0 +1,8 @@
+reachc: error[RE0128]: Cannot assign the loop variable(s) to a `Tuple` of different length at: ./verum_probe_next_arity.verum:8:33:tuple
+
+  ./verum_probe_next_arity.verum:8:24:array
+
+  8|       A publishes () { next (i + 1, j, 7) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0128
+

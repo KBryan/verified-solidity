@@ -1,0 +1,41 @@
+verum 0.1
+// No combination of clauses loses one: each block proves what its clauses say.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  api Api { f: (UInt) -> UInt, g: (UInt) -> UInt }
+  A publishes () { let seen = 5 }
+  at A { let x = reveal(interact.x) }
+  A publishes x checking { check(x < 9, "x") } paying x {
+    assert(x < 9 and balance() == x and seen == 5, "check and payment, and a name of an earlier block")
+    transfer x to A
+  }
+  A pays 4 checking { check(balance() == 0, "empty before") } within absoluteTime(100) else { } {
+    assert(balance() == 4, "the payment")
+    transfer 4 to A
+  }
+  call Api.f(n) checking {
+      check(n < 9, "n")
+      check(this == A, "only A")
+    } paying n + 1 as k {
+    assert(n < 9 and balance() == n + 1 and this == A, "both checks and the payment")
+    transfer n + 1 to A
+    k(n)
+  }
+  fork {
+    on api Api.g(m) checking {
+        check(m < 9, "m")
+        check(this == A, "only A")
+      } paying m as j {
+      assert(m < 9 and balance() == m and this == A, "both checks and the payment")
+      transfer m to A
+      j(m)
+    }
+    on A { let y = reveal(interact.x) } publishes y when y > 3 paying y {
+      check(y > 3, "y")
+      assert(balance() == y and y > 3 and this == A, "the check and the payment")
+      transfer y to A
+    }
+    within absoluteTime(200) else { }
+  }
+}

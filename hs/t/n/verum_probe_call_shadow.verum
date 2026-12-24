@@ -1,0 +1,13 @@
+verum 0.1
+// A `checking` block of a `call` may not rebind the call's parameter. The
+// lowering binds a call's parameters after its clauses, so Reach refuses this.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api Api { f: (UInt) -> UInt }
+  A publishes ()
+  call Api.f(x) checking {
+      let x = 5
+      check(x == 5, "five")
+    } as k { k(x) }
+}
