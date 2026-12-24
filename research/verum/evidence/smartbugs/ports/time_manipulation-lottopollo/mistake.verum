@@ -7,7 +7,7 @@ let ether = 1_000_000_000_000_000_000
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Deployer { }
-  api Player { draw: (UInt) -> () }
+  api Player by anyone { draw: (UInt) -> () }
 
   Deployer publishes () {
     reduce (pot = 0, leader = Deployer, since = thisConsensusSecs())

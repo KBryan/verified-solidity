@@ -10,6 +10,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: Every `api` in a Verum program must say who may call it: `api Owner by Merchant { ... }`, `api Shop by anyone { ... }`, or `api Buyer by rule { ... }` with `allowing this == buyer` on each function.
+  The contract enforces the rule, and the verifier proves that it does.
+  A program without `by` no longer compiles; review any deployed contract whose source does not check `this`.
+  `allowing` can no longer be a name.
+  See @{seclink("guide-verum-allowing")}.
 + 2026/12/24: On Ethereum, every contract now refuses ether that is sent without calling a function, and any call to a function that it does not have.
   Before, it accepted both, even after the program had ended, and the ether could never leave.
   It still accepts ether without data during a remote call that may send it back, and until the program ends if it uses `{!rsh} getUntrackedFunds()`.

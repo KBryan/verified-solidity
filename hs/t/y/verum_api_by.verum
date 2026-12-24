@@ -1,0 +1,30 @@
+verum 0.1
+// Who may call, by declaration, in `call`, `fork` and `reduce`. Everything that
+// an `api` pays goes to the caller, who can only be `M`.
+protocol main {
+  participant M { }
+  api A by M { plain: () -> (), pick: (UInt) -> UInt, spend: (UInt) -> UInt }
+  api C by anyone { pay: () -> () }
+  M publishes ()
+  call A.plain() as done { assert(this == M); done(()) }
+  fork {
+    on api A.pick(y) checking { check(y < 9, "y") } paying y as j {
+      assert(this == M)
+      transfer y to this
+      j(y)
+    }
+    on M publishes () { }
+  }
+  M publishes () {
+    reduce (held = 0) invariant balance() == held while held < 100 {
+      on api C.pay() paying 5 as paid { paid(()); next held + 5 }
+      on api A.spend(z) checking { check(z <= held, "not enough") } as r {
+        assert(this == M)
+        transfer z to this
+        r(z)
+        next held - z
+      }
+    }
+    transfer held to M
+  }
+}

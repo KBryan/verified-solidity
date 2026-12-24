@@ -5,7 +5,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { }
-  api Admin { command: (Address, Bytes(32)) -> () }
+  api Admin by Owner { command: (Address, Bytes(32)) -> () }
 
   Owner publishes ()
   call Admin.command(adr, data) as k {

@@ -31,7 +31,7 @@ fn feeOf(amt: UInt, bps: UInt) -> UInt = amt * bps / 10000
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { bps: UInt }
-  api Payer { pay: (Address, UInt) -> UInt }
+  api Payer by anyone { pay: (Address, UInt) -> UInt }
 
   at Owner { let bps = reveal(interact.bps) }
   Owner publishes bps checking { check(bps <= 10000, "fee is at most 100%") } {
@@ -68,7 +68,7 @@ So no invisible character, look-alike letter or reordered text can make a line r
 A string is the text between its quotes, and has no escapes: it may not contain `"`, `\` or a line break.
 `_` is not a name: it ignores a value, as a pattern or a parameter (`fn(_) => 0`).
 Numbers are decimal (`1_000`, never starting with `0` unless they are `0`) or hexadecimal (`0xff_ff`); `_` separates digits, one at a time.
-A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`, `then`).
+A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`allowing`, `checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`, `then`).
 Comments start with `//`.
 
 - `let x = e` binds a value.
@@ -180,7 +180,7 @@ protocol main {
   setOptions({ connectors: [ETH] })
   participant Alice { wager: UInt, deadline: UInt }
   participant Bob { acceptWager: (UInt) -> () }
-  api Buyer { deposit: () -> () }
+  api Buyer by anyone { deposit: () -> () }
 
   at Alice { let wager = reveal(interact.wager) }
   Alice publishes wager paying wager { ... }
@@ -218,7 +218,8 @@ After them come the steps:
     Unlike consensus and `at` blocks, it is a scope: names bound in it are not visible after it, and the value the timed-out step would have published is not available in it.
     An empty block, `else { }`, ends the program at once; verification then fails if funds would remain in the contract.
 - `P pays e` pays without publishing.
-- `call A.f(x, y) checking { ... } paying e as k { ... }` waits for an API call.
+- `call A.f(x, y) allowing rule checking { ... } paying e as k { ... }` waits for an API call.
+  `allowing` is only for an `api` declared `by rule`; see [who may call](##guide-verum-allowing).
   Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.
 
 The braces after a step are its **consensus block**, where the contract runs: `transfer e to who`, map updates (`m[k] = v`, `delete m[k]`), view updates and events (below), `if` statements, and `loop` and `reduce`.
@@ -228,6 +229,40 @@ The compiler inserts `exit()` at the end of the protocol.
 
 Consensus blocks and `at` blocks are *phases, not scopes*: names bound in them stay visible afterwards, as in Reach.
 Function, lambda, `if` and `match` bodies are scopes.
+
+### {#guide-verum-allowing} Who may call an `api`
+
+An `api` must say who may call its functions:
+
+```verum
+api Customer by anyone { pay: (UInt) -> UInt }
+api Owner by Merchant { spend: (UInt) -> UInt }
+api Buyer by rule { deposit: () -> (), settle: (Bool) -> () }
+```
+
+- **`by P`**: only the participant `P`.
+- **`by anyone`**: everyone.
+- **`by rule`**: each `call` and `on api` says who, with `allowing`:
+
+  ```verum
+  call Buyer.deposit() allowing true paying price as k1 { let buyer = this; k1(()) }
+  call Buyer.settle(release) allowing this == buyer as k2 { ... }
+  ```
+
+  Use it for an account chosen while the program runs, as here, or for a set of them, as in `allowing isOwner(this)` or `allowing this == first or this == second`.
+  The rule can use the call's arguments.
+  `allowing true` says that anyone may call that function.
+
+The compiler turns the rule into a `check`, before those in `checking`, and an `assert` at the start of the block.
+So the contract enforces it, and the verifier proves that it does.
+
+- A participant must have published or paid before a call that depends on its address.
+- A rule must mention `this`; other conditions belong in `checking`.
+- The rule must still hold at the start of the block, after the call's payment, so a rule about `balance()` can be rejected.
+- `by anyone` and `allowing true` are refused if the function has a `check` or `enforce` that decides on the caller, such as `this == Merchant`: write that as the rule.
+  A limit on an amount, such as `amount <= held(this)`, is not a rule about the caller.
+
+The compiler cannot tell whether a rule is the right one: `allowing this == this` lets everyone in.
 
 ### Loops are folds
 
@@ -274,7 +309,7 @@ reduce (leader = Seller, highest = reserve, bid = false, open = true)
   Every racer must have published once before the `reduce`.
   A case with `when` needs the `reduce` to have a time limit: Reach refuses an optional publish that could wait forever.
   The block is one consensus step: it may not contain a `loop` or another `reduce`, and the local block may not contain `at` or `each`.
-- **`on api A.f(x) checking { ... } paying p as k { ... }`:**
+- **`on api A.f(x) allowing rule checking { ... } paying p as k { ... }`:**
   an API call, as with `call`.
 - **`within t else P publishes () { ...; next s }`:**
   after the last case, the time limit of the whole `reduce`.
@@ -377,7 +412,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | `Refine(...)`, `Fun(...)` | write `{ x: T \| c }` and `(T) -> R` |
 | redefining `reveal` | it is built in |
 | a decimal number with a leading `0` | JavaScript would read `010` as 8 |
-| `paying`, `within`, `checking`, `invariant`, `as`, `when`, `then` as names | a line starting with one continues the line before |
+| `allowing`, `paying`, `within`, `checking`, `invariant`, `as`, `when`, `then` as names | a line starting with one continues the line before |
 | a refinement in an interface, function type or payload | Reach would assume it, not prove it |
 | a refinement in the type of `array` or `Map.new`, or under another name (`let P = Positive`) | it would not be proved |
 | `array` or `Map` as a value (`let arr = array`) | a refinement in its type would not be noticed |
@@ -394,6 +429,12 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | string patterns | compare in a guard |
 | a match whose last applicable arms all have guards | nothing would match when the guards are false; end it with `_ => ...` |
 | steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
+| an `api` without `by` | the program would not say who may call it |
+| `by P` or a rule about `P` before `P` has acted | the address of `P` is not known yet |
+| an `api` declared `by rule` with a function without `allowing`, or `allowing` on one declared otherwise | each function has one rule, said in one place |
+| `allowing` after `publishes` or `pays` | only the participant can act there |
+| `by anyone` or `allowing true` on a function that checks who the caller is | it is not true that anyone may call |
+| an `api` as a value (`let B = A`, or `serve(A)` with a function from a `.rsh` file) | its rule about who may call would be lost |
 | `within` on `call` | Reach's `call` has no time limit |
 | `next` in a timeout block | a timeout block ends the program |
 | `within` on a `reduce` case, or `checking` on an `on P` case | the time limit belongs to the whole `reduce`; write a case's `check`s first in its block |

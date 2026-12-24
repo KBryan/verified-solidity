@@ -5,7 +5,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Merchant { price: UInt, stock: UInt }
-  api Customer { buy: (UInt) -> UInt }
+  api Customer by anyone { buy: (UInt) -> UInt }
   view Shop { price: UInt, stock: UInt }
   events Log { sold(Address, UInt) }
 

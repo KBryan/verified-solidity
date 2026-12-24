@@ -1,8 +1,8 @@
 # Proposals
 
-Nothing on this page is supported syntax or behaviour.
+Nothing on this page is supported syntax or behaviour, except proposal 2, which is done.
 Each proposal comes from friction met while writing the playground or in the recorded agent runs.
-No proposal has been prototyped, so the complexity estimates are judgements.
+No other proposal has been prototyped, so the complexity estimates are judgements.
 
 They start from the escrow, which works today as [level 08](../../../examples/verum/08-escrow/index.verum):
 
@@ -18,7 +18,7 @@ Two things here are not part of the requirement: every name is written three tim
 | | Safer? | Simpler? | More expressive? | Recommendation |
 |---|---|---|---|---|
 | 1. Bound published numbers | no | yes | no | do first |
-| 2. Say who may call an `api` | yes | yes | no | prototype, then decide |
+| 2. Say who may call an `api` | yes | yes | no | done |
 | 3. Publish from the interface | no | yes | no | measure with agents first |
 | 4. Exact columns | no | yes, for tools | no | do when lowering changes |
 
@@ -41,8 +41,12 @@ Two things here are not part of the requirement: every name is written three tim
 
 ## 2. Say who may call an `api`
 
+Done, with two differences: a missing `by` is an error and not a warning, and `by rule` covers a set of accounts or one chosen at run time.
+The [spec](../../../specs/verum-api-callers.md) says why.
+What follows is the original proposal.
+
 - **Existing:** `api Owner { spend: (UInt) -> UInt }`, with `check(this == Merchant)` in each case.
-  Leaving it out [verifies](../evidence/limits/anyone-can-withdraw.verum).
+  Leaving it out verified, until this was [refused](../evidence/limits/anyone-can-withdraw.verum).
 - **Proposed:** `api Owner by Merchant { spend: (UInt) -> UInt }`, and `by anyone` for an open one.
   An `api` without `by` would get a warning.
 - **Motivation:** the most serious mistake found here that the compiler accepts.

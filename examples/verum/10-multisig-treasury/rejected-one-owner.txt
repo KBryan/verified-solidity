@@ -6,33 +6,33 @@ Verification failed:
   when ALL participants are honest
   of theorem: assert
   msg: "two owners agreed"
-  at ./rejected-one-owner.verum:54:7:application
-  at ./rejected-one-owner.verum:46:61:application call to [unknown function] (defined at: ./rejected-one-owner.verum:48:30:function exp)
-  at ./rejected-one-owner.verum:46:61:application call to [unknown function] (defined at: ./rejected-one-owner.verum:46:61:function exp)
-  at ./rejected-one-owner.verum:58:10:application call to [unknown function] (defined at: ./rejected-one-owner.verum:46:18:function exp)
-  at ./rejected-one-owner.verum:44:52:application call to [unknown function] (defined at: ./rejected-one-owner.verum:44:52:function exp)
+  at ./rejected-one-owner.verum:52:7:application
+  at ./rejected-one-owner.verum:44:61:application call to [unknown function] (defined at: ./rejected-one-owner.verum:46:30:function exp)
+  at ./rejected-one-owner.verum:44:61:application call to [unknown function] (defined at: ./rejected-one-owner.verum:44:61:function exp)
+  at ./rejected-one-owner.verum:56:10:application call to [unknown function] (defined at: ./rejected-one-owner.verum:44:18:function exp)
+  at ./rejected-one-owner.verum:42:69:application call to [unknown function] (defined at: ./rejected-one-owner.verum:42:69:function exp)
 
   // Violation Witness
 
   const UInt.max = 18446744073709551615;
 
-  const proposal/681 = <loop variable>;
+  const proposal/699 = <loop variable>;
   //    ^ could = Pay({amount: 0, by: <abstract address 4>, payee: <abstract address 3> } )
   //      from: ./rejected-one-owner.verum:24:48:while
-  const this/762 = <an honest join from "Owner_approve">;
+  const this/780 = <an honest join from "Owner_approve">;
   //    ^ could = <abstract address 4>
   //      from: ./rejected-one-owner.verum:24:48:dot
-  const data_id/945 = <switch case binding for proposal/681>;
+  const data_id/978 = <switch case binding for proposal/699>;
   //    ^ could = {amount: 0, by: <abstract address 4>, payee: <abstract address 3> }
-  //      from: ./rejected-one-owner.verum:46:61:switch
+  //      from: ./rejected-one-owner.verum:44:61:switch
 
   // Theorem Formalization
 
-  const v961 = ((this/762 == data_id/945.by) ? false : true);
+  const v994 = ((this/780 == data_id/978.by) ? false : true);
   //    ^ would be false
-  assert(v961);
+  assert(v994);
 
   Verifying when NO participants are honest
-Checked 90 theorems; 4 failures (and 3 omitted repeats) :'(
+Checked 92 theorems; 4 failures (and 3 omitted repeats) :'(
 
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

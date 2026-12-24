@@ -158,7 +158,7 @@ reservedWhy x
     Just $ "`" <> x <> "` is written with Verum's protocol syntax (`call A.f(...) as k { }`, `reduce`, `fork { on P publishes x { } }`), not called directly"
   | x == "Refine" = Just "write a refinement type as `{ x: T | condition }`"
   | x == "Fun" = Just "write a function type as `(T, U) -> R`"
-  | x `elem` ["paying", "within", "checking", "invariant", "as", "when", "then"] =
+  | x `elem` ["allowing", "paying", "within", "checking", "invariant", "as", "when", "then"] =
     Just $ "`" <> x <> "` is a clause keyword and may not be used as a name"
   | x `elem` jsReserved = Just $ "`" <> x <> "` is reserved and may not be used as a name"
   | otherwise = Nothing
@@ -383,7 +383,11 @@ protocolP = do
       p <- posP
       choice
         [ kw "participant" *> (named >>= \(n, fs, cp) -> return (DParticipant p n fs cp))
-        , kw "api" *> (named >>= \(n, fs, cp) -> return (DApi p n fs cp))
+        , kw "api" *> do
+            n <- name
+            who <- optionMaybe (ckw "by" *> ((,) <$> posP <*> name))
+            (fs, cp) <- fieldBlock
+            return $ DApi p n who fs cp
         , try (ckw "view" *> lookAhead (name *> sym "{")) *> (named >>= \(n, fs, cp) -> return (DView p n fs cp))
         , try (ckw "events" *> lookAhead (name *> sym "{")) *> do
             n <- name
@@ -482,6 +486,10 @@ exprItem p = do
 
 clausesP :: Bool -> P Clauses
 clausesP allowPay = do
+  q <- posP
+  forbidden <- optionMaybe (ckw "allowing")
+  forM_ forbidden $ \_ ->
+    refuse q "`allowing` says who may call an `api`, on `call A.f(...)` or `on api A.f(...)`; here only the participant can act"
   ch <- optionMaybe (ckw "checking" *> blockP)
   pay <- case allowPay of
     True -> optionMaybe (ckw "paying" *> noRec expr)
@@ -492,13 +500,20 @@ clausesP allowPay = do
     kw "else"
     h <- (ElseBlock <$> blockP) <|> (ElseExpr <$> noRec expr)
     return (t, h)
-  return $ Clauses ch pay w
+  return $ Clauses Nothing ch pay w
+
+-- | The clauses of a `call` or an `on api` case, which may say who may call.
+apiClausesP :: P Clauses
+apiClausesP = do
+  al <- optionMaybe (ckw "allowing" *> noRec expr)
+  cl <- clausesP True
+  return $ cl {c_allow = al}
 
 callP :: P ItemK
 callP = do
   f <- apiFun
   ps <- between (sym "(") (sym ")") (name `sepBy` sym ",")
-  cl <- clausesP True
+  cl <- apiClausesP
   ckw "as"
   k <- name
   ICall f ps cl k <$> optionMaybe blockP
@@ -584,7 +599,7 @@ handlerP = do
       kw "api"
       f <- apiFun
       ps <- between (sym "(") (sym ")") (name `sepBy` sym ",")
-      cl <- clausesP True
+      cl <- apiClausesP
       ckw "as"
       k <- name
       Handler p f ps cl k <$> blockP <*> thenP

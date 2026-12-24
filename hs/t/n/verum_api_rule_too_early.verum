@@ -1,0 +1,10 @@
+verum 0.1
+// The same, for a rule that names `N`.
+protocol main {
+  participant M { }
+  participant N { }
+  api A by rule { f: () -> () }
+  M publishes ()
+  call A.f() allowing this == M or this == N as k { k(()) }
+  N publishes ()
+}

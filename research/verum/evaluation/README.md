@@ -88,12 +88,13 @@ The tasks are easy, so this says little about harder repairs.
 | F7 | all | Ether sent outside the program was accepted, even after the program had ended, and could never leave. So was ether sent with a misspelled function name. Both are now refused. Ether that is forced in cannot be | `Balance.t.sol`, [`stray-ether`](../../../examples/stray-ether/README.md) | fix compiler (done), document limit |
 | F8 | 10 | **`approve()` did not say what it approved.** An owner could propose a small payment, wait for another to approve it, and replace the proposal first. The approval then paid the new one, so one dishonest owner could take everything. The verifier's claim, that two owners agreed, was proved and was not what was meant | `MultisigLiveness.test_a_replaced_proposal_cannot_use_the_approval`, `test_a_repeated_proposal_cannot_use_a_late_approval` | fix example (done) |
 | F9 | all | The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`, so `total + amount` needs no guard when an invariant ties `total` to the balance. This is true of ether. For a token it relies on the token. `verify.json` lists the assumption for tokens, and not for ether, where it always holds | [`payment-bound.verum`](../evidence/limits/payment-bound.verum) | fix docs (done), fix compiler (done, [#69](https://github.com/KBryan/verified-solidity/issues/69)) |
-| F10 | 10, 11, 12 | The verifier does not notice when the rule for who may act is removed from `propose`, `takeRation`, `accept` or `cancel`, because no `assert` states it | `guards.json`, entries caught by tests only | document limit |
+| F10 | 10, 11, 12 | The verifier does not notice when the rule for who may act is removed from `propose`, `takeRation`, `accept` or `cancel`, because no `assert` states it | `guards.json`, entries caught by tests only | fix compiler (done) |
 | F11 | 04, 06, 11 | An agent that repaired the program also changed what it does, in 7 of 39 sessions. In 04 and 11 it did what the requirement says and the program does not (F3, F1), so the hidden tests and the requirements disagreed | [agent-repair](../evidence/agent-repair/README.md) | fix examples (done); the sessions were not repeated |
 
 For F10, adding `assert(isOwner(this))` to `propose`, `assert(this == first or this == second)` to `accept`, and `assert(this == Proposer)` to `cancel` was tried.
 Each program still verified, and was rejected once the `check` was removed.
-[Proposal 2](../proposals/README.md#2-say-who-may-call-an-api) would add both together.
+[Proposal 2](../proposals/README.md#2-say-who-may-call-an-api) now adds both together: with a compiler changed to leave out the `check`, every program with a rule is rejected.
+Changing the rule itself, as `guards.json` does, is still caught only by tests in these places.
 
 F1, F3, F8 and the order of the deadlines in F6 were fixed after the evaluation, and the figures in this report include the fixes.
 The agent sessions ran before all of these but F8.

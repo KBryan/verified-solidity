@@ -7,11 +7,11 @@ let price = 100_000_000_000_000_000
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { }
-  api Player {
+  api Player by anyone {
     deposit: (UInt) -> ()
     play: (UInt, UInt) -> Bool
   }
-  api Admin { kill: () -> () }
+  api Admin by Owner { kill: () -> () }
 
   Owner publishes () {
     let gamesPlayed = Map.new(UInt, Tuple(Address, UInt))
@@ -39,7 +39,6 @@ protocol main {
           next (if won { 0 } else { pot + bet }, games + 1, thisConsensusTime() % 20 + 1, thisConsensusTime(), true)
         }
         on api Admin.kill()
-          checking { check(this == Owner, "only the owner") }
           as k {
           let now = thisConsensusTime()
           enforce(now >= lastPlayed, "time")

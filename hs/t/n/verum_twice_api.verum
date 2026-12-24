@@ -3,7 +3,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH, ALGO] })
   participant A { }
-  api B {
+  api B by anyone {
     f: (UInt) -> UInt
     f: (Bool) -> UInt
   }

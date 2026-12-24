@@ -104,7 +104,7 @@ const eol = (src: string): string => /\r\n/.test(src) ? '\r\n' : '\n';
 // What an expression cannot go on through, to the left or the right.
 const BOUNDARY = new Set([
   ',', '=', '=>', '->', '|>', ':', '|', ';', '..', 'let', 'if', 'else', 'match',
-  'next', 'transfer', 'to', 'publishes', 'pays', 'paying', 'checking', 'within',
+  'next', 'transfer', 'to', 'publishes', 'pays', 'paying', 'allowing', 'checking', 'within',
   'invariant', 'while', 'when', 'then', 'as', 'on', 'return',
 ]);
 const isBoundary = (t: Tok): boolean => isSep(t) || (t.kind !== 'string' && BOUNDARY.has(t.text));

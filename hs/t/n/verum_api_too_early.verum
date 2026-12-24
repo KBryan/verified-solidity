@@ -1,0 +1,10 @@
+verum 0.1
+// `N` has not acted when `A.f` is called, so its address is not known.
+protocol main {
+  participant M { }
+  participant N { }
+  api A by N { f: () -> () }
+  M publishes ()
+  call A.f() as k { k(()) }
+  N publishes ()
+}

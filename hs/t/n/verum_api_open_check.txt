@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this condition decides who may call `A.f`, which says that anyone may: declare the `api` `by rule`, and write the condition as `allowing ...`
+
+  ./verum_api_open_check.verum:7:32
+
+  7|   call A.f(x) checking { check(x < 5 and this == M, "only M") } as k { k(()) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

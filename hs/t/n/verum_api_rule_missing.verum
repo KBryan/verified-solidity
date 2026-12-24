@@ -1,0 +1,9 @@
+verum 0.1
+// `by rule` promises a rule for each function, and `A.g` has none.
+protocol main {
+  participant M { }
+  api A by rule { f: () -> (), g: () -> () }
+  M publishes ()
+  call A.f() allowing this == M as k { k(()) }
+  call A.g() as j { j(()) }
+}

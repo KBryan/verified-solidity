@@ -90,7 +90,7 @@ protocol main {
     show: (UInt) -> ()
   }
   participant B { y: UInt }
-  api Caller { ping: (UInt) -> UInt }
+  api Caller by anyone { ping: (UInt) -> UInt }
   view Info { last: UInt }
   events Log { seen(UInt) }
 

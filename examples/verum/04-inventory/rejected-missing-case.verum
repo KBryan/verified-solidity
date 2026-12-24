@@ -16,7 +16,7 @@ fn points(item: Item) -> UInt =
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Game { }
-  api Player { drink: (UInt) -> UInt }
+  api Player by anyone { drink: (UInt) -> UInt }
 
   Game publishes ()
   call Player.drink(doses) as k { k(points(if doses > 0 { Potion { doses } } else { Empty })) }

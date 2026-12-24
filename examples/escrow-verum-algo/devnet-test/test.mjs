@@ -165,7 +165,7 @@ const scenarios = {
   'only the Buyer settles': async ([seller, buyer, stranger]) => {
     const app = await deploy(seller);
     await within(buyerOf(buyer, app).deposit(), 'deposit');
-    await refusedByClient(buyerOf(stranger, app).settle(false), 'a stranger settling', 'only the buyer');
+    await refusedByClient(buyerOf(stranger, app).settle(false), 'a stranger settling', 'the `allowing` rule of Buyer.settle');
     await refusedByContract(app, () => buyerOf(stranger, app, skipsCheck).settle(false),
       'a stranger settling without the check');
     // The changed client works, so it was the contract that refused

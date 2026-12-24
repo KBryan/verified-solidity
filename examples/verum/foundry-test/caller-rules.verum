@@ -1,0 +1,56 @@
+verum 0.1
+// For test/CallerRules.t.sol: who may call, on each kind of API step, with and
+// without `checking`, by declaration (`B`) and by a rule for each function (`A`).
+// Only the merchant may call, except where it says true.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Merchant { }
+  api A by rule {
+    checked: (UInt) -> ()
+    forkChecked: (UInt) -> ()
+    spend: () -> ()
+    pay: () -> ()
+  }
+  api B by Merchant {
+    plain: () -> ()
+    forkPlain: () -> ()
+    spendChecked: (UInt) -> ()
+  }
+
+  Merchant publishes ()
+  call B.plain() as k1 { k1(()) }
+  call A.checked(n)
+    allowing this == Merchant
+    checking { check(n < 10, "small") }
+    as k2 { k2(()) }
+  fork {
+    on api B.forkPlain() as k3 { k3(()) }
+    on api A.forkChecked(m)
+      allowing this == Merchant
+      checking { check(m < 10, "small") }
+      as k4 { k4(()) }
+  }
+  Merchant publishes () {
+    reduce (held = 0)
+      invariant balance() == held, "what was paid in"
+      while true {
+        on api A.pay() allowing true paying 5 as k5 {
+          k5(())
+          next held + 5
+        }
+        on api A.spend() allowing this == Merchant as k6 {
+          transfer held to this
+          k6(())
+          next 0
+        }
+        on api B.spendChecked(amount)
+          checking { check(amount <= held, "not enough") }
+          as k7 {
+          transfer amount to this
+          k7(())
+          next held - amount
+        }
+      }
+  }
+}
