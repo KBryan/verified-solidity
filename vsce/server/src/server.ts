@@ -36,6 +36,7 @@ import {
   DocumentSymbol,
   SymbolInformation,
   SymbolKind,
+  SignatureHelp,
 } from 'vscode-languageserver';
 
 // edit env variable to track extension usage; see
@@ -71,6 +72,7 @@ import { verumHover } from './verum/hover';
 import { verumDefinition } from './verum/definition';
 import { VerumFiles, VerumReference, verumReferences } from './verum/references';
 import { OutlineKind, verumOutline, VerumSymbol } from './verum/outline';
+import { verumSignatureHelp } from './verum/signature';
 import { RenameRefused, verumRename, verumRenameRange } from './verum/rename';
 
 // for "smart auto-complete" for things like
@@ -102,6 +104,7 @@ let hasConfigurationCapability: boolean = false;
 let hasWorkspaceFolderCapability: boolean = false;
 let hasDiagnosticRelatedInformationCapability: boolean = false;
 let hasSnippetCapability: boolean = false;
+let hasLabelOffsetCapability: boolean = false;
 
 const DIAGNOSTIC_SOURCE: string = 'Reach';
 const DID_YOU_MEAN_PREFIX = 'Did you mean: ';
@@ -161,6 +164,7 @@ connection.onInitialize((params: InitializeParams) => {
     capabilities.textDocument.completion.completionItem.snippetSupport
   );
 
+  hasLabelOffsetCapability = !!capabilities.textDocument?.signatureHelp?.signatureInformation?.parameterInformation?.labelOffsetSupport;
   hasSymbolTreeCapability = !!capabilities.textDocument?.documentSymbol?.hierarchicalDocumentSymbolSupport;
 
   const result: InitializeResult = {
@@ -177,6 +181,7 @@ connection.onInitialize((params: InitializeParams) => {
       hoverProvider: {
         workDoneProgress: false
       },
+      signatureHelpProvider: { triggerCharacters: ['(', ','] },
       definitionProvider: true,
       referencesProvider: true,
       documentSymbolProvider: true,
@@ -1092,6 +1097,36 @@ function verumDocumentHover(doc: TextDocument, position: HoverParams['position']
     return null;
   }
 }
+
+connection.onSignatureHelp((params): SignatureHelp | null => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return null; }
+  try {
+    const h = verumSignatureHelp(doc.getText(), doc.offsetAt(params.position), {
+      readImport: path => readVerumImport(doc.uri, path),
+    });
+    if (h === undefined) { return null; }
+    // Keep the signature the user chose with the arrow keys.
+    const shown = params.context?.activeSignatureHelp;
+    const chosen = shown?.activeSignature ?? -1;
+    const keep = shown !== undefined && shown.signatures.length === h.signatures.length
+      && shown.signatures.every((s, i) => s.label === h.signatures[i].label)
+      && h.signatures[chosen]?.parameters.length > h.activeParameter;
+    return {
+      signatures: h.signatures.map(s => ({
+        label: s.label,
+        documentation: s.documentation === undefined ? undefined : { kind: 'markdown', value: s.documentation },
+        parameters: s.parameters.map(([start, end]) => ({ label: hasLabelOffsetCapability ? [start, end] : s.label.slice(start, end) })),
+      })),
+      activeSignature: keep ? chosen : h.activeSignature,
+      activeParameter: h.activeParameter,
+    };
+  } catch (e) {
+    // As with completion: say so in the log, show nothing.
+    connection.console.error(`Verum signature help failed on ${doc.uri}: ${e}`);
+    return null;
+  }
+});
 
 connection.onDefinition((params): Location[] => {
   const doc = documents.get(params.textDocument.uri);

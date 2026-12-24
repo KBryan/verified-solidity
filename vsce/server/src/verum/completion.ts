@@ -104,21 +104,21 @@ export const isSep = (t: Tok | undefined): boolean => t === undefined || t.kind 
 export const OPEN = new Set(['(', '[', '{']);
 export const CLOSE = new Set([')', ']', '}']);
 
-// Whether `line`, the text from the start of a line to the cursor, ends in a
-// comment or an unterminated string (strings never span lines).
-function inCommentOrString(line: string): boolean {
-  let inStr = false;
+// The comment or unterminated string that `line`, the text from the start of
+// a line to the cursor, ends in (strings never span lines), if any.
+export function commentOrString(line: string): { kind: 'comment' | 'string'; start: number } | undefined {
+  let str = -1;
   for (let i = 0; i < line.length; i++) {
     const c = line[i];
-    if (inStr) {
-      if (c === '\\') { i++; } else if (c === '"') { inStr = false; }
+    if (str >= 0) {
+      if (c === '\\') { i++; } else if (c === '"') { str = -1; }
     } else if (c === '"') {
-      inStr = true;
+      str = i;
     } else if (c === '/' && line[i + 1] === '/') {
-      return true;
+      return { kind: 'comment', start: i };
     }
   }
-  return inStr;
+  return str >= 0 ? { kind: 'string', start: str } : undefined;
 }
 
 // ------------------------------------------------------------- built-ins
@@ -1019,7 +1019,7 @@ export function moduleExports(path: string, src: string): VerumCompletion[] {
 export function verumCompletions(src: string, offset: number, opts: CompletionOptions = {}): VerumCompletion[] {
   offset = Math.max(0, Math.min(offset, src.length));
   const lineStart = src.lastIndexOf('\n', offset - 1) + 1;
-  if (inCommentOrString(src.slice(lineStart, offset))) { return []; }
+  if (commentOrString(src.slice(lineStart, offset)) !== undefined) { return []; }
 
   // Find the word being typed, if any, and the tokens before it.
   const T = lex(src);
