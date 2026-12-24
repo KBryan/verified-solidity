@@ -164,6 +164,29 @@ The [guide](##guide-verum) covers `fork` and `reduce` in full.
 
 The compiler inserts the steps' bookkeeping: `init()` after the declarations, a `commit()` after each consensus block, and `exit()` at the end.
 
+## {#guide-verum-reference-keywords} Keywords
+
+These words are Verum's syntax, and cannot name a value, function, type, parameter or record field:
+
+| Used in | Keywords |
+|---|---|
+| A file's items | `verum`, `import`, `as`, `pub`, `let`, `fn`, `type`, `interface`, `protocol` |
+| Declarations | `participant`, `api`, `setOptions` |
+| Steps | `publishes`, `pays`, `call`, `fork`, `loop`, `reduce`, `next`, `transfer`, `delete` |
+| Clauses | `checking`, `paying`, `within`, `invariant`, `while`, `when`, `then` |
+| Expressions | `if`, `else`, `match`, `and`, `or`, `not`, `true`, `false` |
+
+These words are keywords only where the syntax expects them, and can be used as names elsewhere: `at`, `each`, `on`, `to`, `view`, `events`.
+
+These words are not Verum syntax, but the compiler refuses them as names too:
+
+| Words | Why |
+|---|---|
+| `commit`, `exit`, `init` | The compiler inserts them from the protocol's structure. |
+| `assume`, `fail`, `unstrict` | Not part of Verum. Write `check` instead of `assume` or `fail`. |
+| `parallelReduce`, `Refine`, `Fun` | Reach's forms. Write `reduce`, `{ x: T \| c }` and `(T) -> R`. |
+| `arguments`, `await`, `break`, `case`, `catch`, `class`, `const`, `continue`, `debugger`, `default`, `do`, `enum`, `eval`, `export`, `extends`, `finally`, `for`, `function`, `implements`, `in`, `instanceof`, `new`, `null`, `package`, `private`, `protected`, `public`, `return`, `static`, `super`, `switch`, `throw`, `try`, `typeof`, `undefined`, `var`, `void`, `with`, `yield` | Reserved because Verum is translated to Reach, whose syntax is JavaScript's. |
+
 ## Built-in functions
 
 Verum is a front end for Reach, so most built-in functions are Reach's standard library, called as they are in Reach.
