@@ -209,6 +209,15 @@ commit();
 + Next, we assert that Bob believes his password is correct (and that an honest Bob will check it.)
 + Finally, we assert that the consensus can only continue if this is the case.
 
+:::note
+The first assertion does not say that the password is hard to guess.
+Alice's digest is public, so anyone can compute the digest of a guess and compare the two, as many times as they like and without sending anything to the network.
+If the password is a short PIN or a word, they will find it, and Reach will still accept `{!rsh} unknowable`, because it assumes that a digest reveals nothing about its input.
+
+So, the password must be long and random, like the one from `{!js} stdlib.randomUInt()` in our frontend below.
+Elsewhere, `{!rsh} makeCommitment` protects a value that is easy to guess by adding a random salt to the digest, but here Bob would need to know the salt too, so it would just be another password.
+:::
+
 At this point, we are almost ready to complete our program and make it so that we can run it.
 You've probably noticed that in our samples, the variables `{!rsh} pass`, `{!rsh} amt`, and `{!rsh} passDigest` are undefined.
 We'll handle that next.
