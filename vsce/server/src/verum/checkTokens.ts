@@ -70,7 +70,7 @@ function verumFiles(dir: string): string[] {
 }
 const corpus = verumFiles(path.join(root, 'hs/t')).concat(verumFiles(path.join(root, 'examples')));
 // Names from Reach's library that completion does not list.
-const LEFT_TO_GRAMMAR = new Set(['forall', 'getContract', 'isNone']);
+const LEFT_TO_GRAMMAR = new Set(['forall', 'getContract', 'is', 'isNone']);
 const CUTS = 40;
 let count = 0;
 let compared = 0;
