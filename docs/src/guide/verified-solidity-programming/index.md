@@ -457,6 +457,7 @@ Emit an event instead.
 
 If several programs or checkouts share work, set `REACH_SMT_CACHE` to a directory to reuse the solver's answers.
 The compiler trusts what it finds there, so do not use a shared or downloaded cache for a release build.
+Verify one with `--no-smt-cache`, which ignores the cache; `vr_cache` in `verify.json` records that.
 
 ## Review checklist
 

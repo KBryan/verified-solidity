@@ -90,7 +90,12 @@ main = do
   let ccShouldVerify = not cte_REACH_ACCURSED_UNUTTERABLE_DISABLE_VERIFICATION_AND_LOSE_ALL_YOUR_MONEY_AND_YOUR_USERS_MONEY
   ccDotReachDir <- makeAbsolute $ fromMaybe (takeDirectory co_source </> ".reach") co_mdirDotReach
   -- REACH_SMT_CACHE lets programs and checkouts share one solver cache.
-  ccSmtCacheDir <- makeAbsolute $ fromMaybe (ccDotReachDir </> "smt-cache") cte_REACH_SMT_CACHE
+  -- --no-smt-cache overrides it: a cached `unsat` is trusted, so whoever can
+  -- write to the directory can make a false claim pass.
+  ccSmtCacheDir <-
+    case co_noSmtCache of
+      True -> return Nothing
+      False -> Just <$> makeAbsolute (fromMaybe (ccDotReachDir </> "smt-cache") cte_REACH_SMT_CACHE)
   let outd = fromMaybe (takeDirectory co_source </> "build") co_moutputDir
   createDirectoryIfMissing True outd
   let ccTops = if null co_topl then Nothing else Just (S.fromList co_topl)

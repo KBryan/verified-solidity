@@ -40,6 +40,7 @@ data CompilerOpts = CompilerOpts
   , co_companionCheck :: Maybe String
   , co_companionNoSolver :: Bool
   , co_diagnostics :: Maybe FilePath
+  , co_noSmtCache :: Bool
   }
 
 newtype SupportToolArgs = SupportToolArgs {sta_so :: SupportOpts}
@@ -119,7 +120,10 @@ compiler =
                   (strOption
                      (long "diagnostics"
                         <> metavar "FILE"
-                        <> help "Write errors, warnings and failed proof obligations to FILE as one JSON document"))))
+                        <> help "Write errors, warnings and failed proof obligations to FILE as one JSON document")))
+           <*> (switch
+                  (long "no-smt-cache"
+                     <> help "Verify without reading or writing cached solver answers; overrides REACH_SMT_CACHE")))
 
 getCompilerArgs :: String -> IO CompilerToolArgs
 getCompilerArgs versionCliDisp = do

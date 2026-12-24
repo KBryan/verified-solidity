@@ -2212,6 +2212,12 @@ ssSort raw = (ds, a)
         _ ->
           ((Seq.<|) s ds', a')
 
+-- | The version in a solver's answer to @(get-info :version)@.
+versionString :: SExpr -> String
+versionString = \case
+  List [Atom ":version", Atom v] -> filter (/= '"') v
+  r -> SMT.showsSExpr r ""
+
 newSolverSet :: VerifyOpts -> String -> [String] -> (String -> IO (IO (), Maybe Logger)) -> IO Solver
 newSolverSet (VerifyOpts {..}) p a mkl = do
   -- Each theorem is first tried in the incremental solver, which already
@@ -2243,6 +2249,8 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
   Solver tc te <- SMT.newSolver p a tl
   -- Part of the cache key: a cached answer is reused only by the same solver.
   solverVersion <- tc $ List [Atom "get-info", Atom ":version"]
+  let report f = forM_ vo_report $ \r -> modifyIORef r f
+  report $ \acc -> acc {vra_solver = Just $ SolverInfo (T.pack p) $ T.pack $ versionString solverVersion}
   let c = \case
         List [Atom "reachCheckUsing", iptks] -> do
           let iptk :: Bool = fromSExpr iptks
@@ -2273,58 +2281,70 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
                     mapM_ f ssDefs
                     void $ f ssAssert
                     f (reachCheckUsing long_a)
-              -- The key is a SHA-256 hash of the solver's version and the
-              -- whole query, including the final check and its timeout. The
-              -- cache may be shared by many programs (REACH_SMT_CACHE), so a
-              -- collision must be infeasible: it would hand one query
-              -- another's answer, and a cached `unsat` proves a theorem.
-              hr <- newIORef $ flip hashUpdate (bpack $ show solverVersion) $ hashInitWith SHA256
-              doSS $ \s -> do
-                modifyIORef hr $ flip hashUpdate (bpack $ show s <> "\n")
-              h <- hashFinalize <$> readIORef hr
-              let cdir = vo_smt_cache
-              let cfile = cdir </> show h
               let after__ = return . Atom
-              -- Write to a temporary file and rename it into place, so that
-              -- another compiler sharing the directory never reads a
-              -- partial entry.
-              let save x = do
-                    createDirectoryIfMissing True cdir
-                    (tmp, th) <- openBinaryTempFile cdir "entry.tmp"
-                    BL.hPut th $ compress $ BL.pack x
-                    hClose th
-                    renameFile tmp cfile
-                    after__ x
-              -- A missing entry, or one that cannot be read or decoded, is a
-              -- miss: the theorem is solved again and the entry overwritten.
-              -- Interrupts are not misses.
-              let load = do
-                    er <- Exn.try $ do
-                      x <- BL.unpack . decompress <$> BL.readFile cfile
-                      void $ Exn.evaluate $ length x
-                      return x
-                    case er of
-                      Left e
-                        | Just (_ :: Exn.SomeAsyncException) <- Exn.fromException e -> Exn.throwIO e
-                        | otherwise -> return Nothing
-                      Right x ->
-                        return $ x <$ (readMaybe x :: Maybe (Result, Maybe ResultDesc))
-              let replay = do
-                    (slc, sl) <- mkl $ show sn
-                    Solver sc se <- SMT.newSolver p a sl
-                    r <- doSS sc
-                    x <- after_ sc r
-                    void $ doClose slc se
-                    save x
-              load >>= \case
-                Just x -> after__ x
-                Nothing ->
-                  case mid_t > 1000 of
-                    False -> replay
-                    True ->
-                      tc (reachCheckUsing mid_a) >>= \case
-                        Atom "unknown" -> replay
-                        r -> save =<< after_ tc r
+              -- Solve the theorem without the cache, then `keep` the answer.
+              let solve :: (String -> IO ()) -> IO SExpr
+                  solve keep = do
+                    let replay = do
+                          (slc, sl) <- mkl $ show sn
+                          Solver sc se <- SMT.newSolver p a sl
+                          r <- doSS sc
+                          x <- after_ sc r
+                          void $ doClose slc se
+                          keep x
+                          after__ x
+                    case mid_t > 1000 of
+                      False -> replay
+                      True ->
+                        tc (reachCheckUsing mid_a) >>= \case
+                          Atom "unknown" -> replay
+                          r -> do
+                            x <- after_ tc r
+                            keep x
+                            after__ x
+              case vo_smt_cache of
+                Nothing -> solve $ const $ return ()
+                Just cdir -> do
+                  -- The key is a SHA-256 hash of the solver's version and the
+                  -- whole query, including the final check and its timeout. The
+                  -- cache may be shared by many programs (REACH_SMT_CACHE), so a
+                  -- collision must be infeasible: it would hand one query
+                  -- another's answer, and a cached `unsat` proves a theorem.
+                  hr <- newIORef $ flip hashUpdate (bpack $ show solverVersion) $ hashInitWith SHA256
+                  doSS $ \s -> do
+                    modifyIORef hr $ flip hashUpdate (bpack $ show s <> "\n")
+                  h <- hashFinalize <$> readIORef hr
+                  let cfile = cdir </> show h
+                  -- Write to a temporary file and rename it into place, so that
+                  -- another compiler sharing the directory never reads a
+                  -- partial entry.
+                  let save x = do
+                        createDirectoryIfMissing True cdir
+                        (tmp, th) <- openBinaryTempFile cdir "entry.tmp"
+                        BL.hPut th $ compress $ BL.pack x
+                        hClose th
+                        renameFile tmp cfile
+                  -- A missing entry, or one that cannot be read or decoded, is a
+                  -- miss: the theorem is solved again and the entry overwritten.
+                  -- Interrupts are not misses.
+                  let load = do
+                        er <- Exn.try $ do
+                          x <- BL.unpack . decompress <$> BL.readFile cfile
+                          void $ Exn.evaluate $ length x
+                          return x
+                        case er of
+                          Left e
+                            | Just (_ :: Exn.SomeAsyncException) <- Exn.fromException e -> Exn.throwIO e
+                            | otherwise -> return Nothing
+                          Right x ->
+                            return $ x <$ (readMaybe x :: Maybe (Result, Maybe ResultDesc))
+                  load >>= \case
+                    Just x -> do
+                      report $ \acc -> acc {vra_cacheHits = vra_cacheHits acc + 1}
+                      after__ x
+                    Nothing -> do
+                      report $ \acc -> acc {vra_cacheMisses = vra_cacheMisses acc + 1}
+                      solve save
             r -> after tc r
         s@(List [Atom "push", Atom "1"]) -> do
           modifyIORef rib $ seqPush mempty
