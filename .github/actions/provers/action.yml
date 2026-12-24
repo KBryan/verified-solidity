@@ -19,7 +19,7 @@ runs:
     - name: Install solc
       shell: bash
       run: |
-        curl -fsSL -o "$HOME/.local/bin/solc" \
+        curl -fsSL --retry 5 --retry-all-errors -o "$HOME/.local/bin/solc" \
           "https://github.com/ethereum/solidity/releases/download/v${SOLC_VERSION}/solc-static-linux"
         chmod +x "$HOME/.local/bin/solc"
 
@@ -27,7 +27,7 @@ runs:
       shell: bash
       run: |
         name="z3-${Z3_VERSION}-x64-glibc-2.35"
-        curl -fsSL -o z3.zip \
+        curl -fsSL --retry 5 --retry-all-errors -o z3.zip \
           "https://github.com/Z3Prover/z3/releases/download/z3-${Z3_VERSION}/${name}.zip"
         unzip -q z3.zip -d "$HOME/z3"
         rm z3.zip
