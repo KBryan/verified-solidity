@@ -465,6 +465,13 @@ Imports in a row fold together, and so do comment lines in a row.
 To fold a section of your own, put it between `// #region Name` and `// #endregion`.
 A block that is not closed yet does not fold.
 
+Formatting sets a program's indentation, the spaces between its tokens, and its blank lines, in the style of the programs in `examples/verum`.
+In VS Code, use **Format Document** or **Format Selection**, or set `editor.formatOnSave`.
+It only changes whitespace, and never adds or removes a line break in code, because a newline can separate two items; so it does not wrap or join long lines.
+Two or more blank lines become one, and comments that end consecutive lines in the same column stay lined up.
+It indents by two spaces unless your editor's settings for Verum, or what it detects in the file, say otherwise.
+It changes nothing in a file with a syntax error.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap

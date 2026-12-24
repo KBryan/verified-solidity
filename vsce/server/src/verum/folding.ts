@@ -14,6 +14,14 @@ export interface VerumFold { start: number; end: number; kind?: 'comment' | 'imp
 // The blocks whose items a comma does not separate (`invariant c, "msg"`).
 const CODE: Set<BlockKind> = new Set(['top', 'protocol', 'steps', 'cases', 'local', 'body']);
 
+// Whether the `within` at token i is the time limit of a `fork` or `reduce`,
+// which continues the line of its last case (`item` is where that starts): it
+// comes after the case's block, not among its clauses.
+export function isTimeLimit(a: Analysis, item: number, i: number): boolean {
+  return i > item && a.text(i) === 'within' && a.text(item) === 'on' && a.text(i - 1) === '}'
+    && a.text(a.open(i - 1) - 1) !== 'checking' && isKeyword(a.T, i);
+}
+
 // The folds of the Verum source `src`, by first line; at most one starts on
 // each line, and any two are nested or apart.
 export function verumFolds(src: string): VerumFold[] {
@@ -81,10 +89,7 @@ export function verumFolds(src: string): VerumFold[] {
       let start = i;
       let end = i;
       for (; i < to && !isSep(T[i]) && (code || T[i].text !== ','); i++) {
-        // The time limit of a `fork` or `reduce` continues its last case's
-        // line: a `within` after the case's block, not one of its clauses.
-        if (i > start && T[i].text === 'within' && T[start].text === 'on' && T[i - 1].text === '}'
-          && a.text(a.open(i - 1) - 1) !== 'checking' && isKeyword(T, i)) {
+        if (isTimeLimit(a, start, i)) {
           item(start, i);
           start = i;
         }

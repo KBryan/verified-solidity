@@ -89,6 +89,12 @@
                 "path": "./snippets.json"
             }
         ],
+        "configurationDefaults": {
+            "[reach-verum]": {
+                "editor.tabSize": 2,
+                "editor.insertSpaces": true
+            }
+        },
         "configuration": {
             "type": "object",
             "title": "Reach IDE",
