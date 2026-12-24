@@ -1,9 +1,10 @@
-// Scenarios for ../index.verum on a devnet. Started by run.sh, inside the
+// Scenarios for ../index.verum and token.rsh on a devnet. Started by run.sh, inside the
 // Reach runner image. They run at once, each with its own accounts and app.
 import fs from 'fs';
 import { createRequire } from 'module';
 import { loadStdlib } from '@reach-sh/stdlib';
 import * as backend from './build/index.main.mjs';
+import * as tokenBackend from './build/token.main.mjs';
 
 const algosdk = createRequire('/stdlib/index.mjs')('algosdk');
 const std = loadStdlib({ ...process.env, REACH_CONNECTOR_MODE: 'ALGO-devnet' });
@@ -27,8 +28,8 @@ const within = (promise, what) => {
 
 // --- Clients changed to send what the generated one would not
 
-const source = fs.readFileSync('build/index.main.mjs', 'utf8');
-const changed = async (name, func, pattern, replacement, count) => {
+const changed = async (name, func, pattern, replacement, count, program = 'index') => {
+  const source = fs.readFileSync(`build/${program}.main.mjs`, 'utf8');
   const start = source.indexOf(`export async function ${func}(`);
   const end = source.indexOf('export async function', start + 1);
   assert(start >= 0 && end > start, `${func} is in the backend`);
@@ -51,11 +52,29 @@ const paysExtra = await changed('paysExtra', '_Buyer_settle2',
   /const sim_r = [^\n]*\n/g,
   `$&sim_r.txns.push({ kind: 'to', amt: stdlib.checkedBigNumberify('test', stdlib.UInt_max, '${EXTRA}'), tok: undefined });\n`, 1);
 
+const paysExtraToken = await changed('paysExtraToken', '_Buyer_settle2',
+  /const sim_r = [^\n]*\n/g,
+  `$&sim_r.txns.push({ kind: 'to', amt: stdlib.bigNumberify(${EXTRA}), tok: interact.extraToken });\n`.replace(
+    'stdlib.bigNumberify(', "stdlib.checkedBigNumberify('test', stdlib.UInt_max, "), 1, 'token');
+
 // --- What was really submitted: payments by receiver, accepted or not
 
 const payments = {};
 const post = provider.signAndPostTxns;
+// By application: changes the decoded transactions of the next call to it
+const tamper = {};
 provider.signAndPostTxns = async (txns, opts) => {
+  const group = txns.map(({ stxn }) => algosdk.decodeSignedTransaction(Buffer.from(stxn, 'base64')).txn);
+  const app = group.at(-1).appIndex;
+  if (tamper[app]) {
+    const signers = tamper[app](group);
+    delete tamper[app];
+    group.forEach((txn) => { txn.group = undefined; });
+    algosdk.assignGroupID(group);
+    await algod.sendRawTransaction(group.map((txn, i) => txn.signTxn(signers[i]))).do();
+    // The runtime would wait for the original for ever
+    throw new Error('the changed group was accepted');
+  }
   for (const { stxn } of txns) {
     const { txn } = algosdk.decodeSignedTransaction(Buffer.from(stxn, 'base64'));
     if (txn.type !== 'pay') continue;
@@ -75,11 +94,11 @@ const balance = async (address) => {
 const addressOf = (acc) => std.formatAddress(acc);
 const buyerOf = (acc, app, client = backend) => acc.contract(client, app.id).a.Buyer;
 
-const deploy = async (seller) => {
-  const ctc = seller.contract(backend);
+const deploy = async (seller, client = backend, tok = undefined) => {
+  const ctc = seller.contract(client);
   let published;
   const ready = new Promise((resolve) => { published = resolve; });
-  const done = ctc.p.Seller({ price: PRICE, ready: () => published() });
+  const done = ctc.p.Seller({ tok, price: PRICE, ready: () => published() });
   done.catch(() => {}); // reported by `finished`
   const id = await within(ctc.getInfo(), 'deploy');
   await within(Promise.race([ready, done]), 'publish');
@@ -166,6 +185,59 @@ const scenarios = {
     await finished(app);
   },
 
+  // The payer's account is closed, so the Buyer sends the call
+  'a payment cannot close the payer out to the escrow': async ([seller, buyer, payer]) => {
+    const app = await deploy(seller);
+    const api = buyerOf(buyer, app);
+    let closed = false;
+    tamper[Number(app.id)] = ([pay, call, ...rest]) => {
+      assert(pay.type === 'pay' && call.type === 'appl' && rest.length === 0, 'a deposit is a payment and a call');
+      pay.from = algosdk.decodeAddress(payer.networkAccount.addr);
+      pay.closeRemainderTo = pay.to;
+      closed = true;
+      return [payer.networkAccount.sk, buyer.networkAccount.sk];
+    };
+    await refusedByContract(app, () => api.deposit(), 'a deposit that closes the payer out');
+    assert(closed, 'the changed deposit was submitted');
+    await within(api.deposit(), 'deposit');
+    await within(api.settle(true), 'settle');
+    await finished(app);
+  },
+
+  'the same holds for non-network tokens': async ([seller, buyer]) => {
+    const { id: tok } = await std.launchToken(seller, 'test', 'TEST');
+    await buyer.tokenAccept(tok);
+    await within(std.transfer(seller, buyer, PRICE * 3n, tok), 'giving the Buyer tokens');
+    const holding = async (acc) => BigInt(await std.balanceOf(acc, tok));
+    const app = await deploy(seller, tokenBackend, tok);
+    const api = buyerOf(buyer, app, tokenBackend);
+
+    let closed = false;
+    tamper[Number(app.id)] = (group) => {
+      // The other payment is for the box of the Map
+      assert(group.map((txn) => txn.type).join() === 'pay,axfer,appl', 'a deposit has two payments');
+      group[1].closeRemainderTo = group[1].to;
+      closed = true;
+      return group.map(() => buyer.networkAccount.sk);
+    };
+    await refusedByContract(app, () => api.deposit(), 'a deposit that closes out the tokens');
+    assert(closed, 'the changed deposit was submitted');
+    assert(await holding(buyer) === PRICE * 3n, 'the Buyer still has the tokens');
+
+    await within(api.deposit(), 'deposit');
+    assert(await holding(buyer) === PRICE * 2n, 'the Buyer paid the price');
+    const extra = buyer.contract(paysExtraToken, app.id);
+    await refusedByContract(app, () => paysExtraToken.Buyer_settle(extra, {
+      extraToken: tok, in: () => [], out: () => null,
+    }), 'settle with a token payment');
+    assert(await holding(buyer) === PRICE * 2n, 'the Buyer still has the rest');
+
+    const before = await holding(seller);
+    await within(api.settle(), 'settle');
+    assert(await holding(seller) === before + PRICE, 'the Seller got the price');
+    await finished(app);
+  },
+
   'the client refuses calls out of order': async ([seller, buyer]) => {
     const app = await deploy(seller);
     const api = buyerOf(buyer, app);
@@ -177,12 +249,13 @@ const scenarios = {
     await finished(app);
   },
 
-  // The Solidity refuses this; see ../README.md
-  'KNOWN: a payment with settle is accepted': async ([seller, buyer]) => {
+  'a payment with settle is refused': async ([seller, buyer]) => {
     const app = await deploy(seller);
-    await within(buyerOf(buyer, app).deposit(), 'deposit');
-    await within(buyerOf(buyer, app, paysExtra).settle(true), 'settle with a payment');
+    const api = buyerOf(buyer, app);
+    await within(api.deposit(), 'deposit');
+    await refusedByContract(app, () => buyerOf(buyer, app, paysExtra).settle(true), 'settle with a payment');
     assert(payments[app.address].includes(EXTRA), 'the extra payment was submitted');
+    await within(api.settle(true), 'settle');
     await finished(app);
   },
 };

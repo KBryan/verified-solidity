@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploys ../index.verum to a private Algorand devnet and tests it; see
-# ../README.md.
+# Deploys ../index.verum and token.rsh to a private Algorand devnet and tests
+# them; see ../README.md.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
@@ -46,9 +46,13 @@ docker run -d --name "$ID-node" --network "$ID" --network-alias devnet \
 
 mkdir "$WORK/bin" "$WORK/tmp"
 ln -s "$ROOT/scripts/goal-devnet" "$WORK/bin/goal"
-cp "$HERE/../index.verum" "$HERE/test.mjs" "$WORK/"
-(cd "$WORK" && PATH="$WORK/bin:$PATH" TMPDIR="$WORK/tmp" "$REACHC" --disable-reporting index.verum) \
-  >"$WORK/compile.log" 2>&1 || { tail -20 "$WORK/compile.log" >&2; die "reachc failed"; }
+cp "$HERE/../index.verum" "$HERE/token.rsh" "$HERE/test.mjs" "$WORK/"
+compile() {
+  (cd "$WORK" && PATH="$WORK/bin:$PATH" TMPDIR="$WORK/tmp" "$REACHC" --disable-reporting "$1") >"$WORK/$1.log" 2>&1 \
+    || { tail -20 "$WORK/$1.log" >&2; die "reachc $1 failed"; }
+}
+compile index.verum
+compile token.rsh
 
 # Under /app, where the image keeps @reach-sh/stdlib
 docker run --rm --name "$ID-test" --network "$ID" \
