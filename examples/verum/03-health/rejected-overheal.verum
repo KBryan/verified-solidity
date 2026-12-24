@@ -10,7 +10,7 @@ fn heal(h: Health, n: Potion) -> Health = h + n
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Game { }
-  api Player { drink: (UInt) -> UInt }
+  api Player by anyone { drink: (UInt) -> UInt }
 
   Game publishes () {
     reduce (hp = 100)

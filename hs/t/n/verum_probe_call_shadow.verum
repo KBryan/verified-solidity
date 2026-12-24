@@ -4,7 +4,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH, ALGO] })
   participant A { }
-  api Api { f: (UInt) -> UInt }
+  api Api by anyone { f: (UInt) -> UInt }
   A publishes ()
   call Api.f(x) checking {
       let x = 5

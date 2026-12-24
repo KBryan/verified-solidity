@@ -5,7 +5,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant M { }
-  api C { pay: (UInt) -> UInt }
+  api C by anyone { pay: (UInt) -> UInt }
   M publishes () {
     reduce (t = 0)
       invariant balance() == t, "b"

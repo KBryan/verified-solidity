@@ -94,13 +94,16 @@ export const RESERVED = new Set([
 // Contextual keywords that, before the cursor, almost always act as
 // keywords and expect something after them.
 const EXPECTING = new Set([
-  'as', 'at', 'each', 'call', 'on', 'to', 'checking', 'paying', 'within',
+  'as', 'at', 'each', 'call', 'on', 'to', 'allowing', 'checking', 'paying', 'within',
   'invariant', 'while', 'delete', 'when', 'then',
 ]);
 
 const span = (t: Tok): Span => ({ start: t.start, end: t.end });
 export const isName = (t: Tok | undefined): boolean => t !== undefined && t.kind === 'word' && !RESERVED.has(t.text);
 export const isSep = (t: Tok | undefined): boolean => t === undefined || t.kind === 'nl' || t.text === ';';
+// Whether token k is the `by` of `api A by P`, and not a name.
+export const isApiBy = (T: Tok[], k: number): boolean =>
+  T[k]?.text === 'by' && isName(T[k - 1]) && T[k - 2]?.text === 'api' && T[k - 3]?.text !== 'on';
 export const OPEN = new Set(['(', '[', '{']);
 export const CLOSE = new Set([')', ']', '}']);
 
@@ -215,7 +218,8 @@ export const KEYWORD_DOCS: { [k: string]: string } = {
   protocol: '`protocol main { declarations, then steps }`: the contract.',
   setOptions: '`setOptions({ connectors: [ETH] })`: options for the compile.',
   participant: '`participant P { f: T }`: a participant and its interact interface.',
-  api: '`api A { f: (T) -> R }`: functions anyone may call.',
+  api: '`api A by P { f: (T) -> R }`: functions that `P` may call; `by anyone`, or `by rule` to give each function an `allowing` clause.',
+  by: '`api A by P`: only participant `P` may call; `by anyone`: everyone may; `by rule`: each function says who, with `allowing`.',
   view: '`view V { f: T }`: values frontends and other contracts can read.',
   events: '`events E { f(T, U) }`: events the contract emits.',
   at: '`at P { ... }`: local code on `P`\'s machine.',
@@ -235,6 +239,7 @@ export const KEYWORD_DOCS: { [k: string]: string } = {
   match: '`match e { p => a ... }`: must cover every case.',
   on: 'A case of a `fork` or `reduce`: `on P publishes x ...` or `on api A.f(x) ... as k { ... }`.',
   within: '`within t else h`: a time limit and what happens after it.',
+  allowing: '`allowing this == who`: who may call a function of an `api` declared `by rule`, enforced by the contract and proved to be; `allowing true` if anyone may.',
   checking: '`checking { check(c, "msg") }`: enforced by the contract, assumed of an honest publisher.',
   paying: '`paying e`: the publisher or caller pays `e` into the contract.',
   as: 'Names the function that returns an API call\'s result, or a whole imported module.',
@@ -261,7 +266,7 @@ const SNIPPETS: { [kind: string]: Snippet[] } = {
   ],
   decls: [
     { label: 'participant', body: 'participant ${1:Name} { ${0} }', detail: 'participant declaration' },
-    { label: 'api', body: 'api ${1:Name} { ${2:f}: (${3:UInt}) -> ${4:()} }', detail: 'API declaration' },
+    { label: 'api', body: 'api ${1:Name} by ${2:anyone} { ${3:f}: (${4:UInt}) -> ${5:()} }', detail: 'API declaration' },
     { label: 'view', body: 'view ${1:Name} { ${2:f}: ${3:UInt} }', detail: 'view declaration' },
     { label: 'events', body: 'events ${1:Name} { ${2:e}(${3:UInt}) }', detail: 'events declaration' },
   ],
@@ -491,10 +496,16 @@ export class Analysis {
         case 'view':
         case 'events':
         case 'interface':
-          if (isName(T[i + 1]) && this.text(i + 2) === '{') { this.onDecl(i, bind); }
+          if (isName(T[i + 1]) && this.text(this.declBody(i)) === '{') { this.onDecl(i, bind); }
           break;
       }
     }
+  }
+
+  // Where the fields of the declaration at index i open: `api A {`, or
+  // `api A by P {`.
+  declBody(i: number): number {
+    return this.text(i) === 'api' && this.text(i + 2) === 'by' ? i + 4 : i + 2;
   }
 
   // The names in the bracketed group opening at o, at its top level, that
@@ -659,7 +670,7 @@ export class Analysis {
     const T = this.T;
     const what = T[i].text as Decl['what'];
     const name = T[i + 1];
-    const o = i + 2;
+    const o = this.declBody(i);
     const c = this.close(o);
     const decl: Decl = { name: name.text, what, fields: [], spreads: [], source: this.src.slice(T[i].start, T[c]?.end ?? T[T.length - 1].end), at: span(name) };
     let depth = 0;
@@ -751,6 +762,9 @@ export class Analysis {
         case 'view':
         case 'interface': return { kind: 'fields', scope: true };
         case 'events': return { kind: 'events', scope: true };
+        case 'by':
+          if (this.text(i - 4) === 'api') { return { kind: 'fields', scope: true }; }
+          break;
       }
     }
     for (const j of items) {
@@ -908,9 +922,10 @@ function clauseKeywords(a: Analysis, items: Tok[]): string[] {
   };
   if (first === undefined) { return []; }
   if (first === 'import') { return has('as') ? [] : ['as']; }
+  if (first === 'api') { return items.length === 2 ? ['by'] : []; }
   if (first === 'transfer') { return has('to') ? [] : ['to']; }
   if (has('loop') || has('reduce')) { return has('while') ? [] : ['invariant', 'while']; }
-  if (first === 'call' || (first === 'on' && items[1]?.text === 'api')) { return after(['checking', 'paying', 'as']); }
+  if (first === 'call' || (first === 'on' && items[1]?.text === 'api')) { return after(['allowing', 'checking', 'paying', 'as']); }
   if (first === 'on') {
     if (!has('publishes')) { return ['publishes']; }
     return last === '}' ? ['then'] : after(['when', 'paying']);
@@ -1123,6 +1138,12 @@ function complete(a: Analysis, c: Completer, k: number): void {
   if (isTypePosition(a, k)) { c.types(); return; }
 
   // A keyword that takes a particular kind of name.
+  if (isApiBy(T, k - 1)) {
+    c.declNames('participant');
+    c.add({ label: 'anyone', kind: 'keyword', detail: 'everyone may call' });
+    c.add({ label: 'rule', kind: 'keyword', detail: 'each function says who may call, with `allowing`' });
+    return;
+  }
   switch (prev.text) {
     case 'at': c.declNames('participant'); return;
     case 'on': c.declNames('participant'); c.keywords(['api']); return;

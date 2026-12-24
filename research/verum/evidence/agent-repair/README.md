@@ -9,6 +9,7 @@ Six of those changes make the contract follow a stated requirement that the play
 
 The sessions used the playground of commit `51ab716`.
 Levels 04, 05, 06 and 11 were corrected afterwards, partly because of these answers, so a new run would not be comparable for them.
+Since 2026-12-24 an `api` must also say who may call it, so the recorded answers no longer compile as they are.
 
 ## Method
 

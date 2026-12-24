@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `allowing` says who may call an `api`, on `call A.f(...)` or `on api A.f(...)`; here only the participant can act
+
+  ./verum_api_rule_publish.verum:5:18
+
+  5|   M publishes () allowing this == M
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -31,7 +31,7 @@ const refuse = (message: string): never => { throw new RenameRefused(message); }
 const REFUSED = new Set([
   'commit', 'exit', 'init', 'assume', 'unstrict', 'setOptions', 'fail',
   'call', 'parallelReduce', 'Refine', 'Fun',
-  'paying', 'within', 'checking', 'invariant', 'as', 'when', 'then',
+  'paying', 'within', 'allowing', 'checking', 'invariant', 'as', 'when', 'then',
   // JavaScript's reserved words
   'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger',
   'default', 'delete', 'do', 'export', 'extends', 'finally', 'for',

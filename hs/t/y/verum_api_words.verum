@@ -1,0 +1,18 @@
+verum 0.1
+// `by`, `anyone` and `rule` are names everywhere else, and a limit on an amount
+// is not a rule about the caller.
+protocol main {
+  participant by { rule: UInt }
+  api anyone by anyone { rule: (UInt) -> UInt }
+  api rule by by { by: (UInt) -> UInt }
+  at by { let anyone1 = reveal(interact.rule) }
+  by publishes anyone1 checking { check(anyone1 < 10) } {
+    let held = Map.new(UInt)
+    fn heldBy(who: Address) -> UInt = fromSome(held[who], 0)
+    held[this] = anyone1
+  }
+  call anyone.rule(n)
+    checking { check(n <= heldBy(this) and n < 100, "you do not hold that") }
+    as k { assert(n < 100); k(n) }
+  call rule.by(m) as j { j(m) }
+}

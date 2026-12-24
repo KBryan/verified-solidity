@@ -1,0 +1,35 @@
+verum 0.1
+// A rule for each function: a set of accounts, one chosen at run time, the
+// members of a Map, and none.
+protocol main {
+  participant M { }
+  api A by rule { join: () -> (), leave: () -> (), pick: (UInt) -> UInt, tip: () -> () }
+  M publishes ()
+  call A.pick(x) allowing true as k { let first = this; k(x) }
+  M publishes () {
+    let members = Map.new(Bool)
+    fn isMember(who: Address) -> Bool = fromSome(members[who], false)
+    reduce (n = 0, last = first) invariant balance() == 0 while n < 5 {
+      on api A.join() allowing this == M or this == first or this == last checking { check(n < 9, "n") } as joined {
+        assert(this == M or this == first or this == last)
+        members[this] = true
+        joined(())
+        next (n + 1, this)
+      }
+      on api A.leave() allowing isMember(this) as left {
+        assert(isMember(this))
+        delete members[this]
+        left(())
+        next (n + 1, last)
+      }
+      on api A.pick(z)
+        allowing match z { 0 => true
+          _ => this == M }
+        as r {
+        r(z)
+        next (n + 1, last)
+      }
+      on api A.tip() allowing true paying 5 as tipped { transfer 5 to M; tipped(()); next (n + 1, last) }
+    }
+  }
+}

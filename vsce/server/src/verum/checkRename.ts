@@ -48,6 +48,7 @@ const cases: Case[] = [
   { name: 'field of the standard library', to: 'random', no: /already has a field/, files: one('protocol main {\n  participant A { ..hasRandom, #v: UInt }\n}') },
   { name: 'field named as a built-in', to: 'digest', files: one('protocol main {\n  participant A { #w: UInt }\n  at A { let y = interact.#w }\n}') },
   { name: 'field named as a step', to: 'publish', no: /protocol step/, files: one('protocol main {\n  participant A { #w: UInt }\n}') },
+  { name: 'participant that may call an API', to: 'Bea', files: one('protocol main {\n  participant #Ann { }\n  api C by #Ann { f: () -> () }\n  #Ann publishes ()\n}') },
   { name: 'API function named as a step', to: 'pay', files: one('protocol main {\n  participant A { w: UInt }\n  api C { #f: (UInt) -> UInt }\n  A publishes ()\n  call C.#f(n) as k { k(n) }\n}') },
   { name: 'arguments of sibling cases', to: 'n', files: inProtocol('  api C { f: (UInt) -> UInt, g: (UInt) -> UInt }\n  A publishes () {\n    reduce (s = 0)\n      invariant balance() == s, "the balance"\n      while true {\n      on api C.f(#a) checking { check(#a > 0) } paying #a as k { k(#a); next s + #a }\n      on api C.g(n) as k { k(n); next s }\n    }\n  }') },
   { name: 'record type field', to: 'z', no: /record type/, files: one('type R = { #a: UInt }\nfn f(r: R) -> UInt = r.a') },

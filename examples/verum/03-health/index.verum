@@ -12,7 +12,7 @@ assert(heal(90, 50) == 100)
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Game { }
-  api Player {
+  api Player by anyone {
     hit: (UInt) -> UInt
     drink: (UInt) -> UInt
   }

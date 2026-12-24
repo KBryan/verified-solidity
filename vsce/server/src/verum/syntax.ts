@@ -20,7 +20,7 @@ const CONT_END = new Set([
 ]);
 const CONT_START = new Set([
   '|>', '.', ')', ']', '{', '|', 'else', 'and', 'or', 'publishes',
-  'checking', 'paying', 'within', 'invariant', 'while', 'as', 'when',
+  'allowing', 'checking', 'paying', 'within', 'invariant', 'while', 'as', 'when',
   'then',
 ]);
 

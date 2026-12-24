@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `by anyone` has a meaning of its own, and a participant is called `anyone` too: rename the participant
+
+  ./verum_api_word_participant.verum:5:12
+
+  5|   api A by anyone { f: () -> () }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

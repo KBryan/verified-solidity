@@ -39,10 +39,11 @@ The fields are described in @{seclink("guide-diagnostics")}.
 
 ## Before you finish
 
-The verifier will not notice if these are missing:
+The verifier will not notice if these are missing or wrong:
 
 - Who may call each `api`?
-  Add `check(this == ...)`, and `assert` it before the action it protects.
+  Declare it `by P`, or `by rule` with `allowing this == ...` on each function.
+  Never write `by anyone` or `allowing true` only to make the program compile.
 - Can each participant stop responding?
   Add `within ... else ...`.
 - Can everyone who is owed money get it?

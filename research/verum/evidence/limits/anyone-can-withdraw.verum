@@ -1,5 +1,6 @@
 verum 0.1
-// Verifies, although any caller can empty the treasury.
+// Refused: an `api` must say who may call it. Until `by`, it verified, although
+// any caller can empty the treasury. anyone-can-withdraw-declared.verum says so.
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Merchant { }

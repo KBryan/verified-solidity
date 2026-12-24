@@ -45,7 +45,7 @@ const reserved = [...words].filter(w => !contextual.has(w));
 // here until it has samples.
 const KEYWORD_USE = {
   as: 'call A.f(x) as r { }', at: 'at A { }', call: 'call A.f(x) as r', on: 'on A publishes () { }',
-  to: 'transfer e to who', checking: 'P publishes x checking { }', paying: 'P pays x paying e',
+  to: 'transfer e to who', by: 'api A by P { }', allowing: 'call A.f(x) allowing this == P as r', checking: 'P publishes x checking { }', paying: 'P pays x paying e',
   within: 'P publishes () within t else f', invariant: 'loop (i = 0) invariant i < 3 while i < 3 { }',
   while: 'loop (i = 0) invariant i < 3 while i < 3 { }', delete: 'delete m[k]', when: 'on A publishes () when c { }',
   then: '} then {', view: 'view V { n: UInt }', events: 'events E { e(UInt) }', each: 'each [A, B] { }',
@@ -67,7 +67,7 @@ const registry = new vsctm.Registry({
 
 // The clause words the grammar matches inside a line (see the TextMate
 // grammar's `contextual` rules).
-const CLAUSE = new Set(['as', 'to', 'checking', 'paying', 'within', 'invariant', 'while', 'when', 'then']);  // `then`: before `{`
+const CLAUSE = new Set(['as', 'to', 'allowing', 'checking', 'paying', 'within', 'invariant', 'while', 'when', 'then']);  // `then`: before `{`
 
 const OPERATORS = new Set(['|>', '=>', '->', '==', '!=', '<=', '>=', '<', '>', '..', '+', '-', '*', '/', '%', '=']);
 

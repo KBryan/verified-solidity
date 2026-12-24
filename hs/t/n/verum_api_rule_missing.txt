@@ -1,0 +1,8 @@
+reachc: error[RP0014]: who may call `A.g`? Its `api` is declared `by rule`, so write `allowing <condition on this>`, or `allowing true` if anyone may call it
+
+  ./verum_api_rule_missing.verum:8:10
+
+  8|   call A.g() as j { j(()) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

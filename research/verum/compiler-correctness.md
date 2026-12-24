@@ -100,7 +100,7 @@ Without that line, `rejected-early-reveal.verum` would compile.
 ### 9. What is outside the verifier?
 
 - Whether a step can happen, and whether money can be withdrawn.
-- Who should be allowed to act, unless the program says so.
+- Whether the program names the right account in an `api`'s `by` or `allowing`. That it names one, and that nobody else can call, is enforced and proved.
 - Transaction order, delays and fees.
 - Hash collisions and weak salts.
 - What other contracts and tokens do.

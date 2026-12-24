@@ -232,6 +232,41 @@ spec_verumLowering = describe "Verum lowering" $ do
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
+  it "turns who may call an `api` into a check and an assert, on every kind of step" $ do
+    let body by r c = "protocol main {\n  participant P {}\n  api A" <> by <> " { f: (UInt) -> UInt, g: (UInt) -> UInt }\n  P publishes ()\n  call A.f(x)" <> r <> c <> " as k { k(x) }\n  fork {\n    on api A.g(y)" <> r <> c <> " as j { j(y) }\n    on P publishes () { }\n  }\n  P publishes () {\n    reduce (s = 0) invariant balance() == 0 while s < 9 {\n      on api A.f(z)" <> r <> c <> " as l { l(z)\n next s + 1 }\n    }\n  }\n}"
+        out by r c = lowerVerum "x.verum" ("verum 0.1\n" <> body by r c <> "\n")
+        n needle = either (const (-1)) (count needle)
+        rules = [(" by P", "", "only P may call A."), (" by rule", " allowing this == P", "the `allowing` rule of A.")]
+    forM_ ["", " checking { check(true) }"] $ \c -> do
+      forM_ rules $ \(by, r, msg) -> do
+        n msg (out by r c) `shouldBe` 6
+        n "(when its block starts" (out by r c) `shouldBe` 3
+      -- an open function adds nothing
+      n "(when its block starts" (out " by anyone" "" c) `shouldBe` 0
+      out " by rule" " allowing true" c `shouldBe` out " by anyone" "" c
+    -- the caller's rule comes before the author's own checks, on its line
+    forM_ rules $ \(by, r, msg) -> case lines <$> out by r " checking { check(x > 1) }" of
+      Right o -> do
+        let at needle = length $ takeWhile (not . (needle `isPrefixOf`)) $ tails $ o !! 5
+        ("check((x > 1))" `isInfixOf` (o !! 5), at msg < at "check((x > 1))") `shouldBe` (True, True)
+      Left e -> expectationFailure (show e)
+  it "knows the address of a participant that has published, paid or been `set`" $ do
+    let prog by r step = "verum 0.1\nprotocol main {\n  participant P {}\n  participant Q {}\n  api A by " <> by <> " { f: () -> () }\n  P publishes () { " <> step <> " }\n  call A.f()" <> r <> " as k { k(()) }\n}\n"
+        ok by r = either (const False) (const True) . lowerVerum "x.verum" . prog by r
+    forM_ [("Q", ""), ("rule", " allowing this == Q")] $ \(by, r) ->
+      map (ok by r) ["", "Q.set(this)", "commit1()", "P.set(this)"] `shouldBe` [False, True, False, False]
+  it "refuses an `api` as a value, where its rule could be lost" $ do
+    let ok step = either (const False) (const True) $ lowerVerum "x.verum" $ "verum 0.1\nimport \"h.rsh\" (serve)\nprotocol main {\n  participant P {}\n  api A by P { f: () -> () }\n  P publishes ()\n  " <> step <> "\n}\n"
+    map ok ["call A.f() as k { k(()) }", "serve(P)"] `shouldBe` [True, True]
+    map ok ["serve(A)", "serve(A.f)", "P |> serve(A)", "P publishes () { let r = { a: A } }", "P publishes () { let B = A }", "P publishes () { let g = fn() => A.f }"] `shouldBe` replicate 6 False
+  it "refuses a check on the caller where anyone may call, but not a limit on an amount" $ do
+    let ok c = either (const False) (const True) $ lowerVerum "x.verum" $ "verum 0.1\nprotocol main {\n  participant P {}\n  api A by anyone { f: (UInt) -> () }\n  P publishes () { let m = Map.new(UInt); fn held(w: Address) -> UInt = fromSome(m[w], 0) }\n  call A.f(x)" <> c <> "\n}\n"
+        inCheck e = ok $ " checking { check(" <> e <> ", \"m\") } as k { k(()) }"
+    map inCheck ["x < 5", "x <= held(this)", "x < 5 and x <= held(this)", "not (x > held(this))", "x < 5 or x < held(this)"] `shouldBe` replicate 5 True
+    map inCheck ["this == P", "x < 5 and P == this", "x < 5 or this == P", "not (this != P)", "isNone(m[this])", "held(this) == 0", "if x < 5 { true } else { this == P }"] `shouldBe` replicate 7 False
+    map ok [" as k { enforce(this == P); k(()) }", " as k { if x < 5 { check(this == P) }; k(()) }", " as k { let y = this == P |> check; k(()) }", " as k { let f = fn() => check(this == P); f(); k(()) }"] `shouldBe` replicate 4 False
+    -- the verifier rejects an `assert` that no check supports
+    ok " as k { assert(this == P); k(()) }" `shouldBe` True
   it "refuses a program whose meaning would differ, before evaluation" $ do
     let refused s = either (const True) (const False) (lowerVerum "x.verum" ("verum 0.1\n" <> s <> "\n"))
     mapM_
@@ -312,7 +347,7 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "type T = { a: UInt, a: Bool }"
       , "type T = Two { a: UInt, a: UInt } | One"
       , "interface I { a: UInt, a: Bool }"
-      , "protocol main {\n  participant A {}\n  api B { f: (UInt) -> UInt, f: (Bool) -> UInt }\n  A publishes ()\n}"
+      , "protocol main {\n  participant A {}\n  api B by anyone { f: (UInt) -> UInt, f: (Bool) -> UInt }\n  A publishes ()\n}"
       , "protocol main {\n  participant A {}\n  view V { n: UInt, n: Bool }\n  A publishes ()\n}"
       , "protocol main {\n  participant A {}\n  events E { e(UInt), e(Bool) }\n  A publishes ()\n}"
       , "let s = \"a\\\"b\""
@@ -325,6 +360,18 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "type P = { v: UInt | v > 0 }\nlet Q = P"
       , "type P = { v: UInt | v > 0 }\nlet Q = Maybe(P)"
       , "import \"x.rsh\" (P)\nlet a = array(P, [0])"
+      , -- who may call
+        "let allowing = 1"
+      , "protocol main {\n  participant P {}\n  P publishes () allowing this == P\n}"
+      , "protocol main {\n  participant P {}\n  P pays 1 allowing this == P\n}"
+      , "protocol main {\n  participant P {}\n  api A { f: () -> () }\n  P publishes ()\n  call A.f() as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A by Q { f: () -> () }\n  P publishes ()\n  call A.f() as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A by rule { f: () -> () }\n  P publishes ()\n  call A.f() as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A by rule { f: () -> () }\n  P publishes ()\n  call A.f() allowing 1 > 0 as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A by rule { f: () -> () }\n  P publishes ()\n  call A.f() allowing false as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A by P { f: () -> () }\n  P publishes ()\n  call A.f() allowing this == P as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A by anyone { f: () -> () }\n  P publishes ()\n  call A.f() allowing true as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A { f: () -> () }\n  P publishes ()\n}"
       , "type P = { v: UInt | v > 0 }\nprotocol main {\n  participant A {}\n  A publishes () {\n    let m = Map.new(P)\n  }\n}"
       , "type P = { v: UInt | v > 0 }\nprotocol main {\n  participant A {}\n  A publishes () {\n    let m = Map.new(P, UInt)\n  }\n}"
       , -- found by the review of the refusals above: ways around them

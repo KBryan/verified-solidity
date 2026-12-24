@@ -30,7 +30,7 @@ protocol main {
   setOptions({ connectors: [ETH] })
   participant Alice { ..Party, ..hasRandom, wager: UInt, deadline: UInt }
   participant Bob { acceptWager: (UInt) -> () }
-  api Buyer { deposit: () -> (), refund: (UInt) -> Bool }
+  api Buyer by anyone { deposit: () -> (), refund: (UInt) -> Bool }
   view Info { price: UInt }
   events Log { paid(Address, UInt), closed() }
 `;
@@ -86,7 +86,7 @@ const cases: Case[] = [
   { name: 'interact members in each', src: PROGRAM + '  each [Alice, Bob] { interact.@ }', has: ['acceptWager', 'wager'] },
   { name: 'secrets in local code only', src: PROGRAM + '  at Alice { let _salt = 1 }\n  at Alice { let x = @ }', has: ['_salt'] },
   { name: 'secrets not in consensus', src: PROGRAM + '  at Alice { let _salt = 1; let w = reveal(1) }\n  Alice publishes w {\n    @\n  }', has: ['w'], not: ['_salt'] },
-  { name: 'publish clauses', src: PROGRAM + '  at Alice { let w = reveal(interact.wager) }\n  Alice publishes w @', has: ['checking', 'paying', 'within', 'and'], not: ['publishes', 'reveal'] },
+  { name: 'publish clauses', src: PROGRAM + '  at Alice { let w = reveal(interact.wager) }\n  Alice publishes w @', has: ['checking', 'paying', 'within', 'and'], not: ['allowing', 'publishes', 'reveal'] },
   { name: 'clauses after paying', src: PROGRAM + '  at Alice { let w = reveal(interact.wager) }\n  Alice publishes w paying w @', has: ['within'], not: ['checking', 'paying'] },
   { name: 'clause on the next line', src: PROGRAM + '  at Alice { let w = reveal(interact.wager) }\n  Alice publishes w\n    @', has: ['checking', 'paying', 'within'] },
   { name: 'participant step', src: PROGRAM + '  Alice @', has: ['publishes', 'pays'] },
@@ -96,10 +96,15 @@ const cases: Case[] = [
   { name: 'transfer recipient', src: PROGRAM + '  Alice publishes () {\n    transfer balance() to @', has: ['Alice', 'Bob'] },
   { name: 'view members', src: PROGRAM + '  Alice publishes () {\n    Info.@', has: ['price'] },
   { name: 'event members', src: PROGRAM + '  Alice publishes () {\n    Log.@', has: ['paid', 'closed'] },
+  { name: 'after the name of an API', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B @', has: ['by'], not: ['A', 'allowing', 'checking'] },
+  { name: 'who may call an API', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B by @', has: ['A', 'anyone', 'rule'], not: ['by', 'let', 'UInt'] },
+  { name: 'types in an API declared by', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B by A { f: (@', has: ['UInt', 'Address'], not: ['A'] },
+  { name: 'members of an API declared by', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B by A { f: () -> () }\n  A publishes ()\n  call B.@', has: ['f'] },
   { name: 'call an API', src: PROGRAM + '  call @', has: ['Buyer'], not: ['Alice'] },
   { name: 'API members', src: PROGRAM + '  call Buyer.@', has: ['deposit', 'refund'] },
   { name: 'API arguments', src: PROGRAM + '  call Buyer.refund(@', none: true },
-  { name: 'call clauses', src: PROGRAM + '  call Buyer.refund(amt) @', has: ['checking', 'paying', 'as'], not: ['within'] },
+  { name: 'call clauses', src: PROGRAM + '  call Buyer.refund(amt) @', has: ['allowing', 'checking', 'paying', 'as'], not: ['within'] },
+  { name: 'clauses after allowing', src: PROGRAM + '  call Buyer.refund(amt) allowing this == Alice @', has: ['checking', 'paying', 'as'], not: ['allowing', 'within'] },
   { name: 'API arguments in a clause', src: PROGRAM + '  call Buyer.refund(amt) paying @ as k { k(true) }', has: ['amt'], not: ['k'] },
   { name: 'API arguments in checking', src: PROGRAM + '  call Buyer.refund(amt) checking { check(@) } as k { k(true) }', has: ['amt'], not: ['k'] },
   { name: 'API arguments after the call', src: PROGRAM + '  call Buyer.refund(amt) paying amt as k { let kept = 1 }\n  Alice publishes () {\n    @', has: ['kept'] },

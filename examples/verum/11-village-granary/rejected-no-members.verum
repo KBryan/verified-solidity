@@ -5,7 +5,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Founder { }
-  api Villager {
+  api Villager by anyone {
     join: () -> UInt
     ration: () -> UInt
   }

@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `owner` is not a participant of this protocol, and no other account is known here. Write `by rule`, and `allowing this == ...` on each function
+
+  ./verum_api_not_participant.verum:5:12
+
+  5|   api A by owner { f: () -> () }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

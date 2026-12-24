@@ -47,7 +47,7 @@ protocol main {
     accept: (UInt) -> ()
   }
   participant Bob { ..hasConsoleLogger, accept: (UInt, Bool) -> (), tell: (Bytes(8), Bool) -> () }
-  api Buyer { refund: (UInt, Maybe(Bool)) -> Bool, stop: () -> () }
+  api Buyer by anyone { refund: (UInt, Maybe(Bool)) -> Bool, stop: () -> () }
   view Info { price: UInt, of: (Address) -> UInt }
   events Log { paid(Address, UInt) }
   STEP

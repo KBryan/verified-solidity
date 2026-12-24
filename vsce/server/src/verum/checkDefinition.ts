@@ -49,6 +49,8 @@ const cases: Case[] = [
   { name: 'interact field of several participants', src: P + '  participant A { #w: UInt }\n  participant B { #w: UInt }\n  each [A, B] { let x = interact.@w }\n}' },
   { name: 'interact field of a shared interface', src: 'verum 0.1\ninterface Party { #name: UInt }\nprotocol main {\n  participant A { ..Party }\n  participant B { ..Party }\n  each [A, B] { let x = interact.na@me }\n}' },
   { name: 'standard interface field', src: P + '  participant A { ..hasRandom }\n  at A { let x = interact.ran@dom() }\n}' },
+  { name: 'participant that may call an API', src: 'protocol main {\n  participant #Ann { }\n  api B by An@n { f: () -> () }\n}' },
+  { name: 'function of an API declared by', src: P + '  api Buyer by anyone { #refund: (UInt) -> Bool }\n  call Buyer.ref@und(a) as k { k(true) }\n}' },
   { name: 'API function', src: P + '  api Buyer { #refund: (UInt) -> Bool }\n  call Buyer.ref@und(a) as k { k(true) }\n}' },
   { name: 'API argument', src: P + '  api Buyer { refund: (UInt) -> Bool }\n  call Buyer.refund(#amt) paying a@mt as k { k(true) }\n}' },
   { name: 'API result', src: P + '  api Buyer { refund: (UInt) -> Bool }\n  call Buyer.refund(amt) as #k { @k(true) }\n}' },

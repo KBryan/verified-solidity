@@ -119,7 +119,7 @@ Ether can still be forced in, as by `selfdestruct`; it can never leave, and chan
 Anyone may pay in, and only the merchant may spend, never more than the treasury holds.
 
 - [`index.verum`](merchant-treasury/index.verum): the valid contract.
-  It also asserts that only the merchant spends, which the verifier would not otherwise require.
+  `api Owner by Merchant` says who may spend, and an `assert` repeats it where the money moves, so that the verifier notices if the declaration is ever loosened.
 - [`rejected-overspend.verum`](merchant-treasury/rejected-overspend.verum): nothing limits the amount spent (`insufficient_balance`).
 - [`corrected.verum`](merchant-treasury/corrected.verum): the previous program as an AI agent repaired it from the diagnostics.
 

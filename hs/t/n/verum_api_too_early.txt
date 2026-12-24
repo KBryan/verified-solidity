@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `N` has not acted yet, so its address is not known here: let it publish or pay first
+
+  ./verum_api_too_early.verum:8:10
+
+  8|   call A.f() as k { k(()) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -40,7 +40,7 @@ protocol main {
     wager: UInt
   }
   participant Bob { accept: (UInt) -> () }
-  api Buyer { refund: (UInt, Maybe(Bool)) -> Bool }
+  api Buyer by anyone { refund: (UInt, Maybe(Bool)) -> Bool }
   view Info { price: UInt }
   events Log { paid(Address, UInt) }
   at Alice { let _salt = interact.random(); let w = reveal(interact.wager) }
@@ -65,6 +65,9 @@ const cases: Case[] = [
   { name: 'contextual keyword', src: on('() t@o Alice'), keyword: true, doc: /recipient/ },
   { name: 'end of a word', src: on('protocol@ main'), keyword: true },
   { name: 'keyword as a name', src: 'verum 0.1\nfn f(to: UInt) -> UInt = t@o + 1', sig: 'to: UInt' },
+  { name: 'by', src: 'verum 0.1\nprotocol main {\n  participant P { }\n  api A b@y P { }\n}', keyword: true, doc: /by anyone/ },
+  { name: 'by anyone', src: 'verum 0.1\nprotocol main {\n  api A by an@yone { }\n}', keyword: true, doc: /Everyone may call/ },
+  { name: 'by as a name', src: 'verum 0.1\nlet b@y = 1', sig: 'let by = 1' },
   { name: 'case of an API', src: 'verum 0.1\nprotocol main {\n  fork {\n    on a@pi A.f() as k { k(()) }\n  }\n}', keyword: true, doc: /case of a `fork`/ },
   { name: 'function', src: 'verum 0.1\nfn twice(n: UInt) -> UInt = n * 2\nlet x = tw@ice(1)', sig: 'fn twice(n: UInt) -> UInt' },
   { name: 'function declaration', src: on('fn ar@ea('), sig: 'fn area(s: Shape, scale: Amount) -> UInt' },

@@ -9,7 +9,7 @@
 import KEYWORD_TO_DOCUMENTATION from '../keywordToDocumentation';
 import {
   Analysis, Binding, BUILTIN_MEMBERS, BUILTIN_TYPES, BUILTINS, CLOSE, Completer, CompletionOptions,
-  isSep, isTypePosition, KEYWORD_DOCS, lex, members, moduleExports, OPEN, RESERVED, STDLIB_INTERFACES, Tok,
+  isApiBy, isSep, isTypePosition, KEYWORD_DOCS, lex, members, moduleExports, OPEN, RESERVED, STDLIB_INTERFACES, Tok,
 } from './completion';
 
 export interface VerumHover {
@@ -26,7 +26,7 @@ type Text = Pick<VerumHover, 'signature' | 'documentation'>;
 // The contextual keywords (Verum.g4's `ident` rule): those that start an
 // item, and those that follow a complete operand.
 const ITEM_WORDS = new Set(['at', 'each', 'call', 'on', 'delete', 'setOptions', 'view', 'events']);
-const CLAUSE_WORDS = new Set(['as', 'to', 'checking', 'paying', 'within', 'invariant', 'while', 'when', 'then']);
+const CLAUSE_WORDS = new Set(['as', 'to', 'allowing', 'checking', 'paying', 'within', 'invariant', 'while', 'when', 'then']);
 
 export function isKeyword(T: Tok[], k: number): boolean {
   const t = T[k];
@@ -34,6 +34,7 @@ export function isKeyword(T: Tok[], k: number): boolean {
   const next = T[k + 1];
   if (t.kind !== 'word' || prev?.text === '.') { return false; }
   if (RESERVED.has(t.text)) { return true; }
+  if (isApiBy(T, k)) { return true; }
   const itemStart = isSep(prev) || prev.text === '{';
   // What a keyword introduces: a name, a group or a literal, where a name
   // would be followed by an operator, a separator or the end of its group.
@@ -47,6 +48,12 @@ export function isKeyword(T: Tok[], k: number): boolean {
   if (prev.kind === 'word') { return !isKeyword(T, k - 1) || prev.text === 'true' || prev.text === 'false'; }
   return prev.kind === 'string' || prev.kind === 'number' || CLOSE.has(prev.text);
 }
+
+// What can follow the `by` of an `api`, besides a participant.
+export const CALLERS = new Map([
+  ['anyone', 'Everyone may call the functions of this `api`.'],
+  ['rule', 'Each function says who may call it, with `allowing`.'],
+]);
 
 const MAX_LINES = 12;
 
@@ -244,6 +251,7 @@ export function verumHover(src: string, offset: number, opts: CompletionOptions 
     const documentation = KEYWORD_DOCS[text === 'api' && T[k - 1]?.text === 'on' ? 'on' : text];
     return documentation === undefined ? undefined : { kind: 'keyword', documentation, start, end };
   }
+  if (isApiBy(T, k - 1) && CALLERS.has(text)) { return { kind: 'keyword', documentation: CALLERS.get(text), start, end }; }
   const a = new Analysis(src, k);
   const d = describeName(a, new Completer(a, start, opts), k, opts);
   return d === undefined || (!d.signature && !d.documentation) ? undefined : { kind: 'name', ...d, start, end };

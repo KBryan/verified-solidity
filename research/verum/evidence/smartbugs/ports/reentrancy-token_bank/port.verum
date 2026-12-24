@@ -8,8 +8,8 @@ let ether = 1_000_000_000_000_000_000
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Deployer { }
-  api Holder { deposit: (UInt) -> () }
-  api Admin {
+  api Holder by anyone { deposit: (UInt) -> () }
+  api Admin by rule {
     changeOwner: (Address) -> ()
     confirmOwner: () -> ()
     withdrawToHolder: (Address, UInt) -> ()
@@ -34,22 +34,20 @@ protocol main {
           next (funds + amount, owner, newOwner)
         }
         on api Admin.changeOwner(who)
-          checking { check(this == owner, "only the owner") }
+          allowing this == owner
           as k {
           k(())
           next (funds, owner, who)
         }
         on api Admin.confirmOwner()
-          checking { check(this == newOwner, "only the new owner") }
+          allowing this == newOwner
           as k {
           k(())
           next (funds, this, newOwner)
         }
         on api Admin.withdrawToHolder(who, amount)
-          checking {
-            check(this == owner, "only the owner")
-            check(amount <= held(who) and amount <= funds, "not enough")
-          }
+          allowing this == owner
+          checking { check(amount <= held(who) and amount <= funds, "not enough") }
           as k {
           transfer amount to who
           holders[who] = held(who) - amount
