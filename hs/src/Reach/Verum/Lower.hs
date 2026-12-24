@@ -28,6 +28,7 @@ import Control.Monad.State.Strict
 import Data.Char (isUpper)
 import qualified Data.IntMap.Strict as IM
 import Data.List (findIndex, intercalate, intersperse, isInfixOf, nub)
+import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import Numeric (readHex)
 import Reach.Verum.Syntax
@@ -42,13 +43,14 @@ data LS = LS
   , ls_match :: Int -- counter for match temporaries
   , ls_views :: S.Set String -- views declared by the protocol
   , ls_proved :: Bool -- inside a type whose refinements Reach proves
+  , ls_ifaces :: M.Map String (S.Set String) -- interfaces whose fields are all known
   }
 
 type L = StateT LS (Either VerumError)
 
 lowerModule :: Module -> Either VerumError (IM.IntMap String)
 lowerModule (Module vp v is) =
-  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty False)
+  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty False stdInterfaces)
   where
     go = do
       at vp
@@ -114,6 +116,17 @@ once p what xs =
   forM_ (take 1 [x | (i, x) <- zip [0 :: Int ..] xs, x `elem` take i xs]) $ \x ->
     failAt p $ "`" <> x <> "` is written twice in " <> what <> ": only one of them would count"
 
+-- | A spread replaces the fields before it that it also has. Reach would do
+-- so without a word.
+replaces :: Pos -> String -> L ()
+replaces p x =
+  failAt p $ "this would replace the field `" <> x <> "` written before it: rename one of them, or remove the one that should not count"
+
+-- | As 'replaces', for a spread whose fields Verum cannot see.
+mayReplace :: Pos -> String -> L ()
+mayReplace p x =
+  failAt p $ "this could replace the field `" <> x <> "` written before it, as Verum cannot see its fields here: write it first, as in `{ ..r, " <> x <> ": ... }`, so that the field written by name counts"
+
 --- Module items
 
 topItem :: Item -> L ()
@@ -134,6 +147,8 @@ topItem it@(Item p k) = case k of
     bind p n
     txt $ expo ex <> "const " <> n <> " = {"
     fields "an interface, participant or api field" fs
+    known <- fieldNames fs
+    forM_ known $ \ns -> modify $ \o -> o {ls_ifaces = M.insert n ns (ls_ifaces o)}
     at cp
     txt " };"
   IProtocol n ds ss cp -> protocol p n ds ss cp
@@ -237,6 +252,23 @@ noRefine p what ty = do
         <> ": Reach would assume it rather than prove it; check the value with `check` where it is received."
         <> " A type declared outside this module counts as possibly refined here: restate it with `type`"
 
+-- | The interfaces of Reach's standard library, with their fields.
+stdInterfaces :: M.Map String (S.Set String)
+stdInterfaces =
+  M.fromList
+    [ ("hasRandom", S.singleton "random")
+    , ("hasConsoleLogger", S.singleton "log")
+    ]
+
+-- | The names of an interface's fields, or Nothing when it includes
+-- something whose fields Verum cannot see.
+fieldNames :: [Field] -> L (Maybe (S.Set String))
+fieldNames fs = fmap (fmap S.unions . sequence) $
+  forM fs $ \case
+    Field _ n _ -> return $ Just $ S.singleton n
+    FInclude _ (Expr _ (EName x)) -> gets (M.lookup x . ls_ifaces)
+    FInclude {} -> return Nothing
+
 fields :: String -> [Field] -> L ()
 fields what fs = forM_ (zip [0 :: Int ..] fs) $ \(i, f) -> do
   when (i > 0) $ txt ","
@@ -248,7 +280,13 @@ fields what fs = forM_ (zip [0 :: Int ..] fs) $ \(i, f) -> do
       at p
       txt $ " " <> n <> ": "
       pType ty
-    FInclude p e -> at p >> txt " ..." >> pE e
+    FInclude p e -> do
+      let before = [m | Field _ m _ <- take i fs]
+      known <- fieldNames [f]
+      case known of
+        Just ns -> forM_ (take 1 $ filter (`S.member` ns) before) $ replaces p
+        Nothing -> forM_ (take 1 before) $ mayReplace p
+      at p >> txt " ..." >> pE e
 
 --- Functions
 
@@ -1071,7 +1109,12 @@ pE (Expr p k) =
         when r $
           failAt q $ "this type may have a refinement, which would not be proved of an array's elements or a map's entries: use a type without one, declared with `type`, and `check` or `assert` the condition"
       ASpread _ -> failAt fp "write the type here, not a spread: Verum must see that it has no refinement, which would not be proved of an array's elements or a map's entries"
-    recOnce fs = once p "this record" $ concatMap (\case RKV key _ -> [key]; RShort key -> [key]; RSpread _ -> []) fs
+    recOnce fs = do
+      let keys = concatMap (\case RKV key _ -> [key]; RShort key -> [key]; RSpread _ -> [])
+      once p "this record" $ keys fs
+      forM_ (zip [0 :: Int ..] fs) $ \case
+        (i, RSpread e) -> forM_ (take 1 $ keys $ take i fs) $ mayReplace (exprPos e)
+        _ -> return ()
     patOnce q = \case
       MTuple ps -> mapM_ (patOnce q) ps
       MCtor _ (MPOne x) -> patOnce q x
