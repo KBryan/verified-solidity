@@ -29,7 +29,7 @@ jobs:
 
       - name: Install mo
         run: |
-          curl -fsSL "$MO_URL" -o "$RUNNER_TEMP/mo"
+          curl -fsSL --retry 5 --retry-all-errors "$MO_URL" -o "$RUNNER_TEMP/mo"
           echo "${MO_SHA256}  $RUNNER_TEMP/mo" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/mo"
           mv "$RUNNER_TEMP/mo" "$HOME/.local/bin/mo"
@@ -217,7 +217,7 @@ jobs:
         run: |
           . ./DEPS
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL "$MO_URL" -o "$RUNNER_TEMP/mo"
+          curl -fsSL --retry 5 --retry-all-errors "$MO_URL" -o "$RUNNER_TEMP/mo"
           echo "${MO_SHA256}  $RUNNER_TEMP/mo" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/mo"
           mv "$RUNNER_TEMP/mo" "$HOME/.local/bin/mo"
@@ -297,7 +297,7 @@ jobs:
         run: |
           . ./DEPS
           name="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
-          curl -fsSL -o "$RUNNER_TEMP/$name" \
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/$name" \
             "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${name}"
           echo "${SHELLCHECK_SHA256}  $RUNNER_TEMP/$name" | sha256sum -c -
           mkdir -p "$HOME/.local/bin"

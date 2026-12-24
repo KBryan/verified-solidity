@@ -1,0 +1,8 @@
+reachc: error[RP0014]: the refinement type `Small` may not be used as a value here: its condition would not be proved. Annotate a parameter or a result with it, or write `is(v, Small)`
+
+  ./verum_probe_refined_include.verum:6:26
+
+  6|   participant A { ..{ x: Small } }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

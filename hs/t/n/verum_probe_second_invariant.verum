@@ -1,0 +1,14 @@
+verum 0.1
+// The second `invariant` is not lost: it fails here.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  A publishes () {
+    loop (i = 0, j = 0)
+      invariant balance() == 0, "first"
+      invariant i == j, "second"
+      while i < 3 {
+        A publishes () { next (i + 1, j) }
+      }
+  }
+}

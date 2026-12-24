@@ -1,0 +1,28 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "not required of a dishonest A"
+  at ./verum_helper_interface.rsh:15:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const x/48 = <a publication>;
+  //    ^ could = 9
+  //      from: ./verum_helper_interface.rsh:14:5:dot
+
+  // Theorem Formalization
+
+  const v51 = x/48 < 9;
+  //    ^ would be false
+  assert(v51);
+
+Checked 6 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

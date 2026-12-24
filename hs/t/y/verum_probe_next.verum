@@ -1,0 +1,14 @@
+verum 0.1
+// `next` replaces the whole state at once, and every `invariant` counts.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  A publishes () {
+    loop (i = 0, j = 1)
+      invariant balance() == 0
+      invariant (i == 0 and j == 1) or (i == 1 and j == 0)
+      while true {
+        A publishes () { next (j, i) }
+      }
+  }
+}

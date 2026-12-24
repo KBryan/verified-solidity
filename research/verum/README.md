@@ -9,6 +9,7 @@ This directory records which of them have evidence, and what the evidence is.
 | [philosophy.md](philosophy.md) | What decides whether a feature belongs in Verum? |
 | [capability-matrix.md](capability-matrix.md) | What works today, and how well is it tested? |
 | [compiler-correctness.md](compiler-correctness.md) | What does "verified" rest on, and what could make it wrong? |
+| [lowering-review.md](lowering-review.md) | Was the step from Verum to Reach reviewed, and what was found? |
 | [design-decisions/](design-decisions/0001-structured-diagnostics.md) | Why is it built this way? |
 | [proposals/](proposals/README.md) | What might change? Nothing there is supported syntax |
 | [evaluation/](evaluation/README.md) | How do the thirteen playground contracts do, layer by layer? |

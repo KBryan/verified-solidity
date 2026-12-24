@@ -1,0 +1,8 @@
+verum 0.1
+// The other grouping of `not` and `and` is false.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt, b: Bool, c: Bool }
+  at A { let (x, b, c) = reveal((interact.x, interact.b, interact.c)) }
+  A publishes (x, b, c) { assert((not b and c) == (not (b and c)), "wrong grouping") }
+}
