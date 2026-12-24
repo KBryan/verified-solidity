@@ -75,13 +75,16 @@ $ unzip -q z3-4.12.5-arm64-osx-11.0.zip
 $ ln -sf ~/.local/opt/z3-4.12.5-arm64-osx-11.0/bin/z3 ~/.local/bin/z3
 $ curl -fsSL -o ~/.local/bin/solc https://github.com/ethereum/solidity/releases/download/v0.8.26/solc-macos
 $ chmod +x ~/.local/bin/solc
-$ curl -fsSL -o ~/.local/bin/mo "$(grep '^MO_URL' /path/to/verified-solidity/DEPS | cut -d= -f2-)"
-$ chmod +x ~/.local/bin/mo
+$ . /path/to/verified-solidity/DEPS
+$ curl -fsSL -o mo "$MO_URL"
+$ echo "$MO_SHA256  mo" | shasum -a 256 -c - && chmod +x mo && mv mo ~/.local/bin/mo
 $ export PATH="$(brew --prefix)/bin:$HOME/.local/bin:$PATH"
 ```
 
 Replace `/path/to/verified-solidity` with the path to your clone of the repository; the rest of this guide uses the same placeholder.
-The `mo` command downloads from the `MO_URL` in `DEPS`, so you get the version the repository was tested with.
+The `mo` commands download from the `MO_URL` in `DEPS` and compare the file with `MO_SHA256`, so you get the version the repository was tested with.
+If the checksum does not match, `mo` is not installed.
+On Linux, use `sha256sum -c -` instead of `shasum -a 256 -c -`.
 On Intel Macs, use `z3-4.12.5-x64-osx-11.7.10.zip` instead; `solc-macos` is a universal binary.
 `$(brew --prefix)/bin` is `/opt/homebrew/bin` on Apple silicon and `/usr/local/bin` on Intel. It must come ahead of `/bin` so that `mo` finds bash 5 instead of the system's bash 3.2.
 The `export` lasts only for the current shell: add the same line to `~/.zshrc` (or your shell's profile) to keep it.
