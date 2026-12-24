@@ -33,7 +33,10 @@
 #      function its file declares (vsce/server/src/verum/checkSignature.ts);
 #  12. semantic highlighting (vsce/server/src/verum/tokens.ts) gives names the
 #      types its cases expect, and in the corpus the type of their
-#      declaration (vsce/server/src/verum/checkTokens.ts).
+#      declaration (vsce/server/src/verum/checkTokens.ts);
+#  13. code folding (vsce/server/src/verum/folding.ts) folds the lines its
+#      cases expect, and every block in the corpus
+#      (vsce/server/src/verum/checkFolding.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -88,3 +91,4 @@ node server/out/verum/checkRename.js "$ROOT"
 node server/out/verum/checkOutline.js "$ROOT"
 node server/out/verum/checkSignature.js "$ROOT"
 node server/out/verum/checkTokens.js "$ROOT"
+node server/out/verum/checkFolding.js "$ROOT"
