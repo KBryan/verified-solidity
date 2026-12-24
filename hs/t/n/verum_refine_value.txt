@@ -1,0 +1,8 @@
+reachc: error[RP0014]: the refinement type `Positive` may not be used as a value here: its condition would not be proved. Annotate a parameter or a result with it, or write `is(v, Positive)`
+
+  ./verum_refine_value.verum:4:13
+
+  4| let Alias = Positive
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

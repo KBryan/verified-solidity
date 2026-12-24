@@ -1,0 +1,12 @@
+verum 0.1
+// Nor of a map's entries.
+type Positive = { v: UInt | v > 0 }
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let m = Map.new(Positive)
+    m[A] = 0
+  }
+}

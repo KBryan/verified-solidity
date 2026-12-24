@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `f` is written twice in this list of fields: only one of them would count
+
+  ./verum_twice_api.verum:8:5
+
+  8|     f: (Bool) -> UInt
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

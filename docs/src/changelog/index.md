@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: Verum refuses three things that it used to accept while losing part of what was written: a name written twice in a pattern, record or list of fields; a backslash in a string, which Reach would keep as a character; and a refinement type in `array` or `Map.new`, which was not proved.
+  A program that uses one must be changed; review any deployed contract whose source does.
+  See @{seclink("guide-verum")}.
 + 2026/12/24: On Algorand, a publication now fails if the transaction just before the payments that it expects also pays the contract, or if one of those payments closes the sender's account to the contract.
   Before, such funds were accepted, and by default went to the deployer when the application ended.
   Every program compiled for Algorand grows by about 75 bytes, or more if it uses several kinds of payment.

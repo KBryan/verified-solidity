@@ -83,6 +83,7 @@ const cases: Case[] = [
   { name: 'constructor', src: on('Squ@are(side)'), sig: 'type Shape = | Dot | Circle { r: UInt } | Square(UInt)', doc: /constructor of `Shape`/ },
   { name: 'built-in type', src: on('name: By@tes(8)'), sig: 'Bytes', doc: /length/ },
   { name: 'built-in function', src: on('invariant bal@ance'), sig: 'balance()', doc: /contract's balance/ },
+  { name: 'built-in that proves a type', src: 'verum 0.1\ntype Positive = { v: UInt | v > 0 }\nlet y = i@s(1, Positive)', sig: 'is(v, T)', doc: /refinement type/ },
   { name: 'built-in value', src: on('[E@TH]'), sig: 'ETH', doc: /Ethereum/ },
   { name: 'standard interface', src: on('..has@Random'), sig: 'interface hasRandom { random: () -> UInt }' },
   { name: 'interface', src: on('    ..Pa@rty'), sig: 'interface Party { name: Bytes(8), ..hasRandom }' },

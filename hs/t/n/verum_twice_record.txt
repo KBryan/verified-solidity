@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `a` is written twice in this record: only one of them would count
+
+  ./verum_twice_record.verum:8:13
+
+  8|     let r = { a: 1, a: x }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+
