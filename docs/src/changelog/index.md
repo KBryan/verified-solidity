@@ -15,6 +15,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
   A program without `by` no longer compiles; review any deployed contract whose source does not check `this`.
   `allowing` can no longer be a name.
   See @{seclink("guide-verum-allowing")}.
++ 2026/12/24: `verify.json` records the solver that ran (`vr_solver`) and how many of its answers came from the cache (`vr_cache`).
+  `--no-smt-cache` verifies without the cache.
+  See @{seclink("guide-verified-solidity")}.
++ 2026/12/24: Corrected @{seclink("guide-verified-solidity-programming")}, which still described the `{!rsh} Map` invariant bug fixed on 2026/12/19 as open.
+  A loop invariant about every entry of a `{!rsh} Map` may mention loop variables, and is proved again after each iteration.
 + 2026/12/24: Verum refuses a spread that replaces a field written before it, or could: `{ a: 7, ..r }` in a record, and `{ w: Bool, ..I }` where the interface `I` has a `w` or is imported.
   Write the spread first, and the field written by name counts.
   See @{seclink("guide-verum")}.

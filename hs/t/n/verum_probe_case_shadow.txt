@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `x` is already bound: Verum does not allow shadowing; choose another name
+
+  ./verum_probe_case_shadow.verum:10:11
+
+  10|           let x = 5
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

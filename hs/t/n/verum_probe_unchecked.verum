@@ -1,0 +1,9 @@
+verum 0.1
+// Without the `checking` clause, its claim fails.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt, b: Bool, c: Bool }
+  at A { let (x, b, c) = reveal((interact.x, interact.b, interact.c)) }
+  A publishes (x, b, c) paying x { assert(x < 9 and balance() == x, "x is small")
+    transfer x to A }
+}

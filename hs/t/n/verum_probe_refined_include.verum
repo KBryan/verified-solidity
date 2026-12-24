@@ -1,0 +1,10 @@
+verum 0.1
+// A refinement cannot reach an interface through an included record.
+type Small = { v: UInt | v < 9 }
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { ..{ x: Small } }
+  at A { let x = reveal(interact.x)
+    assert(x < 9, "promised by the record") }
+  A publishes x
+}

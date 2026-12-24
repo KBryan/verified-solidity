@@ -131,6 +131,9 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
 + `--verify-fail-once` --- Stops the compilation process after printing a single verification failure.
   This may help keep you organized while fixing verification failures in your program.
 
++ `--no-smt-cache` --- Verifies without reading or writing cached solver answers, and overrides `REACH_SMT_CACHE`.
+  Use it for a release build: the result then rests on the solver alone, not on who could write to the cache.
+
 + The environment variable `{!cmd} REACH_DEBUG`, if set to any non-empty value, enables debug messages from the Reach compiler, which will appear in the console.
   This debug information includes: the estimated cost of the contract on Algorand.
   This variable automatically enables `--intermediate-files`.
@@ -138,7 +141,7 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
 + The environment variable `{!cmd} REACH_SMT_CACHE`, if set to a directory, is where the compiler caches the solver's answers to verification theorems that it could not decide quickly.
   By default, each program has its own cache, in `.reach/smt-cache` next to its source.
   Pointing several programs or checkouts at one directory lets them reuse each other's answers, so a program verified in one checkout verifies again quickly in another.
-  The compiler trusts the answers it finds there, so use only a directory that no untrusted party can write to.
+  The compiler trusts the answers it finds there, so use only a directory that no untrusted party can write to, or verify with `--no-smt-cache`.
   This applies when the compiler runs locally, with `{!cmd} REACH_DOCKER=0`.
 
 A `{!cmd} reach compile` usage example is available in [Overview](##over-compile).

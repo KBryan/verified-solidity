@@ -1,0 +1,11 @@
+reachc: error[RE0056]: Invalid name shadowing. Identifier 'x' is already bound at ./verum_probe_call_shadow.verum:9:37:id. It cannot be bound again at ./verum_probe_call_shadow.verum:10:7:id
+
+  ./verum_probe_call_shadow.verum:10:1:const
+
+  10|       let x = 5
+
+Trace:
+  in [unknown function] from (./verum_probe_call_shadow.verum:9:40:function exp) at (./verum_probe_call_shadow.verum:9:1:application)
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0056
+

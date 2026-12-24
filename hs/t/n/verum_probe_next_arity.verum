@@ -1,0 +1,11 @@
+verum 0.1
+// `next` must give the whole state and nothing more.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  A publishes () {
+    loop (i = 0, j = 0) invariant balance() == 0 while i < 3 {
+      A publishes () { next (i + 1, j, 7) }
+    }
+  }
+}

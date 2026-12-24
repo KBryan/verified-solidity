@@ -1,0 +1,10 @@
+verum 0.1
+// What an imported Reach interface promises is not a fact about a published
+// value: a dishonest A need not keep it.
+import "verum_helper_interface.rsh" (I)
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { ..I }
+  at A { let x = reveal(interact.get()) }
+  A publishes x { assert(x < 9, "not required of a dishonest A") }
+}
