@@ -1,7 +1,6 @@
 # Feature: pay smart-contract wallets
 
-Status on 2026-12-24: **waiting for approval**. No compiler code has been written.
-[Decisions](#decisions-needed) lists what needs an answer.
+Status on 2026-12-24: **approved**, with the recommendations under [Decisions](#decisions-needed). No compiler code has been written: it waits for #116.
 This is item 4 of the plan to close the gaps in Verum. It changes `.rsh` and `.verum` contracts alike.
 It needs item 3 ([#116](https://github.com/KBryan/verified-solidity/pull/116)), which holds the lock for a whole step. This branch starts from it, and **no code may be written before it is merged**.
 
