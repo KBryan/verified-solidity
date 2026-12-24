@@ -408,9 +408,13 @@ See @{seclink("guide-verum-guarantees")}.
 
 The VS Code extension in `vsce/` recognizes `.verum` files, highlights them, and marks syntax errors as you type, without running the compiler.
 Contextual words (`at`, `on`, `to`, `view`, `within` and the rest) are highlighted as keywords only where they act as keywords; elsewhere they are names.
-Highlighting is a pattern match, not a parse, so a contextual word used as a name can still be colored as a keyword in unusual places: next to a clause keyword (`paying within within else`), or as a lowercase constructor (`then { a: 1 }`).
+This first highlighting is a pattern match, not a parse, so a contextual word used as a name can still be colored as a keyword in unusual places: next to a clause keyword (`paying within within else`), or as a lowercase constructor (`then { a: 1 }`).
 A keyword member such as `reduce` is colored as a name after `.` on the same line, but as a keyword when it starts the next line.
-It uses a parser generated from `hs/grammar/Verum.g4`, the grammar that CI checks against the compiler's parser on the test corpus.
+The extension then corrects these with semantic highlighting, which also colors each name by what it is: a type, a constructor, a participant, a parameter, a field, an event, a function, an imported module or a built-in.
+It works in a half-typed file, and colors an imported name as what the other file declares.
+It shows only if the color theme supports it, as VS Code's own themes do; otherwise set `editor.semanticHighlighting.enabled` to `true`.
+How different the colors are is up to the theme.
+The syntax check uses a parser generated from `hs/grammar/Verum.g4`, the grammar that CI checks against the compiler's parser on the test corpus.
 It shows the first syntax error only, because the errors after it are mostly consequences of the first.
 Type errors, refusals and verification failures still come from the compiler.
 The editor checks the grammar, not the rules the compiler checks after reading the syntax, so it accepts a few programs the compiler refuses: a reserved word used as a name, an argument to a type that takes none, `Name { ... }` when `Name` is not a declared constructor, and `setOptions(...)` anywhere but among a protocol's declarations.
@@ -421,7 +425,7 @@ It offers the keywords and snippets that fit where the cursor is: top-level item
 It offers the names in scope there, following the scoping rules above, with the built-in functions that apply: `reveal` and `interact` in `at` blocks, `balance()` and `enforce` in consensus blocks.
 After `at` and `on` it offers participants, after `call` the APIs, and where a type is written the types.
 After `.` it offers the fields of `interact` for the participant whose block it is, the members of an API, view or events declaration, of `Array`, `Map`, `Set` and `UInt`, and the exports of a module imported with `import "file" as M`.
-Like highlighting, completion reads tokens, not a parse, so it works in a half-typed file; it never refuses anything, and it can offer a name the compiler would then reject.
+Completion reads tokens, not a parse, so it works in a half-typed file; it never refuses anything, and it can offer a name the compiler would then reject.
 It does not infer types, so after a value's `.` (`xs.`) it offers nothing.
 
 Signature help shows the parameters of the call you are writing, with the current one highlighted.
