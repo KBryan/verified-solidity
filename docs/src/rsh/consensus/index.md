@@ -653,6 +653,9 @@ const [ netRecv, [gilRecv, zmdRecv], randomValue ] =
 might be the way to communicate with a random oracle that receives a conservative approximation of its actual cost and returns what it does not use, along with some amount of network tokens, `GIL`, and `ZMD`.
 This operation may not be used with `{!rsh} REMOTE_FUN.bill`.
 
+On Ethereum, the contract accepts network tokens from outside its own functions only while a remote function with `bill`, for network tokens, or `withBill` runs.
+The remote contract must send them without data, and may do so with only 2,300 gas, as Solidity's `.transfer` does.
+
 ### Contract.fromAddress
 @{ref("rsh", "Contract.fromAddress")}
 
@@ -691,6 +694,7 @@ It differs from a call through a remote object in these ways:
   As with the EVM's `CALL`, a call the contract cannot pay fails without running the callee: `{!rsh} ok` is `{!rsh} false`, `{!rsh} returnData` is empty, and nothing is paid.
 + The payment stays with the contract if the call fails, and the callee may send network tokens back, so the verification engine does not know the contract's balance after a raw call.
   The program must account for it, for example by transferring `{!rsh} balance()` away, before the balance is needed to be exact.
+  What the callee sends back must have no data.
 
 As with every remote call, the contract cannot be re-entered while the call is in progress, and the call must not change the contract's balance of any non-network token it holds.
 In addition, `{!rsh} target` must not be one of those tokens, because calldata chosen at run time could otherwise approve another account to spend the contract's tokens later.

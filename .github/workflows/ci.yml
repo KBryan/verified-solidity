@@ -141,6 +141,7 @@ jobs:
             "verified-escrow-deadline:" \
             "verified-bank:" \
             "sha256-rawcall:" \
+            "stray-ether:" \
             "erc1155-companion:--companion-check off" \
             "erc8001-atomic-swap:--companion-check off" \
             "sol-loop-aliasing:" \

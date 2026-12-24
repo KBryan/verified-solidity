@@ -41,6 +41,7 @@ Status on 2026-12-22.
 | Authorization stated with `assert` | Tested | level 10, treasury, [limits](evidence/limits) |
 | Authorization that was forgotten | Unsupported | [`anyone-can-withdraw.verum`](evidence/limits/anyone-can-withdraw.verum) verifies. In the playground every function has a tested table of who may call it |
 | Liveness: money can be withdrawn | Unsupported | [`never-pays-out.verum`](evidence/limits/never-pays-out.verum) verifies. [Findings F4 to F6](evaluation/README.md#findings) are cases in the playground, found by tests |
+| Refusing ether sent outside the program | Tested | when the contract runs, and not proved: `Balance.t.sol` for each level, [`stray-ether`](../../examples/stray-ether/README.md). Forced ether cannot be refused |
 | The bound on payments | Partial | assumed. `verify.json` lists it for tokens, and not for ether: [`payment-bound.verum`](evidence/limits/payment-bound.verum) |
 
 ## Tools

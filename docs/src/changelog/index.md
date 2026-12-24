@@ -10,6 +10,13 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: On Ethereum, every contract now refuses ether that is sent without calling a function, and any call to a function that it does not have.
+  Before, it accepted both, even after the program had ended, and the ether could never leave.
+  It still accepts ether without data during a remote call that may send it back, and until the program ends if it uses `{!rsh} getUntrackedFunds()`.
+  The bytecode of every contract changes, and its ABI no longer has a `fallback` entry.
+  A remote contract that sends ether back **with data** is now refused, and so is a callback, such as a token's `onTokenTransfer`, that the program does not declare as an `{!rsh} API`.
+  Contracts that are already deployed do not change.
+  See @{seclink("guide-verified-solidity-programming")}.
 + 2026/12/24: `verify.json` records the solver that ran (`vr_solver`) and how many of its answers came from the cache (`vr_cache`).
   `--no-smt-cache` verifies without the cache.
   See @{seclink("guide-verified-solidity")}.

@@ -45,7 +45,7 @@ On Algorand, a payment is a separate transaction from the application call that 
 This means that the contract cannot reject every unexpected payment.
 A publication fails if the transaction just before the payments that it expects also pays the contract, or if one of those payments closes the sender's account to the contract.
 A payment to the contract anywhere else in the transaction group, or without a publication, is accepted.
-In contrast, on Ethereum, a publication fails if it is sent with any other amount of network tokens than it expects.
+In contrast, on Ethereum, a publication fails if it is sent with any other amount of network tokens than it expects, and the contract refuses network tokens sent without a publication, with [two exceptions](##vsp-stray-ether).
 
 These extra funds are not included in `{!rsh} balance()` and do not affect the amounts that the program transfers.
 By default, when the application ends, its account is closed out to the deployer, who receives any extra funds that remain.

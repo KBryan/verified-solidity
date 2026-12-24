@@ -59,10 +59,12 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   The verifier proves that every step that happens is safe.
   A contract that never pays anyone verifies if it never ends.
   A transfer to a contract that refuses it reverts the step, so avoid paying others in a step that must succeed.
-- **Ether that arrives outside the program.**
+- **Ether that is forced into the contract.**
   `balance()` is what the program recorded, not what the contract holds.
-  Ether sent without calling a function, or with a misspelled function name, is accepted and can never leave, even after the program has ended.
-  It does not change what the program does.
+  The contract refuses ether sent without calling a function, and any call with a misspelled function name, even after the program has ended.
+  This is a check when the contract runs, and not a proof.
+  Nothing can refuse ether that is forced in, as by `selfdestruct`, or that arrives before the deployment is complete.
+  It can never leave, and does not change what the program does.
   See @{seclink("guide-verified-solidity-programming")}.
 - **The size of payments.**
   The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`.

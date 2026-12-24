@@ -3,10 +3,11 @@ pragma solidity ^0.8.26;
 
 import "./Scenarios.sol";
 
-// The verifier reasons about the balance the program records. The contract's
-// actual balance can be larger, because anyone can send it ether outside the
-// program. These tests run each contract while that happens, and check that
-// actual == recorded + stray, and that nobody is paid differently.
+// The verifier reasons about the balance the program records. The contract
+// refuses ether that is sent outside the program, but its actual balance can
+// still be larger, because ether can be forced in. These tests try both before,
+// during and after each program, and check that actual == recorded + stray, and
+// that nobody is paid differently.
 
 contract Forcer {
     constructor(address payable to) payable {
@@ -17,26 +18,37 @@ contract Forcer {
 abstract contract Balance is Scenario {
     enum Stray {
         None,
-        Plain,
-        WrongName,
+        Refused,
         Forced
     }
 
     Stray kind;
     uint256 stray;
     uint256 steps;
+    uint256 tried;
     // Everything the scenario pays to anyone, in order.
     bytes32 payments;
 
     function send() internal {
         if (kind == Stray.None) return;
         vm.deal(address(this), 7);
-        bool ok = true;
-        if (kind == Stray.Plain) (ok,) = app.call{value: 7}("");
-        else if (kind == Stray.WrongName) (ok,) = app.call{value: 7}(abi.encodeWithSignature("noSuchFunction(uint256)", 7));
-        else new Forcer{value: 7}(payable(app));
-        require(ok, "stray ether is now refused: update the guarantees page and the README");
-        stray += 7;
+        if (kind == Stray.Forced) {
+            new Forcer{value: 7}(payable(app));
+            stray += 7;
+            return;
+        }
+        bytes memory wrongName = abi.encodeWithSignature("noSuchFunction(uint256)", 7);
+        refused(7, "", "a plain send was accepted");
+        refused(7, wrongName, "a wrong name was accepted with ether");
+        refused(0, wrongName, "a wrong name was accepted");
+        tried++;
+    }
+
+    function refused(uint256 value, bytes memory data, string memory why) internal {
+        uint256 held = app.balance;
+        (bool ok,) = app.call{value: value}(data);
+        require(!ok, why);
+        require(app.balance == held, "a refused send changed the balance");
     }
 
     function begin(string memory name, uint256 value, bytes memory genArgs, bytes memory refCode) internal override {
@@ -60,7 +72,7 @@ abstract contract Balance is Scenario {
     }
 
     function complete(Stray k) internal returns (bytes32) {
-        (kind, stray, steps, payments) = (k, 0, 0, 0);
+        (kind, stray, steps, tried, payments) = (k, 0, 0, 0, 0);
         play();
         require(steps > 0, "nothing ran");
         return payments;
@@ -68,16 +80,21 @@ abstract contract Balance is Scenario {
 
     function test_stray_ether_changes_nothing() public {
         bytes32 clean = complete(Stray.None);
-        require(complete(Stray.Plain) == clean, "plain");
-        require(complete(Stray.WrongName) == clean, "wrong name");
+        require(complete(Stray.Refused) == clean, "refused");
         require(complete(Stray.Forced) == clean, "forced");
     }
 
-    // F7: the contract takes stray ether, before, during and after the
-    // program, and no step can move it.
-    function test_known_limit_stray_ether_is_accepted_and_stays() public {
-        complete(Stray.Plain);
-        require(stray == 7 * (steps + 1) && app.balance >= stray, "stray ether left the contract");
+    // F7: plain sends and wrong names are refused after the deployment and
+    // after every step, the last of which ends the program if it can end.
+    function test_stray_ether_is_refused() public {
+        complete(Stray.Refused);
+        require(tried == steps + 1 && stray == 0, "not tried everywhere");
+    }
+
+    // Nothing can stop forced ether, and no step can move it.
+    function test_forced_ether_stays() public {
+        complete(Stray.Forced);
+        require(stray == 7 * (steps + 1) && app.balance >= stray, "forced ether left the contract");
     }
 }
 
@@ -102,7 +119,7 @@ contract AuctionBalance is Balance, AuctionScenario {}
 contract MultisigBalance is Balance, MultisigScenario {
     // The surplus cannot be spent, even when two owners agree.
     function test_the_surplus_cannot_be_withdrawn() public {
-        complete(Stray.Plain);
+        complete(Stray.Forced);
         require(app.balance == 40 + stray, "held");
         require(run(app, alice, 0, abi.encodeWithSignature("Owner_propose(address,uint256)", payee, 41)).ok, "propose");
         require(!run(app, bob, 0, abi.encodeWithSignature("Owner_approve(uint256,address,uint256)", 2, payee, 41)).ok, "spent stray ether");
@@ -115,7 +132,7 @@ contract CoordinationBalance is Balance, CoordinationScenario {}
 
 contract TreasuryBalance is Balance, TreasuryScenario {
     function test_the_surplus_cannot_be_withdrawn() public {
-        complete(Stray.Plain);
+        complete(Stray.Forced);
         require(app.balance == 40 + stray, "held");
         require(!run(app, host, 0, abi.encodeWithSignature("Owner_spend(uint256)", 41)).ok, "spent stray ether");
         require(run(app, host, 0, abi.encodeWithSignature("Owner_spend(uint256)", 40)).ok, "the rest");

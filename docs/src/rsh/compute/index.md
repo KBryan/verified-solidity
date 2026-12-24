@@ -3116,6 +3116,11 @@ So, the amount returned must eventually be transferred out of the contract to sa
  If a contract were to have its funds improperly removed, through clawback or other means, and the actual balance is less
 than Reach's expectation, this function will return `{!rsh} 0`.
 
+On Ethereum, a contract refuses network tokens that are sent without calling one of its functions, unless its program uses `{!rsh} getUntrackedFunds()` for network tokens.
+Then it accepts them until the program ends.
+If they are sent after the last use of `{!rsh} getUntrackedFunds()`, they stay in the contract.
+Such a contract needs almost all of the 2,300 gas that Solidity's `.transfer` forwards, so prefer to pay it with a call that forwards more.
+
 Example:
 
 ```reach
