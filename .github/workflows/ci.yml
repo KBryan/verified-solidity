@@ -1,10 +1,6 @@
 # Gate for pull requests and pushes to main: builds the compiler, runs the
-# unit tests and the verified-Solidity (--sol / companion) golden tests, and
-# deploys the verified-Solidity examples under Foundry.
-#
-# The full golden suite is not run here: ~450 ALGO tests shell out to
-# Algorand's `goal`. Tests selected below are ETH-only, except the .rmo
-# goldens, which run `goal` through the Docker shim scripts/goal-devnet.
+# whole Haskell test suite (scripts/check-goldens.py), and deploys the
+# verified-Solidity examples under Foundry.
 name: CI
 
 on:
@@ -98,80 +94,23 @@ jobs:
         id: build
         run: make -C hs hs-build
 
-      # Golden tests compare compiler output against checked-in .txt files.
-      # tasty-golden silently creates a missing .txt and passes, so both
-      # golden steps run with TASTY_NO_CREATE; on any golden failure, the
-      # accept step below proposes new/changed goldens for review.
-      - name: Unit + verified-Solidity golden tests
-        id: sol-tests
-        working-directory: hs
-        env:
-          # Passed via tasty's env var: stack does not strip single quotes
-          # inside --test-arguments, so a quoted -p pattern fails to parse.
-          # /verum/ and /Verum/ select the Verum goldens (all ETH-only), its
-          # examples, and the lowering spec.
-          TASTY_PATTERN: /algoSourceMap/ || /sol_only/ || /sol_companion/ || /solCheck/ || /companion-check/ || /VerifyReport/ || /reachc --sol/ || /verum/ || /Verum/ || /diagnostics/
-          TASTY_NO_CREATE: "true"
-        run: stack test --fast reach:test:reach-test
-
-      # erc1155-companion/erc1155.rsh is a library module: compiled alone it
-      # builds an empty default app for every connector, which needs ALGO's
-      # `goal`, so it is golden-tested only by the full local suite.
-      - name: Verified-Solidity example goldens
-        id: example-tests
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        working-directory: hs
-        env:
-          TASTY_PATTERN: (/verified-/ || /erc1155-companion/ || /erc8001-atomic-swap/ || /sha256-rawcall/ || /Err_Remote_RawCall_Option/ || /Err_Sha256_NotBytes/ || /Err_Keccak256_NotBytes/ || /Err_Bytes_FromUInt_Size/ || /Err_BytesDyn_Slice_Size/ || /Err_ThisViewSecs_NotInView/) && !/erc1155.rsh/
-          TASTY_NO_CREATE: "true"
-        run: stack test --fast reach:test:reach-test
-
-      # The .rmo goldens compile for Algorand too, so they need `goal`:
-      # scripts/goal-devnet runs it from the pinned reachsh/devnet-algo image.
-      # `goal --version` fails this step, before any test, if Docker or the
-      # image is unavailable (a broken goal would otherwise turn into golden
-      # output in the accept run below).
-      - name: Install goal (Docker shim)
-        id: goal
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
-          ln -s "$GITHUB_WORKSPACE/scripts/goal-devnet" "$HOME/.local/bin/goal"
-          goal --version
-
-      - name: Rmo goldens (ETH + ALGO)
-        id: rmo-tests
-        if: ${{ !cancelled() && steps.goal.outcome == 'success' }}
-        working-directory: hs
-        env:
-          TASTY_PATTERN: /rmo/ || /Rmo/
-          TASTY_NO_CREATE: "true"
-        run: stack test --fast reach:test:reach-test
-
-      # The CI equivalent of `make hs-test-accept` over the patterns above:
-      # never committed automatically, only uploaded for human review.
-      - name: Propose goldens (accept run)
-        if: ${{ !cancelled() && (steps.sol-tests.outcome == 'failure' || steps.example-tests.outcome == 'failure' || steps.rmo-tests.outcome == 'failure') }}
-        working-directory: hs
-        env:
-          # The .rmo goldens are proposed only when goal works.
-          TASTY_PATTERN: ${{ steps.goal.outcome == 'success' && '/rmo/ || /Rmo/ || ' || '' }}/sol_only/ || /sol_companion/ || /verum/ || ((/verified-/ || /erc1155-companion/ || /erc8001-atomic-swap/ || /sha256-rawcall/ || /Err_Remote_RawCall_Option/ || /Err_Sha256_NotBytes/ || /Err_Keccak256_NotBytes/ || /Err_Bytes_FromUInt_Size/ || /Err_BytesDyn_Slice_Size/ || /Err_ThisViewSecs_NotInView/) && !/erc1155.rsh/)
-          TASTY_ACCEPT: "true"
-        run: |
-          stack test --fast reach:test:reach-test || true
-          cd ..
-          mkdir -p proposed-goldens
-          git diff -- 'hs/t/*.txt' 'examples/*.txt' > proposed-goldens/changed.patch
-          git ls-files --others --exclude-standard -- 'hs/t/*.txt' 'examples/*.txt' > proposed-goldens/new-files.txt
-          rsync -a --files-from=proposed-goldens/new-files.txt . proposed-goldens/new/
-          echo "--- changed goldens:"; git diff --stat -- 'hs/t/*.txt' 'examples/*.txt'
-          echo "--- new goldens:"; cat proposed-goldens/new-files.txt
+      # The whole Haskell test suite. Golden tests compare compiler output
+      # against checked-in .txt files. The ALGO ones run Algorand's `goal`, in
+      # a container from the image pinned in scripts/goal-devnet; the script
+      # stops before any test if Docker or the image is unavailable.
+      # On a golden failure it also writes the new outputs, as `make
+      # hs-test-accept` would: never committed automatically, only uploaded
+      # for human review.
+      - name: Haskell tests, with goldens for ETH and ALGO
+        id: tests
+        run: scripts/check-goldens.py --propose "$RUNNER_TEMP/proposed-goldens"
 
       - name: Upload proposed goldens
-        if: ${{ !cancelled() && (steps.sol-tests.outcome == 'failure' || steps.example-tests.outcome == 'failure' || steps.rmo-tests.outcome == 'failure') }}
+        if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
         uses: actions/upload-artifact@v6
         with:
           name: proposed-goldens
-          path: proposed-goldens/
+          path: ${{ runner.temp }}/proposed-goldens/
           if-no-files-found: ignore
 
       # Run even when the golden checks fail, as long as the build

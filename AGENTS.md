@@ -63,7 +63,7 @@
 - **Companion Solidity** (`ContractCode({ETH: 'x.sol:C'})` + `new Contract` + `remote`): hand-written `.sol` sources are analyzed with solc's SMTChecker (CHC engine; driver in `hs/src/Reach/Connector/ETH_SolCheck.hs`), results land in `verify.json` (`vr_solidity`) along with every verifier havoc boundary (`vr_assumptions`); gate via `reachc --companion-check=require|warn|off` (default `require` under `--sol`, `warn` otherwise); companion sources are copied to `build/` as `<src>.<app>.companion.<Contract>.sol`
 - **EVM support**: Generated Solidity is compiled with `solc` 0.8.26 (pinned in `DEPS`), with `evmVersion` pinned to `paris` in `hs/src/Reach/Connector/ETH_solc.hs` (solc ≥0.8.20's default shanghai target emits PUSH0, which pre-shanghai chains and the bundled devnet geth reject); Solidity runtime support in `hs/sol/` includes a vendored OpenZeppelin ERC20
 - **Database**: None
-- **External integrations**: Docker Hub (legacy image distribution), GitHub Actions CI (`.github/workflows/ci.yml`: compiler build, unit + `--sol`/companion golden tests, Foundry deploys of the verified-Solidity examples; the full ALGO suite is not run in CI); `.circleci/` is inherited from upstream and inactive for this fork, devnets for Algorand (`scripts/devnet-algo`) and Ethereum (`scripts/devnet-eth`)
+- **External integrations**: Docker Hub (legacy image distribution), GitHub Actions CI (`.github/workflows/ci.yml`: compiler build, the whole Haskell test suite, Foundry deploys of the verified-Solidity examples); `.circleci/` is inherited from upstream and inactive for this fork, devnets for Algorand (`scripts/devnet-algo`) and Ethereum (`scripts/devnet-eth`)
 - **Authentication**: None (developer tool)
 - **Open/closed split**: `hs/package.open.yaml` is the open-source package definition; a closed "everest" variant activates via `package.closed.yaml` and the `MEVEREST` stack flag when present
 - **Deployment target**: Docker Hub images (legacy); docs deployed via GitHub Actions
@@ -105,7 +105,9 @@ cd hs && make expand
 # Build the compiler, CLI, and tests (long: cold stack build can exceed 30 min)
 cd hs && make hs-build
 
-# Run the Haskell test suite (golden tests against hs/t/; ~35-45 min; ALGO tests need `goal`)
+# Run the whole Haskell test suite in parallel, as CI does (~2-3 min after a build; needs Docker for `goal`)
+scripts/check-goldens.py            # or only some: scripts/check-goldens.py verum_core pr-149
+# The same, one test at a time (golden tests against hs/t/; ~35-45 min; ALGO tests need `goal` on PATH)
 cd hs && make hs-test
 # Filter tests: HS_TEST_ARGS='-p <pattern>' make hs-test
 # Accept new golden outputs after intentional changes (see accept-run hazard in Known Issues):
@@ -297,7 +299,7 @@ cd hs && make watch-reachc     # or watch, watch-reach-cli
 ### Known Issues / Current State
 
 - **mo + macOS bash 3.2**: stock `/usr/local/bin/mo` crashes under bash 3.2 (`MO_FUNCTION_CACHE_HIT[@]: unbound variable`), and because the Makefile uses `>` redirection the target file (`hs/src/Reach/Version.hs`) is left **empty** while make considers it up to date — `rm` the target before retrying. Fix: `brew install bash` (mo's `env bash` shebang then picks up bash 5; applied on the primary dev machine 2026-07-22), or upgrade mo / patch the two unguarded `"${MO_FUNCTION_CACHE_*[@]}"` loops (lines ~907/913)
-- **Full `hs-test` needs `goal`**: ALGO golden tests shell out to `goal clerk compile`; without it ~450 tests fail. Symlink `scripts/goal-devnet` onto PATH as `goal`: it runs goal from a pinned `reachsh/devnet-algo` image and mounts the working directory, TMPDIR and every path argument's directory at identical container paths (CI does this for the `.rmo` goldens). On macOS, Docker Desktop cannot read `~/Documents`, so run from a copy under `/private/tmp`
+- **Full `hs-test` needs `goal`**: ALGO golden tests shell out to `goal clerk compile`; without it ~450 tests fail. Symlink `scripts/goal-devnet` onto PATH as `goal`: it runs goal from a pinned `reachsh/devnet-algo` image and mounts the working directory, TMPDIR and every path argument's directory at identical container paths. On macOS, Docker Desktop cannot read `~/Documents`, so run from a copy under `/private/tmp`. `scripts/check-goldens.py` needs neither step: it makes the copies and runs `goal` itself, and `--propose DIR` writes the goldens of failed tests for review
 - **Accept-run hazard**: if Docker/`goal` is down, `make hs-test-accept` silently corrupts `t/n` goldens (the Docker error text gets accepted as expected output). Always `docker info` first and `git diff hs/t | grep -i docker` after
 - **Bytecode-size goldens**: `t/y/tooBig` and `t/y/gh-1183` embed bytecode sizes and drift whenever solc/codegen changes — expected churn, audit that diffs are size integers only
 - Toolchain modernization is complete: resolver lts-22.44 (GHC 9.6.7), solc 0.8.26, z3 4.12.5, all pinned in `DEPS`/`hs/stack.yaml`; last full suite run: 812/812 PASS (see `.agent/baseline.md`)

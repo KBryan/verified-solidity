@@ -15,6 +15,12 @@ set -euo pipefail
 # :0.1.13-rc.3). Override with REACH_GOAL_IMAGE.
 image="${REACH_GOAL_IMAGE:-reachsh/devnet-algo@sha256:59f7bb94f529472e45ddde3774e857e5b36dfb79648f9b710f403b289f533f89}"
 
+# For scripts/check-goldens.py, which keeps one container running
+if [ -n "${REACH_GOAL_PRINT_IMAGE:-}" ]; then
+  echo "$image"
+  exit 0
+fi
+
 wd="$(pwd -P)"
 mounts=()
 seen=":"
