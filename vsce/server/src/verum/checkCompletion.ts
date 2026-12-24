@@ -60,6 +60,7 @@ const cases: Case[] = [
   { name: 'block parameters in scope', src: 'verum 0.1\nfn f(alpha: UInt) -> UInt {\n  let inner = alpha\n  @\n}', has: ['alpha', 'inner', 'let', 'match'] },
   { name: 'lambda parameter', src: 'verum 0.1\nlet g = fn(zeta) => zeta + @', has: ['zeta'] },
   { name: 'lambda parameter out of scope', src: 'verum 0.1\nlet g = array(UInt, [1]).map(fn(zeta) => zeta, @', not: ['zeta'] },
+  { name: 'built-in, typing', src: 'verum 0.1\ntype Positive = { v: UInt | v > 0 }\nlet y = i@', has: ['is', 'isSome'] },
   { name: 'later names are not offered', src: 'verum 0.1\nlet a = @\nlet later = 1', not: ['later'] },
   { name: 'tuple and record patterns', src: 'verum 0.1\nlet (isHand, ROCK) = makeEnum(1)\nlet { px, py } = { px: 1, py: 2 }\nlet z = @', has: ['isHand', 'ROCK', 'px', 'py', 'makeEnum'] },
   { name: 'constructors in expressions', src: PROGRAM + '}\nlet s = @', has: ['Circle', 'Square', 'Empty', 'area'] },
