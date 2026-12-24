@@ -38,6 +38,9 @@ import {
   SymbolKind,
   SignatureHelp,
   FoldingRange,
+  DocumentFormattingRequest,
+  DocumentRangeFormattingRequest,
+  FormattingOptions,
   SemanticTokens,
   SemanticTokensBuilder,
   SemanticTokensRefreshRequest,
@@ -74,6 +77,7 @@ import { verumSyntaxErrors } from './verum/syntax';
 import { CompletionKind, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
 import { verumFolds } from './verum/folding';
+import { verumFormat } from './verum/format';
 import { verumDefinition } from './verum/definition';
 import { VerumFiles, VerumReference, verumReferences } from './verum/references';
 import { OutlineKind, verumOutline, VerumSymbol } from './verum/outline';
@@ -112,6 +116,7 @@ let hasDiagnosticRelatedInformationCapability: boolean = false;
 let hasSnippetCapability: boolean = false;
 let hasLabelOffsetCapability: boolean = false;
 let hasTokenRefreshCapability: boolean = false;
+let registersFormatting: boolean = false;
 
 const DIAGNOSTIC_SOURCE: string = 'Reach';
 const DID_YOU_MEAN_PREFIX = 'Did you mean: ';
@@ -213,6 +218,13 @@ connection.onInitialize((params: InitializeParams) => {
     // For Verum only: it replaces the editor's own folding.
     result.capabilities.foldingRangeProvider = { id: 'verum-folding', documentSelector: [{ pattern: '**/*.verum' }] };
   }
+  // For Verum only, or an editor would ask which formatter to use for .rsh
+  // files; that takes a registration (see onInitialized) where there can be one.
+  registersFormatting = !!capabilities.textDocument?.formatting?.dynamicRegistration && !!capabilities.textDocument?.rangeFormatting?.dynamicRegistration;
+  if (!registersFormatting) {
+    result.capabilities.documentFormattingProvider = true;
+    result.capabilities.documentRangeFormattingProvider = true;
+  }
   if (hasWorkspaceFolderCapability) {
     result.capabilities.workspace = {
       workspaceFolders: {
@@ -228,6 +240,11 @@ connection.onInitialized(() => {
   if (hasConfigurationCapability) {
     // Register for all configuration changes.
     connection.client.register(DidChangeConfigurationNotification.type, undefined);
+  }
+  if (registersFormatting) {
+    const documentSelector = [{ pattern: '**/*.verum' }];
+    connection.client.register(DocumentFormattingRequest.type, { documentSelector });
+    connection.client.register(DocumentRangeFormattingRequest.type, { documentSelector });
   }
   if (hasWorkspaceFolderCapability) {
     connection.workspace.onDidChangeWorkspaceFolders(_event => {
@@ -1123,6 +1140,22 @@ function verumDocumentHover(doc: TextDocument, position: HoverParams['position']
     return null;
   }
 }
+
+function formatVerum(uri: string, options: FormattingOptions, range?: Range): TextEdit[] | null {
+  const doc = documents.get(uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return null; }
+  try {
+    return verumFormat(doc.getText(), options, range && { start: doc.offsetAt(range.start), end: doc.offsetAt(range.end) })
+      .map(e => ({ range: { start: doc.positionAt(e.start), end: doc.positionAt(e.end) }, newText: e.text }));
+  } catch (e) {
+    // As with completion: say so in the log, change nothing.
+    connection.console.error(`Verum formatting failed on ${doc.uri}: ${e}`);
+    return null;
+  }
+}
+
+connection.onDocumentFormatting((params): TextEdit[] | null => formatVerum(params.textDocument.uri, params.options));
+connection.onDocumentRangeFormatting((params): TextEdit[] | null => formatVerum(params.textDocument.uri, params.options, params.range));
 
 connection.onFoldingRanges((params): FoldingRange[] | null => {
   const doc = documents.get(params.textDocument.uri);
