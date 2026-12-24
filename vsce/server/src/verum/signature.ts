@@ -100,7 +100,7 @@ function shapeOf(src: string): Shape | undefined {
 
 // The shape of a value of type `type`, if it is a function type or an alias
 // of one.
-function functionType(a: Analysis, type: string, depth: number = 0): Shape | undefined {
+export function functionType(a: Analysis, type: string, depth: number = 0): Shape | undefined {
   const T = lex(type);
   if (T[0]?.text === '(') {
     const s = shapeOf(type);
@@ -151,7 +151,7 @@ function bound(a: Analysis, b: Binding, opts: CompletionOptions): Callee | undef
 }
 
 // The function or constructor `name` of an imported file.
-function exported(path: string, name: string, opts: CompletionOptions): Callee | undefined {
+export function exported(path: string, name: string, opts: CompletionOptions): Callee | undefined {
   const src = opts.readImport && opts.readImport(path);
   const e = src === undefined ? undefined : moduleExports(path, src).filter(x => x.label === name)[0];
   if (src === undefined || e?.at === undefined) { return undefined; }

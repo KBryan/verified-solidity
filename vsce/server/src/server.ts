@@ -37,6 +37,9 @@ import {
   SymbolInformation,
   SymbolKind,
   SignatureHelp,
+  SemanticTokens,
+  SemanticTokensBuilder,
+  SemanticTokensRefreshRequest,
 } from 'vscode-languageserver';
 
 // edit env variable to track extension usage; see
@@ -73,6 +76,7 @@ import { verumDefinition } from './verum/definition';
 import { VerumFiles, VerumReference, verumReferences } from './verum/references';
 import { OutlineKind, verumOutline, VerumSymbol } from './verum/outline';
 import { verumSignatureHelp } from './verum/signature';
+import { TOKEN_MODIFIERS, TOKEN_TYPES, verumTokens } from './verum/tokens';
 import { RenameRefused, verumRename, verumRenameRange } from './verum/rename';
 
 // for "smart auto-complete" for things like
@@ -105,6 +109,7 @@ let hasWorkspaceFolderCapability: boolean = false;
 let hasDiagnosticRelatedInformationCapability: boolean = false;
 let hasSnippetCapability: boolean = false;
 let hasLabelOffsetCapability: boolean = false;
+let hasTokenRefreshCapability: boolean = false;
 
 const DIAGNOSTIC_SOURCE: string = 'Reach';
 const DID_YOU_MEAN_PREFIX = 'Did you mean: ';
@@ -164,6 +169,7 @@ connection.onInitialize((params: InitializeParams) => {
     capabilities.textDocument.completion.completionItem.snippetSupport
   );
 
+  hasTokenRefreshCapability = !!capabilities.workspace?.semanticTokens?.refreshSupport;
   hasLabelOffsetCapability = !!capabilities.textDocument?.signatureHelp?.signatureInformation?.parameterInformation?.labelOffsetSupport;
   hasSymbolTreeCapability = !!capabilities.textDocument?.documentSymbol?.hierarchicalDocumentSymbolSupport;
 
@@ -191,6 +197,16 @@ connection.onInitialize((params: InitializeParams) => {
       }
     }
   };
+  if (capabilities.textDocument?.semanticTokens) {
+    result.capabilities.semanticTokensProvider = {
+      // For Verum only: an editor can use one provider for a document, and
+      // .rsh files may have another extension's.
+      id: 'verum-semantic-tokens',
+      documentSelector: [{ pattern: '**/*.verum' }],
+      legend: { tokenTypes: [...TOKEN_TYPES], tokenModifiers: [...TOKEN_MODIFIERS] },
+      full: true,
+    };
+  }
   if (hasWorkspaceFolderCapability) {
     result.capabilities.workspace = {
       workspaceFolders: {
@@ -621,6 +637,10 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
 connection.onDidChangeWatchedFiles(_change => {
   // Monitored files have change in VSCode
   connection.console.log('We received a file change event.');
+  // What an imported name is can have changed.
+  if (hasTokenRefreshCapability && _change.changes.some(c => isVerum(c.uri) || c.uri.endsWith('.rsh'))) {
+    connection.sendRequest(SemanticTokensRefreshRequest.type).catch(e => connection.console.warn(`Semantic tokens were not refreshed: ${e}`));
+  }
 });
 
 export interface ErrorLocation {
@@ -1097,6 +1117,24 @@ function verumDocumentHover(doc: TextDocument, position: HoverParams['position']
     return null;
   }
 }
+
+connection.languages.semanticTokens.on((params): SemanticTokens => {
+  const doc = documents.get(params.textDocument.uri);
+  const out = new SemanticTokensBuilder();
+  if (doc === undefined || !isVerum(doc.uri)) { return out.build(); }
+  try {
+    for (const t of verumTokens(doc.getText(), { readImport: path => readVerumImport(doc.uri, path) })) {
+      const { line, character } = doc.positionAt(t.start);
+      const modifiers = t.modifiers.reduce((bits, m) => bits | 1 << TOKEN_MODIFIERS.indexOf(m), 0);
+      out.push(line, character, t.end - t.start, TOKEN_TYPES.indexOf(t.type), modifiers);
+    }
+    return out.build();
+  } catch (e) {
+    // As with completion: say so in the log. The grammar still highlights.
+    connection.console.error(`Verum semantic highlighting failed on ${doc.uri}: ${e}`);
+    return new SemanticTokensBuilder().build();
+  }
+});
 
 connection.onSignatureHelp((params): SignatureHelp | null => {
   const doc = documents.get(params.textDocument.uri);

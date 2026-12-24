@@ -15,6 +15,7 @@ This extension will automatically download and set up the Reach compiler along w
 - Syntax highlighting, and syntax errors as you type, in Verum programs (`.verum` files), from Verum's grammar
 - Code completion in Verum programs: keywords and snippets for where the cursor is, names in scope, types, participants, `interact.` fields, API, view and event members, and the members of imported modules
 - Hover documentation in Verum programs: what a keyword or built-in does, and the declaration of a name
+- Semantic highlighting of Verum programs: types, constructors, participants, parameters and functions told apart
 - Signature help in Verum programs: a call's parameters, as you write its arguments
 - Go to definition in Verum programs, including into imported `.verum` and `.rsh` files
 - Find references in Verum programs, across the `.verum` files in the open folders

@@ -11,7 +11,9 @@
 // 2. On the .verum corpus, every token the parser reads as a contextual word
 //    is highlighted as a keyword exactly when the parser does not read it as
 //    a name; reserved words are keywords, strings strings, numbers numbers.
-//    Hover (server/src/verum/hover.ts) makes the same distinction.
+//    Hover (server/src/verum/hover.ts) makes the same distinction, and so
+//    does semantic highlighting (server/src/verum/tokens.ts), next to another
+//    clause word too.
 
 'use strict';
 
@@ -24,6 +26,7 @@ const VerumLexer = require('../server/out/verum/gen/VerumLexer.js').default;
 const VerumParser = require('../server/out/verum/gen/VerumParser.js');
 const { layout } = require('../server/out/verum/syntax.js');
 const { verumHover } = require('../server/out/verum/hover.js');
+const { CONTEXTUAL, verumTokens } = require('../server/out/verum/tokens.js');
 
 const root = process.argv[2];
 let bad = 0;
@@ -81,6 +84,7 @@ function scopesOf(grammar, src) {
 }
 
 function sampleChecks(grammar) {
+  if ([...contextual].sort().join() !== [...CONTEXTUAL].sort().join()) { fail('the contextual words in server/src/verum/tokens.ts are not those of Verum.g4'); }
   for (const w of reserved) {
     const s = scopesOf(grammar, `${w} x`)[0](0);
     if (!isKeyword(s)) { fail(`reserved word \`${w}\` is not highlighted: ${s.join(' ')}`); }
@@ -204,11 +208,17 @@ function corpusChecks(grammar) {
       const lines = scopesOf(grammar, src);
       // Hover describes a contextual word as a keyword exactly when the
       // parser reads it as one.
+      const semantic = new Map(verumTokens(src).map(t => [t.start, t.type]));
       for (const t of toks) {
         if (!contextual.has(t.text) || t.type === VerumLexer.STRING) { continue; }
         const isName = names.has(t.tokenIndex) || members.has(t.tokenIndex);
         const h = verumHover(src, t.start);
         st.hovers++;
+        // `view`, `events` and `setOptions` as keywords are the grammar's.
+        const type = semantic.get(t.start);
+        if (isName ? type === undefined || type === 'keyword' : type !== (['view', 'events', 'setOptions'].includes(t.text) ? undefined : 'keyword')) {
+          fail(`${rel}:${t.line}:${t.column + 1}: semantic highlighting reads \`${t.text}\` as ${type}, the parser as a ${isName ? 'name' : 'keyword'}`);
+        }
         if ((h !== undefined && h.kind === 'keyword') === isName) { fail(`${rel}:${t.line}:${t.column + 1}: hover reads \`${t.text}\` as a ${isName ? 'keyword' : 'name'}`); }
       }
       for (const t of toks) {
@@ -264,7 +274,7 @@ function corpusChecks(grammar) {
     }
   }
   for (const [k, v] of Object.entries(stats)) {
-    console.log(`${k}: ${v.files} sources, ${v.checked} tokens and comments checked against the parser, ${v.nameUses} contextual words used as names; ${v.adjacent} clause words next to another not checked; ${v.hovers} contextual words hovered`);
+    console.log(`${k}: ${v.files} sources, ${v.checked} tokens and comments checked against the parser, ${v.nameUses} contextual words used as names; ${v.adjacent} clause words next to another not checked; ${v.hovers} contextual words hovered and given semantic tokens`);
   }
 }
 
