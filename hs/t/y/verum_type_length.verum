@@ -1,0 +1,23 @@
+verum 0.1
+// A length may be a name: it is a number, so it hides no refinement.
+let N = 8
+let K = 2
+type Name = Bytes(N)
+type Entry = { name: Name, scores: Array(UInt, K) }
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { name: Bytes(N), x: UInt }
+  at A {
+    let name = reveal(interact.name)
+    let x = reveal(interact.x)
+  }
+  A publishes (name, x) {
+    let names = array(Bytes(N), [name])
+    let pairs = array(Array(UInt, K), [array(UInt, [x, x])])
+    let m = Map.new(Entry)
+    let n = Map.new(Object({ name: Bytes(N), scores: Array(UInt, K) }))
+    m[A] = { name: name, scores: pairs[0] }
+    n[A] = { name: name, scores: pairs[0] }
+    assert(names[0] == name and pairs[0][1] == x, "the elements")
+  }
+}

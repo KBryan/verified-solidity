@@ -20,7 +20,7 @@ protocol main { ... }
 | `let p = e` | Binds the pattern `p` to the value of `e`. |
 | `fn f(a: T, ...) -> R = e` or `fn f(...) -> R { ... }` | A function. Module-level parameters need types; the result type is optional. A block's last expression is its result. |
 | `type T = ...` | A type alias, record, refinement or data type; see [Types](##guide-verum-reference-types). |
-| `interface I { f: T, ..J }` | A named set of fields, included in a participant or another interface with `..I`. |
+| `interface I { f: T, ..J }` | A named set of fields, included in a participant or another interface with `..I`. An included interface may not replace a field written before it; an imported one comes first. |
 | `assert(c)` | A claim checked when the program compiles. |
 | `protocol name { ... }` | The contract; see [Protocols](##guide-verum-reference-protocols). |
 | `import "file" (a, b)` | Imports names from a `.verum`, `.rsh` or `.rmo` file. |
@@ -66,7 +66,7 @@ Reach's other built-in types (`BytesDyn`, `StringDyn`, `Token`, `Contract`, `Obj
 |---|---|
 | `x`, `M.x`, `e.f`, `e[i]`, `f(a, b)` | A name, a member, an index, a call. After `.` a keyword is a member name too (`xs.reduce`); the members Verum refuses, such as `.publish` or `.import`, stay refused. |
 | `0`, `1_000`, `0xff_ff`, `"text"`, `true`, `()` | Literals. |
-| `(a, b)`, `{ f: a, g }`, `{ ..r, f: a }` | A tuple, a record (`g` is short for `g: g`), and a copy of `r` with `f` changed. |
+| `(a, b)`, `{ f: a, g }`, `{ ..r, f: a }` | A tuple, a record (`g` is short for `g: g`), and a copy of `r` with `f` changed. Spreads come before the fields written by name. |
 | `fn(a) => e`, `fn(a: T) { ... }`, `fn(_) => e` | Lambdas. `_` ignores an argument. |
 | `if c { a } else { b }` | A conditional expression. `else if` chains. |
 | `match e { p => a ... }` | A match; see [Patterns](##guide-verum-reference-patterns). |
