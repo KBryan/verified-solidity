@@ -34,6 +34,18 @@ deadline, a fee splitter and rock-paper-scissors),
 `specs/verified-solidity-compiler.md` and `specs/verum-functional-language.md`
 for the design.
 
+## What "verified" does not mean
+
+Verified means that specific claims were proved, not that the contract is safe.
+
+- **Who may act is up to you.** A contract that lets anyone withdraw can still verify. Write a `check` to enforce each rule, and an `assert` so that the verifier notices if the check is missing.
+- **Getting the money out is not proved.** A contract can lock funds if someone goes silent. Use `within`, and test withdrawals.
+- **Ordering and timing are outside the proof.** This includes front-running and a block producer's choice of time.
+- **Other contracts and tokens are trusted.** `vr_assumptions` in `verify.json` lists the calls and token payments that the proof relies on.
+- **The tools are trusted.** The proof is about the program. Its translation to Solidity is tested, not proved.
+
+See [What Verum guarantees](docs/src/guide/verum-guarantees/index.md).
+
 **New here?** Start with
 [the getting-started guide](docs/src/guide/verified-solidity-start/index.md):
 setup with the pinned toolchain, a first Verum contract from failing
