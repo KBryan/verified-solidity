@@ -142,16 +142,22 @@ contract Stdlib {
     amt = abi.decode(ret, (uint256));
   }
 
+  // Whether a call that did not revert worked. Some tokens return nothing, but
+  // so does a call to an address without code.
+  function tokenSucceeded(address token, bytes memory ret) internal view returns (bool) {
+    return ret.length == 0 ? token.code.length > 0 : abi.decode(ret, (bool));
+  }
+
   function tokenTransferFrom(address payable token, address sender, address recipient, uint256 amt) internal returns (bool res) {
     (bool ok, bytes memory ret) = token.call{value: uint256(0)}(abi.encodeWithSelector(IERC20.transferFrom.selector, sender, recipient, amt));
     checkFunReturn(ok, ret, 1 /*'token.transferFrom'*/);
-    res = abi.decode(ret, (bool));
+    res = tokenSucceeded(token, ret);
   }
 
   function tokenTransfer(address payable token, address recipient, uint256 amt) internal returns (bool res) {
     (bool ok, bytes memory ret) = token.call{value: uint256(0)}(abi.encodeWithSelector(IERC20.transfer.selector, recipient, amt));
     checkFunReturn(ok, ret, 2 /*'token.transfer'*/);
-    res = abi.decode(ret, (bool));
+    res = tokenSucceeded(token, ret);
   }
   function safeTokenTransfer(address payable token, address recipient, uint256 amt) internal {
     require(tokenTransfer(token, recipient, amt));
@@ -187,7 +193,7 @@ contract Stdlib {
   function tokenApprove(address payable token, address spender, uint256 amt) internal returns (bool res) {
     (bool ok, bytes memory ret) = token.call{value: uint256(0)}(abi.encodeWithSelector(IERC20.approve.selector, spender, amt));
     checkFunReturn(ok, ret, 5 /*'token.approve'*/);
-    res = abi.decode(ret, (bool));
+    res = tokenSucceeded(token, ret);
   }
 
   function tokenBalanceOf(address payable token, address owner) internal returns (uint256 res) {

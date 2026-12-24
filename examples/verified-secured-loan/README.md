@@ -19,6 +19,17 @@ REACH_DOCKER=0 ../../reach sol index.rsh
 
 This checks 49 theorems and writes `build/index.main.sol`, `build/index.main.abi.json` and `build/index.main.verify.json`.
 
+## Test
+
+`foundry-test/run.sh` runs the emitted contract under Foundry's `forge` (skipped when `forge` is not installed):
+
+```sh
+./foundry-test/run.sh
+```
+
+It tries every path with four tokens, which return `true` or nothing, and which call the sender and the recipient or do not.
+Those that are called try to use the contract again, and are refused.
+
 ## What is proved
 
 + Token linearity for the collateral token and the network token: the contract holds nothing at exit, on every path (repaid, liquidated or cancelled).

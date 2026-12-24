@@ -26,7 +26,7 @@ Status on 2026-12-22.
 | Invariants over the sum of a `Map` | Partial | limited in Reach's verifier; not tried in the playground |
 | Views and events | Thin | levels 01 and 07; a view cannot be set inside a `reduce` case |
 | Commitments and `unknowable` | Tested | levels 05 and 06, `hs/t/{y,n}/verum_unknowable_*`, [probes](evidence/smartbugs/README.md#a-gap-in-unknowable) |
-| Tokens other than the network token | Thin | inherited from Reach; no Verum program uses them |
+| Tokens other than the network token | Thin | inherited from Reach; no Verum program uses them. Tokens that take a fee or rebase are not supported |
 | Calls to other contracts | Thin | through Reach; no Verum program uses them |
 | `Array.reduce`, `xs.reduce` and other members named by a keyword | Tested | `hs/t/y/verum_reference`; after `.` a keyword is a member name |
 | Importing `.rsh` modules | Tested | `verum_helper`; Verum's refusals do not apply inside |
@@ -43,6 +43,7 @@ Status on 2026-12-22.
 | Noticing that the stated caller is the wrong one | Unsupported | [`anyone-can-withdraw-declared.verum`](evidence/limits/anyone-can-withdraw-declared.verum) says `by anyone`, and verifies. In the playground every function has a tested table of who may call it |
 | Liveness: money can be withdrawn | Unsupported | [`never-pays-out.verum`](evidence/limits/never-pays-out.verum) verifies. [Findings F4 to F6](evaluation/README.md#findings) are cases in the playground, found by tests |
 | Refusing ether sent outside the program | Tested | when the contract runs, and not proved: `Balance.t.sol` for each level, [`stray-ether`](../../examples/stray-ether/README.md). Forced ether cannot be refused |
+| Refusing re-entry during a step | Tested | when the contract runs, and not proved: [`token-safety`](../../examples/token-safety/README.md), for tokens, remote calls and `new Contract`. A payment in ether gives its recipient too little gas to call back |
 | The bound on payments | Partial | assumed. `verify.json` lists it for tokens, and not for ether: [`payment-bound.verum`](evidence/limits/payment-bound.verum) |
 
 ## Tools

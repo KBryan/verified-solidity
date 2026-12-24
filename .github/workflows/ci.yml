@@ -142,6 +142,9 @@ jobs:
             "verified-bank:" \
             "sha256-rawcall:" \
             "stray-ether:" \
+            "token-safety:--companion-check off" \
+            "verified-atomic-swap:" \
+            "verified-secured-loan:" \
             "erc1155-companion:--companion-check off" \
             "erc8001-atomic-swap:--companion-check off" \
             "sol-loop-aliasing:" \

@@ -15,6 +15,17 @@ REACH_DOCKER=0 ../../reach sol index.rsh
 
 This checks 36 theorems and writes `build/index.main.sol`, `build/index.main.abi.json` and `build/index.main.verify.json`.
 
+## Test
+
+`foundry-test/run.sh` runs the emitted contract under Foundry's `forge` (skipped when `forge` is not installed):
+
+```sh
+./foundry-test/run.sh
+```
+
+It tries every path with four tokens, which return `true` or nothing, and which call the sender and the recipient or do not.
+Those that are called try to use the contract again, and are refused.
+
 ## What is proved
 
 + Token linearity for both tokens and the network token: nothing is created or lost, and the contract holds nothing at exit.
@@ -30,5 +41,5 @@ The `enforce` before the addition aborts the deposit if the sum would overflow, 
 
 ## What is not proved
 
-+ **Token behaviour.** `vr_assumptions` lists the payment of each token. `tokenA` and `tokenB` are external ERC-20 contracts. The proofs assume they move balances as ERC-20 describes; a fee-on-transfer, rebasing or malicious token breaks that assumption.
++ **Token behaviour.** `vr_assumptions` lists the payment of each token. `tokenA` and `tokenB` are external ERC-20 contracts. The proofs assume they move balances as ERC-20 describes; a fee-on-transfer or rebasing token, or one that lies, breaks that assumption.
 + **Liveness.** If the taker never accepts, the Maker waits until the deadline for the refund. Someone has to call `Anyone_refund`; the contract never acts on its own.
