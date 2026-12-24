@@ -24,7 +24,10 @@
 #      (vsce/server/src/verum/checkReferences.ts);
 #   9. rename (vsce/server/src/verum/rename.ts) edits or refuses as its cases
 #      expect, and renames the names in the corpus and back
-#      (vsce/server/src/verum/checkRename.ts).
+#      (vsce/server/src/verum/checkRename.ts);
+#  10. the outline (vsce/server/src/verum/outline.ts) is what its cases
+#      expect, and has the declarations in the corpus
+#      (vsce/server/src/verum/checkOutline.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -76,3 +79,4 @@ node server/out/verum/checkHover.js "$ROOT"
 node server/out/verum/checkDefinition.js "$ROOT"
 node server/out/verum/checkReferences.js "$ROOT"
 node server/out/verum/checkRename.js "$ROOT"
+node server/out/verum/checkOutline.js "$ROOT"

@@ -443,6 +443,11 @@ It changes nothing, and says why, when the result could be wrong: the new name i
 It does not change `.rsh` files that import the program, or JavaScript.
 A frontend uses the names of participants, constructors, and the fields of `interact`, APIs, views and events, so after renaming one of these, update the frontend too.
 
+The outline lists a program's declarations as a tree: imports, `let`s, functions, types with their constructors or fields, and each participant, API, view and events declaration with its fields.
+Under the protocol it also lists the steps in order: `at` and `each` blocks, what is published or paid, API calls, loops, and the cases and time limit of a `fork` or `reduce`.
+In VS Code it is the Outline view, the breadcrumbs above the editor, and **Go to Symbol in Editor**.
+Names bound inside an expression's parentheses, as in a function passed to `Array.map`, are not listed.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap
