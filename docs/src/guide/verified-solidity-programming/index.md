@@ -13,7 +13,7 @@ The complete programs are `examples/verified-escrow-deadline`, `examples/verifie
 | | Examples |
 |---|---|
 | **Proved, always** | Every transfer is covered by the contract's balance. The balance is zero at `exit()`. Arithmetic never overflows, underflows or divides by zero. |
-| **Proved, if you state it** | Every `assert` and every loop `invariant`, apart from the [map invariants described below](##vsp-map-invariants). |
+| **Proved, if you state it** | Every `assert` and every loop `invariant`. |
 | **Checked when the contract runs** | Every `check` and `enforce`, the order of the steps, the deadlines and the amounts paid in. |
 | **Neither** | That the right person is paid. That per-account records add up. That anyone will act. That a payout can be received. That another contract behaves. |
 
@@ -207,23 +207,18 @@ Leave out the balance invariant and the verifier forgets the balance at the top 
 Then add whatever the code after the loop, or a later iteration, relies on.
 [Finding and using loop invariants](##guide-loop-invs) explains the method.
 
-### {#vsp-map-invariants} Map invariants: use fixed bounds only
+### {#vsp-map-invariants} Map invariants: every entry, but not the sum
 
 `m.all((v) => ...)` states a property of every entry in a `Map`.
-The property may mention the entry, literals, and values that were fixed before the loop.
+The property may mention the entry, literals, values that were fixed before the loop, and loop variables.
 
-:::note
-**Known soundness gap.**
-Do not mention a loop variable inside the property.
-If the variable changes in an iteration, the verifier wrongly assumes that the property still holds for the entries that iteration did not touch.
-:::
-
-This invariant verifies, and it is false:
+If it mentions a loop variable, it must still hold after an iteration changes that variable, even if the iteration leaves the map alone.
+This invariant is false, and it is rejected:
 
 ```reach
 const [ cap ] = parallelReduce([ 1000 ])
   .invariant(balance() == 0)
-  .invariant(m.all((s) => s <= cap), "all below cap")   // not really checked
+  .invariant(m.all((s) => s <= cap), "all below cap")   // rejected
   .while(true)
   .api_(U.put, (v) => {
     check(v <= cap, "v fits");
@@ -235,11 +230,17 @@ const [ cap ] = parallelReduce([ 1000 ])
   });
 ```
 
-After `put(5)` and `lower(0)`, the map holds 5 and the cap is 0.
-Any `assert` that relies on the invariant also verifies, including the one that a transfer is covered.
+After `put(5)` and `lower(0)`, the map would hold 5 and the cap would be 0.
+The failure is `while invariant after loop`, with the message `all below cap`.
+If the cap can only rise, the same invariant verifies.
+`examples/verified-crowdfund` relies on this: `pledges.all((p) => p <= raised)` holds because `raised` never falls during that loop.
 
-Until this is fixed, treat such an invariant as an assumption: use one only where you can argue that the variable never moves the wrong way, and prefer an `enforce` at the point of use, as the bank does.
-`examples/verified-crowdfund` has one, `pledges.all((p) => p <= raised)`; it is true because `raised` never falls during that loop.
+Compilers built before 2026/12/19 accepted the false invariant above.
+If you used one on a program with such an invariant, compile the program again.
+
+**The verifier cannot sum a `Map`.**
+Under `reach sol`, an invariant such as `saved.sum() == total` fails with `add overflow`, even when it is true.
+So a fact that depends on what all the entries add up to needs an `enforce` at the point of use, as in the bank, and a test of the per-account records.
 
 ## Deadlines
 
@@ -453,7 +454,7 @@ The compiler trusts what it finds there, so do not use a shared or downloaded ca
 
 + Is there a balance invariant for every token in every loop?
 + Does every `enforce` have a comment saying why it cannot fail in a legitimate run?
-+ Does any map invariant mention a loop variable?
++ Does any claim depend on the sum of a `Map`? The verifier cannot prove it, so which `enforce` and which test cover it?
 + Is every access rule stated as both a `check` and an `assert`?
 + Which mutations survive, and which test catches each one?
 
