@@ -1,6 +1,6 @@
 # Gate for pull requests and pushes to main: builds the compiler, runs the
-# whole Haskell test suite (scripts/check-goldens.py), and deploys the
-# verified-Solidity examples under Foundry.
+# whole Haskell test suite (scripts/check-goldens.py) on several machines, and
+# deploys the verified-Solidity examples under Foundry.
 name: CI
 
 on:
@@ -17,55 +17,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verified-solidity:
-    name: Build + verified-Solidity tests
+  build:
+    name: Build
     # z3's prebuilt release binary targets glibc 2.35 (Ubuntu 22.04).
     runs-on: ubuntu-22.04
     # A cold stack build can exceed 30 minutes.
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
-
-      - name: Read pinned versions from DEPS
-        run: |
-          . ./DEPS
-          {
-            echo "SOLC_VERSION=$SOLC_VERSION"
-            echo "Z3_VERSION=$Z3_VERSION"
-            echo "MO_URL=$MO_URL"
-          } >> "$GITHUB_ENV"
-          mkdir -p "$HOME/.local/bin"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Install solc
-        run: |
-          curl -fsSL -o "$HOME/.local/bin/solc" \
-            "https://github.com/ethereum/solidity/releases/download/v${SOLC_VERSION}/solc-static-linux"
-          chmod +x "$HOME/.local/bin/solc"
-
-      - name: Install z3
-        run: |
-          name="z3-${Z3_VERSION}-x64-glibc-2.35"
-          curl -fsSL -o z3.zip \
-            "https://github.com/Z3Prover/z3/releases/download/z3-${Z3_VERSION}/${name}.zip"
-          unzip -q z3.zip -d "$HOME/z3"
-          rm z3.zip
-          d="$HOME/z3/${name}/bin"
-          ln -s "$d/z3" "$HOME/.local/bin/z3"
-          # solc's SMTChecker loads libz3 dynamically for companion checks.
-          ln -sf libz3.so "$d/libz3.so.4.12"
-          ln -sf libz3.so "$d/libz3.so.4"
-          echo "LD_LIBRARY_PATH=$d" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/provers
 
       - name: Install mo
         run: |
           curl -fsSL "$MO_URL" -o "$HOME/.local/bin/mo"
           chmod +x "$HOME/.local/bin/mo"
-
-      - name: Check toolchain versions
-        run: |
-          solc --version | grep -F "Version: ${SOLC_VERSION}+"
-          z3 --version | grep -F "version ${Z3_VERSION}"
 
       - uses: haskell-actions/setup@v2
         with:
@@ -94,32 +59,73 @@ jobs:
         id: build
         run: make -C hs hs-build
 
-      # The whole Haskell test suite. Golden tests compare compiler output
-      # against checked-in .txt files. The ALGO ones run Algorand's `goal`, in
-      # a container from the image pinned in scripts/goal-devnet; the script
-      # stops before any test if Docker or the image is unavailable.
-      # On a golden failure it also writes the new outputs, as `make
-      # hs-test-accept` would: never committed automatically, only uploaded
-      # for human review.
+      # For the jobs below. A tar keeps the binaries executable.
+      - name: Pack the compiler, the tests and the generated files
+        run: |
+          mkdir compiler
+          cp "$(cd hs && stack exec -- which reachc)" compiler/
+          cp "hs/$(cd hs && stack path --dist-dir)/build/reach-test/reach-test" compiler/
+          tar -czf compiler.tar.gz compiler \
+            hs/package.yaml hs/src/Reach/Version.hs hs/sol/stdlib.sol
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: compiler
+          path: compiler.tar.gz
+          compression-level: 0
+          retention-days: 7
+
+  # The whole Haskell test suite. Golden tests compare compiler output
+  # against checked-in .txt files. The ALGO ones run Algorand's `goal`, in
+  # a container from the image pinned in scripts/goal-devnet; the script
+  # stops before any test if Docker or the image is unavailable.
+  # On a golden failure it also writes the new outputs, as `make
+  # hs-test-accept` would: never committed automatically, only uploaded
+  # for human review.
+  haskell-tests:
+    name: Haskell tests (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - uses: ./.github/actions/compiler
+
       - name: Haskell tests, with goldens for ETH and ALGO
         id: tests
-        run: scripts/check-goldens.py --propose "$RUNNER_TEMP/proposed-goldens"
+        run: >-
+          scripts/check-goldens.py --bin "$RUNNER_TEMP/compiler"
+          --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+          --propose "$RUNNER_TEMP/proposed-goldens"
 
       - name: Upload proposed goldens
         if: ${{ !cancelled() && steps.tests.outcome == 'failure' }}
         uses: actions/upload-artifact@v6
         with:
-          name: proposed-goldens
+          name: proposed-goldens-${{ matrix.shard }}
           path: ${{ runner.temp }}/proposed-goldens/
           if-no-files-found: ignore
 
-      # Run even when the golden checks fail, as long as the build
-      # succeeded, so contract regressions are reported in the same run.
+  examples:
+    name: Verified-Solidity and Verum examples
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - name: Get the compiler
+        id: compiler
+        uses: ./.github/actions/compiler
       - uses: foundry-rs/foundry-toolchain@v1
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
 
       - name: Compile and deploy verified-Solidity examples
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         env:
           # Build the emitted .sol with the same solc that reachc used.
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
@@ -144,9 +150,8 @@ jobs:
             (
               cd "examples/$ex"
               rm -rf build
-              reachc="$(cd ../../hs && stack exec -- which reachc)"
               # shellcheck disable=SC2086 # $flags is intentionally split
-              "$reachc" --disable-reporting --sol $flags index.rsh
+              reachc --disable-reporting --sol $flags index.rsh
               python3 -c 'import json,sys; d=json.load(open("build/index.main.verify.json")); sys.exit(0 if d["vr_verified"] else "vr_verified is false")'
               ./foundry-test/run.sh
             )
@@ -156,13 +161,13 @@ jobs:
       # The curated examples in docs/src/guide/verified-solidity-examples:
       # each must verify under --sol and its .sol must build with solc.
       - name: Verify curated verified-Solidity examples
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verified-examples.sh
 
       # examples/verum: each program verifies, each rejected variant is
       # refused for the reason it names, and the contracts pass their tests.
       - name: Check the Verum playground
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         env:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
@@ -170,7 +175,7 @@ jobs:
       # Remove each guard in turn: the verifier or a test must notice, or
       # examples/verum/foundry-test/guards.json must say why nothing does.
       - name: Check that every playground guard matters
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         env:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
@@ -178,8 +183,25 @@ jobs:
       # The testnet driver, on local chains with Anvil's public key: CI holds
       # no key and never contacts a public chain.
       - name: Check the testnet driver
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verum-testnet.sh
+
+  # The check that the branch protection of `main` requires, by this name.
+  # It must run even if a job above failed or was cancelled: GitHub counts a
+  # skipped required check as passed.
+  verified-solidity:
+    name: Build + verified-Solidity tests
+    if: ${{ always() }}
+    needs: [build, haskell-tests, examples]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every job above to have passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "build, haskell-tests, examples: $RESULTS"
+          test "$RESULTS" = "success success success"
 
   format:
     name: Haskell formatting (ormolu)
