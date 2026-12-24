@@ -266,13 +266,19 @@ If the answer is that funds stay locked, add a timeout that **anyone** can trigg
 These are properties of the emitted Solidity.
 The verifier does not report them.
 
-### Ether payouts forward 2300 gas
+### {#vsp-payouts} A recipient can refuse ether, or waste gas
 
-`transfer(x).to(addr)` becomes Solidity's `.transfer`.
-A recipient contract whose `receive` function does more than a trivial amount of work, as some smart-contract wallets do, cannot be paid, and the whole transaction reverts.
+`transfer(x).to(addr)` gives the recipient all the gas that is left, so a smart-contract wallet can do what it needs to when it is paid.
+While it is paid, it cannot use your contract: every function that starts a step reverts, and so do the `View`s, `_reachCurrentState` and `_reachCurrentTime`.
+
+If a recipient refuses the ether, the whole step reverts, with every other payment in it.
+A recipient can also waste the gas of whoever runs the step, up to the limit that they set.
 
 + **Let recipients withdraw** rather than paying several in one step, so that one who cannot be paid blocks only themselves.
 + If the only way forward is a payment to a fixed address, that address can block the contract. Choose it carefully.
+
+Contracts compiled before 2026/12/24 give recipients only 2,300 gas, which some wallets cannot be paid with, and those that are deployed do not change.
+See `examples/pay-wallets`, whose tests try each case.
 
 ### {#vsp-stray-ether} Stray ether is refused, unless it is forced
 
@@ -282,7 +288,7 @@ There are two exceptions, for programs that need them:
 
 + **During a remote call that may send ether back**: one that uses `bill` for ether, `withBill` or `{!rsh} Contract.rawCall`.
   The callee must send it without data.
-+ **Until the program ends, if it uses `{!rsh} getUntrackedFunds()`.**
++ **Between steps, until the program ends, if it uses `{!rsh} getUntrackedFunds()`.**
   Whatever arrives after the last use of it stays in the contract.
 
 If another contract calls yours back, as some tokens do, that call reverts unless you declare its function as an `API`.
@@ -307,10 +313,10 @@ Reach does not support tokens that do otherwise.
 | Takes a fee on transfer | **Not supported.** The contract receives less than it recorded. The deposit succeeds and the last payout reverts. |
 | Rebases | **Not supported.** The balance drifts from the recorded amount. |
 
-A program that uses tokens, `remote` or `{!rsh} new Contract` holds a lock from the start of each step until its state is saved.
+A program that pays ether, or uses tokens, `remote` or `{!rsh} new Contract`, holds a lock from the start of each step until its state is saved.
 Any call that would start another step reverts until then.
 
-`View`s, `_reachCurrentState` and `_reachCurrentTime` also revert while a token or a new contract's constructor runs, because they would show the state from before the step.
+`View`s, `_reachCurrentState` and `_reachCurrentTime` also revert while a token, a recipient of ether or a new contract's constructor runs, because they would show the state from before the step.
 They can be read during a `remote` call, where they show that old state, so a contract that you call should not rely on them.
 
 A recipient that insists on calling back, or that refuses the token, reverts the step that pays it.

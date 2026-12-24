@@ -69,6 +69,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   The verifier proves that every step that happens is safe.
   A contract that never pays anyone verifies if it never ends.
   A transfer to a contract that refuses it reverts the step, so avoid paying others in a step that must succeed.
+  A smart-contract wallet can be paid, however much gas it needs.
 - **Ether that is forced into the contract.**
   `balance()` is what the program recorded, not what the contract holds.
   The contract refuses ether sent without calling a function, and any call with a misspelled function name, even after the program has ended.
@@ -93,7 +94,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   A token must move exactly the amount asked: **tokens that take a fee on transfer, and tokens that rebase, are not supported**, and nothing detects them.
   The contract then holds less than the proofs say, and its last payouts can fail.
   On Ethereum, a token that returns nothing works, and one that returns `false` reverts the step.
-  Whatever a token or another contract calls while a step runs, it cannot start another step.
+  Whatever a token, a recipient of ether or another contract calls while a step runs, it cannot start another step.
   This is a check when the contract runs, and not a proof.
   See @{seclink("vsp-tokens")}.
 - **Sums over a `Map`.**

@@ -29,5 +29,5 @@ Block times are nowhere near 2^256, but the verifier does not know that, so an `
 ## What is not proved
 
 + **Who is paid.** The verifier checks that all the money leaves, not that it goes to the right party. `foundry-test/` checks the payees.
-+ **That a refund succeeds.** Ether is sent with Solidity's `transfer`, which forwards 2300 gas. If the buyer is a contract whose `receive` needs more, the refund always reverts.
++ **That a refund succeeds.** If the buyer is a contract that refuses ether, the refund always reverts.
 + **That the buyer is treated well.** There is no dispute step: a buyer who never releases gets the money back, even if the Seller delivered.

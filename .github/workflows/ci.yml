@@ -143,6 +143,7 @@ jobs:
             "sha256-rawcall:" \
             "stray-ether:" \
             "token-safety:--companion-check off" \
+            "pay-wallets:" \
             "verified-atomic-swap:" \
             "verified-secured-loan:" \
             "erc1155-companion:--companion-check off" \

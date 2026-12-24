@@ -29,6 +29,7 @@ This checks 49 theorems and writes `build/index.main.sol`, `build/index.main.abi
 
 It tries every path with four tokens, which return `true` or nothing, and which call the sender and the recipient or do not.
 Those that are called try to use the contract again, and are refused.
+It also pays the borrower and the lender through wallets that need more than 2,300 gas, and that call back.
 
 ## What is proved
 

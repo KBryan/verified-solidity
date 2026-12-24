@@ -43,7 +43,8 @@ Status on 2026-12-22.
 | Noticing that the stated caller is the wrong one | Unsupported | [`anyone-can-withdraw-declared.verum`](evidence/limits/anyone-can-withdraw-declared.verum) says `by anyone`, and verifies. In the playground every function has a tested table of who may call it |
 | Liveness: money can be withdrawn | Unsupported | [`never-pays-out.verum`](evidence/limits/never-pays-out.verum) verifies. [Findings F4 to F6](evaluation/README.md#findings) are cases in the playground, found by tests |
 | Refusing ether sent outside the program | Tested | when the contract runs, and not proved: `Balance.t.sol` for each level, [`stray-ether`](../../examples/stray-ether/README.md). Forced ether cannot be refused |
-| Refusing re-entry during a step | Tested | when the contract runs, and not proved: [`token-safety`](../../examples/token-safety/README.md), for tokens, remote calls and `new Contract`. A payment in ether gives its recipient too little gas to call back |
+| Refusing re-entry during a step | Tested | when the contract runs, and not proved: [`token-safety`](../../examples/token-safety/README.md), for tokens, remote calls and `new Contract`; [`pay-wallets`](../../examples/pay-wallets/README.md) for payments in ether, and `Wallets.t.sol` for each level that makes one |
+| Paying smart-contract wallets | Tested | the same tests. A recipient that refuses still stops the step |
 | The bound on payments | Partial | assumed. `verify.json` lists it for tokens, and not for ether: [`payment-bound.verum`](evidence/limits/payment-bound.verum) |
 
 ## Tools

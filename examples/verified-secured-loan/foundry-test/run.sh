@@ -18,7 +18,7 @@ fi
 rm -rf foundry-test/scratch
 mkdir -p foundry-test/scratch/src foundry-test/scratch/test
 cp build/*.sol foundry-test/scratch/src/
-cp foundry-test/*.sol ../token-safety/foundry-test/TestToken.sol ../token-safety/foundry-test/Actor.sol foundry-test/scratch/test/
+cp foundry-test/*.sol ../token-safety/foundry-test/TestToken.sol ../token-safety/foundry-test/Actor.sol ../pay-wallets/foundry-test/Wallet.sol foundry-test/scratch/test/
 
 cat > foundry-test/scratch/foundry.toml <<EOT
 [profile.default]

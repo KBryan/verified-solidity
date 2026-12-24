@@ -1,8 +1,8 @@
 # Feature: pay smart-contract wallets
 
-Status on 2026-12-24: **approved**, with the recommendations under [Decisions](#decisions-needed). No compiler code has been written: it waits for #116.
+Status on 2026-12-24: **approved**, with the recommendations under [Decisions](#decisions-needed). Implemented as written here, except where a note says otherwise.
 This is item 4 of the plan to close the gaps in Verum. It changes `.rsh` and `.verum` contracts alike.
-It needs item 3 ([#116](https://github.com/KBryan/verified-solidity/pull/116)), which holds the lock for a whole step. This branch starts from it, and **no code may be written before it is merged**.
+It needs item 3 ([#116](https://github.com/KBryan/verified-solidity/pull/116)), which holds the lock for a whole step.
 
 ## Feature Description
 
@@ -51,7 +51,7 @@ function safeTransfer(address payable to, uint256 amt, uint256 errMsg) internal 
 - All gas is forwarded, as the EVM allows: 63/64 of what is left.
 - What the recipient returns is not copied. Solidity's own `.call` copies it even when it is ignored, and the caller pays for that.
 - A failed payment reverts the step, with an error that names the line of the program. Today it reverts with whatever the recipient says.
-- A payment of 0 still calls the recipient, as today.
+- A payment of 0 still calls the recipient, as today, unless the compiler knows that it is 0 and leaves it out.
 
 ### Hold the lock
 
