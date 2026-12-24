@@ -36,6 +36,7 @@ A lowering bug would verify a different contract from the one written, so `hs/sr
 Yes, as far as tested.
 Verum lowers a refinement to a value check, which Reach turns into an `assert`.
 Reach assumes refinements in interfaces and function types for honest participants, so Verum refuses those positions.
+Reach ignores refinements in the types of arrays and maps, so since 2026-12-24 Verum refuses those as well.
 
 ### 3. Are arithmetic obligations the same for each backend?
 

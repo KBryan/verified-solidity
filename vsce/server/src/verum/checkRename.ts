@@ -183,7 +183,7 @@ const read = (f: string): string | undefined => {
 const files: VerumFiles = { read, resolve: (from, p) => path.join(path.dirname(from), p), all: () => corpus };
 const KNOWN = [/record type/, /reads the field/, /syntax error/, /is declared in .*\.rsh/, /cannot be read/];
 // A rejected program (hs/t/n) can have a name that no rename may give it back.
-const BACK = /reserved|built in|capital letter|shadowing/;
+const BACK = /reserved|built in|capital letter|shadowing|already has a field/;
 const refused = new Map<string, number>();
 let unrestored = 0;
 let renamed = 0;

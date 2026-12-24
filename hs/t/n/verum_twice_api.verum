@@ -1,0 +1,11 @@
+verum 0.1
+// Only the last `f` would exist.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api B {
+    f: (UInt) -> UInt
+    f: (Bool) -> UInt
+  }
+  A publishes ()
+}

@@ -143,6 +143,7 @@ export const BUILTINS: Builtin[] = [
   { name: 'makeEnum', kind: 'function', where: 'any', detail: 'makeEnum(n)', doc: 'A predicate and `n` distinct values: `let (isHand, ROCK, PAPER, SCISSORS) = makeEnum(3)`.' },
   { name: 'digest', kind: 'function', where: 'any', detail: 'digest(a, b)', doc: 'A hash of its arguments, of type `Digest`.' },
   { name: 'array', kind: 'function', where: 'any', detail: 'array(T, [a, b])', doc: 'An array of values of type `T`.' },
+  { name: 'is', kind: 'function', where: 'any', detail: 'is(v, T)', doc: 'The value `v`, which must have type `T`. If `T` is a refinement type, the verifier must prove its condition of `v`.' },
   { name: 'fromSome', kind: 'function', where: 'any', detail: 'fromSome(m, d)', doc: 'The value in a `Maybe`, or `d`.' },
   { name: 'isSome', kind: 'function', where: 'any', detail: 'isSome(m)', doc: 'Whether a `Maybe` has a value.' },
   { name: 'unknowable', kind: 'function', where: 'any', detail: 'unknowable(P, Q(x, y))', doc: 'Proves that `P` cannot know `Q`\'s private `x` and `y` at this point.' },
