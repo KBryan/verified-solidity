@@ -344,4 +344,17 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "import \"x.verum\" (P)\nprotocol main {\n  participant A {}\n  A publishes () {\n    let m = P |> Map.new()\n  }\n}"
       , "import \"x.verum\" (P)\nprotocol main {\n  participant A {}\n  A publishes () {\n    let m = Map.new(..(P, UInt))\n  }\n}"
       , "import \"x.verum\" (P)\nprotocol main {\n  participant A {}\n  A publishes () {\n    let m = Map.new(Array(P, 2))\n  }\n}"
+      , -- a spread that replaces a field written before it, or could
+        "let r = { a: 1 }\nlet s = { a: 7, ..r }"
+      , "type R = { a: UInt }\nlet f = fn(r: R) => ({ a: 7, ..r })"
+      , "let r = { a: 1 }\nlet b = 2\nlet s = { b, ..r }"
+      , "let r = { a: 1 }\nlet s = { ..r, a: 2, ..r }"
+      , "type T = Two { a: UInt, z: UInt } | One\nlet r = { a: 1, z: 2 }\nlet t = Two { a: 7, ..r }"
+      , "interface I { w: UInt }\ninterface J { w: Bool, ..I }"
+      , "interface I { w: UInt }\ninterface J { ..I }\nprotocol main {\n  participant A { w: Bool, ..J }\n  A publishes ()\n}"
+      , "interface I { random: UInt, ..hasRandom }"
+      , "import \"x.verum\" (I)\ninterface J { w: Bool, ..I }"
+      , "import \"x.verum\" (I)\ninterface J { ..I }\ninterface K { w: Bool, ..J }"
+      , "import \"x.verum\" as U\ninterface J { w: Bool, ..U.I }"
+      , "interface I { w: UInt }\nprotocol main {\n  participant A {}\n  view V { w: Bool, ..I }\n  A publishes ()\n}"
       ]

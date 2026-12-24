@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this would replace the field `w` written before it: rename one of them, or remove the one that should not count
+
+  ./verum_spread_interface.verum:6:28
+
+  6|   participant A { w: Bool, ..Player }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

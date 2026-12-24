@@ -1,0 +1,22 @@
+verum 0.1
+// Spreads that replace no field written before them.
+interface Named { name: Bytes(8), ..hasRandom }
+interface Player { w: UInt, ..Named }
+type Shape = Box { w: UInt, h: UInt } | Dot
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt, ..Player, ..hasConsoleLogger }
+  at A {
+    let x = reveal(interact.x)
+    let w = reveal(interact.w)
+  }
+  A publishes (x, w) {
+    let r = { w: x, h: 2 }
+    let s = { ..r, w: 7 }
+    let t = { ..r, ..s, h: x }
+    assert(s.w == 7 and s.h == 2, "the field written by name counts")
+    assert(t.w == 7 and t.h == x, "and so after two spreads")
+    let b = match (Box { ..r, w: w }) { Box { w: bw, h: _ } => bw, Dot => 0 }
+    assert(b == w, "and in a constructor")
+  }
+}
