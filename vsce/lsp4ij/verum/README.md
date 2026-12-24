@@ -1,6 +1,6 @@
 # Verum language server
 
-Syntax errors, semantic highlighting, code completion, signature help, hover documentation, go to definition, find references, rename, document outline, code folding, formatting and quick fixes for `.verum` files, from the language server in this repository's `vsce/server`.
+Syntax errors, semantic highlighting, code completion, signature help, hover documentation, go to definition, find references, rename, document outline, code folding, formatting, quick fixes and inlay hints for `.verum` files, from the language server in this repository's `vsce/server`.
 
 Build the server before you start it:
 

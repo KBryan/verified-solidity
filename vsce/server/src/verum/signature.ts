@@ -25,8 +25,8 @@ export interface VerumSignatureHelp {
 }
 
 // The parameters of a function, as source text, and its result.
-interface Shape { params: string[]; result?: string }
-interface Callee { name: string; shape: Shape; documentation?: string }
+export interface Shape { params: string[]; result?: string }
+export interface Callee { name: string; shape: Shape; documentation?: string }
 
 // The functions of Array, Map and Set, as in the Reach reference
 // (docs/src/rsh/compute). Array.empty is not a function.
@@ -56,7 +56,7 @@ const TYPE_SIGNATURES: { [type: string]: string } = {
 const VARIADIC = new Set(['digest']);
 
 // Source text on one line, without its comments.
-function flat(src: string): string {
+export function flat(src: string): string {
   const T = lex(src);
   let out = '';
   T.forEach((t, i) => {
@@ -74,7 +74,7 @@ function flat(src: string): string {
 
 // The parameters and result written in `src`, from its first `(`: `(T) -> R`
 // or `fn f(a: T) -> R`. Undefined if there is no complete parameter list.
-function shapeOf(src: string): Shape | undefined {
+export function shapeOf(src: string): Shape | undefined {
   const T = lex(src);
   const o = T.findIndex(t => t.text === '(');
   if (o < 0) { return undefined; }
@@ -111,7 +111,7 @@ export function functionType(a: Analysis, type: string, depth: number = 0): Shap
 }
 
 // The payload of a constructor `Name(T)`.
-function constructor(a: Analysis, name: string): Callee | undefined {
+export function constructor(a: Analysis, name: string): Callee | undefined {
   const type = a.ctors.get(name);
   const src = type === undefined ? undefined : a.types.get(type);
   if (src === undefined) { return undefined; }
@@ -122,7 +122,7 @@ function constructor(a: Analysis, name: string): Callee | undefined {
 }
 
 // The function a binding is declared as, in its own file.
-function bound(a: Analysis, b: Binding, opts: CompletionOptions): Callee | undefined {
+export function bound(a: Analysis, b: Binding, opts: CompletionOptions): Callee | undefined {
   const i = a.T.findIndex(t => t.start === b.start);
   const callee = (shape: Shape | undefined, documentation?: string): Callee | undefined => shape && { name: b.name, shape, documentation };
   if (b.detail === 'let') {
@@ -259,7 +259,7 @@ function callees(a: Analysis, o: number, offset: number, opts: CompletionOptions
 
 // Whether the call whose `(` is at index o has its first argument before a
 // `|>`: `x |> f(y)` is `f(x, y)`.
-function piped(a: Analysis, o: number): boolean {
+export function piped(a: Analysis, o: number): boolean {
   const after = a.text(a.close(o) + 1);
   if (after === '.' || after === '(' || after === '[') { return false; }
   let j = o - 1;

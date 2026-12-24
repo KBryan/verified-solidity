@@ -36,6 +36,7 @@ import CHECK_FOR_UPDATES_USING from './util/checkForUpdates';
 import { CommandsTreeDataProvider, DocumentationTreeDataProvider, HelpTreeDataProvider } from './CommandsTreeDataProvider';
 import { terminalOptions } from "./terminalOptions";
 import { For, REACH_SCRIPT_URL } from './constants';
+import { registerInlayHints } from './inlayHints';
 
 const COMMANDS = require('../../data/commands.json');
 
@@ -70,6 +71,8 @@ export function activate(context: ExtensionContext) {
   const reachPath = folder && path.join(folder.uri.fsPath, reachExecutablePath);
   registerCommands(context, reachPath);
 
+  const sourceFiles = workspace.createFileSystemWatcher('**/*.{rsh,verum}');
+
   // Options to control the language client
   const clientOptions: LanguageClientOptions = {
     // Register the server for Reach .rsh documents, and for Verum .verum
@@ -86,7 +89,7 @@ export function activate(context: ExtensionContext) {
     ],
     synchronize: {
       // Notify the server about file changes to '.clientrc files contained in the workspace
-      fileEvents: workspace.createFileSystemWatcher('**/*.{rsh,verum}')
+      fileEvents: sourceFiles
     }
   };
 
@@ -112,6 +115,7 @@ export function activate(context: ExtensionContext) {
 
   // Start the client. This will also launch the server
   client.start();
+  registerInlayHints(context, client, sourceFiles);
 
   initButtons(context);
 
