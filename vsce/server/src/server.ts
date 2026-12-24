@@ -33,6 +33,9 @@ import {
   InsertTextFormat,
   ErrorCodes,
   ResponseError,
+  DocumentSymbol,
+  SymbolInformation,
+  SymbolKind,
 } from 'vscode-languageserver';
 
 // edit env variable to track extension usage; see
@@ -67,6 +70,7 @@ import { CompletionKind, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
 import { verumDefinition } from './verum/definition';
 import { VerumFiles, VerumReference, verumReferences } from './verum/references';
+import { OutlineKind, verumOutline, VerumSymbol } from './verum/outline';
 import { RenameRefused, verumRename, verumRenameRange } from './verum/rename';
 
 // for "smart auto-complete" for things like
@@ -157,6 +161,8 @@ connection.onInitialize((params: InitializeParams) => {
     capabilities.textDocument.completion.completionItem.snippetSupport
   );
 
+  hasSymbolTreeCapability = !!capabilities.textDocument?.documentSymbol?.hierarchicalDocumentSymbolSupport;
+
   const result: InitializeResult = {
     capabilities: {
       textDocumentSync: TextDocumentSyncKind.Full,
@@ -173,6 +179,7 @@ connection.onInitialize((params: InitializeParams) => {
       },
       definitionProvider: true,
       referencesProvider: true,
+      documentSymbolProvider: true,
       renameProvider: capabilities.textDocument?.rename?.prepareSupport ? { prepareProvider: true } : true,
       codeActionProvider: {
         codeActionKinds: [CodeActionKind.QuickFix]
@@ -965,6 +972,8 @@ const openDocument = (file: string): TextDocument | undefined =>
 
 const MAX_VERUM_FILES = 5000;
 let rootFolders: string[] = [];
+// Whether the client takes an outline as a tree, or else as a list.
+let hasSymbolTreeCapability: boolean = false;
 
 const verumFiles: VerumFiles = {
   // A file open in the editor is read as it is there, unsaved changes
@@ -1107,6 +1116,48 @@ connection.onReferences((params): Location[] => {
   } catch (e) {
     connection.console.error(`Verum references failed on ${doc.uri}: ${e}`);
     return [];
+  }
+});
+
+const VERUM_SYMBOL_KIND: { [k in OutlineKind]: SymbolKind } = {
+  module: SymbolKind.Module,
+  value: SymbolKind.Variable,
+  function: SymbolKind.Function,
+  data: SymbolKind.Enum,
+  record: SymbolKind.Struct,
+  alias: SymbolKind.Struct,
+  constructor: SymbolKind.EnumMember,
+  interface: SymbolKind.Interface,
+  protocol: SymbolKind.Class,
+  participant: SymbolKind.Object,
+  field: SymbolKind.Field,
+  method: SymbolKind.Method,
+  event: SymbolKind.Event,
+  block: SymbolKind.Namespace,
+  step: SymbolKind.Event,
+};
+
+connection.onDocumentSymbol((params): DocumentSymbol[] | SymbolInformation[] | null => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return null; }
+  const range = (s: { start: number; end: number }): Range => ({ start: doc.positionAt(s.start), end: doc.positionAt(s.end) });
+  const tree = (s: VerumSymbol): DocumentSymbol => ({
+    name: s.name,
+    detail: s.detail,
+    kind: VERUM_SYMBOL_KIND[s.kind],
+    range: range(s),
+    selectionRange: range(s.selection),
+    children: s.children.map(tree),
+  });
+  const list = (ss: VerumSymbol[], containerName?: string): SymbolInformation[] => ss.reduce((out: SymbolInformation[], s) => out.concat(
+    { name: s.name, kind: VERUM_SYMBOL_KIND[s.kind], location: { uri: doc.uri, range: range(s) }, containerName },
+    list(s.children, s.name)), []);
+  try {
+    const outline = verumOutline(doc.getText());
+    return hasSymbolTreeCapability ? outline.map(tree) : list(outline);
+  } catch (e) {
+    connection.console.error(`Verum outline failed on ${doc.uri}: ${e}`);
+    return null;
   }
 });
 

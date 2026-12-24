@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: The VS Code extension and the Verum language server give an outline of a Verum program: its declarations, and the steps of its protocol.
+  See @{seclink("guide-verum")}.
 + 2026/12/23: The VS Code extension and the Verum language server rename a name in Verum programs, across the `.verum` files in the open folders, and refuse when the new name would collide with another.
   Completion also offers the cases of a `reduce` whose invariant has a message, and no longer offers a name bound in one `on` case in the others.
   See @{seclink("guide-verum")}.
