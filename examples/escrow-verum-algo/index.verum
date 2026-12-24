@@ -1,0 +1,39 @@
+verum 0.1
+// examples/escrow-verum for Algorand: only the connector differs.
+// The Seller deploys with a price, a Buyer deposits exactly that price, and
+// then the Buyer either releases the funds to the Seller or takes a refund.
+
+protocol main {
+  setOptions({ connectors: [ALGO] })
+  participant Seller {
+    price: UInt
+    ready: () -> ()
+  }
+  api Buyer {
+    deposit: () -> ()
+    settle: (Bool) -> ()
+  }
+
+  at Seller { let price = reveal(interact.price) }
+  Seller publishes price {
+    Seller.interact.ready()
+  }
+
+  call Buyer.deposit() paying price as k1 {
+    let buyer = this
+    k1(())
+  }
+
+  // `checking` on a call is enforced by the contract as well as assumed of
+  // an honest caller, so it needs no second `check` in the block.
+  call Buyer.settle(release)
+    checking { check(this == buyer, "only the buyer") }
+    as k2 {
+    if release {
+      transfer price to Seller
+    } else {
+      transfer price to buyer
+    }
+    k2(())
+  }
+}
