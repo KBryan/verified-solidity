@@ -1,0 +1,11 @@
+verum 0.1
+// A refinement inside a tuple parameter is proved, not assumed.
+type Small = { v: UInt | v < 9 }
+fn first(p: (Small, UInt)) -> UInt { let (a, b) = p
+  a }
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x { let y = first((x, 0)) }
+}

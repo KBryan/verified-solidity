@@ -1,0 +1,54 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "second"
+  at ./verum_probe_second_invariant.verum:9:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const i/60 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./verum_probe_second_invariant.verum:9:60:while
+  const j/61 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./verum_probe_second_invariant.verum:9:60:while
+
+  // Theorem Formalization
+
+  const v124 = (i/60 + 1) == j/61;
+  //    ^ would be false
+  assert(v124);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "second"
+  at ./verum_probe_second_invariant.verum:9:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const i/60 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./verum_probe_second_invariant.verum:9:60:while
+  const j/61 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./verum_probe_second_invariant.verum:9:60:while
+
+  // Theorem Formalization
+
+  const v101 = (i/60 + 1) == j/61;
+  //    ^ would be false
+  assert(v101);
+
+Checked 16 theorems; 2 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

@@ -1,0 +1,9 @@
+verum 0.1
+// A second `setOptions` does not switch the arithmetic proofs off.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  setOptions({ untrustworthyMaps: true })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x { let y = x + 1 }
+}

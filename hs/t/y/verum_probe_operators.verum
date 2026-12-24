@@ -1,0 +1,26 @@
+verum 0.1
+// How operators group, and where a line continues: each assertion states the
+// documented reading, for every value of the published names.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt, b: Bool, c: Bool }
+  at A { let (x, b, c) = reveal((interact.x, interact.b, interact.c)) }
+  A publishes (x, b, c) checking { check(x < 100, "x is small") } {
+    assert((b or c and false) == (b or (c and false)), "and binds tighter than or")
+    assert((not b and c) == ((not b) and c), "not binds tighter than and")
+    assert((not x == 5) == (x != 5), "not binds looser than a comparison")
+    let y = x + 10
+    assert(y - 3 - 2 == x + 5, "subtraction groups to the left")
+    assert(7 / 2 * 2 == 6 and 10 % 4 + 1 == 3, "so do division and multiplication")
+    assert(0xff == 255 and 1_000 == 1000, "number forms")
+    assert(9007199254740993 - 9007199254740992 == 1, "numbers beyond a double are exact")
+    let inc = fn(n: UInt) => n + 1
+    let times = fn(n: UInt, k: UInt) => n * k
+    assert((x |> inc |> times(3)) == (x + 1) * 3, "the piped value comes first")
+    let adder = fn(n: UInt) => fn(k: UInt) => n * 10 + k
+    assert(adder(x)(3) == x * 10 + 3, "a function keeps the names around it")
+    let later = { ..{ a: 1, z: 2 }, a: x }
+    let earlier = { a: x, ..{ a: 1, z: 2 } }
+    assert(later.a == x and later.z == 2 and earlier.a == 1, "the last field wins")
+  }
+}

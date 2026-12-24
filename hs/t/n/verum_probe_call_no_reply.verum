@@ -1,0 +1,9 @@
+verum 0.1
+// A `call` without a block never answers its caller.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api Api { f: (UInt) -> UInt }
+  A publishes ()
+  call Api.f(x) as k
+}

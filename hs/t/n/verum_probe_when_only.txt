@@ -1,0 +1,31 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "not required"
+  at ./verum_probe_when_only.verum:10:105:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const .fork25.msg/142 = <a publication>;
+  //    ^ could = A0_25(0 )
+  //      from: ./verum_probe_when_only.verum:8:5:dot
+  const data_id/145 = <switch case binding for .fork25.msg/142>;
+  //    ^ could = 0
+  //      from: ./verum_probe_when_only.verum:8:5:switch
+
+  // Theorem Formalization
+
+  const v153 = data_id/145 > 3;
+  //    ^ would be false
+  assert(v153);
+
+Checked 15 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

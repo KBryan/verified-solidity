@@ -1,0 +1,18 @@
+verum 0.1
+// Nor may the `checking` block of a `reduce` case.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api Api { f: (UInt) -> UInt }
+  A publishes () {
+    reduce (i = 0) invariant balance() == 0 while i < 3 {
+      on api Api.f(x) checking {
+          let x = 5
+          check(x == 5, "five")
+        } as k {
+        k(x)
+        next i + 1
+      }
+    }
+  }
+}
