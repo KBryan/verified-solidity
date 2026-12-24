@@ -76,6 +76,7 @@ import KEYWORD_TO_DOCUMENTATION from './keywordToDocumentation';
 import { verumSyntaxErrors } from './verum/syntax';
 import { CompletionKind, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
+import { verumActions } from './verum/actions';
 import { verumFolds } from './verum/folding';
 import { verumFormat } from './verum/format';
 import { verumDefinition } from './verum/definition';
@@ -778,11 +779,39 @@ connection.onCodeAction(
     let context: CodeActionContext = _params.context;
     let diagnostics: Diagnostic[] = context.diagnostics;
 
+    if (isVerum(textDocument.uri)) {
+      return verumCodeActions(textDocument, _params.range, context);
+    }
+
     codeActions = await getCodeActions(diagnostics, textDocument, _params);
 
     return codeActions;
   }
 )
+
+// Verum's fixes come from the text (./verum/actions), not from diagnostics:
+// the editor's cover syntax only.
+function verumCodeActions(doc: TextDocument, range: Range, context: CodeActionContext): CodeAction[] {
+  // `only` names kinds by prefix; '' is all of them.
+  if (context.only && !context.only.some(k => k === '' || k === CodeActionKind.QuickFix)) { return []; }
+  try {
+    const touches = (a: Range, b: Range): boolean => doc.offsetAt(a.start) <= doc.offsetAt(b.end) && doc.offsetAt(b.start) <= doc.offsetAt(a.end);
+    return verumActions(doc.getText(), { start: doc.offsetAt(range.start), end: doc.offsetAt(range.end) }).map(a => {
+      const at = { start: doc.positionAt(a.at.start), end: doc.positionAt(a.at.end) };
+      const fixed = a.syntax ? context.diagnostics.filter(d => d.source === 'verum' && touches(d.range, at)) : [];
+      return {
+        title: a.title,
+        kind: CodeActionKind.QuickFix,
+        diagnostics: fixed.length > 0 ? fixed : undefined,
+        edit: { changes: { [doc.uri]: a.edits.map(e => ({ range: { start: doc.positionAt(e.start), end: doc.positionAt(e.end) }, newText: e.text })) } },
+      };
+    });
+  } catch (e) {
+    // As with completion: say so in the log, offer nothing.
+    connection.console.error(`Verum code actions failed on ${doc.uri}: ${e}`);
+    return [];
+  }
+}
 
 async function getCodeActions(diagnostics: Diagnostic[], textDocument: TextDocument, params: CodeActionParams): Promise<CodeAction[]> {
   let codeActions: CodeAction[] = [];

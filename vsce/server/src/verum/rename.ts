@@ -48,6 +48,9 @@ const BUILTIN_NAMES = new Set([
   ...BUILTINS.map(b => b.name), ...BUILTIN_TYPES.map(t => t[0]), ...Object.keys(STDLIB_INTERFACES),
 ]);
 
+// Whether a program may declare `name` (it may still collide with its own names).
+export const canDeclare = (name: string): boolean => !RESERVED.has(name) && !REFUSED.has(name) && !BUILTIN_NAMES.has(name);
+
 type What = 'field' | 'constructor' | 'match' | 'name';
 
 function checkNewName(name: string, whats: Set<What>, member: boolean): void {
