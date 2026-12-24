@@ -472,6 +472,18 @@ Two or more blank lines become one, and comments that end consecutive lines in t
 It indents by two spaces unless your editor's settings for Verum, or what it detects in the file, say otherwise.
 It changes nothing in a file with a syntax error.
 
+Code actions correct a mistake for you.
+In VS Code, put the cursor on it and use the light bulb or **Quick Fix**.
+They cover mistakes the compiler refuses and that have one correction:
+
+- JavaScript's spellings: `&&`, `||`, `!`, `===`, `!==`, `c ? a : b`, `const`, `var`, `function`, text in single quotes and `/* */` comments.
+- `assume` and `fail()`, which become `check`; `commit()` and `exit()`, which the compiler inserts itself; a chain such as `a < b < c`; a number such as `010`; and a missing first line.
+- A `match` that leaves out constructors of a type declared in the same file, or of a `Bool`, `Maybe` or `Either`, or that matches numbers without an arm for the rest.
+  With the cursor on `match`, the action adds the missing arms, each with the body `TODO` for you to replace.
+  `TODO` is not a name, so the compiler refuses the program where a value could reach that arm.
+
+Some of these, such as `assume` or a missing arm, are not syntax errors, so the editor does not underline them.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap

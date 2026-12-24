@@ -39,7 +39,10 @@
 #      (vsce/server/src/verum/checkFolding.ts);
 #  14. the formatter (vsce/server/src/verum/format.ts) formats its cases as
 #      expected, changes only whitespace in the corpus, and leaves the
-#      programs in examples/ as they are (vsce/server/src/verum/checkFormat.ts).
+#      programs in examples/ as they are (vsce/server/src/verum/checkFormat.ts);
+#  15. the code actions (vsce/server/src/verum/actions.ts) are those its
+#      cases expect, none is offered in the accepted programs, and the fixes
+#      undo JavaScript spellings of them (vsce/server/src/verum/checkActions.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -96,3 +99,4 @@ node server/out/verum/checkSignature.js "$ROOT"
 node server/out/verum/checkTokens.js "$ROOT"
 node server/out/verum/checkFolding.js "$ROOT"
 node server/out/verum/checkFormat.js "$ROOT"
+node server/out/verum/checkActions.js "$ROOT"

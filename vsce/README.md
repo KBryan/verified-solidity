@@ -23,6 +23,7 @@ This extension will automatically download and set up the Reach compiler along w
 - Outline of Verum programs: their declarations, and the steps of the protocol
 - Code folding in Verum programs, by their structure, with `// #region` and `// #endregion`
 - Formatting of Verum programs, whole or a selection: indentation, spacing and blank lines
+- Quick fixes in Verum programs: JavaScript spellings (`&&`, `===`, `c ? a : b`), other mistakes with one correction, and the missing arms of a `match`
 - Outside VS Code, the language server runs with `node server/out/server.js --stdio`; the docs' editor-support guide shows how to use it in JetBrains IDEs through LSP4IJ, from the server template in `lsp4ij/verum`
 - Real time diagnostic highlighting for Reach compilation errors
 - Quick fixes with suggestions provided by Reach compiler
