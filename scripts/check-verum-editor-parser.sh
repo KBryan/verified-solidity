@@ -27,7 +27,10 @@
 #      (vsce/server/src/verum/checkRename.ts);
 #  10. the outline (vsce/server/src/verum/outline.ts) is what its cases
 #      expect, and has the declarations in the corpus
-#      (vsce/server/src/verum/checkOutline.ts).
+#      (vsce/server/src/verum/checkOutline.ts);
+#  11. signature help (vsce/server/src/verum/signature.ts) shows what its
+#      cases expect, and a signature that fits every call in the corpus to a
+#      function its file declares (vsce/server/src/verum/checkSignature.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -80,3 +83,4 @@ node server/out/verum/checkDefinition.js "$ROOT"
 node server/out/verum/checkReferences.js "$ROOT"
 node server/out/verum/checkRename.js "$ROOT"
 node server/out/verum/checkOutline.js "$ROOT"
+node server/out/verum/checkSignature.js "$ROOT"

@@ -1,6 +1,6 @@
 # Verum language server
 
-Syntax errors, code completion, hover documentation, go to definition, find references, rename and document outline for `.verum` files, from the language server in this repository's `vsce/server`.
+Syntax errors, code completion, signature help, hover documentation, go to definition, find references, rename and document outline for `.verum` files, from the language server in this repository's `vsce/server`.
 
 Build the server before you start it:
 

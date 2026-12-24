@@ -424,6 +424,13 @@ After `.` it offers the fields of `interact` for the participant whose block it 
 Like highlighting, completion reads tokens, not a parse, so it works in a half-typed file; it never refuses anything, and it can offer a name the compiler would then reject.
 It does not infer types, so after a value's `.` (`xs.`) it offers nothing.
 
+Signature help shows the parameters of the call you are writing, with the current one highlighted.
+In VS Code it opens when you type `(` or `,`, or with **Trigger Parameter Hints**.
+It covers functions, constructors, functions passed as parameters, functions of `interact`, APIs, views and events, the function that returns an API call's result, built-in functions, and what a file imports.
+In `x |> f(y)`, which is `f(x, y)`, the highlight starts at the second parameter.
+Where a call can mean several functions, such as `Map.new` or a field of `interact` in `each [P, Q]`, it lists each one.
+Like completion, it does not infer types, so it shows nothing for a member of a value (`xs.map(`).
+
 Hovering over a word describes it: what a keyword or built-in function does, or the source that declares a name, such as a function's signature, a type, a participant's interface, or the `let` that binds a value.
 It works for the members listed above too; those of `Array`, `Map` and `Set` show the Reach reference, in Reach syntax.
 Hover reads the same tokens as completion, so it shows a `let`'s definition rather than its type, and nothing for a member of a value (`xs.length`).
