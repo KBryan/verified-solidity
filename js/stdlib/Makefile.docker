@@ -3,7 +3,8 @@ include $(ROOT)/DEPS
 
 .PHONY: install-mo
 install-mo:
-	curl -sSL $(MO_URL) -o mo
+	curl -fsSL $(MO_URL) -o mo
+	echo "$(MO_SHA256)  mo" | sha256sum -c -
 	chmod +x mo
 	mv mo /usr/local/bin
 
