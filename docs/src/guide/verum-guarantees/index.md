@@ -43,6 +43,7 @@ An `assert` costs nothing when the contract runs.
 | Every case of a data type is handled | always | compiler check |
 | Each step on chain finishes | always: every iteration of a `loop` or `reduce` includes a publication | compiler check |
 | Steps happen in the protocol's order | always | generated code checks it at run time |
+| No step starts while another runs | always | generated code refuses it at run time |
 | Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
 | Only the right account can act | **only if you write it** | `check` enforces it; `assert` makes the verifier prove it |
 | A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
@@ -80,6 +81,12 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   Without it, a hash of a value with few possibilities gives the value away, and `unknowable` does not notice.
 - **Other contracts and tokens.**
   Calls to them are trusted to behave as declared.
+  A token must move exactly the amount asked: **tokens that take a fee on transfer, and tokens that rebase, are not supported**, and nothing detects them.
+  The contract then holds less than the proofs say, and its last payouts can fail.
+  On Ethereum, a token that returns nothing works, and one that returns `false` reverts the step.
+  Whatever a token or another contract calls while a step runs, it cannot start another step.
+  This is a check when the contract runs, and not a proof.
+  See @{seclink("vsp-tokens")}.
 - **Sums over a `Map`.**
   The verifier has limited knowledge of a `Map` as a whole.
   See @{seclink("guide-loop-invs")}.

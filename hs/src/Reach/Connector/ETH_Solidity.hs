@@ -279,13 +279,63 @@ data Receive
     R_Untracked
   deriving (Eq, Ord)
 
--- The states of `locked`. Every entry point requires `lockOpen`, and `receive`
--- takes ETH back only in `lockPayable`, so anything that must not be re-entered
--- but has no reason to be sent ETH holds `lockHeld`.
-lockOpen, lockHeld, lockPayable :: Doc
-lockOpen = "0"
-lockHeld = "1"
-lockPayable = "2"
+-- The states of `locked`, besides 0, which is open too: no step has run yet, or
+-- the program calls nothing and does not use the lock. A step holds the lock
+-- from its first check until its state is saved, so whatever it calls cannot
+-- start another. `receive` takes ETH back only in `lockPayable`, and views refuse
+-- only in `lockHeld`, where the program does not show that it calls anything:
+-- see `solSilentCall`.
+--
+-- A step leaves 1 and not 0, because a change from 0 costs far more gas than one
+-- from any other value.
+lockOpen, lockHeld, lockRemote, lockPayable :: Doc
+lockOpen = "1"
+lockHeld = "2"
+lockRemote = "3"
+lockPayable = "4"
+
+-- What a program calls, which decides whether its steps hold the lock.
+data Calls
+  = -- | Nothing that can call back.
+    C_Nothing
+  | -- | Only remote objects, which may read its views.
+    C_Remote
+  | -- | Tokens or new contracts, whose code the program does not show it runs.
+    C_Silent
+  deriving (Eq, Ord)
+
+solCalls :: Calls -> App ()
+solCalls c = modifyCtxtIO ctxt_calls $ max c
+
+-- Every call from a step to code that may not be Reach's, except for a remote
+-- object's, must be recorded with this, or the lock may not be held for it.
+solSilentCall :: App ()
+solSilentCall = solCalls C_Silent
+
+-- A call to one of the token functions in `stdlib_reach.sol`.
+solTokenCall :: Doc -> [Doc] -> App Doc
+solTokenCall f args = do
+  solSilentCall
+  return $ solApply f args
+
+-- What a step does first and last, given what the whole program calls.
+solLock :: Calls -> Docs
+solLock c =
+  [ "function _reachEnter(uint256 errMsg) internal" <> mut " view" <+> solBraces (["reachRequire(locked < 2, errMsg);"] <> set lockHeld)
+  , "function _reachLeave() internal" <> mut " pure" <+> solBraces (set lockOpen)
+  ]
+  where
+    holds = c /= C_Nothing
+    mut m = if holds then "" else m
+    set st = if holds then [solSet "locked" st] else []
+
+-- What a view does first. During a silent call, the state is that of before the
+-- step, or partly changed.
+solViewCheck :: App Docs
+solViewCheck =
+  readCtxtIO ctxt_calls >>= \case
+    C_Silent -> solRequireS "a step is running" $ "locked !=" <+> lockHeld
+    _ -> return []
 
 -- It must fit in the 2,300 gas that `.transfer` forwards, of which one cold
 -- storage read takes 2,100. `locked` is warm during the call, and the check of
@@ -315,6 +365,7 @@ data SolCtxt = SolCtxt
   , ctxt_which_msg :: IORef (M.Map Int [DLVar])
   , ctxt_view_json :: IORef AesonRib
   , ctxt_receive :: IORef Receive
+  , ctxt_calls :: IORef Calls
   }
 
 instance HasCounter SolCtxt where
@@ -925,8 +976,8 @@ solExpr sp = \case
         require "verify network token pay amount" cmp
       Just tok -> do
         tok' <- solF tok
-        require "verify non-network token pay amount" $
-          solApply "checkPayAmt" ["msg.sender", tok', amt']
+        require "verify non-network token pay amount"
+          =<< solTokenCall "checkPayAmt" ["msg.sender", tok', amt']
   DLE_Wait {} -> return emptyDoc
   DLE_PartSet _ _ a -> spa $ solF a
   DLE_MapRef _ mpv fa _ -> do
@@ -956,10 +1007,10 @@ solExpr sp = \case
   DLE_TokenBurn _ ta aa -> do
     ta' <- solF ta
     aa' <- solF aa
-    return $ solApply "safeReachTokenBurn" [ta', aa'] <> sp
+    spa $ solTokenCall "safeReachTokenBurn" [ta', aa']
   DLE_TokenDestroy _ ta -> do
     ta' <- solF ta
-    return $ solApply "safeReachTokenDestroy" [ta'] <> sp
+    spa $ solTokenCall "safeReachTokenDestroy" [ta']
   DLE_TimeOrder {} -> impossible "timeorder"
   DLE_EmitLog {} -> impossible "emitLog"
   DLE_setApiDetails {} -> impossible "setApiDetails"
@@ -988,7 +1039,7 @@ solTransfer who amt mtok = do
       return $ who' <> "." <> solApply "transfer" [amt']
     Just tok -> do
       tok' <- solF tok
-      return $ solApply "safeTokenTransfer" [tok', who', amt']
+      solTokenCall "safeTokenTransfer" [tok', who', amt']
 
 solAsnType :: [DLVar] -> App Doc
 solAsnType = solType . vsToType
@@ -1043,8 +1094,8 @@ doConcat dv x y = do
   fresh <- freshObject dv
   return $ fresh <> [x', y']
 
-getBalance :: Doc -> Doc
-getBalance tok = solApply "tokenBalanceOf" [tok, "address(this)"]
+getBalance :: Doc -> App Doc
+getBalance tok = solTokenCall "tokenBalanceOf" [tok, "address(this)"]
 
 instance SolStmts DLStmt where
   solS = \case
@@ -1082,14 +1133,14 @@ instance SolStmts DLStmt where
       nonNetTokApprovals <-
         concatMapM
           (\(amt, ty) -> do
-             let approve = solApply "tokenApprove" [ty, av', amt]
+             approve <- solTokenCall "tokenApprove" [ty, av', amt]
              solRequireS "Approving remote ctc to transfer tokens" approve)
           ks'
       checkNonNetTokAllowances <-
         concatMapM
           (\(_, ty) -> do
              -- Ensure that the remote ctc transfered the approved funds
-             let allowance = solApply "tokenAllowance" [ty, "address(this)", av']
+             allowance <- solTokenCall "tokenAllowance" [ty, "address(this)", av']
              eq <- solEq allowance "0"
              solRequireS "Ensure remote ctc transferred approved funds" eq)
           ks'
@@ -1102,9 +1153,10 @@ instance SolStmts DLStmt where
                tv_before <- allocMemVar at $ T_UInt UI_Word
                tokArg <- solF tok
                -- Get balances of non-network tokens before call
-               let s1 = solSet tv_before $ getBalance tokArg
+               bal <- getBalance tokArg
+               let s1 = solSet tv_before bal
                -- Get balances of non-network tokens after call
-               tokRecv <- solPrimApply at (SUB UI_Word PV_Safe) [getBalance tokArg, tv_before]
+               tokRecv <- solPrimApply at (SUB UI_Word PV_Safe) [bal, tv_before]
                let s2 = solSet ((solMemVar dv <> ".elem1") <> ".elem" <> pretty i) tokRecv
                return (s1, s2))
             (zip nonNetTokRecv [0 ..])
@@ -1118,10 +1170,11 @@ instance SolStmts DLStmt where
                tv_before <- allocMemVar at $ T_UInt UI_Word
                tokArg <- solF tok
                paid <- maybe (return "0") solF $ M.lookup tok nonNetToksPayAmt
-               sub <- solPrimApply at (SUB UI_Word PV_Veri) [getBalance tokArg, paid]
+               bal <- getBalance tokArg
+               sub <- solPrimApply at (SUB UI_Word PV_Veri) [bal, paid]
                let s1 = solSet tv_before sub
                tv_after <- allocMemVar at $ T_UInt UI_Word
-               tokRecv <- solPrimApply at (SUB UI_Word PV_Veri) [getBalance tokArg, tv_before]
+               tokRecv <- solPrimApply at (SUB UI_Word PV_Veri) [bal, tv_before]
                let s2 = [solSet tv_after tokRecv]
                s3 <- solRequireS "remote did not transfer unexpected non-network tokens" =<< solEq tv_after "0"
                return (s1, s2 <> s3))
@@ -1134,6 +1187,7 @@ instance SolStmts DLStmt where
       -- Any other call is followed by a check that no ETH came back.
       let mayBringETH = netBilled || isNothing mf
       when mayBringETH $ modifyCtxtIO ctxt_receive $ max R_FromRemote
+      solCalls C_Remote
       addMemVar dv
       fresh <- freshObject dv
       sub' <- solPrimApply at (SUB UI_Word PV_Veri) [meBalance, v_before]
@@ -1194,14 +1248,14 @@ instance SolStmts DLStmt where
               <> getDynamicNonNetTokBals
               <> getUnexpectedNonNetTokBals
               <> [ solSet v_before e_before
-                 , solSet "locked" $ if mayBringETH then lockPayable else lockHeld
+                 , solSet "locked" $ if mayBringETH then lockPayable else lockRemote
                  , solSet ("bytes memory" <+> e_data) e_data_e
                  ]
               <> rawPre
               <> [ "(bool " <> v_succ <> ", bytes memory " <> v_return <> ")" <+> "=" <+> av' <> solApply call' [e_data] <> semi
                  ]
               <> rawPost
-              <> [ solSet "locked" lockOpen
+              <> [ solSet "locked" lockHeld
                  ]
               <> concat checkUnexpectedNonNetTokBals
               -- The result's object, before any of its fields is written.
@@ -1261,7 +1315,7 @@ instance SolStmts DLStmt where
         Nothing -> do
           modifyCtxtIO ctxt_receive $ max R_Untracked
           return "address(this).balance"
-        Just tok -> getBalance <$> solF tok
+        Just tok -> getBalance =<< solF tok
       sub <- solPrimApply at (SUB UI_Word PV_Veri) [actBalV, tb']
       zero <- solF $ DLA_Literal $ DLL_Int at UI_Word 0
       cnd <- solPrimApply at (PLT UI_Word) [actBalV, tb']
@@ -1288,6 +1342,7 @@ instance SolStmts DLStmt where
     DL_Let _ (DLV_Let _ dv) (DLE_ContractNew _at cns dr) -> do
       let DLRemote _ _ as _ _ _ = dr
       let DLContractNew {..} = cns M.! conName'
+      solSilentCall
       let (bc :: String) = either impossible id $ aesonParse dcn_code
       addMemVar dv
       bc' <- allocRawVar
@@ -1871,8 +1926,8 @@ instance SolStmts CLStmt where
       let ed = ["event" <+> solApply e ["address _who", msg_ty' <+> "_a"] <> semi]
       modifyCtxtIO ctxt_outputs $ M.insert (show e) ed
       -- We are relying on knowing that this is always used for effectful funs
-      s <- solRequireS "locked" $ "locked ==" <+> lockOpen
-      return $ s <> ["emit" <+> solApply e ["msg.sender", "_a"] <> semi]
+      msg <- solRequireMsg "locked"
+      return $ [solApply "_reachEnter" [msg] <> semi, "emit" <+> solApply e ["msg.sender", "_a"] <> semi]
     CLTimeCheck at given -> do
       let actual' = "current_time"
       given' <- solF given
@@ -1974,6 +2029,8 @@ instance SolStmts CLTail where
           return $ alloc <> call <> ret
     CL_Halt _ hm ->
       case hm of
+        HM_Pure -> return []
+        HM_Impure -> return leave
         HM_Forever -> do
           return $
             [ solSet "current_step" "0x0"
@@ -1989,7 +2046,9 @@ instance SolStmts CLTail where
             -- funds (e.g. on Conflux where there are storage costs), we would
             -- rather not get those, than have users lose funds to dead contracts.
             ]
-        _ -> return []
+              <> leave
+      where
+        leave = ["_reachLeave();"]
 
 data FunX = FunX
   { fx_sfl :: SolFunctionLike
@@ -2043,7 +2102,9 @@ instance SolStmts ExtX where
                 ]
           return (AM_Memory, SFLCtor, extra)
         _ -> do
-          return (AM_Call, SFLFun True mut name' mret, mempty)
+          -- By now every step has been emitted, so its calls are known.
+          check <- if clf_view then solViewCheck else return []
+          return (AM_Call, SFLFun True mut name' mret, check)
     am' <- solF am
     let howMany = length clf_dom
     when (howMany > apiMaxArgs) $
@@ -2080,6 +2141,7 @@ solProg p = do
   ctxt_typed <- newIORef mempty
   ctxt_view_json <- newIORef mempty
   ctxt_receive <- newIORef R_Nothing
+  ctxt_calls <- newIORef C_Nothing
   ctxt_typeidx <- newCounter 0
   ctxt_requireMsg <- newCounter 7 -- +1 the num used in stdlib_reach.sol
   ctxt_ints <- newIORef mempty
@@ -2087,27 +2149,29 @@ solProg p = do
   ctxt_which_msg <- newIORef mempty
   let ctxt_varidx = getCounter p
   -- There is no `fallback`, so a call to an unknown function reverts.
-  (p', receive) <- flip runReaderT (SolCtxt {..}) $ do
+  (p', viewCheck, lock) <- flip runReaderT (SolCtxt {..}) $ do
     d <- solS p
     r <- solReceive =<< liftIO (readIORef ctxt_receive)
-    return (d, r)
+    v <- solViewCheck
+    l <- solLock <$> liftIO (readIORef ctxt_calls)
+    return (d, v, r <> l)
   -- XXX current_time should be part of CLike (AVM uses it too)
   let state_defn :: Docs =
         [ "uint256 current_step;"
         , "uint256 current_time;"
         , "  bytes current_svbs;"
         , "uint256 creation_time;"
-        , "   uint8 locked; /* 0: open, 1: held, 2: held, and the call may send ETH back */"
+        , "   uint8 locked; /* 0, 1: open, 2: held by a step, 3: during a remote call, 4: during one that may send ETH back */"
         , "function _reachCreationTime() external view returns (uint256) { return creation_time; }"
-        , "function _reachCurrentTime() external view returns (uint256) { return current_time; }"
-        , "function _reachCurrentState() external view returns (uint256, bytes memory) { return (current_step, current_svbs); }"
+        , "function _reachCurrentTime() external view returns (uint256)" <+> solBraces (viewCheck <> ["return current_time;"])
+        , "function _reachCurrentState() external view returns (uint256, bytes memory)" <+> solBraces (viewCheck <> ["return (current_step, current_svbs);"])
         ]
   let getm ctxt_f = (concat . map snd . M.toAscList) <$> (readIORef ctxt_f)
   typedsp <- getm ctxt_typed
   typefsp <- getm ctxt_typef
   intsp <- getm ctxt_ints
   outputsp <- getm ctxt_outputs
-  let ctcbody = state_defn <> typefsp <> outputsp <> receive <> p'
+  let ctcbody = state_defn <> typefsp <> outputsp <> lock <> p'
   let ctcp = ["contract" <+> pretty contractId <+> "is Stdlib" <+> solBraces ctcbody]
   view_json <- readIORef ctxt_view_json
   let cinfo =

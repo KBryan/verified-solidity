@@ -294,20 +294,30 @@ So do not compare `address(this).balance` with `balance()` in your own tools or 
 Contracts compiled before 2026/12/24 accept stray ether and unknown functions, and those that are deployed do not change.
 See `examples/stray-ether`, whose tests try each case.
 
-### Choose tokens carefully
+### {#vsp-tokens} Choose tokens carefully
 
-The verifier assumes that a token moves exactly the amount asked, and does nothing else.
+The verifier assumes that a token moves exactly the amount asked.
+Reach does not support tokens that do otherwise.
 
 | Kind of token | What happens |
 |---|---|
-| Returns no value from `transfer`, as USDT does on Ethereum | Every transfer reverts. |
-| Takes a fee on transfer | The contract receives less than it recorded. The deposit succeeds and the last payout reverts. |
-| Rebases | The balance drifts from the recorded amount. |
-| Calls the recipient, as ERC-777 does | **Unsafe.** The recipient can call back into your contract before the loop variables are updated. |
+| Returns no value from `transfer`, as USDT does on Ethereum | Works. The address must have code. |
+| Returns `false` when a transfer fails | The step reverts. |
+| Calls the sender or the recipient, as ERC-777 does | Works. The recipient cannot use your contract until the step ends. |
+| Takes a fee on transfer | **Not supported.** The contract receives less than it recorded. The deposit succeeds and the last payout reverts. |
+| Rebases | **Not supported.** The balance drifts from the recorded amount. |
 
-The last one defeats proofs.
-The emitted contract locks itself against re-entry during a `remote` call, but not during a token transfer.
-In a test, a contract proved to allow at most three claims paid out eight.
+A program that uses tokens, `remote` or `{!rsh} new Contract` holds a lock from the start of each step until its state is saved.
+Any call that would start another step reverts until then.
+
+`View`s, `_reachCurrentState` and `_reachCurrentTime` also revert while a token or a new contract's constructor runs, because they would show the state from before the step.
+They can be read during a `remote` call, where they show that old state, so a contract that you call should not rely on them.
+
+A recipient that insists on calling back, or that refuses the token, reverts the step that pays it.
+
+Contracts compiled before 2026/12/24 do not hold the lock during a token transfer, and those that are deployed do not change.
+In a test, such a contract, proved to allow at most three claims, paid nine.
+See `examples/token-safety`, whose tests try each case.
 
 If users can choose the token, the deployer should publish a list of allowed ones, or the interface should warn about anything unknown.
 
@@ -473,7 +483,7 @@ Verify one with `--no-smt-cache`, which ignores the cache; `vr_cache` in `verify
 
 + Is every payee the one you intend, on every path?
 + Can any single recipient, by refusing payment, block someone else?
-+ Which tokens are allowed, and does any of them charge fees, rebase, return nothing or call recipients?
++ Which tokens are allowed, and does any of them charge fees or rebase?
 
 **Liveness**
 

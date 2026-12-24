@@ -10,6 +10,15 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: On Ethereum, a contract now holds a lock for the whole of each step if its program uses tokens, `{!rsh} remote` or `{!rsh} new Contract`.
+  Before, it did so only during remote calls.
+  A token that calls its sender or recipient, as ERC-777 does, or the constructor of a new contract, could call back into the contract before its state was saved, and be paid more often than the program was proved to allow.
+  Review any deployed contract that accepts such a token, or lets users choose one: contracts that are already deployed do not change.
+  `{!rsh} View`s revert while a token transfer or a constructor runs; they can still be read during a remote call.
+  A program that relies on being called back during a token transfer or by a constructor no longer works.
+  Tokens that return nothing, such as USDT, now work.
+  Tokens that take a fee on transfer or that rebase are still not supported.
+  See @{seclink("vsp-tokens")}.
 + 2026/12/24: On Ethereum, every contract now refuses ether that is sent without calling a function, and any call to a function that it does not have.
   Before, it accepted both, even after the program had ended, and the ether could never leave.
   It still accepts ether without data during a remote call that may send it back, and until the program ends if it uses `{!rsh} getUntrackedFunds()`.

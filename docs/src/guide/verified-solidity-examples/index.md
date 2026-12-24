@@ -51,7 +51,8 @@ Both use `Participant`s, so their ABIs have only generated function names; they 
 + `examples/verified-crowdfund`: backers pledge toward a goal before a deadline; the creator receives the total if the goal is met, and otherwise every backer can be refunded.
   A `Map.all` loop invariant bounds each pledge by the total raised, which is what proves a backer's running pledge cannot overflow.
 
-The swap and the loan trust the ERC-20 tokens they hold to behave as ERC-20 tokens: fee-on-transfer and rebasing tokens break their accounting.
+The swap and the loan trust the ERC-20 tokens they hold to move exactly the amount asked: fee-on-transfer and rebasing tokens break their accounting.
+Both have Foundry tests, with tokens that return nothing and tokens that call the sender and the recipient.
 
 ### Cross-contract coordination
 
