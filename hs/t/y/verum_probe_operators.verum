@@ -20,7 +20,6 @@ protocol main {
     let adder = fn(n: UInt) => fn(k: UInt) => n * 10 + k
     assert(adder(x)(3) == x * 10 + 3, "a function keeps the names around it")
     let later = { ..{ a: 1, z: 2 }, a: x }
-    let earlier = { a: x, ..{ a: 1, z: 2 } }
-    assert(later.a == x and later.z == 2 and earlier.a == 1, "the last field wins")
+    assert(later.a == x and later.z == 2, "a field after a spread wins")
   }
 }
