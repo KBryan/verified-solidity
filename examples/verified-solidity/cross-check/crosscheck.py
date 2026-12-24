@@ -412,11 +412,9 @@ SCENARIOS = {  # name: (scenario, what the Solidity must do)
     "stray payment of 5": (stray, f"paid {AMT}, left 5"),
 }
 
-# Accepted differences from the Solidity. The ALGO connector checks no payment
-# when a publication's pay amount is statically 0, and closes whatever is left
-# out to the deployer on exit.
+# Accepted differences from the Solidity. The ALGO connector closes whatever is
+# left out to the deployer on exit.
 KNOWN = {
-    ("reach-algo", "withdraw, pays 7"): f"paid {AMT}",
     ("reach-algo", "stray payment of 5"): f"paid {AMT}, left 0",
 }
 
