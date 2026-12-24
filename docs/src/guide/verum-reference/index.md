@@ -20,7 +20,7 @@ protocol main { ... }
 | `let p = e` | Binds the pattern `p` to the value of `e`. |
 | `fn f(a: T, ...) -> R = e` or `fn f(...) -> R { ... }` | A function. Module-level parameters need types; the result type is optional. A block's last expression is its result. |
 | `type T = ...` | A type alias, record, refinement or data type; see [Types](##guide-verum-reference-types). |
-| `interface I { f: T, ..J }` | A named set of fields, included in a participant or another interface with `..I`. |
+| `interface I { f: T, ..J }` | A named set of fields, included in a participant or another interface with `..I`. An included interface may not replace a field written before it; an imported one comes first. |
 | `assert(c)` | A claim checked when the program compiles. |
 | `protocol name { ... }` | The contract; see [Protocols](##guide-verum-reference-protocols). |
 | `import "file" (a, b)` | Imports names from a `.verum`, `.rsh` or `.rmo` file. |
@@ -46,7 +46,7 @@ Types are written in function parameters and results, in `type` declarations, in
 | `(T, U) -> R` | Functions. |
 | `Maybe(T)` | Written `Maybe(T).Some(x)` or `Maybe(T).None()`, and matched with `Some(x)` and `None`. |
 | `Either(T, U)` | Written `Either(T, U).Left(x)` or `Either(T, U).Right(y)`, and matched with `Left(x)` and `Right(y)`. |
-| `{ x: T \| c }` | A refinement: the values of `T` for which `c` holds. Allowed only in function parameters, function results and aliases used there; each use is a proof obligation. |
+| `{ x: T \| c }` | A refinement: the values of `T` for which `c` holds. Allowed only in function parameters, function results, `is(v, T)`, a `Maybe` or `Either` that is given a value, and aliases used there; each use is a proof obligation. |
 
 A `type` declaration names a type, or declares a data type with constructors:
 
@@ -66,7 +66,7 @@ Reach's other built-in types (`BytesDyn`, `StringDyn`, `Token`, `Contract`, `Obj
 |---|---|
 | `x`, `M.x`, `e.f`, `e[i]`, `f(a, b)` | A name, a member, an index, a call. After `.` a keyword is a member name too (`xs.reduce`); the members Verum refuses, such as `.publish` or `.import`, stay refused. |
 | `0`, `1_000`, `0xff_ff`, `"text"`, `true`, `()` | Literals. |
-| `(a, b)`, `{ f: a, g }`, `{ ..r, f: a }` | A tuple, a record (`g` is short for `g: g`), and a copy of `r` with `f` changed. |
+| `(a, b)`, `{ f: a, g }`, `{ ..r, f: a }` | A tuple, a record (`g` is short for `g: g`), and a copy of `r` with `f` changed. Spreads come before the fields written by name. |
 | `fn(a) => e`, `fn(a: T) { ... }`, `fn(_) => e` | Lambdas. `_` ignores an argument. |
 | `if c { a } else { b }` | A conditional expression. `else if` chains. |
 | `match e { p => a ... }` | A match; see [Patterns](##guide-verum-reference-patterns). |
@@ -211,6 +211,7 @@ These are the ones Verum programs use most:
 | `array(T, [a, b])` | Anywhere | An array. |
 | `Array.map(xs, f)`, `Array.sum(xs)`, `Array.max(xs)`, `Array.iota(n)`, `Array.reduce(xs, z, f)` | Anywhere | Arrays; written `xs \|> Array.map(f)` in a pipeline. |
 | `xs.length`, `xs.includes(x)`, `xs.any(f)`, `xs.all(f)`, `xs.reduce(z, f)` | Anywhere | Array members. `reduce` folds: `xs.reduce(0, fn(acc, x) => acc + x)`. |
+| `is(v, T)` | Anywhere | `v`, checked to be a `T`. A refinement in `T` is proved. |
 | `fromSome(m, d)`, `isSome(m)` | Anywhere | The value in a `Maybe`, or `d`; whether it has one. |
 | `Map.new(V)`, `Map.new(K, V)` | Consensus blocks | A map to values of `V`, from addresses or from keys of `K`. |
 | `Set.new()`, `s.insert(x)`, `s.member(x)` | Consensus blocks | A set of addresses. |

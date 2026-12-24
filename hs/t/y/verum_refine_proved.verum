@@ -1,0 +1,20 @@
+verum 0.1
+// The places where a refinement type may be used as a value: each is proved.
+type Positive = { v: UInt | v > 0 }
+type Pair = { a: Positive, b: UInt }
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x checking { check(x < 9, "x") } {
+    let y = is(x + 1, Positive)
+    let r = is({ a: y, b: 0 }, Pair)
+    let xs = is(array(UInt, [y]), Array(Positive, 1))
+    let m = Maybe(Positive).Some(y)
+    let e = Either(Positive, UInt).Left(y)
+    assert(r.a > 0 and xs[0] > 0 and fromSome(m, 1) > 0, "proved")
+    let base = { a: 1, b: 2 }
+    let copy = { ..base, a: x }
+    assert(copy.a == x and copy.b == 2, "a spread may still be overridden")
+  }
+}

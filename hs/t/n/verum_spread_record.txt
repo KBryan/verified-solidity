@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this could replace the field `a` written before it, as Verum cannot see its fields here: write it first, as in `{ ..r, a: ... }`, so that the field written by name counts
+
+  ./verum_spread_record.verum:9:23
+
+  9|     let s = { a: 7, ..r }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -1,0 +1,8 @@
+reachc: error[RP0014]: a string may not contain a backslash: Reach has no escapes, and would keep the backslash as a character of the string
+
+  ./verum_string_escape.verum:8:22
+
+  8|     enforce(digest("a\"b") != digest(x), "hash")
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

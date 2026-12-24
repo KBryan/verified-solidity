@@ -28,8 +28,9 @@ import Control.Monad.State.Strict
 import Data.Char (isUpper)
 import qualified Data.IntMap.Strict as IM
 import Data.List (findIndex, intercalate, intersperse, isInfixOf, nub)
+import qualified Data.Map.Strict as M
 import qualified Data.Set as S
-import Numeric (readHex, showHex)
+import Numeric (readHex)
 import Reach.Verum.Syntax
 
 data LS = LS
@@ -41,13 +42,15 @@ data LS = LS
   , ls_types :: S.Set String -- types declared in this module
   , ls_match :: Int -- counter for match temporaries
   , ls_views :: S.Set String -- views declared by the protocol
+  , ls_proved :: Bool -- inside a type whose refinements Reach proves
+  , ls_ifaces :: M.Map String (S.Set String) -- interfaces whose fields are all known
   }
 
 type L = StateT LS (Either VerumError)
 
 lowerModule :: Module -> Either VerumError (IM.IntMap String)
 lowerModule (Module vp v is) =
-  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty)
+  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty False stdInterfaces)
   where
     go = do
       at vp
@@ -73,21 +76,11 @@ failAt (Pos l c) m = lift $ Left $ VerumError l (Just c) m
 commaSep :: (a -> L ()) -> [a] -> L ()
 commaSep f = sequence_ . intersperse (txt ", ") . map f
 
+-- | The lexer admits no character here that would need an escape (a quote, a
+-- backslash or a line break). None may be written: Reach does not decode
+-- escapes, so an escaped character would become several.
 jsStr :: String -> String
-jsStr s = "\"" <> concatMap esc s <> "\""
-  where
-    esc = \case
-      '"' -> "\\\""
-      '\\' -> "\\\\"
-      '\n' -> "\\n"
-      '\t' -> "\\t"
-      c
-        | c < ' ' || c == '\DEL' || c == '\x2028' || c == '\x2029' ->
-          -- Never copy a raw control or line-separator character: JavaScript
-          -- may read it as a line break, which would move later lines.
-          "\\u" <> pad4 (showHex (fromEnum c) "")
-        | otherwise -> [c]
-    pad4 h = replicate (4 - length h) '0' <> h
+jsStr s = "\"" <> s <> "\""
 
 --- Scopes
 
@@ -116,6 +109,24 @@ bindPat p = \case
   PTuple ps -> mapM_ (bindPat p) ps
   PRec xs -> mapM_ (bind p) xs
 
+-- | Refuse a name written twice. Reach would keep one and drop the other
+-- without a word.
+once :: Pos -> String -> [String] -> L ()
+once p what xs =
+  forM_ (take 1 [x | (i, x) <- zip [0 :: Int ..] xs, x `elem` take i xs]) $ \x ->
+    failAt p $ "`" <> x <> "` is written twice in " <> what <> ": only one of them would count"
+
+-- | A spread replaces the fields before it that it also has. Reach would do
+-- so without a word.
+replaces :: Pos -> String -> L ()
+replaces p x =
+  failAt p $ "this would replace the field `" <> x <> "` written before it: rename one of them, or remove the one that should not count"
+
+-- | As 'replaces', for a spread whose fields Verum cannot see.
+mayReplace :: Pos -> String -> L ()
+mayReplace p x =
+  failAt p $ "this could replace the field `" <> x <> "` written before it, as Verum cannot see its fields here: write it first, as in `{ ..r, " <> x <> ": ... }`, so that the field written by name counts"
+
 --- Module items
 
 topItem :: Item -> L ()
@@ -136,6 +147,8 @@ topItem it@(Item p k) = case k of
     bind p n
     txt $ expo ex <> "const " <> n <> " = {"
     fields "an interface, participant or api field" fs
+    known <- fieldNames fs
+    forM_ known $ \ns -> modify $ \o -> o {ls_ifaces = M.insert n ns (ls_ifaces o)}
     at cp
     txt " };"
   IProtocol n ds ss cp -> protocol p n ds ss cp
@@ -212,7 +225,12 @@ refinedType (Type _ t) = case t of
   TName n as -> do
     rs <- gets ls_refined
     ts <- gets ls_types
-    xs <- forM as $ \case
+    -- A length is a number, so its name is not a type's.
+    let ofTypes = case n of
+          "Bytes" -> []
+          "Array" -> take 1 as
+          _ -> as
+    xs <- forM ofTypes $ \case
       TAType ty -> refinedType ty
       TANum _ -> return False
     let opaque = not (n `elem` builtinTypes || S.member n ts)
@@ -234,16 +252,41 @@ noRefine p what ty = do
         <> ": Reach would assume it rather than prove it; check the value with `check` where it is received."
         <> " A type declared outside this module counts as possibly refined here: restate it with `type`"
 
+-- | The interfaces of Reach's standard library, with their fields.
+stdInterfaces :: M.Map String (S.Set String)
+stdInterfaces =
+  M.fromList
+    [ ("hasRandom", S.singleton "random")
+    , ("hasConsoleLogger", S.singleton "log")
+    ]
+
+-- | The names of an interface's fields, or Nothing when it includes
+-- something whose fields Verum cannot see.
+fieldNames :: [Field] -> L (Maybe (S.Set String))
+fieldNames fs = fmap (fmap S.unions . sequence) $
+  forM fs $ \case
+    Field _ n _ -> return $ Just $ S.singleton n
+    FInclude _ (Expr _ (EName x)) -> gets (M.lookup x . ls_ifaces)
+    FInclude {} -> return Nothing
+
 fields :: String -> [Field] -> L ()
 fields what fs = forM_ (zip [0 :: Int ..] fs) $ \(i, f) -> do
   when (i > 0) $ txt ","
   case f of
+    Field p n _
+      | n `elem` [m | Field _ m _ <- take i fs] -> once p "this list of fields" [n, n]
     Field p n ty -> do
       noRefine p what ty
       at p
       txt $ " " <> n <> ": "
       pType ty
-    FInclude p e -> at p >> txt " ..." >> pE e
+    FInclude p e -> do
+      let before = [m | Field _ m _ <- take i fs]
+      known <- fieldNames [f]
+      case known of
+        Just ns -> forM_ (take 1 $ filter (`S.member` ns) before) $ replaces p
+        Nothing -> forM_ (take 1 before) $ mayReplace p
+      at p >> txt " ..." >> pE e
 
 --- Functions
 
@@ -451,6 +494,7 @@ decl = \case
     txt $ " const " <> n <> " = Events(" <> jsStr n <> ", {"
     forM_ (zip [0 :: Int ..] es) $ \(i, (q, e, ts)) -> do
       when (i > 0) $ txt ","
+      when (e `elem` [d | (_, d, _) <- take i es]) $ once q "this list of events" [e, e]
       mapM_ (noRefine q "an event's field") ts
       at q
       txt $ " " <> e <> ": ["
@@ -875,6 +919,7 @@ pType (Type p t) = case t of
     pType r
     txt ")"
   TRec fs -> do
+    once p "this record type" (map fst fs)
     txt "Object({ "
     commaSep (\(k, ty) -> txt (k <> ": ") >> pType ty) fs
     txt " })"
@@ -921,7 +966,7 @@ pPostTarget e@(Expr _ k) = case k of
 pE :: Expr -> L ()
 pE (Expr p k) =
   at p >> case k of
-    EName x -> txt x
+    EName x -> name x
     ENum n -> txt n
     EStr s -> txt $ jsStr s
     EBool b -> txt $ if b then "true" else "false"
@@ -929,8 +974,8 @@ pE (Expr p k) =
     ETuple es -> txt "[" >> commaSep pE es >> txt "]"
     EArr as -> txt "[" >> commaSep pArg as >> txt "]"
     ERec [] -> txt "{}"
-    ERec fs -> txt "{ " >> commaSep pRF fs >> txt " }"
-    ECtorRec c fs -> txt (c <> "({ ") >> commaSep pRF fs >> txt " })"
+    ERec fs -> recOnce fs >> txt "{ " >> commaSep pRF fs >> txt " }"
+    ECtorRec c fs -> recOnce fs >> txt (c <> "({ ") >> commaSep pRF fs >> txt " })"
     EBin o a b
       -- Reach's `==` compares values of different types and finds them
       -- unequal, so `b == 0` for a Bool would be false rather than an
@@ -942,9 +987,17 @@ pE (Expr p k) =
       | otherwise -> txt "(" >> pE a >> txt (" " <> o <> " ") >> pE b >> txt ")"
     ENot a -> txt "(!" >> pE a >> txt ")"
     ECall (Expr _ (EName "reveal")) as -> txt "declassify(" >> commaSep pArg as >> txt ")"
-    ECall (Expr _ (EDot (Expr _ (EName c)) "new")) as
-      | c `elem` ["Map", "Set"] -> txt ("new " <> c <> "(") >> commaSep pArg as >> txt ")"
-    ECall f as -> pPostTarget f >> txt "(" >> commaSep pArg as >> txt ")"
+    ECall f as -> call f as
+    -- The value given to a constructor of `Maybe(T)` is proved to be a `T`.
+    EDot (Expr _ (ECall (Expr _ (EName c)) as)) f
+      | c `elem` ["Maybe", "Either"] -> do
+        txt $ c <> "("
+        provedType $ commaSep pArg as
+        txt $ ")." <> f
+    EDot (Expr q (EName "Map")) f -> do
+      when (f == "new") $ failAt q (onlyCalled "Map.new" "Map.new(T)")
+      at q
+      txt $ "Map." <> f
     EDot a f -> pPostTarget a >> txt ("." <> f)
     EIndex a i -> pPostTarget a >> txt "[" >> pE i >> txt "]"
     ELam ps b -> txt "(" >> lambdaBody ps Nothing b >> txt ")"
@@ -959,6 +1012,7 @@ pE (Expr p k) =
     EMatch e arms cp -> do
       n <- fresh
       let m = "m$" <> show n
+      forM_ arms $ \(Arm ap' pt _ _) -> patOnce ap' pt
       txt $ "(() => { const " <> m <> " = "
       pE e
       -- A lowercase name at the top of an arm binds. It was a constructor
@@ -1008,18 +1062,71 @@ pE (Expr p k) =
           at cp
           txt $ " return (" <> d <> "); })()"
     EPipe x f@(Expr fp fk) -> case fk of
-      ECall g as -> pPostTarget g >> txt "(" >> commaSep pArg (AExpr x : as) >> txt ")"
+      ECall g as -> call g (AExpr x : as)
       EName _ -> pE f >> txt "(" >> pE x >> txt ")"
       EDot {} -> pE f >> txt "(" >> pE x >> txt ")"
       _ -> failAt fp "the right side of `|>` must be a function or a call, as in `xs |> Array.map(f)`"
   where
+    provedType :: L () -> L ()
+    provedType act = do
+      old <- gets ls_proved
+      modify $ \o -> o {ls_proved = True}
+      act
+      modify $ \o -> o {ls_proved = old}
+    -- A name used as a value. `array` and `Map.new` may only be called, where
+    -- `seen` checks their type: another name for one would avoid the check.
+    name x = do
+      when (x == "array") $ failAt p (onlyCalled "array" "array(T, [a, b])")
+      when (x == "Map") $ failAt p (onlyCalled "Map" "Map.new(T)")
+      refined <- gets (S.member x . ls_refined)
+      proved <- gets ls_proved
+      when (refined && not proved) $ failAt p (unprovedMsg x)
+      txt x
+    call f as = case (f, as) of
+      -- `is(v, T)` proves the refinements of `T`.
+      (Expr _ (EName "is"), [v, t]) -> do
+        pPostTarget f
+        txt "("
+        pArg v
+        txt ", "
+        provedType (pArg t)
+        txt ")"
+      (Expr q (EName "array"), _) -> do
+        mapM_ (seen q) (take 1 as)
+        at q
+        txt "array(" >> commaSep pArg as >> txt ")"
+      (Expr q (EDot (Expr _ (EName c)) "new"), _)
+        | c `elem` ["Map", "Set"] -> do
+          mapM_ (seen q) as
+          at q
+          txt ("new " <> c <> "(") >> commaSep pArg as >> txt ")"
+      _ -> pPostTarget f >> txt "(" >> commaSep pArg as >> txt ")"
+    -- Reach neither proves nor assumes a refinement in the type of an array's
+    -- elements or a map's entries. A type Verum cannot see might have one.
+    seen fp = \case
+      AExpr e@(Expr q _) -> do
+        r <- or <$> mapM (\n -> refinedType (Type q (TName n []))) (S.toList (typeNames e))
+        when r $
+          failAt q $ "this type may have a refinement, which would not be proved of an array's elements or a map's entries: use a type without one, declared with `type`, and `check` or `assert` the condition"
+      ASpread _ -> failAt fp "write the type here, not a spread: Verum must see that it has no refinement, which would not be proved of an array's elements or a map's entries"
+    recOnce fs = do
+      let keys = concatMap (\case RKV key _ -> [key]; RShort key -> [key]; RSpread _ -> [])
+      once p "this record" $ keys fs
+      forM_ (zip [0 :: Int ..] fs) $ \case
+        (i, RSpread e) -> forM_ (take 1 $ keys $ take i fs) $ mayReplace (exprPos e)
+        _ -> return ()
+    patOnce q = \case
+      MTuple ps -> mapM_ (patOnce q) ps
+      MCtor _ (MPOne x) -> patOnce q x
+      MCtor _ (MPRec fs) -> once q "this pattern" (map fst fs) >> mapM_ (patOnce q . snd) fs
+      _ -> return ()
     pArg = \case
       ASpread e -> txt "..." >> pE e
       AExpr e -> pE e
     pRF = \case
       RSpread e -> txt "..." >> pE e
       RKV key e -> txt (key <> ": ") >> pE e
-      RShort key -> txt key
+      RShort key -> name key
     arm (Arm armP pt _ b) = do
       at armP
       case pt of
@@ -1044,6 +1151,14 @@ pE (Expr p k) =
         forM_ tl $ \e -> at (exprPos e) >> txt " return (" >> pE e >> txt ");"
         at cp
         txt " }"
+
+onlyCalled :: String -> String -> String
+onlyCalled x eg =
+  "`" <> x <> "` may only be called, as in `" <> eg <> "`: under another name, Verum would not see a refinement in its type, which would not be proved"
+
+unprovedMsg :: String -> String
+unprovedMsg x =
+  "the refinement type `" <> x <> "` may not be used as a value here: its condition would not be proved. Annotate a parameter or a result with it, or write `is(v, " <> x <> ")`"
 
 fresh :: L Int
 fresh = do
@@ -1265,3 +1380,14 @@ namesE (Expr _ k) = case k of
       RSpread e -> namesE e
       RKV _ e -> namesE e
       RShort x -> S.singleton x
+
+-- | The names in a type written as an expression, without those of lengths,
+-- which are numbers: the `N` of `Bytes(N)` and `Array(T, N)`.
+typeNames :: Expr -> S.Set String
+typeNames e@(Expr _ k) = case k of
+  ECall (Expr _ (EName "Bytes")) [AExpr _] -> S.empty
+  ECall (Expr _ (EName "Array")) [AExpr t, AExpr _] -> typeNames t
+  ECall (Expr _ (EName c)) as
+    | c `elem` builtinTypes -> S.unions [case a of AExpr t -> typeNames t; ASpread t -> namesE t | a <- as]
+  ERec fs -> S.unions [case f of RKV _ t -> typeNames t; RSpread t -> namesE t; RShort x -> S.singleton x | f <- fs]
+  _ -> namesE e
