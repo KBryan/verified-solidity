@@ -93,6 +93,7 @@ The tasks are easy, so this says little about harder repairs.
 For F10, adding `assert(isOwner(this))` to `propose`, `assert(this == first or this == second)` to `accept`, and `assert(this == Proposer)` to `cancel` was tried.
 Each program still verified, and was rejected once the `check` was removed.
 [Proposal 2](../proposals/README.md#2-say-who-may-call-an-api) would add both together.
+**Since then,** `allowing` does: levels 10, 11 and 12 use it, and removing the generated check is rejected in each.
 
 F1, F3, F8 and the order of the deadlines in F6 were fixed after the evaluation, and the figures in this report include the fixes.
 The agent sessions ran before all of these but F8.

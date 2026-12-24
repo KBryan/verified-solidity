@@ -26,7 +26,7 @@ CONT_END = {
 }
 CONT_START = {
     "|>", ".", ")", "]", "{", "|", "else", "and", "or", "publishes",
-    "checking", "paying", "within", "invariant", "while", "as", "when",
+    "allowing", "checking", "paying", "within", "invariant", "while", "as", "when",
     "then",
 }
 

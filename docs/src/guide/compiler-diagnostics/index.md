@@ -58,7 +58,7 @@ In a loop, the invariant says how it relates to your own state.
 
 | Field | Meaning |
 |---|---|
-| `severity` | `error` or `warning` |
+| `severity` | `error` or `warning`; warnings come before the errors |
 | `phase` | the part of the compiler that reported it |
 | `category` | what kind of problem it is; see below |
 | `status` | `failed`: refuted, with a counterexample. `timeout` or `unknown`: the solver did not decide. `error`: not a question for the solver |

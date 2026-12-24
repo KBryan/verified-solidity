@@ -19,6 +19,7 @@ protocol main {
       invariant balance() == 0, "holds no funds"
       while true {
         on api Payer.pay(to, amt)
+          allowing true
           checking { check(amt <= UInt.max / BPS, "amount too large") }
           paying amt
           as k {

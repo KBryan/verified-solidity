@@ -1,0 +1,10 @@
+verum 0.1
+// `A.g` does not say who may call it, and `A.f` does.
+protocol main {
+  participant M { }
+  api A { f: (UInt) -> UInt, g: (UInt) -> UInt }
+  M publishes ()
+  call A.f(x) allowing this == M as k { k(x) }
+  M publishes ()
+  call A.g(y) as j { j(y) }
+}

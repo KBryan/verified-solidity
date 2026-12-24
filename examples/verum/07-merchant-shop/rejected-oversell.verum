@@ -12,7 +12,7 @@ protocol main {
     loop (left = stock)
       invariant balance() == 0
       while left > 0 {
-        call Customer.buy(quantity) paying price as receipt {
+        call Customer.buy(quantity) allowing true paying price as receipt {
           transfer price to Merchant
           receipt(left - quantity)
           next left - quantity

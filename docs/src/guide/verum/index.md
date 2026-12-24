@@ -39,6 +39,7 @@ protocol main {
       invariant balance() == 0, "holds no funds"
       while true {
         on api Payer.pay(to, amt)
+          allowing true
           checking { check(amt <= UInt.max / 10000, "amount too large") }
           paying amt
           as k {
@@ -68,7 +69,7 @@ So no invisible character, look-alike letter or reordered text can make a line r
 A string is the text between its quotes, and has no escapes: it may not contain `"`, `\` or a line break.
 `_` is not a name: it ignores a value, as a pattern or a parameter (`fn(_) => 0`).
 Numbers are decimal (`1_000`, never starting with `0` unless they are `0`) or hexadecimal (`0xff_ff`); `_` separates digits, one at a time.
-A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`, `then`).
+A line continues when it ends in an operator, `,`, `=`, `=>` or an open bracket, and when the next line starts with `|>`, `.`, `else`, `and`, `or`, `publishes`, `{` or a clause keyword (`allowing`, `checking`, `paying`, `within`, `invariant`, `while`, `as`, `when`, `then`).
 Comments start with `//`.
 
 - `let x = e` binds a value.
@@ -216,8 +217,9 @@ After them come the steps:
     Unlike consensus and `at` blocks, it is a scope: names bound in it are not visible after it, and the value the timed-out step would have published is not available in it.
     An empty block, `else { }`, ends the program at once; verification then fails if funds would remain in the contract.
 - `P pays e` pays without publishing.
-- `call A.f(x, y) checking { ... } paying e as k { ... }` waits for an API call.
+- `call A.f(x, y) allowing rule checking { ... } paying e as k { ... }` waits for an API call.
   Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.
+  See [who may call](##guide-verum-allowing) for `allowing`.
 
 The braces after a step are its **consensus block**, where the contract runs: `transfer e to who`, map updates (`m[k] = v`, `delete m[k]`), view updates and events (below), `if` statements, and `loop` and `reduce`.
 The closing brace commits.
@@ -226,6 +228,32 @@ The compiler inserts `exit()` at the end of the protocol.
 
 Consensus blocks and `at` blocks are *phases, not scopes*: names bound in them stay visible afterwards, as in Reach.
 Function, lambda, `if` and `match` bodies are scopes.
+
+### {#guide-verum-allowing} Who may call an `api`
+
+Anyone can call an `api` function unless the program says otherwise, and `allowing` says it:
+
+```verum
+on api Owner.spend(amount)
+  allowing this == Merchant
+  checking { check(amount <= treasury, "not enough") }
+  as k { ... }
+on api Customer.pay(amount) allowing true paying amount as k { ... }
+```
+
+- `allowing e` lets only an account call for which `e` holds, where `this` is the caller.
+  It can be any condition on the caller, such as `isOwner(this)` or `this == first or this == second`, and it can use the call's arguments.
+- `allowing true` says that anyone may call.
+- **All or none:** if one `call` or `on api` of a protocol has `allowing`, a function without it is an error.
+  A protocol that never uses it still compiles, with the warning @{seclink("RW0007")} for each `api`.
+- The rule becomes a `check`, before those in `checking`, and an `assert` at the start of the block.
+  So the contract enforces it, and the verifier proves that it does.
+- The rule must still hold at the start of the block, after the call's payment.
+  A rule about `balance()` can therefore be rejected.
+- A rule must mention `this`, and a participant that it names must have published or paid before.
+  Conditions that are not about the caller belong in `checking`.
+
+The compiler cannot tell whether a rule is the right one: `allowing this == this` lets anyone in.
 
 ### Loops are folds
 
@@ -272,7 +300,7 @@ reduce (leader = Seller, highest = reserve, bid = false, open = true)
   Every racer must have published once before the `reduce`.
   A case with `when` needs the `reduce` to have a time limit: Reach refuses an optional publish that could wait forever.
   The block is one consensus step: it may not contain a `loop` or another `reduce`, and the local block may not contain `at` or `each`.
-- **`on api A.f(x) checking { ... } paying p as k { ... }`:**
+- **`on api A.f(x) allowing rule checking { ... } paying p as k { ... }`:**
   an API call, as with `call`.
 - **`within t else P publishes () { ...; next s }`:**
   after the last case, the time limit of the whole `reduce`.
@@ -375,7 +403,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | `Refine(...)`, `Fun(...)` | write `{ x: T \| c }` and `(T) -> R` |
 | redefining `reveal` | it is built in |
 | a decimal number with a leading `0` | JavaScript would read `010` as 8 |
-| `paying`, `within`, `checking`, `invariant`, `as`, `when`, `then` as names | a line starting with one continues the line before |
+| `allowing`, `paying`, `within`, `checking`, `invariant`, `as`, `when`, `then` as names | a line starting with one continues the line before |
 | a refinement in an interface, function type or payload | Reach would assume it, not prove it |
 | a refinement in the type of `array` or `Map.new`, or under another name (`let P = Positive`) | it would not be proved |
 | a name written twice in a record, a pattern, a record type, or the fields of an interface, participant, `api`, `view` or `events` | only one of them would count |
@@ -389,6 +417,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | string patterns | compare in a guard |
 | a match whose last applicable arms all have guards | nothing would match when the guards are false; end it with `_ => ...` |
 | steps inside a branch or a function | protocol steps belong in the protocol or a loop body |
+| `allowing` after `publishes` or `pays` | only the participant can act there |
 | `within` on `call` | Reach's `call` has no time limit |
 | `next` in a timeout block | a timeout block ends the program |
 | `within` on a `reduce` case, or `checking` on an `on P` case | the time limit belongs to the whole `reduce`; write a case's `check`s first in its block |

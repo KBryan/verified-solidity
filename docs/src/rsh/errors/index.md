@@ -3618,6 +3618,37 @@ range: 24 - 24
 
 This code uses `{!rsh} relativeTime` instead of `{!rsh} relativeSecs` to use real time instead of network time.
 
+## {#RW0007} RW0007
+
+This warning indicates that a Verum program has an `api` and does not say who may call it.
+
+Anyone can call an `api` function unless the program refuses them, and the verifier does not ask whether that was meant.
+Say who may call with `allowing` on each `call` and `on api` of the protocol.
+Write `allowing true` only for a function that is meant for anyone.
+
+### Problematic code:
+
+```verum
+on api Owner.spend(amount)
+  as k {
+  transfer amount to this
+  ...
+}
+```
+
+### Correct code:
+
+```verum
+on api Owner.spend(amount)
+  allowing this == Merchant
+  as k {
+  transfer amount to this
+  ...
+}
+```
+
+See @{seclink("guide-verum-allowing")}.
+
 ## {#RV0000} RV0000
 
 This error indicates your program has failed verification.

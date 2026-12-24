@@ -19,15 +19,15 @@ protocol main {
     Seller.interact.ready()
   }
 
-  call Buyer.deposit() paying price as k1 {
+  call Buyer.deposit() allowing true paying price as k1 {
     let buyer = this
     k1(())
   }
 
-  // `checking` on a call is enforced by the contract as well as assumed of
-  // an honest caller, so it needs no second `check` in the block.
+  // `allowing` says who may call. The contract enforces it, and the verifier
+  // checks that it does.
   call Buyer.settle(release)
-    checking { check(this == buyer, "only the buyer") }
+    allowing this == buyer
     as k2 {
     if release {
       transfer price to Seller

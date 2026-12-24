@@ -94,7 +94,7 @@ export const RESERVED = new Set([
 // Contextual keywords that, before the cursor, almost always act as
 // keywords and expect something after them.
 const EXPECTING = new Set([
-  'as', 'at', 'each', 'call', 'on', 'to', 'checking', 'paying', 'within',
+  'as', 'at', 'each', 'call', 'on', 'to', 'allowing', 'checking', 'paying', 'within',
   'invariant', 'while', 'delete', 'when', 'then',
 ]);
 
@@ -235,6 +235,7 @@ export const KEYWORD_DOCS: { [k: string]: string } = {
   match: '`match e { p => a ... }`: must cover every case.',
   on: 'A case of a `fork` or `reduce`: `on P publishes x ...` or `on api A.f(x) ... as k { ... }`.',
   within: '`within t else h`: a time limit and what happens after it.',
+  allowing: '`allowing this == P`: who may call an `api` function, enforced by the contract and proved to be; `allowing true` if anyone may.',
   checking: '`checking { check(c, "msg") }`: enforced by the contract, assumed of an honest publisher.',
   paying: '`paying e`: the publisher or caller pays `e` into the contract.',
   as: 'Names the function that returns an API call\'s result, or a whole imported module.',
@@ -270,12 +271,12 @@ const SNIPPETS: { [kind: string]: Snippet[] } = {
     { label: 'loop', body: 'loop (${1:i} = ${2:0})\n\tinvariant ${3:balance() == 0}\n\twhile ${4:true} {\n\t$0\n}', detail: 'loop' },
     { label: 'reduce', body: 'reduce (${1:s} = ${2:0})\n\tinvariant ${3:balance() == 0}\n\twhile ${4:true} {\n\t$0\n}', detail: 'reduce' },
     { label: 'fork', body: 'fork {\n\t$0\n}', detail: 'race' },
-    { label: 'call', body: 'call ${1:A}.${2:f}(${3:x}) as ${4:k} {\n\t$0\n}', detail: 'API call' },
+    { label: 'call', body: 'call ${1:A}.${2:f}(${3:x}) allowing ${4:true} as ${5:k} {\n\t$0\n}', detail: 'API call' },
     { label: 'transfer', body: 'transfer ${1:amount} to ${0:who}', detail: 'transfer' },
   ],
   cases: [
     { label: 'on', body: 'on ${1:P} publishes ${2:()} {\n\t$0\n}', detail: 'publish case' },
-    { label: 'on api', body: 'on api ${1:A}.${2:f}(${3:x}) as ${4:k} {\n\t$0\n}', detail: 'API case' },
+    { label: 'on api', body: 'on api ${1:A}.${2:f}(${3:x}) allowing ${4:true} as ${5:k} {\n\t$0\n}', detail: 'API case' },
   ],
   expr: [
     { label: 'match', body: 'match ${1:e} {\n\t${2:_} => ${0}\n}', detail: 'match' },
@@ -910,7 +911,7 @@ function clauseKeywords(a: Analysis, items: Tok[]): string[] {
   if (first === 'import') { return has('as') ? [] : ['as']; }
   if (first === 'transfer') { return has('to') ? [] : ['to']; }
   if (has('loop') || has('reduce')) { return has('while') ? [] : ['invariant', 'while']; }
-  if (first === 'call' || (first === 'on' && items[1]?.text === 'api')) { return after(['checking', 'paying', 'as']); }
+  if (first === 'call' || (first === 'on' && items[1]?.text === 'api')) { return after(['allowing', 'checking', 'paying', 'as']); }
   if (first === 'on') {
     if (!has('publishes')) { return ['publishes']; }
     return last === '}' ? ['then'] : after(['when', 'paying']);

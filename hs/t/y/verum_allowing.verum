@@ -1,0 +1,28 @@
+verum 0.1
+// Who may call, on `call`, `fork` and `reduce`, with and without `checking`.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { }
+  api A { call1: (UInt) -> UInt, pick: (UInt) -> UInt, spend: (UInt) -> UInt }
+  M publishes ()
+  call A.call1(x) allowing this == M as k { k(x) }
+  fork {
+    on api A.pick(y) allowing this == M or y == 7 checking { check(y < 9, "y") } paying y as j {
+      transfer y to M
+      j(y)
+    }
+    on M publishes () { }
+    within absoluteTime(100) else { }
+  }
+  M publishes () {
+    reduce (n = 0) invariant balance() == 0 while n < 3 {
+      on api A.spend(z)
+        allowing match z { 0 => true
+          _ => this == M }
+        as r {
+        r(z)
+        next n + 1
+      }
+    }
+  }
+}

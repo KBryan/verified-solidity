@@ -1,0 +1,10 @@
+verum 0.1
+// No `allowing` at all: a warning for each `api`, and it still compiles.
+protocol main {
+  participant M { }
+  api A { f: (UInt) -> UInt, g: (UInt) -> UInt }
+  M publishes ()
+  call A.f(x) as k { k(x) }
+  M publishes ()
+  call A.g(y) as j { j(y) }
+}

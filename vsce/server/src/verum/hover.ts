@@ -26,7 +26,7 @@ type Text = Pick<VerumHover, 'signature' | 'documentation'>;
 // The contextual keywords (Verum.g4's `ident` rule): those that start an
 // item, and those that follow a complete operand.
 const ITEM_WORDS = new Set(['at', 'each', 'call', 'on', 'delete', 'setOptions', 'view', 'events']);
-const CLAUSE_WORDS = new Set(['as', 'to', 'checking', 'paying', 'within', 'invariant', 'while', 'when', 'then']);
+const CLAUSE_WORDS = new Set(['as', 'to', 'allowing', 'checking', 'paying', 'within', 'invariant', 'while', 'when', 'then']);
 
 export function isKeyword(T: Tok[], k: number): boolean {
   const t = T[k];

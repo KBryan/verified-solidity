@@ -232,6 +232,27 @@ spec_verumLowering = describe "Verum lowering" $ do
   it "keeps Reach's own .match for one arm per constructor without guards" $ do
     (drop 2 . lines <$> lowerVerum "x.verum" "verum 0.1\ntype B = Full(UInt) | Hollow\nlet f = fn(b: B) => match b { Full(n) => n, Hollow => 0 }\n")
       `shouldBe` Right ["const f = ((b$arg) => { const b = is(b$arg, B); return ((() => { const m$0 = b; return m$0.match({ Full: (n) => { return (n); }, Hollow: (_) => { return (0); } }); })()); });"]
+  it "turns `allowing` into a check and an assert, on every kind of API step" $ do
+    let body r c = "protocol main {\n  participant P {}\n  api A { f: (UInt) -> UInt, g: (UInt) -> UInt }\n  P publishes ()\n  call A.f(x)" <> r <> c <> " as k { k(x) }\n  fork {\n    on api A.g(y)" <> r <> c <> " as j { j(y) }\n    on P publishes () { }\n  }\n}"
+        out r c = lowerVerum "x.verum" ("verum 0.1\n" <> body r c <> "\n")
+        n needle = either (const (-1)) (count needle)
+    forM_ ["", " checking { check(true) }"] $ \c -> do
+      n "\"this account may not call A." (out " allowing this == P" c) `shouldBe` 2
+      n "\"the `allowing` rule of A." (out " allowing this == P" c) `shouldBe` 2
+      -- the same text as without the clause
+      out " allowing true" c `shouldBe` out "" c
+    -- the caller's rule comes before the author's own checks
+    case out " allowing this == P" " checking { check(x > 1) }" of
+      Right o -> map (`isInfixOf` o) ["this account may not call A.f\");check((x > 1))"] `shouldBe` [True]
+      Left e -> expectationFailure (show e)
+  it "knows the address of a participant that has published, paid or been `set`" $ do
+    let prog step = "verum 0.1\nprotocol main {\n  participant P {}\n  participant Q {}\n  api A { f: () -> () }\n  P publishes () { " <> step <> " }\n  call A.f() allowing this == Q as k { k(()) }\n}\n"
+        ok = either (const False) (const True) . lowerVerum "x.verum" . prog
+    map ok ["", "Q.set(this)", "commit1()", "P.set(this)"] `shouldBe` [False, True, False, False]
+  it "warns of each `api` that does not say who may call it" $ do
+    let warned r = map ve_msg . snd <$> lowerVerumWarn "x.verum" ("verum 0.1\nprotocol main {\n  participant P {}\n  api A { f: () -> () }\n  P publishes ()\n  call A.f()" <> r <> " as k { k(()) }\n}\n")
+    warned "" `shouldBe` Right ["A"]
+    warned " allowing true" `shouldBe` Right []
   it "refuses a program whose meaning would differ, before evaluation" $ do
     let refused s = either (const True) (const False) (lowerVerum "x.verum" ("verum 0.1\n" <> s <> "\n"))
     mapM_
@@ -325,6 +346,15 @@ spec_verumLowering = describe "Verum lowering" $ do
       , "type P = { v: UInt | v > 0 }\nlet Q = P"
       , "type P = { v: UInt | v > 0 }\nlet Q = Maybe(P)"
       , "import \"x.rsh\" (P)\nlet a = array(P, [0])"
+      , -- who may call
+        "let allowing = 1"
+      , "protocol main {\n  participant P {}\n  P publishes () allowing this == P\n}"
+      , "protocol main {\n  participant P {}\n  P pays 1 allowing this == P\n}"
+      , "protocol main {\n  participant P {}\n  api A { f: () -> (), g: () -> () }\n  P publishes ()\n  call A.f() allowing this == P as k { k(()) }\n  call A.g() as j { j(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A { f: () -> (), g: () -> () }\n  P publishes ()\n  if true { call A.f() as k { k(()) } }\n  call A.g() allowing true as j { j(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A { f: (UInt) -> () }\n  P publishes ()\n  call A.f(x) allowing x > 1 as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  api A { f: () -> () }\n  P publishes ()\n  call A.f() allowing false as k { k(()) }\n}"
+      , "protocol main {\n  participant P {}\n  participant Q {}\n  api A { f: () -> () }\n  P publishes ()\n  call A.f() allowing this == Q as k { k(()) }\n}"
       , "type P = { v: UInt | v > 0 }\nprotocol main {\n  participant A {}\n  A publishes () {\n    let m = Map.new(P)\n  }\n}"
       , "type P = { v: UInt | v > 0 }\nprotocol main {\n  participant A {}\n  A publishes () {\n    let m = Map.new(P, UInt)\n  }\n}"
       ]

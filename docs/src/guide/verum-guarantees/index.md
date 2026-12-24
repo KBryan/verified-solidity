@@ -21,15 +21,20 @@ Anyone can empty it.
 `Owner` is only the name of an interface; it does not say who may call it.
 The verifier proves that the money is there, and nothing in the program says who should receive it.
 
-State the rule, and the compiler enforces it:
+Compiling it gives the warning @{seclink("RW0007")}, because it does not say who may call `Owner`.
+State the rule with `allowing`:
 
 ```verum
-assert(this == Merchant, "only the merchant spends")
+on api Owner.spend(amount)
+  allowing this == Merchant
+  checking { check(amount <= treasury, "not enough") }
 ```
 
-Now the program is rejected until it also has `check(this == Merchant)`.
-Write an `assert` for each rule about who may do what.
-An `assert` costs nothing when the contract runs.
+- The contract refuses every other caller, and the verifier must prove that it does.
+- `allowing true` says that anyone may call.
+- Once one function of a protocol has `allowing`, a function without it is an error, so a rule cannot be forgotten.
+
+The rule itself is yours: the compiler cannot tell whether it names the right account.
 
 ## {#guide-verum-guarantees-matrix} The guarantees
 
@@ -44,7 +49,7 @@ An `assert` costs nothing when the contract runs.
 | Each step on chain finishes | always: every iteration of a `loop` or `reduce` includes a publication | compiler check |
 | Steps happen in the protocol's order | always | generated code checks it at run time |
 | Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
-| Only the right account can act | **only if you write it** | `check` enforces it; `assert` makes the verifier prove it |
+| Only the right account can call an `api` | **only if you write** `allowing`; a warning if no function has it | checked when it runs, and proved to be |
 | A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
 | A participant cannot lock the others out | **only if you write** `within` | not checked; the compiler does not ask for a deadline |
 | Money can eventually be withdrawn | **not checked** | test it |

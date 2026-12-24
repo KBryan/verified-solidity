@@ -1,0 +1,10 @@
+verum 0.1
+// Only an `api` has callers.
+protocol main {
+  participant M { }
+  api A { f: (UInt) -> UInt, g: (UInt) -> UInt }
+  M publishes () allowing this == M
+  call A.f(x) allowing true as k { k(x) }
+  M publishes ()
+  call A.g(y) allowing true as j { j(y) }
+}

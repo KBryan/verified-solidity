@@ -104,13 +104,14 @@ data Field
   | FInclude Pos Expr
 
 data Clauses = Clauses
-  { c_check :: Maybe Block
+  { c_allow :: Maybe Expr -- who may call: only on `call` and `on api`
+  , c_check :: Maybe Block
   , c_pay :: Maybe Expr
   , c_within :: Maybe (Expr, Else)
   }
 
 noClauses :: Clauses
-noClauses = Clauses Nothing Nothing Nothing
+noClauses = Clauses Nothing Nothing Nothing Nothing
 
 data Else
   = ElseExpr Expr

@@ -17,7 +17,7 @@
 //     or there is no previous token;
 //   * the next non-newline token continues the line: one of
 //       |> . ) ] { |  else and or publishes
-//       checking paying within invariant while as when then
+//       allowing checking paying within invariant while as when then
 //   * the previous kept token is already a newline.
 //
 // Semantic rules (shadowing, recursion, where steps may appear, refinements
@@ -89,7 +89,7 @@ stmt        : letItem
             // `each` only before `[`; otherwise the word is a name
             | 'at' ident postTail* block
             | 'each' '[' (arg (',' arg)* ','?)? ']' postTail* block
-            | 'call' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block?
+            | 'call' apiFun '(' (ident (',' ident)*)? ')' ('allowing' expr)? clauses 'as' ident block?
             | 'fork' '{' sep* (handler (sep+ handler)*)? sep* ('within' expr 'else' (block | expr))? sep* '}'
             | 'delete' ident postTail* '[' expr ']'
             | expr 'publishes' pubNames clauses block?
@@ -105,7 +105,7 @@ state       : '(' (ident '=' expr (',' ident '=' expr)*)? ')' ;
 invariant   : 'invariant' expr (',' expr)* ;
 pubNames    : ident | '(' (ident (',' ident)*)? ')' ;
 // `then { steps }` only in a fork (checked after parsing)
-handler     : 'on' 'api' apiFun '(' (ident (',' ident)*)? ')' clauses 'as' ident block ('then' block)?
+handler     : 'on' 'api' apiFun '(' (ident (',' ident)*)? ')' ('allowing' expr)? clauses 'as' ident block ('then' block)?
             | 'on' expr block? 'publishes' pubNames ('when' expr)? clauses block ('then' block)?
             ;
 // After the last case; a line starting with `within` continues the one
@@ -158,7 +158,7 @@ member      : ident | 'verum' | 'import' | 'pub' | 'let' | 'fn' | 'type' | 'inte
             | 'false' | 'fork' ;
 
 // Contextual keywords are names everywhere else.
-ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'checking' | 'paying'
+ident       : IDENT | 'as' | 'at' | 'each' | 'call' | 'on' | 'to' | 'allowing' | 'checking' | 'paying'
             | 'within' | 'invariant' | 'while' | 'delete' | 'when' | 'then' | 'view' | 'events'
             | SETOPTIONS ;
 

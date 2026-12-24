@@ -20,7 +20,7 @@ export interface VerumSymbol extends Span {
 }
 
 const MAX_TEXT = 80;
-const CLAUSES = new Set(['checking', 'paying', 'within', 'when', 'as', 'then', 'invariant', 'while', 'publishes', 'pays']);
+const CLAUSES = new Set(['allowing', 'checking', 'paying', 'within', 'when', 'as', 'then', 'invariant', 'while', 'publishes', 'pays']);
 
 class Outline {
   private readonly a: Analysis;

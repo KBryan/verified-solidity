@@ -12,5 +12,5 @@ protocol main {
   api Calc { average: (UInt, UInt) -> UInt }
 
   Owner publishes ()
-  call Calc.average(a, b) as answer { answer(average(a, b)) }
+  call Calc.average(a, b) allowing true as answer { answer(average(a, b)) }
 }

@@ -19,5 +19,5 @@ protocol main {
   api Player { drink: (UInt) -> UInt }
 
   Game publishes ()
-  call Player.drink(doses) as k { k(points(if doses > 0 { Potion { doses } } else { Empty })) }
+  call Player.drink(doses) allowing true as k { k(points(if doses > 0 { Potion { doses } } else { Empty })) }
 }

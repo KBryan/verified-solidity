@@ -1,0 +1,12 @@
+verum 0.1
+// The rule holds when the call is checked, but not after its payment, where the
+// verifier must prove it again.
+protocol main {
+  participant M { }
+  api A { f: () -> () }
+  M publishes ()
+  call A.f() allowing this == M and balance() == 0 paying 5 as k {
+    transfer 5 to M
+    k(())
+  }
+}

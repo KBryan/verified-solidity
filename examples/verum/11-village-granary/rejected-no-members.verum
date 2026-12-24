@@ -15,12 +15,13 @@ protocol main {
       invariant balance() == 0
       while true {
         on api Villager.join()
+          allowing true
           checking { check(members < UInt.max, "the village is full") }
           as k {
           k(members + 1)
           next members + 1
         }
-        on api Villager.ration() as k {
+        on api Villager.ration() allowing true as k {
           k(1000 / members)
           next members
         }

@@ -1,7 +1,7 @@
 # Feature: say who may call an `api`
 
-Status on 2026-12-24: for the owner's decision.
-Nothing here is implemented or supported syntax.
+Status on 2026-12-24: design 2 is implemented; the owner left the choice of design open ("use the best approach").
+The rest of this page is the comparison as it was before that.
 
 ## Problem
 

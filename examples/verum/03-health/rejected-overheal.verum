@@ -18,6 +18,7 @@ protocol main {
       invariant hp <= 100, "health is in range"
       while true {
         on api Player.drink(n)
+          allowing true
           checking { check(n <= 50, "a potion heals at most 50") }
           as k {
           let now = heal(hp, n)

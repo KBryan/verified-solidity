@@ -24,11 +24,12 @@ protocol main {
     reduce ()
       invariant balance() == 0
       while true {
-        on api Calc.average(a, b) as answer {
+        on api Calc.average(a, b) allowing true as answer {
           answer(average(a, b))
           next ()
         }
         on api Calc.divide(a, b)
+          allowing true
           checking { check(b > 0, "division by zero") }
           as answer {
           answer(a / b)

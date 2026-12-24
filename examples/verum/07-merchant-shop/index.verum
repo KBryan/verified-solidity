@@ -22,6 +22,7 @@ protocol main {
       while left > 0 {
         Shop.stock = left
         call Customer.buy(quantity)
+          allowing true
           checking { check(quantity <= left, "not enough stock") }
           paying quantity * price
           as receipt {

@@ -39,10 +39,11 @@ The fields are described in @{seclink("guide-diagnostics")}.
 
 ## Before you finish
 
-The verifier will not notice if these are missing:
+The verifier will not notice if these are missing or wrong:
 
 - Who may call each `api`?
-  Add `check(this == ...)`, and `assert` it before the action it protects.
+  Say so on every `call` and `on api`, with `allowing this == ...`, or `allowing true` if anyone may.
+  Never write `allowing true` only to silence the warning `RW0007`.
 - Can each participant stop responding?
   Add `within ... else ...`.
 - Can everyone who is owed money get it?

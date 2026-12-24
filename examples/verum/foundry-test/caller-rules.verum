@@ -1,0 +1,54 @@
+verum 0.1
+// For test/CallerRules.t.sol: an `allowing` rule on each kind of API step, with
+// and without `checking`. Only the merchant may call, except where it says true.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Merchant { }
+  api A {
+    plain: () -> ()
+    checked: (UInt) -> ()
+    forkPlain: () -> ()
+    forkChecked: (UInt) -> ()
+    spend: () -> ()
+    spendChecked: (UInt) -> ()
+    pay: () -> ()
+  }
+
+  Merchant publishes ()
+  call A.plain() allowing this == Merchant as k1 { k1(()) }
+  call A.checked(n)
+    allowing this == Merchant
+    checking { check(n < 10, "small") }
+    as k2 { k2(()) }
+  fork {
+    on api A.forkPlain() allowing this == Merchant as k3 { k3(()) }
+    on api A.forkChecked(m)
+      allowing this == Merchant
+      checking { check(m < 10, "small") }
+      as k4 { k4(()) }
+  }
+  Merchant publishes () {
+    reduce (held = 0)
+      invariant balance() == held, "what was paid in"
+      while true {
+        on api A.pay() allowing true paying 5 as k5 {
+          k5(())
+          next held + 5
+        }
+        on api A.spend() allowing this == Merchant as k6 {
+          transfer held to this
+          k6(())
+          next 0
+        }
+        on api A.spendChecked(amount)
+          allowing this == Merchant
+          checking { check(amount <= held, "not enough") }
+          as k7 {
+          transfer amount to this
+          k7(())
+          next held - amount
+        }
+      }
+  }
+}

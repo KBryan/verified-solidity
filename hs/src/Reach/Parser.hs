@@ -34,7 +34,8 @@ import Reach.PackageImport
 import Reach.Rmo (RmoError (..), isRmoPath, lowerRmo)
 import Reach.Texty
 import Reach.Util
-import Reach.Verum (VerumError (..), isVerumPath, lowerVerum)
+import Reach.Verum (VerumError (..), isVerumPath, lowerVerumWarn)
+import Reach.Warning
 import System.Directory
 import System.FilePath
 import Text.Read (readMaybe)
@@ -331,8 +332,12 @@ gatherDeps_file gctxt raw = do
                     expect_thrown (SrcLoc Nothing (Just (TokenPn 0 l (fromMaybe 1 mc))) (Just src)) $
                       Err_Parse_Rmo msg
                 -- .verum files are lowered the same way, also line-preserving
-                (_, True) -> case lowerVerum src_abs src_text of
-                  Right js -> return js
+                (_, True) -> case lowerVerumWarn src_abs src_text of
+                  Right (js, open) -> do
+                    forM_ open $ \(VerumError l mc api) ->
+                      emitWarning (Just $ SrcLoc Nothing (Just (TokenPn 0 l (fromMaybe 1 mc))) (Just src)) $
+                        W_VerumOpenApi api
+                    return js
                   Left (VerumError l mc msg) ->
                     expect_thrown (SrcLoc Nothing (Just (TokenPn 0 l (fromMaybe 1 mc))) (Just src)) $
                       Err_Parse_Verum msg

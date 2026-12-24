@@ -1,0 +1,10 @@
+verum 0.1
+// The rule is not about the caller.
+protocol main {
+  participant M { }
+  api A { f: (UInt) -> UInt, g: (UInt) -> UInt }
+  M publishes ()
+  call A.f(x) allowing x < 5 as k { k(x) }
+  M publishes ()
+  call A.g(y) allowing true as j { j(y) }
+}

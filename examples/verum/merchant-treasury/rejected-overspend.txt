@@ -33,3 +33,19 @@ Verification failed:
 Checked 46 theorems; 3 failures (and 2 omitted repeats) :'(
 
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+warning[RW0007]: `api Customer` does not say who may call it, and the verifier does not ask. Say so on each `call` and `on api`, with `allowing this == P`, or `allowing true` if anyone may call it.
+
+  ./rejected-overspend.verum:8:3
+
+  8|   api Customer { pay: (UInt) -> UInt }
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+
+warning[RW0007]: `api Owner` does not say who may call it, and the verifier does not ask. Say so on each `call` and `on api`, with `allowing this == P`, or `allowing true` if anyone may call it.
+
+  ./rejected-overspend.verum:9:3
+
+  9|   api Owner { spend: (UInt) -> UInt }
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

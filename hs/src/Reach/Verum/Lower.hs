@@ -41,14 +41,19 @@ data LS = LS
   , ls_types :: S.Set String -- types declared in this module
   , ls_match :: Int -- counter for match temporaries
   , ls_views :: S.Set String -- views declared by the protocol
+  , ls_parts :: S.Set String -- participants declared by the protocol
+  , ls_acted :: S.Set String -- those with a step so far
+  , ls_warnings :: [VerumError] -- latest first
   , ls_proved :: Bool -- inside a type whose refinements Reach proves
   }
 
 type L = StateT LS (Either VerumError)
 
-lowerModule :: Module -> Either VerumError (IM.IntMap String)
+-- | The lowered lines, and warnings in source order.
+lowerModule :: Module -> Either VerumError (IM.IntMap String, [VerumError])
 lowerModule (Module vp v is) =
-  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty False)
+  (\o -> (ls_lines o, reverse (ls_warnings o)))
+    <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty S.empty S.empty [] False)
   where
     go = do
       at vp
@@ -338,7 +343,14 @@ item c top (Item p k) = case k of
     txt ";"
     bindPat p pt
   IFn ex f ps r b -> fnItem top ex p f ps r b
-  IExpr e -> at p >> pStmtExpr e >> txt ";"
+  IExpr e -> do
+    at p
+    pStmtExpr e
+    txt ";"
+    case e of
+      -- `P.set(a)` gives the participant an address, as acting does.
+      Expr _ (ECall (Expr _ (EDot who "set")) _) -> acts who
+      _ -> return ()
   IIf cnd t e -> ifStmt c p cnd t e
   IEach who b | c /= Cons -> localBlock p "each(" who ", () => {" b
   IAt who b | c /= Cons -> at p >> pPostTarget who >> localBlock' ".only(() => {" b
@@ -425,7 +437,8 @@ protocol p n ds ss cp = do
   -- views are the protocol's own: another protocol's `V.f = e` must not
   -- treat a name of its own as one (found by independent review)
   outer <- gets ls_views
-  modify $ \o -> o {ls_views = S.empty}
+  modify $ \o -> o {ls_views = S.empty, ls_parts = S.empty, ls_acted = S.empty}
+  callerRules ds ss
   withScope $ do
     forM_ ds decl
     txt " init();"
@@ -440,7 +453,9 @@ protocol p n ds ss cp = do
 
 decl :: Decl -> L ()
 decl = \case
-  DParticipant p n fs cp -> named p n "Participant" fs cp
+  DParticipant p n fs cp -> do
+    named p n "Participant" fs cp
+    modify $ \o -> o {ls_parts = S.insert n (ls_parts o)}
   DApi p n fs cp -> named p n "API" fs cp
   DView p n fs cp -> do
     named p n "View" fs cp
@@ -544,30 +559,33 @@ step loopState (Item p k) = case k of
   IEach who b -> localBlock p "each(" who ", () => {" b >> return MStep
   IPublish who as cl mb -> do
     at p
+    acts who
     pPostTarget who
     txt $ ".publish(" <> intercalate ", " as <> ")"
     clauses Nothing cl
     txt ";"
-    consensus mb
+    consensus (return ()) mb
   IPays who amt cl mb -> do
     at p
+    acts who
     pPostTarget who
     txt ".pay("
     pE amt
     txt ")"
     clauses Nothing cl
     txt ";"
-    consensus mb
+    consensus (return ()) mb
   ICall f ps cl kn mb -> do
     at p
     txt $ "const [[" <> intercalate ", " ps <> "], " <> kn <> "] = call("
     pE f
     txt ")"
-    clauses (Just ps) cl
+    rule <- callerRule f cl
+    clauses (Just (f, ps)) cl
     txt ";"
     mapM_ (bind p) ps
     bind p kn
-    consensus mb
+    consensus (requireRule "assert" f rule) mb
   IFork hs tmo cp -> do
     -- `fork().case(...)...timeout(...)`: the cases race once; whichever
     -- wins runs its consensus block, and all rejoin after the fork, where
@@ -586,7 +604,7 @@ step loopState (Item p k) = case k of
     at p
     txt "fork()"
     forM_ hs $ handler "a `fork` case" (\_ -> forkBody)
-    forM_ tmo $ \(tp, t, h) -> at tp >> clauses Nothing (Clauses Nothing Nothing (Just (t, h)))
+    forM_ tmo $ \(tp, t, h) -> at tp >> clauses Nothing (noClauses {c_within = Just (t, h)})
     at cp
     -- When every case ends the program, nothing rejoins: Reach is then in
     -- step mode after the fork, and nothing may follow it.
@@ -595,27 +613,111 @@ step loopState (Item p k) = case k of
       False -> txt "; commit();" >> return MStep
   _ -> failAt p "internal error: not a step"
   where
-    consensus = \case
-      Nothing -> txt " commit();" >> return MStep
+    consensus :: L () -> Maybe Block -> L Mode
+    consensus before = \case
+      Nothing -> before >> txt " commit();" >> return MStep
       Just (Block is cp) -> do
+        before
         endsNext <- consBlock loopState is
         case endsNext of
           True -> return MCons
           False -> at cp >> txt " commit();" >> return MStep
+
+--- Who may call an API
+
+-- | The rule to enforce: none when anyone may call, @allowing true@.
+closedRule :: Clauses -> Maybe Expr
+closedRule cl = case c_allow cl of
+  Just (Expr _ (EBool True)) -> Nothing
+  r -> r
+
+-- | Check that a caller rule can mean something here: it is about the caller,
+-- and it names no participant whose address is still unknown.
+callerRule :: Expr -> Clauses -> L (Maybe Expr)
+callerRule f cl = do
+  forM_ (closedRule cl) $ \e -> do
+    let ns = namesE e
+    unless (S.member "this" ns) $
+      failAt (exprPos e) $
+        "this rule says nothing about who calls `" <> apiName f <> "`: write a condition on `this`, such as `this == P`, or `allowing true` if anyone may call it. Put other conditions in `checking`"
+    unknown <- gets (\o -> S.toList (S.intersection ns (ls_parts o) `S.difference` ls_acted o))
+    forM_ (take 1 unknown) $ \x ->
+      failAt (exprPos e) $
+        "`" <> x <> "` has not acted yet, so its address is not known here: let it publish or pay first"
+  return $ closedRule cl
+
+-- | A caller rule becomes both a @check@, which the contract requires, and an
+-- @assert@ at the start of the consensus block, which the verifier must prove
+-- from that check. So losing the check would be noticed.
+requireRule :: String -> Expr -> Maybe Expr -> L ()
+requireRule how f rule = forM_ rule $ \e -> do
+  txt $ " " <> how <> "("
+  pE e
+  txt $ ", " <> jsStr msg <> ");"
+  where
+    msg = case how of
+      "check" -> "this account may not call " <> apiName f
+      _ -> "the `allowing` rule of " <> apiName f <> " also holds when its block starts, after any payment"
+
+apiName :: Expr -> String
+apiName = \case
+  Expr _ (EDot (Expr _ (EName a)) f) -> a <> "." <> f
+  _ -> "this function"
+
+-- | Remember that a participant has acted, so its address is known.
+acts :: Expr -> L ()
+acts = \case
+  Expr _ (EName x) -> modify $ \o -> o {ls_acted = S.insert x (ls_acted o)}
+  _ -> return ()
+
+-- | Either every API function of a protocol says who may call it, or none
+-- does, which is only a warning: programs from before @allowing@ are like
+-- that.
+callerRules :: [Decl] -> [Item] -> L ()
+callerRules ds ss = case any ruled hs of
+  True -> forM_ (filter (not . ruled) hs) $ \(p, f, _) ->
+    failAt p $
+      "who may call `" <> apiName f <> "`? Other functions here say so with `allowing`, so this one must too: `allowing this == P`, or `allowing true` if anyone may call it"
+  False -> forM_ [(p, n) | DApi p n _ _ <- ds] $ \(Pos l c, n) ->
+    modify $ \o -> o {ls_warnings = VerumError l (Just c) n : ls_warnings o}
+  where
+    ruled (_, _, cl) = not (null (c_allow cl))
+    hs = concatMap calls ss
+    calls (Item p k) = case k of
+      ICall f _ cl _ mb -> (p, f, cl) : inClauses cl <> maybe [] block mb
+      IPublish _ _ cl mb -> inClauses cl <> maybe [] block mb
+      IPays _ _ cl mb -> inClauses cl <> maybe [] block mb
+      ILoop _ _ _ b -> block b
+      IReduce _ _ _ cs tmo _ -> concatMap inCase cs <> maybe [] (\(ReduceTimeout _ _ _ mb) -> maybe [] block mb) tmo
+      IFork cs tmo _ -> concatMap inCase cs <> maybe [] (\(_, _, e) -> inElse e) tmo
+      IIf _ t e -> block t <> maybe [] (either calls block) e
+      _ -> []
+    block (Block is _) = concatMap calls is
+    inClauses cl = maybe [] (inElse . snd) (c_within cl)
+    inElse = \case
+      ElseBlock b -> block b
+      ElseExpr _ -> []
+    inCase = \case
+      Handler p f _ cl _ b t -> (p, f, cl) : block b <> maybe [] block t
+      HCase _ _ _ _ _ _ _ b t -> block b <> maybe [] block t
 
 -- | The clauses of a step. @checking@ is Reach's @.check@, which is both
 -- assumed for honest participants and required by the contract, for
 -- @publishes@ and for @call@ alike. For @call@, the check and the payment are
 -- functions of the call's arguments, and there is no @within@ (Reach's
 -- @call@ has no @.timeout@).
-clauses :: Maybe [String] -> Clauses -> L ()
-clauses call (Clauses ch pay w) = do
-  forM_ ch $ \(Block is cp) -> do
+clauses :: Maybe (Expr, [String]) -> Clauses -> L ()
+clauses api cl@(Clauses _ ch pay w) = do
+  let call = snd <$> api
+  let rule = closedRule cl
+  unless (null rule && null ch) $ do
     txt $ case call of
       Nothing -> ".check(() => {"
       Just ps -> ".check((" <> intercalate ", " ps <> ") => {"
-    withScope $ mapM_ (item Local False) is
-    at cp
+    forM_ api $ \(f, _) -> requireRule "check" f rule
+    forM_ ch $ \(Block is cp) -> do
+      withScope $ mapM_ (item Local False) is
+      at cp
     txt " })"
   forM_ pay $ \e -> case call of
     Nothing -> txt ".pay(" >> pE e >> txt ")"
@@ -692,7 +794,7 @@ consItem it@(Item p k) = case k of
 -- | @on api A.f(ps) checking { c } paying e as k { body; next s }@ is
 -- @.api_(A.f, (ps) => { c; return [e, (k) => { body; return [s]; }]; })@.
 handler :: String -> ([String] -> [Item] -> Pos -> L ()) -> Handler -> L ()
-handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp) mthen) = do
+handler what body (HCase p who loc pp as mw (Clauses _ ch pay w) (Block is cp) mthen) = do
   -- @on P { local } publishes xs when e paying e2 { body; next s }@ is
   -- @.case(P, (() => { local; return { msg: xs, when: e }; }),
   --   ((xs) => e2), ((xs) => { body; return [s]; }))@.
@@ -703,6 +805,7 @@ handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp) mth
   forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   forM_ ch $ \(Block _ cp') ->
     failAt cp' (what <> " has no `checking`: write its `check`s first in the case's block, where they are required of whoever publishes")
+  acts who
   txt ".case("
   pE who
   txt ", (() => {"
@@ -738,20 +841,23 @@ handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp) mth
       [] -> "_"
       [x] -> x
       _ -> "[" <> intercalate ", " as <> "]"
-handler what body (Handler p f ps (Clauses ch pay w) kn (Block is cp) mthen) = do
+handler what body (Handler p f ps cl@(Clauses _ ch pay w) kn (Block is cp) mthen) = do
   at p
+  rule <- callerRule f cl
   forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   txt ".api_("
   pE f
   txt $ ", (" <> intercalate ", " ps <> ") => {"
   withScope $ do
     mapM_ (bind p) ps
+    requireRule "check" f rule
     forM_ ch $ \(Block cs _) -> mapM_ (item Local False) cs
     txt " return ["
     forM_ pay $ \e -> pE e >> txt ", "
     txt $ "(" <> kn <> ") => {"
     withScope $ do
       bind p kn
+      requireRule "assert" f rule
       body ps is cp
       thenSteps cp mthen
     txt " }]; })"

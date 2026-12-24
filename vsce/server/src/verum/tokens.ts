@@ -30,7 +30,7 @@ const kind = (type: TokenType, ...modifiers: TokenModifier[]): Kind => ({ type, 
 
 // The contextual words that are names in some places (Verum.g4's `ident`).
 export const CONTEXTUAL = new Set([
-  'as', 'at', 'each', 'call', 'on', 'to', 'checking', 'paying', 'within', 'invariant', 'while',
+  'as', 'at', 'each', 'call', 'on', 'to', 'allowing', 'checking', 'paying', 'within', 'invariant', 'while',
   'delete', 'when', 'then', 'view', 'events', 'setOptions',
 ]);
 // As keywords, these have colors of their own in the grammar, which finds them

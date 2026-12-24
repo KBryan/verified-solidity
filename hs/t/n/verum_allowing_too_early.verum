@@ -1,0 +1,11 @@
+verum 0.1
+// `N` has not published, so its address is not known.
+protocol main {
+  participant M { }
+  participant N { }
+  api A { f: (UInt) -> UInt, g: (UInt) -> UInt }
+  M publishes ()
+  call A.f(x) allowing this == N as k { k(x) }
+  M publishes ()
+  call A.g(y) allowing true as j { j(y) }
+}

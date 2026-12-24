@@ -77,7 +77,7 @@
                 },
                 {
                     "comment": "clause words inside a line; as names they are a field, a key, a binding or an argument (followed by `:`, `=`, `,`, `.`, a closing bracket or an operator, or directly by `(`; or preceded by `.`, an operator, an opening bracket, a comma, or a word that expects an expression or a name after it); next to another clause word, only a parser can tell (`paying within within else`)",
-                    "match": "(?<![.\\w])(?<![-+*/%<>=!|,(\\[{]|[-+*/%<>=!|,(\\[{]\\s|[-+*/%<>=!|,(\\[{]\\s\\s)(?<!\\blet\\s|\\btransfer\\s|\\bnext\\s|\\bif\\s|\\bmatch\\s|\\bnot\\s|\\band\\s|\\bor\\s|\\belse\\s|\\bpublishes\\s|\\bpays\\s)(as|to|checking|paying|within|invariant|while|when)\\b(?!\\s*([:=,).\\]}+\\-*/%<>!|]|$)|\\()",
+                    "match": "(?<![.\\w])(?<![-+*/%<>=!|,(\\[{]|[-+*/%<>=!|,(\\[{]\\s|[-+*/%<>=!|,(\\[{]\\s\\s)(?<!\\blet\\s|\\btransfer\\s|\\bnext\\s|\\bif\\s|\\bmatch\\s|\\bnot\\s|\\band\\s|\\bor\\s|\\belse\\s|\\bpublishes\\s|\\bpays\\s)(as|to|allowing|checking|paying|within|invariant|while|when)\\b(?!\\s*([:=,).\\]}+\\-*/%<>!|]|$)|\\()",
                     "captures": { "1": { "name": "keyword.control.verum" } }
                 },
                 {

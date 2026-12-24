@@ -37,6 +37,7 @@ module Reach.Verum
   ( VerumError (..)
   , isVerumPath
   , lowerVerum
+  , lowerVerumWarn
   )
 where
 
@@ -52,13 +53,18 @@ isVerumPath = (".verum" `isSuffixOf`)
 
 -- | Lower a @.verum@ program to @.rsh@ source text with the same line count.
 lowerVerum :: FilePath -> String -> Either VerumError String
-lowerVerum fp src = do
+lowerVerum fp src = fst <$> lowerVerumWarn fp src
+
+-- | The same, with each `api` that does not say who may call it: its position
+-- and its name.
+lowerVerumWarn :: FilePath -> String -> Either VerumError (String, [VerumError])
+lowerVerumWarn fp src = do
   toks <- lexVerum src
   m <- parseVerum fp toks
-  out <- lowerModule m
+  (out, open) <- lowerModule m
   let n = max 1 (length (lines src))
       ls = [IM.findWithDefault "" i out | i <- [1 .. n]]
   case IM.lookupMax out of
     Just (k, _) | k > n -> Left $ VerumError k Nothing "internal error: the lowering moved past the end of the file"
     _ -> return ()
-  return $ unlines ls
+  return (unlines ls, open)

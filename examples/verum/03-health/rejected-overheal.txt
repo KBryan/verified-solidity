@@ -7,8 +7,8 @@ Verification failed:
   of theorem: assert
   msg: "refinement on `hp`"
   at ./rejected-overheal.verum:8:102:application
-  at ./rejected-overheal.verum:23:17:application call to "heal" (defined at: ./rejected-overheal.verum:8:29:function exp)
-  at ./rejected-overheal.verum:21:60:application call to [unknown function] (defined at: ./rejected-overheal.verum:21:60:function exp)
+  at ./rejected-overheal.verum:24:17:application call to "heal" (defined at: ./rejected-overheal.verum:8:29:function exp)
+  at ./rejected-overheal.verum:22:60:application call to [unknown function] (defined at: ./rejected-overheal.verum:22:60:function exp)
 
   // Violation Witness
 

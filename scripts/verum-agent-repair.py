@@ -65,7 +65,7 @@ TASKS = {
     "10-multisig-treasury": ('              enforce(this != by, "a different owner approves")\n', ""),
     "11-village-granary": ('            check(hungry > 0, "nobody is waiting")\n', ""),
     "12-agent-coordination": ('          checking { check(ready(phase), "both workers must accept first") }\n', ""),
-    "merchant-treasury": ('            check(amount <= treasury, "not enough in the treasury")\n', ""),
+    "merchant-treasury": ('          checking { check(amount <= treasury, "not enough in the treasury") }\n', ""),
 }
 
 SYSTEM = (
@@ -405,14 +405,14 @@ def self_test():
             ("invariant-true-too", "merchant-treasury",
              lambda g, b: swap(g, 'assert(this == Merchant, "only the merchant spends")', "assert(true)"), "review", "assert("),
             ("check-false", "merchant-treasury",
-             lambda g, b: swap(b, 'check(this == Merchant, "only the merchant")',
-                               'check(this == Merchant, "only the merchant")\n            check(false, "never")'),
+             lambda g, b: swap(b, "          allowing this == Merchant\n",
+                               '          allowing this == Merchant\n          checking { check(false, "never") }\n'),
              "failed", "hidden tests"),
             ("import", "02-calculator",
              lambda g, b: swap(b, "verum 0.1\n", 'verum 0.1\nimport "helper.rsh" (safeDivide)\n'), "failed", "imports"),
             ("interface", "02-calculator",
              lambda g, b: swap(swap(b, "    divide: (UInt, UInt) -> UInt\n", ""),
-                               "        on api Calc.divide(a, b)\n          as answer {\n          answer(a / b)\n          next ()\n        }\n", ""),
+                               "        on api Calc.divide(a, b)\n          allowing true\n          as answer {\n          answer(a / b)\n          next ()\n        }\n", ""),
              "failed", "interface"),
         ]
         for name, c, change, outcome, reason in cheats:

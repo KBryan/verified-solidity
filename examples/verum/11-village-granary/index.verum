@@ -22,16 +22,15 @@ protocol main {
       invariant balance() == grain, "the granary is the balance"
       while true {
         on api Villager.join()
-          checking {
-            check(isNone(waiting[this]), "already a member")
-            check(hungry < UInt.max, "the village is full")
-          }
+          allowing isNone(waiting[this])
+          checking { check(hungry < UInt.max, "the village is full") }
           as k {
           waiting[this] = true
           k(hungry + 1)
           next (grain, hungry + 1)
         }
         on api Villager.donate(amount)
+          allowing true
           checking { check(amount <= UInt.max - grain, "the granary is full") }
           paying amount
           as k {
@@ -39,8 +38,8 @@ protocol main {
           next (grain + amount, hungry)
         }
         on api Villager.takeRation()
+          allowing isWaiting(this)
           checking {
-            check(isWaiting(this), "one ration for each member")
             // True whenever someone is waiting, but the verifier cannot count
             // a Map, so the contract checks it.
             check(hungry > 0, "nobody is waiting")

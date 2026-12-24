@@ -13,6 +13,7 @@ protocol main {
       invariant balance() == treasury, "the treasury is the balance"
       while true {
         on api Customer.pay(amount)
+          allowing true
           checking { check(amount <= UInt.max - treasury, "the treasury is full") }
           paying amount
           as k {
@@ -20,10 +21,8 @@ protocol main {
           next treasury + amount
         }
         on api Owner.spend(amount)
-          checking {
-            check(this == Merchant, "only the merchant")
-            check(amount <= treasury, "not enough in the treasury")
-          }
+          allowing this == Merchant
+          checking { check(amount <= treasury, "not enough in the treasury") }
           as k {
           assert(this == Merchant, "only the merchant spends")
           transfer amount to Merchant

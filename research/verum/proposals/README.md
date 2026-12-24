@@ -1,8 +1,8 @@
 # Proposals
 
-Nothing on this page is supported syntax or behaviour.
+Nothing on this page is supported syntax or behaviour, except proposal 2, which became `allowing`.
 Each proposal comes from friction met while writing the playground or in the recorded agent runs.
-No proposal has been prototyped, so the complexity estimates are judgements.
+No other proposal has been prototyped, so the complexity estimates are judgements.
 
 They start from the escrow, which works today as [level 08](../../../examples/verum/08-escrow/index.verum):
 
@@ -18,7 +18,7 @@ Two things here are not part of the requirement: every name is written three tim
 | | Safer? | Simpler? | More expressive? | Recommendation |
 |---|---|---|---|---|
 | 1. Bound published numbers | no | yes | no | do first |
-| 2. Say who may call an `api` | yes | yes | no | prototype, then decide |
+| 2. Say who may call an `api` | yes | yes | no | done, as `allowing` |
 | 3. Publish from the interface | no | yes | no | measure with agents first |
 | 4. Exact columns | no | yes, for tools | no | do when lowering changes |
 
@@ -40,6 +40,10 @@ Two things here are not part of the requirement: every name is written three tim
   Golden tests that print counterexamples may change.
 
 ## 2. Say who may call an `api`
+
+Done in another form: a clause on each function, [`allowing this == Merchant`](../../../docs/src/guide/verum/index.md), which also covers a set of owners.
+The [comparison](../../../specs/verum-api-by.md) says why.
+What follows is the original proposal.
 
 - **Existing:** `api Owner { spend: (UInt) -> UInt }`, with `check(this == Merchant)` in each case.
   Leaving it out [verifies](../evidence/limits/anyone-can-withdraw.verum).

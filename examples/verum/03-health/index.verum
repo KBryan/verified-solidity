@@ -22,12 +22,12 @@ protocol main {
       invariant balance() == 0
       invariant hp <= 100, "health is in range"
       while true {
-        on api Player.hit(n) as k {
+        on api Player.hit(n) allowing true as k {
           let now = damage(hp, n)
           k(now)
           next now
         }
-        on api Player.drink(n) as k {
+        on api Player.drink(n) allowing true as k {
           let now = heal(hp, n)
           k(now)
           next now

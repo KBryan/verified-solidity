@@ -38,17 +38,17 @@ protocol main {
     reduce ()
       invariant balance() == 0
       while true {
-        on api Player.takePotion(doses) as k {
+        on api Player.takePotion(doses) allowing true as k {
           items[this] = Potion { doses }
           k(())
           next ()
         }
-        on api Player.takeSword(damage) as k {
+        on api Player.takeSword(damage) allowing true as k {
           items[this] = Sword { damage }
           k(())
           next ()
         }
-        on api Player.use() as k {
+        on api Player.use() allowing true as k {
           let used = use(fromSome(items[this], Empty))
           items[this] = used.left
           k(used.points)

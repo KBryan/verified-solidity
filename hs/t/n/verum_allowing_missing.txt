@@ -1,0 +1,8 @@
+reachc: error[RP0014]: who may call `A.g`? Other functions here say so with `allowing`, so this one must too: `allowing this == P`, or `allowing true` if anyone may call it
+
+  ./verum_allowing_missing.verum:9:3
+
+  9|   call A.g(y) as j { j(y) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

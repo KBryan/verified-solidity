@@ -8,5 +8,5 @@ protocol main {
   view Hello { greeting: Bytes(12) }
 
   Host publishes () { Hello.greeting = "Hello, Verum" }
-  call Guest.wave() as answer { answer(42) }
+  call Guest.wave() allowing true as answer { answer(42) }
 }

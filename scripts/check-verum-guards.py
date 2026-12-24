@@ -4,7 +4,7 @@
 usage: check-verum-guards.py [OUTDIR]
        check-verum-guards.py --self-test
 
-For each `check(...)` and `enforce(...)` in examples/verum/*/index.verum, this
+For each `check(...)`, `enforce(...)` and `allowing ...` in examples/verum/*/index.verum, this
 replaces that one condition by `true` and finds out what notices: the verifier,
 a behavioural test, or nothing. The result must match the ledger,
 examples/verum/foundry-test/guards.json, in which "nothing" needs a reason.
@@ -57,11 +57,24 @@ def find_guards(src):
         text = " ".join(src[m.start():i].split())
         seen[text] += 1
         out.append((m.start(), i, m.group(1), text, seen[text]))
-    return out
+    # Who may call: the condition ends at the next clause. `allowing true` is
+    # not a guard: it says that anyone may.
+    for m in re.finditer(r"(?<![\w.])allowing\s+", code):
+        i, depth = m.end(), 0
+        while depth or not re.match(r"\s+(checking|paying|within|as)\b", code[i:]):
+            if i >= len(code):
+                raise Broken("no clause after `allowing` at offset %d" % m.start())
+            depth += {"(": 1, "[": 1, "{": 1, ")": -1, "]": -1, "}": -1}.get(code[i], 0)
+            i += 1
+        text = " ".join(src[m.start():i].split())
+        if text != "allowing true":
+            seen[text] += 1
+            out.append((m.start(), i, "allowing", text, seen[text]))
+    return sorted(out)
 
 
 def without(src, guard):
-    return src[: guard[0]] + guard[2] + "(true)" + src[guard[1]:]
+    return src[: guard[0]] + guard[2] + (" true" if guard[2] == "allowing" else "(true)") + src[guard[1]:]
 
 
 def compile_program(reachc, src, d):
@@ -203,6 +216,10 @@ def self_test():
     got = [g[3:] for g in find_guards(src)]
     assert got == [("check(a)", 1), ('enforce(f(x, (y)), "a ) in text")', 1), ("check(a)", 2)], got
     assert without(src, find_guards(src)[1]).count("enforce(true)\n") == 1
+    src = 'on api A.f(x)\n  allowing match x { 0 => true\n _ => this == P } checking { check(x) }\n  as k\non api A.g() allowing true as k\n'
+    got = [g[3:] for g in find_guards(src)]
+    assert got == [("allowing match x { 0 => true _ => this == P }", 1), ("check(x)", 1)], got
+    assert without(src, find_guards(src)[0]).startswith("on api A.f(x)\n  allowing true checking {")
     v = {"contract": "c", "guard": "check(a)", "occurrence": 1, "caught_by": "verifier", "category": "x"}
     n = {"contract": "c", "guard": "check(b)", "occurrence": 1, "caught_by": "none"}
     ok = dict(n, reason="redundant", explanation="because")

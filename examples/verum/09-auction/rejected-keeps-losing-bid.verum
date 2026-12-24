@@ -14,6 +14,7 @@ protocol main {
       invariant balance() == held, "the contract holds the highest bid"
       while open {
         on api Bidder.bid(amount)
+          allowing true
           checking {
             check(amount > highest, "bid more than the highest bid")
             check(amount <= UInt.max - held, "bid too large")

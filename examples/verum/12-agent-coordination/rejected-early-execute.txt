@@ -12,24 +12,24 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const one/677 = <loop variable>;
+  const one/684 = <loop variable>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:36:41:while
-  const two/679 = <loop variable>;
+  const two/686 = <loop variable>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:36:41:while
-  const v1506 = <function return>;
+  const v1525 = <function return>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:33:107:block app
-  const v1511 = <function return>;
+  const v1530 = <function return>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:34:110:block app
 
   // Theorem Formalization
 
-  const v1518 = ((v1506 ? true : v1511) ? (one/677 ? two/679 : false) : true);
+  const v1537 = ((v1525 ? true : v1530) ? (one/684 ? two/686 : false) : true);
   //    ^ would be false
-  assert(v1518);
+  assert(v1537);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -42,24 +42,24 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const one/677 = <loop variable>;
+  const one/684 = <loop variable>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:36:41:while
-  const two/679 = <loop variable>;
+  const two/686 = <loop variable>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:36:41:while
-  const v1096 = <function return>;
+  const v1115 = <function return>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:33:107:block app
-  const v1101 = <function return>;
+  const v1120 = <function return>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:34:110:block app
 
   // Theorem Formalization
 
-  const v1108 = ((v1096 ? true : v1101) ? (one/677 ? two/679 : false) : true);
+  const v1127 = ((v1115 ? true : v1120) ? (one/684 ? two/686 : false) : true);
   //    ^ would be false
-  assert(v1108);
+  assert(v1127);
 
 Verification failed:
   when NO participants are honest
@@ -71,24 +71,24 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const one/677 = <loop variable>;
+  const one/684 = <loop variable>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:36:41:while
-  const two/679 = <loop variable>;
+  const two/686 = <loop variable>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:36:41:while
-  const v1187 = <function return>;
+  const v1206 = <function return>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:33:107:block app
-  const v1192 = <function return>;
+  const v1211 = <function return>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:34:110:block app
 
   // Theorem Formalization
 
-  const v1199 = ((v1187 ? true : v1192) ? (one/677 ? two/679 : false) : true);
+  const v1218 = ((v1206 ? true : v1211) ? (one/684 ? two/686 : false) : true);
   //    ^ would be false
-  assert(v1199);
+  assert(v1218);
 
 Verification failed:
   when NO participants are honest
@@ -100,25 +100,25 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const one/677 = <loop variable>;
+  const one/684 = <loop variable>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:36:41:while
-  const two/679 = <loop variable>;
+  const two/686 = <loop variable>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:36:41:while
-  const v1278 = <function return>;
+  const v1297 = <function return>;
   //    ^ could = false
   //      from: ./rejected-early-execute.verum:33:107:block app
-  const v1283 = <function return>;
+  const v1302 = <function return>;
   //    ^ could = true
   //      from: ./rejected-early-execute.verum:34:110:block app
 
   // Theorem Formalization
 
-  const v1290 = ((v1278 ? true : v1283) ? (one/677 ? two/679 : false) : true);
+  const v1309 = ((v1297 ? true : v1302) ? (one/684 ? two/686 : false) : true);
   //    ^ would be false
-  assert(v1290);
+  assert(v1309);
 
-Checked 92 theorems; 4 failures :'(
+Checked 94 theorems; 4 failures :'(
 
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

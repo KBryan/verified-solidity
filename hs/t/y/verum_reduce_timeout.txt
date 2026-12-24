@@ -4,3 +4,11 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 45 theorems; No failures!
+warning[RW0007]: `api Fan` does not say who may call it, and the verifier does not ask. Say so on each `call` and `on api`, with `allowing this == P`, or `allowing true` if anyone may call it.
+
+  ./verum_reduce_timeout.verum:9:3
+
+  9|   api Fan { tip: (UInt) -> UInt }
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+
