@@ -3,7 +3,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH, ALGO] })
   participant A { x: UInt }
-  api Api { f: (UInt) -> UInt, g: (UInt) -> UInt }
+  api Api by A { f: (UInt) -> UInt, g: (UInt) -> UInt }
   A publishes () { let seen = 5 }
   at A { let x = reveal(interact.x) }
   A publishes x checking { check(x < 9, "x") } paying x {
@@ -15,19 +15,19 @@ protocol main {
     transfer 4 to A
   }
   call Api.f(n) checking {
-      check(n < 9, "n")
-      check(this == A, "only A")
+      check(n < 9, "n high")
+      check(n > 1, "n low")
     } paying n + 1 as k {
-    assert(n < 9 and balance() == n + 1 and this == A, "both checks and the payment")
+    assert(n < 9 and n > 1 and balance() == n + 1 and this == A, "both checks, the payment and the caller rule")
     transfer n + 1 to A
     k(n)
   }
   fork {
     on api Api.g(m) checking {
-        check(m < 9, "m")
-        check(this == A, "only A")
+        check(m < 9, "m high")
+        check(m > 1, "m low")
       } paying m as j {
-      assert(m < 9 and balance() == m and this == A, "both checks and the payment")
+      assert(m < 9 and m > 1 and balance() == m and this == A, "both checks, the payment and the caller rule")
       transfer m to A
       j(m)
     }
