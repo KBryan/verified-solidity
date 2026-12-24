@@ -1,0 +1,11 @@
+verum 0.1
+// Under another name, a refinement in the array's type would not be noticed.
+let arr = array
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {
+    let a = arr(UInt, [0])
+  }
+}

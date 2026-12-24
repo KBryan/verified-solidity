@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `array` may only be called, as in `array(T, [a, b])`: under another name, Verum would not see a refinement in its type, which would not be proved
+
+  ./verum_array_alias.verum:3:11
+
+  3| let arr = array
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

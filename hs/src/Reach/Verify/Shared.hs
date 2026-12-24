@@ -14,7 +14,8 @@ data VerifyOpts = VerifyOpts
   { vo_out :: Outputer
   , vo_mvcs :: Maybe Connectors
   , vo_timeout :: Integer
-  , vo_smt_cache :: FilePath
+  , -- Nothing: neither read nor write cached answers
+    vo_smt_cache :: Maybe FilePath
   , vo_first_fail_quit :: Bool
   , vo_verifyArithmetic :: Bool
   , vo_report :: Maybe (IORef VerifyReportAccum)

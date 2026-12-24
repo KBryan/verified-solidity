@@ -90,6 +90,7 @@ Comments start with `//`.
 - `(a, b)` and `[a, b]` are tuples, as in Reach.
   Arrays are built with `array(UInt, [1, 2, 3])`.
 - `{ x: 1, y }` is a record, and `{ ..r, x: 2 }` is a copy of `r` with `x` changed.
+  The spread comes first: in `{ x: 2, ..r }`, `r.x` would replace the 2, so Verum refuses it.
   After `=>`, a `{` opens a block, so a lambda that returns a record is written `fn(x) => ({ a: x })`.
 - `Map.new(UInt)` and `Set.new()` create a map and a set.
 
@@ -168,6 +169,7 @@ Reach *assumes* a refinement that appears inside an interface, a function type o
 So Verum refuses refinements in those positions.
 In those positions a type that Verum cannot see, one bound by `let` or imported, counts as possibly refined and is refused too; restate it with `type`.
 Reach neither assumes nor proves a refinement of an array's elements or a map's entries, so `array` and `Map.new` refuse one too.
+They may only be called directly, as in `array(T, [a, b])` and `Map.new(T)`: under another name, Verum would not see their type.
 As a value, a refinement type may only be written where it is proved: in `is(v, T)`, and in `Maybe(T).Some(v)` or `Either(T, U).Left(v)`.
 To constrain a value that a participant supplies, `check` it where it is received.
 
@@ -378,6 +380,9 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | `paying`, `within`, `checking`, `invariant`, `as`, `when`, `then` as names | a line starting with one continues the line before |
 | a refinement in an interface, function type or payload | Reach would assume it, not prove it |
 | a refinement in the type of `array` or `Map.new`, or under another name (`let P = Positive`) | it would not be proved |
+| `array` or `Map` as a value (`let arr = array`) | a refinement in its type would not be noticed |
+| a spread after a field in a record (`{ a: 7, ..r }`) | `r.a` would replace the 7 |
+| a spread after a field in an interface, participant, `api` or `view`, if it has a field of that name or is one that Verum cannot see, such as an import | it would replace the field |
 | a name written twice in a record, a pattern, a record type, or the fields of an interface, participant, `api`, `view` or `events` | only one of them would count |
 | `\` in a string | Reach has no escapes: it would keep the backslash |
 | unary minus, float literals | numbers are unsigned integers |

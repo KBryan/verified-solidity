@@ -57,7 +57,7 @@ import System.IO
 data CompilerConfig = CompilerConfig
   { ccOutput :: Outputer
   , ccDotReachDir :: FilePath
-  , ccSmtCacheDir :: FilePath
+  , ccSmtCacheDir :: Maybe FilePath
   , ccSource :: FilePath
   , ccInstallPkgs :: Bool
   , ccTops :: Maybe (S.Set String)
@@ -291,7 +291,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           let vo_smt_cache = ccSmtCacheDir
           let vo_first_fail_quit = ccVerifyFirstFailQuit
           let vo_verifyArithmetic = dlo_verifyArithmetic
-          acc_r <- newIORef emptyVerifyReportAccum
+          acc_r <- newIORef $ emptyVerifyReportAccum {vra_cacheEnabled = isJust ccSmtCacheDir}
           let vo_report = Just acc_r
           let wantReport = ccSolOnly || ccVerifyReport
           ec <- verify (VerifyOpts {..}) p
