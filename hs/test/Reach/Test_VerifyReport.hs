@@ -52,7 +52,14 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                 ]
             , smr_srcAbs = "/abs/vault.sol"
             }
-    let vr = mkVerifyReport "x.rsh" "main" False True [smr] acc
+    let acc' =
+          acc
+            { vra_solver = Just $ SolverInfo {si_name = "z3", si_version = "4.12.5"}
+            , vra_cacheEnabled = True
+            , vra_cacheHits = 3
+            , vra_cacheMisses = 1
+            }
+    let vr = mkVerifyReport "x.rsh" "main" False True [smr] acc'
     let expected :: Value
         expected =
           object
@@ -105,8 +112,23 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        , "ba_assumed" .= ("havoc: UInt" :: String)
                        ]
                    ]
+            , "vr_solver"
+                .= object
+                  [ "name" .= ("z3" :: String)
+                  , "version" .= ("4.12.5" :: String)
+                  ]
+            , "vr_cache"
+                .= object
+                  [ "enabled" .= True
+                  , "hits" .= (3 :: Int)
+                  , "misses" .= (1 :: Int)
+                  ]
             ]
     toJSON vr `shouldBe` expected
+  it "says so when no solver ran and the cache was off" $ do
+    let vr = mkVerifyReport "x.rsh" "main" False True [] emptyVerifyReportAccum
+    vr_solver vr `shouldBe` Nothing
+    toJSON (vr_cache vr) `shouldBe` object ["enabled" .= False, "hits" .= (0 :: Int), "misses" .= (0 :: Int)]
 
 spec_solCommandLine :: Spec
 spec_solCommandLine = describe "reachc --sol flag" $ do
@@ -122,6 +144,10 @@ spec_solCommandLine = describe "reachc --sol flag" $ do
     co_verifyReport (cta_co cta) `shouldBe` False
     co_companionCheck (cta_co cta) `shouldBe` Nothing
     co_companionNoSolver (cta_co cta) `shouldBe` False
+    co_noSmtCache (cta_co cta) `shouldBe` False
+  it "parses --no-smt-cache" $ do
+    cta <- withArgs ["--sol", "--no-smt-cache", "x.rsh"] $ getCompilerArgs "test"
+    co_noSmtCache (cta_co cta) `shouldBe` True
   it "parses --companion-check" $ do
     cta <- withArgs ["--sol", "--companion-check", "warn", "x.rsh"] $ getCompilerArgs "test"
     co_companionCheck (cta_co cta) `shouldBe` Just "warn"

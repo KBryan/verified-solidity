@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: `verify.json` records the solver that ran (`vr_solver`) and how many of its answers came from the cache (`vr_cache`).
+  `--no-smt-cache` verifies without the cache.
+  See @{seclink("guide-verified-solidity")}.
 + 2026/12/24: The VS Code extension and the Verum language server offer code actions in Verum programs: fixes for JavaScript spellings and other mistakes with one correction, and a `match`'s missing arms.
   See @{seclink("guide-verum")}.
 + 2026/12/24: The VS Code extension and the Verum language server format Verum programs: their indentation, spacing and blank lines.

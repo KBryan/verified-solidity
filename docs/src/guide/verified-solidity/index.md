@@ -52,11 +52,30 @@ A failing compile exits nonzero, prints the usual counterexample ("Violation Wit
 + `vr_theoremCount`, `vr_succeeded`, `vr_failed`, `vr_timedOut`, `vr_omittedRepeats` — theorem counts.
 + `vr_modes` — one entry per honesty mode checked (e.g. "ALL participants are honest", "NO participants are honest"), each with its failure count.
 + `vr_failures` — one entry per failure, with the theorem kind, source location, optional message, a timeout flag, and the full counterexample witness text.
++ `vr_solver` — the `name` and `version` of the SMT solver, as reported by the solver that ran.
+  It is `null` if none was started.
+  It does not describe solc's SMTChecker, which analyzes companion contracts; `vr_solidity` gives that version.
++ `vr_cache` — how far the result rests on cached solver answers: `enabled`, `hits` and `misses`.
+  The compiler consults its cache only for a query that a quick attempt leaves undecided.
+  A hit is such a query answered from the cache, and a miss is one the solver had to answer again.
+  Queries decided quickly count as neither, so both are often 0.
+  They count the solver's queries, over every honesty mode, and not theorems.
+
+The first compile of a program fills the cache and the next one uses it, so `vr_cache` can differ between two reports about the same source.
+Do not compare reports byte for byte.
 
 A minimal CI gate looks like:
 
 ```cmd
 $ python3 -c "import json; d = json.load(open('build/index.main.verify.json')); assert d['vr_verified'] and d['vr_verifyArithmetic'] and d['vr_theoremCount'] > 0"
+```
+
+A cached answer is trusted, so anyone who can write to the cache can make a false claim pass.
+For a release, verify without it, and have the gate require that:
+
+```cmd
+$ reach sol --no-smt-cache index.verum
+$ python3 -c "import json; d = json.load(open('build/index.main.verify.json')); assert d['vr_verified'] and d['vr_verifyArithmetic'] and d['vr_theoremCount'] > 0 and not d['vr_cache']['enabled']"
 ```
 
 ## Compatibility

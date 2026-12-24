@@ -1,6 +1,6 @@
 # What "verified" rests on
 
-Status on 2026-12-22.
+Status on 2026-12-24.
 Each statement says how it is known: **proved** (by Z3, for each program), **enforced** (the compiler refuses otherwise), **checked at run time**, **tested**, or **reasoned** (from reading the code).
 No model checker is used, and no part of the compiler is itself proved correct.
 
@@ -85,6 +85,8 @@ One caveat: answers are cached in `.reach/smt-cache`, and a cached `unsat` is tr
 Someone who can write to that directory can make a false claim pass.
 An undecided answer is cached as well, so compiling again with the same `--verify-timeout` gives it again; that can only reject a program.
 Do not share the cache, or restore it from an untrusted build, for a contract that matters.
+`--no-smt-cache` verifies without reading or writing it, and `verify.json` records the solver's version, whether the cache was on, and how many queries it answered.
+A test plants a false `unsat`: the default run accepts the program and reports hits, and `--no-smt-cache` rejects it.
 
 ### 8. Are private and public values kept apart?
 
@@ -118,4 +120,5 @@ In order of value for effort:
    The playground is now compared with hand-written contracts, which covers those 13 programs. An interpreter would cover any program, and would not share a person's misreading.
 2. Run Verum contracts on an Algorand devnet, as is done for Solidity on a simulated EVM.
 3. Record the solver's version and cache use in the verification report, and add an option to verify without the cache.
+   Done on 2026-12-24: `vr_solver`, `vr_cache` and `--no-smt-cache`.
 4. Write down the meaning of a small core of Verum, and prove that lowering respects it.

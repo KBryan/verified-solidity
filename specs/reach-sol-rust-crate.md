@@ -35,6 +35,7 @@ It prints `cargo:rerun-if-changed`, copies results into `OUT_DIR` with each `ver
   `removeSolArtifacts` and the `finishArtifacts` comment establish that `verify.json` is the commit marker.
   The artifact root is `takeBaseName ccSource`.
 - `examples/verified-solidity/build/index.main.verify.json`: the report schema (`vr_verified`, `vr_failed`, `vr_theoremCount`, `vr_app`, `vr_source`, `vr_failures`, `vr_modes`, `vr_verifyArithmetic`).
+  Since 2026-12-24 it also has `vr_solver` and `vr_cache`; hit counts differ between runs, so compare reports by field and not byte for byte.
 - `.github/workflows/ci.yml`: add the `rust` job.
 - `AGENTS.md`, `manifest.yml`: register the `rust/` component and its commands, and add it to Risk Areas as High.
 

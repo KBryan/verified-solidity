@@ -381,6 +381,9 @@ Each entry is a call whose result the verifier did not prove, or a payment of a 
 It marks where your trust in another contract begins.
 To make the pipeline fail on any unreviewed trust boundary, add `and (.vr_assumptions | length == 0)` to the expression.
 
+For a release build, also compile with `--no-smt-cache` and add `and (.vr_cache.enabled | not)`.
+The compiler trusts the solver answers in its cache, so this makes the result independent of who could write there.
+
 ## Next steps
 
 + [Rock, Paper, Scissors in Verum](##tut-verum): a tutorial that builds a game in five verified steps.
