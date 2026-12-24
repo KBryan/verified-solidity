@@ -19,6 +19,7 @@ import {
   DidChangeConfigurationNotification,
   CompletionItem,
   CompletionItemKind,
+  Position,
   TextDocumentPositionParams,
   TextDocumentSyncKind,
   InitializeResult,
@@ -82,6 +83,7 @@ import { verumFormat } from './verum/format';
 import { verumDefinition } from './verum/definition';
 import { VerumFiles, VerumReference, verumReferences } from './verum/references';
 import { OutlineKind, verumOutline, VerumSymbol } from './verum/outline';
+import { verumHints } from './verum/hints';
 import { verumSignatureHelp } from './verum/signature';
 import { TOKEN_MODIFIERS, TOKEN_TYPES, verumTokens } from './verum/tokens';
 import { RenameRefused, verumRename, verumRenameRange } from './verum/rename';
@@ -218,6 +220,12 @@ connection.onInitialize((params: InitializeParams) => {
   if (capabilities.textDocument?.foldingRange) {
     // For Verum only: it replaces the editor's own folding.
     result.capabilities.foldingRangeProvider = { id: 'verum-folding', documentSelector: [{ pattern: '**/*.verum' }] };
+  }
+  // Inlay hints are newer than this server's library. An editor that has them
+  // is told here; VS Code's client library is as old, so the extension asks
+  // for them itself (client/src/inlayHints.ts).
+  if ((capabilities.textDocument as { inlayHint?: unknown } | undefined)?.inlayHint) {
+    Object.assign(result.capabilities, { inlayHintProvider: { id: 'verum-inlay-hints', documentSelector: [{ pattern: '**/*.verum' }] } });
   }
   // For Verum only, or an editor would ask which formatter to use for .rsh
   // files; that takes a registration (see onInitialized) where there can be one.
@@ -1185,6 +1193,29 @@ function formatVerum(uri: string, options: FormattingOptions, range?: Range): Te
 
 connection.onDocumentFormatting((params): TextEdit[] | null => formatVerum(params.textDocument.uri, params.options));
 connection.onDocumentRangeFormatting((params): TextEdit[] | null => formatVerum(params.textDocument.uri, params.options, params.range));
+
+// As LSP 3.17's InlayHint.
+interface InlayHint { position: Position; label: string; kind: 1 | 2; tooltip?: string; paddingRight?: boolean }
+
+connection.onRequest('textDocument/inlayHint', (params: { textDocument: { uri: string }; range: Range }): InlayHint[] | null => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return null; }
+  try {
+    return verumHints(doc.getText(), { start: doc.offsetAt(params.range.start), end: doc.offsetAt(params.range.end) }, {
+      readImport: path => readVerumImport(doc.uri, path),
+    }).map(h => ({
+      position: doc.positionAt(h.at),
+      label: h.label,
+      kind: h.kind === 'type' ? 1 : 2,
+      tooltip: h.tooltip,
+      paddingRight: h.kind === 'parameter',
+    }));
+  } catch (e) {
+    // As with completion: say so in the log, show nothing.
+    connection.console.error(`Verum inlay hints failed on ${doc.uri}: ${e}`);
+    return null;
+  }
+});
 
 connection.onFoldingRanges((params): FoldingRange[] | null => {
   const doc = documents.get(params.textDocument.uri);

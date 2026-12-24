@@ -484,6 +484,15 @@ They cover mistakes the compiler refuses and that have one correction:
 
 Some of these, such as `assume` or a missing arm, are not syntax errors, so the editor does not underline them.
 
+Inlay hints show, in the text, what a program says elsewhere:
+
+- The type of a name bound without one: an API call's arguments, what `interact` gives, what a constructor holds in a `match` arm, the state of a `loop` or `reduce`, and a `let` such as `let used: Used = use(item)`, where `: Used` is the hint.
+- The parameter that a literal argument is for, as in `average(a: 2, b: 6)`, for functions declared in Verum or imported.
+
+They are not part of the program, and types are not inferred, so many names have none: for example, one whose value is an `if`, or a function without a declared result.
+A refinement type is not shown.
+To turn them off in VS Code, set `editor.inlayHints.enabled` to `off`, for Verum alone inside `"[reach-verum]"`.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap

@@ -42,7 +42,10 @@
 #      programs in examples/ as they are (vsce/server/src/verum/checkFormat.ts);
 #  15. the code actions (vsce/server/src/verum/actions.ts) are those its
 #      cases expect, none is offered in the accepted programs, and the fixes
-#      undo JavaScript spellings of them (vsce/server/src/verum/checkActions.ts).
+#      undo JavaScript spellings of them (vsce/server/src/verum/checkActions.ts);
+#  16. the inlay hints (vsce/server/src/verum/hints.ts) are those its cases
+#      expect, and in the corpus each is at a name or a literal
+#      (vsce/server/src/verum/checkHints.ts).
 #
 # Needs Python 3, Node.js and network access; Java 11 or later as for
 # check-verum-grammar.sh. The ANTLR version must match the antlr4 runtime
@@ -100,3 +103,4 @@ node server/out/verum/checkTokens.js "$ROOT"
 node server/out/verum/checkFolding.js "$ROOT"
 node server/out/verum/checkFormat.js "$ROOT"
 node server/out/verum/checkActions.js "$ROOT"
+node server/out/verum/checkHints.js "$ROOT"
