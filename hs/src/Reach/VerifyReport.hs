@@ -5,6 +5,8 @@ module Reach.VerifyReport
   , SolPropertyResult (..)
   , SolModuleReport (..)
   , BoundaryAssumption (..)
+  , SolverInfo (..)
+  , CacheUse (..)
   , VerifyReportAccum (..)
   , emptyVerifyReportAccum
   , vraAddMode
@@ -121,6 +123,40 @@ instance ToJSON BoundaryAssumption where
       , "ba_assumed" .= ba_assumed
       ]
 
+-- The SMT solver that ran, as it described itself.
+data SolverInfo = SolverInfo
+  { si_name :: T.Text
+  , si_version :: T.Text
+  }
+  deriving (Eq, Show)
+
+instance ToJSON SolverInfo where
+  toJSON (SolverInfo {..}) =
+    object
+      [ "name" .= si_name
+      , "version" .= si_version
+      ]
+
+-- How far the result rests on cached solver answers. The cache is consulted
+-- only for a query that a quick attempt leaves undecided. A hit is such a
+-- query answered from the cache (a cached "unknown" included); a miss is one
+-- that had no usable entry, so the solver was asked again. Queries decided
+-- quickly count as neither, and both are 0 when the cache is off.
+data CacheUse = CacheUse
+  { cu_enabled :: Bool
+  , cu_hits :: Int
+  , cu_misses :: Int
+  }
+  deriving (Eq, Show)
+
+instance ToJSON CacheUse where
+  toJSON (CacheUse {..}) =
+    object
+      [ "enabled" .= cu_enabled
+      , "hits" .= cu_hits
+      , "misses" .= cu_misses
+      ]
+
 data VerifyReportAccum = VerifyReportAccum
   { vra_modes :: [VerifyModeResult] -- newest first
   , vra_failures :: [VerifyFailure] -- newest first
@@ -129,11 +165,15 @@ data VerifyReportAccum = VerifyReportAccum
   , vra_fail :: Int
   , vra_time :: Int
   , vra_reps :: Int
+  , vra_solver :: Maybe SolverInfo
+  , vra_cacheEnabled :: Bool
+  , vra_cacheHits :: Int
+  , vra_cacheMisses :: Int
   }
   deriving (Eq, Show)
 
 emptyVerifyReportAccum :: VerifyReportAccum
-emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty 0 0 0 0
+emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty 0 0 0 0 Nothing False 0 0
 
 vraAddMode :: T.Text -> VerifyReportAccum -> VerifyReportAccum
 vraAddMode m a = a {vra_modes = VerifyModeResult m 0 : vra_modes a}
@@ -173,6 +213,9 @@ data VerifyReport = VerifyReport
   , vr_failures :: [VerifyFailure]
   , vr_solidity :: [SolModuleReport]
   , vr_assumptions :: [BoundaryAssumption]
+  , -- Nothing (null) if no solver was started
+    vr_solver :: Maybe SolverInfo
+  , vr_cache :: CacheUse
   }
   deriving (Eq, Show)
 
@@ -192,6 +235,8 @@ instance ToJSON VerifyReport where
       , "vr_failures" .= vr_failures
       , "vr_solidity" .= vr_solidity
       , "vr_assumptions" .= vr_assumptions
+      , "vr_solver" .= vr_solver
+      , "vr_cache" .= vr_cache
       ]
 
 mkVerifyReport :: T.Text -> T.Text -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
@@ -205,6 +250,8 @@ mkVerifyReport vr_source vr_app vr_verified vr_verifyArithmetic vr_solidity (Ver
     , vr_modes = reverse vra_modes
     , vr_failures = reverse vra_failures
     , vr_assumptions = reverse vra_assumptions
+    , vr_solver = vra_solver
+    , vr_cache = CacheUse vra_cacheEnabled vra_cacheHits vra_cacheMisses
     , ..
     }
 
