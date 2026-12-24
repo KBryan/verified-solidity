@@ -126,7 +126,7 @@ Then come its steps, in order:
 | `P pays e clauses { ... }` | `P` pays without publishing. |
 | `call A.f(x, y) clauses as k { ... }` | Waits for a call to API function `A.f`; `k(r)` returns `r` to the caller and must run in the block. |
 | `fork { cases within t else h }` | A race: the first case to happen runs. See the cases below. |
-| `unknowable(P, Q(x, y))` | Proves that `P` cannot know `Q`'s private `x` and `y` at this point. |
+| `unknowable(P, Q(x, y))` | Proves that `P` cannot know `Q`'s private `x` and `y` at this point, assuming that a hash reveals nothing: publish a value that is easy to guess with `makeCommitment`, not `digest`. |
 
 The clauses after `publishes`, `pays` and `call` come in this order, and each is optional:
 

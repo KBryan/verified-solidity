@@ -503,6 +503,10 @@ range: 73-73
 
 This example from the [Rock, Paper, Scissors!](##tut) tutorial checks that both Alice's hand and salt are unknowable to ensure Bob cannot cheat.
 
+`{!rsh} unknowable` assumes that a `{!rsh} digest` reveals nothing about its input.
+So, it does not notice when a published digest is of a value that is easy to guess, like a hand or a short password, although anyone can test guesses against it.
+Use `{!rsh} makeCommitment`, which adds a random salt, to publish a digest of such a value.
+
 ### `closeTo`
 
 ```reach
