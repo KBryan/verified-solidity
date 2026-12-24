@@ -1,5 +1,5 @@
 name: Install solc and z3
-description: The versions pinned in DEPS, on PATH. Also sets SOLC_VERSION, Z3_VERSION and MO_URL.
+description: The versions pinned in DEPS, on PATH. Also sets SOLC_VERSION, Z3_VERSION, MO_URL and MO_SHA256.
 runs:
   using: composite
   steps:
@@ -11,6 +11,7 @@ runs:
           echo "SOLC_VERSION=$SOLC_VERSION"
           echo "Z3_VERSION=$Z3_VERSION"
           echo "MO_URL=$MO_URL"
+          echo "MO_SHA256=$MO_SHA256"
         } >> "$GITHUB_ENV"
         mkdir -p "$HOME/.local/bin"
         echo "$HOME/.local/bin" >> "$GITHUB_PATH"
