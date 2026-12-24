@@ -87,7 +87,7 @@
 # macOS (see README.md; exact versions pinned in DEPS — check hs/Dockerfile.reachc if versions matter)
 brew tap ethereum/ethereum
 brew install haskell-stack z3 solidity
-curl -sSL https://git.io/get-mo -o mo && chmod +x mo && sudo mv mo /usr/local/bin/
+. ./DEPS && curl -fsSL "$MO_URL" -o mo && echo "$MO_SHA256  mo" | shasum -a 256 -c - && chmod +x mo && sudo mv mo /usr/local/bin/  # from the repo root; on Linux: sha256sum -c -
 
 # Required: stack v2.15+, z3 4.12.5, solc 0.8.26, mo, and `goal` (or symlink scripts/goal-devnet as `goal`)
 # Docker daemon required for image builds, js/ builds, docs builds, running examples,
@@ -298,7 +298,7 @@ cd hs && make watch-reachc     # or watch, watch-reach-cli
 
 ### Known Issues / Current State
 
-- **mo + macOS bash 3.2**: stock `/usr/local/bin/mo` crashes under bash 3.2 (`MO_FUNCTION_CACHE_HIT[@]: unbound variable`), and because the Makefile uses `>` redirection the target file (`hs/src/Reach/Version.hs`) is left **empty** while make considers it up to date — `rm` the target before retrying. Fix: `brew install bash` (mo's `env bash` shebang then picks up bash 5; applied on the primary dev machine 2026-07-22), or upgrade mo / patch the two unguarded `"${MO_FUNCTION_CACHE_*[@]}"` loops (lines ~907/913)
+- **mo + macOS bash 3.2**: the `mo` pinned in `DEPS` (3.1.0) renders `Version.hs` correctly under bash 3.2. An older `/usr/local/bin/mo` crashes under bash 3.2 (`MO_FUNCTION_CACHE_HIT[@]: unbound variable`), and because the Makefile uses `>` redirection the target file (`hs/src/Reach/Version.hs`) is left **empty** while make considers it up to date — `rm` the target before retrying. Fix: `brew install bash` (mo's `env bash` shebang then picks up bash 5; applied on the primary dev machine 2026-07-22), or upgrade mo / patch the two unguarded `"${MO_FUNCTION_CACHE_*[@]}"` loops (lines ~907/913)
 - **Full `hs-test` needs `goal`**: ALGO golden tests shell out to `goal clerk compile`; without it ~450 tests fail. Symlink `scripts/goal-devnet` onto PATH as `goal`: it runs goal from a pinned `reachsh/devnet-algo` image and mounts the working directory, TMPDIR and every path argument's directory at identical container paths. On macOS, Docker Desktop cannot read `~/Documents`, so run from a copy under `/private/tmp`. `scripts/check-goldens.py` needs neither step: it makes the copies and runs `goal` itself, and `--propose DIR` writes the goldens of failed tests for review
 - **Accept-run hazard**: if Docker/`goal` is down, `make hs-test-accept` silently corrupts `t/n` goldens (the Docker error text gets accepted as expected output). Always `docker info` first and `git diff hs/t | grep -i docker` after
 - **Bytecode-size goldens**: `t/y/tooBig` and `t/y/gh-1183` embed bytecode sizes and drift whenever solc/codegen changes — expected churn, audit that diffs are size integers only
