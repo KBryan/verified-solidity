@@ -27,14 +27,16 @@ The network has no internet access or published ports, and is removed at the end
 | The Buyer takes a refund | The Buyer gets the price back |
 | A stranger settles | Refused by the contract |
 | A deposit of 1 microALGO too little or too much | Refused by the contract |
+| A deposit that also closes the payer's account to the escrow | Refused by the contract |
 | Settling before the deposit, or depositing twice | Refused by the client |
-| A payment sent with `settle`, which takes none | Accepted |
+| A payment sent with `settle`, which takes none | Refused by the contract |
+| A deposit that closes out, or a payment with `settle`, in a non-network token | Refused by the contract |
 
+The token scenario uses `devnet-test/token.rsh`, a similar escrow that also has a `Map`.
 "Refused by the contract" is checked with a client that was changed to send the bad transaction.
 Out-of-order calls are not tested that way.
 
-The last row is a known difference of the ALGO connector from the Solidity; see [cross-check](../verified-solidity/cross-check/README.md).
-The test expects it, so a change that removes it fails until the test is updated.
+The contract cannot refuse every unexpected payment; see `docs/src/networks/index.md`.
 
 ## What it does not show
 
