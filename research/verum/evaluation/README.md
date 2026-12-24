@@ -62,8 +62,9 @@ The other five were gaps in the tests, now closed: repeated owners (level 10), o
   `Differential.t.sol` runs random calls on both, and compares whether each is accepted, what it returns, who is paid, and what is held.
   1,000 sequences of 16 calls for each contract, and of 64 for the treasury, found no difference, after one correction (F2).
   Every function is accepted at least once, and the comparison fails for all 15 guards in the "only a test" row.
-- **Against the actual balance.** `Balance.t.sol` sends ether to each contract outside the program, by three routes, between all steps.
-  Nobody is paid differently, and the actual balance is always the recorded one plus the stray ether.
+- **Against the actual balance.** `Balance.t.sol` tries to send ether to each contract outside the program, between all steps.
+  Plain sends and wrong function names are refused.
+  When ether is forced in, nobody is paid differently, and the actual balance is always the recorded one plus the forced ether.
 
 This is evidence, and not a proof that compilation preserves meaning.
 A misreading shared by the program and the reference would go unnoticed.
@@ -84,7 +85,7 @@ The tasks are easy, so this says little about harder repairs.
 | F4 | 06, 09, 12, treasury | A recipient that refuses ether stops the step that pays it, and with it everyone else paid in that step. In a draw (06) both stakes are locked; in 12 the other worker loses their share | four `test_known_limit_*` in `Liveness.t.sol`, `AuctionLimitTest` | document limit |
 | F5 | 08, 09, 12 | After the deadline only one named account can end the program. In 08 and 12 the money is theirs. In 09 it is the highest bidder's, and an absent seller locks it | three `test_known_limit_*` in `Liveness.t.sol` | document limit |
 | F6 | 05, 06 | Nothing limits the deadlines, so Alice can choose one that never comes. Bob can see it before he plays. Nor were they compared: if the second was not after the first, Bob could play and take both stakes at once. This is now refused | two `test_known_limit_a_far_deadline_*` in `Liveness.t.sol`; `test_the_deadlines_are_in_order`, `test_alice_can_answer_the_latest_play` | fix example (order, done), document limit |
-| F7 | all | Ether sent outside the program is accepted, even after the program has ended, and can never leave. So is ether sent with a misspelled function name | `Balance.t.sol` | fix docs (done) |
+| F7 | all | Ether sent outside the program was accepted, even after the program had ended, and could never leave. So was ether sent with a misspelled function name. Both are now refused. Ether that is forced in cannot be | `Balance.t.sol`, [`stray-ether`](../../../examples/stray-ether/README.md) | fix compiler (done), document limit |
 | F8 | 10 | **`approve()` did not say what it approved.** An owner could propose a small payment, wait for another to approve it, and replace the proposal first. The approval then paid the new one, so one dishonest owner could take everything. The verifier's claim, that two owners agreed, was proved and was not what was meant | `MultisigLiveness.test_a_replaced_proposal_cannot_use_the_approval`, `test_a_repeated_proposal_cannot_use_a_late_approval` | fix example (done) |
 | F9 | all | The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`, so `total + amount` needs no guard when an invariant ties `total` to the balance. This is true of ether. For a token it relies on the token. `verify.json` lists the assumption for tokens, and not for ether, where it always holds | [`payment-bound.verum`](../evidence/limits/payment-bound.verum) | fix docs (done), fix compiler (done, [#69](https://github.com/KBryan/verified-solidity/issues/69)) |
 | F10 | 10, 11, 12 | The verifier does not notice when the rule for who may act is removed from `propose`, `takeRation`, `accept` or `cancel`, because no `assert` states it | `guards.json`, entries caught by tests only | fix compiler (done) |

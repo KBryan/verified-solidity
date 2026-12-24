@@ -105,7 +105,7 @@ Without that line, `rejected-early-reveal.verum` would compile.
 - Hash collisions and weak salts.
 - What other contracts and tokens do.
 - Most facts about a whole `Map`.
-- Ether that arrives outside the program, and whether a payment could make the balance exceed `UInt.max`, which is assumed not to happen.
+- Ether that is forced into the contract, and whether a payment could make the balance exceed `UInt.max`, which is assumed not to happen.
 - The compiler after verification, Z3, `solc`, the EVM and the AVM.
 
 ## Trusted base

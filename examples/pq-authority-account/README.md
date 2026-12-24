@@ -24,7 +24,7 @@ It verifies single-level HSS signatures for every LM-OTS type (W1, W2, W4, W8) a
   `Invalidate` takes its nonces as the packed 32-byte words of the original's `uint256[]`, which is what the original hashes.
   `Port.t.sol` shows how to split the original's `bytes` into these fields.
 - **Limits.** A scope proof has at most 16 nodes (a scope of up to 65536 items), and one `Invalidate` covers at most 8 nonces.
-- **Size.** Both fit the 24 KB limit of EIP-170 on runtime code: the account has about 24.1 KB and the verifier about 14.5 KB.
+- **Size.** Both fit the 24 KB limit of EIP-170 on runtime code: the account has about 24.2 KB and the verifier about 14.6 KB.
 - **Errors and events.** A failed check reverts with the original's error name as a message, rather than a custom error.
   Events carry the same values under the same names, but none of their fields are indexed.
 - **Views.** The account offers `masterKeyId`, `epoch`, `nextGrantId` and ERC-1271 `isValidSignature`.
