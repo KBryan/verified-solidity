@@ -22,6 +22,7 @@ DOTNET_SDK_IMAGE=mcr.microsoft.com/dotnet/sdk:${DOTNET_SDK_VERSION}
 DOTNET_RUNTIME_IMAGE=mcr.microsoft.com/dotnet/runtime:${DOTNET_SDK_VERSION}
 PYTHON_IMAGE_VERSION=3.8-alpine3.15
 PYTHON_IMAGE=python:${PYTHON_IMAGE_VERSION}
+# CI uses the copy in scripts/vendor/mo; update it together with these two.
 MO_URL=https://raw.githubusercontent.com/tests-always-included/mo/40a715137c130736f25beea920097d56307dffeb/mo
 MO_SHA256=2ced83493e63194f5ffc84fa82817c6c664b635e46de06d66d56bcacc019cda5
 SHELLCHECK_VERSION=0.12.0

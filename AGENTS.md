@@ -214,6 +214,7 @@ cd hs && make watch-reachc     # or watch, watch-reach-cli
 - Do not edit generated files: `hs/package.yaml`, `hs/src/Reach/Version.hs`, `hs/sol/stdlib.sol` (edit their sources and run `make expand`)
 - Do not hand-edit golden test outputs in `hs/t/` — use `make hs-test-accept`
 - Do not modify vendored OpenZeppelin sources under `hs/sol/openzeppelin-contracts-*`
+- Do not modify the vendored `mo` in `scripts/vendor/mo/`; to update it, replace the file and change `MO_URL` and `MO_SHA256` in `DEPS`
 - Do not bump versions in `DEPS`/`VERSION` casually — image tags, CI, and the changelog (`docs/src/changelog/index.md`) depend on them
 - Do not commit credentials, API keys, or secrets (`.env` is untracked — keep it that way)
 
