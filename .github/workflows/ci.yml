@@ -29,8 +29,10 @@ jobs:
 
       - name: Install mo
         run: |
-          curl -fsSL "$MO_URL" -o "$HOME/.local/bin/mo"
-          chmod +x "$HOME/.local/bin/mo"
+          curl -fsSL "$MO_URL" -o "$RUNNER_TEMP/mo"
+          echo "${MO_SHA256}  $RUNNER_TEMP/mo" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/mo"
+          mv "$RUNNER_TEMP/mo" "$HOME/.local/bin/mo"
 
       - uses: haskell-actions/setup@v2
         with:
@@ -214,8 +216,10 @@ jobs:
         run: |
           . ./DEPS
           mkdir -p "$HOME/.local/bin"
-          curl -fsSL "$MO_URL" -o "$HOME/.local/bin/mo"
-          chmod +x "$HOME/.local/bin/mo"
+          curl -fsSL "$MO_URL" -o "$RUNNER_TEMP/mo"
+          echo "${MO_SHA256}  $RUNNER_TEMP/mo" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/mo"
+          mv "$RUNNER_TEMP/mo" "$HOME/.local/bin/mo"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - uses: haskell-actions/setup@v2

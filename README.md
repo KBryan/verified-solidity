@@ -59,13 +59,15 @@ If you want to work on the Reach compiler, you'll need:
 
 The versions of our dependencies are specified in [`DEPS`](https://github.com/reach-sh/reach-lang/blob/master/DEPS).
 
+Run the `mo` commands below from the root of your clone: they read its pinned URL and checksum from `DEPS`.
+
 Installation on macOS (for pinned versions of z3, solc and mo, and the extra
 tools the build needs, see the setup section of
 [the getting-started guide](docs/src/guide/verified-solidity-start/index.md)):
 ```
 $ brew tap ethereum/ethereum
 $ brew install haskell-stack z3 solidity
-$ curl -sSL https://git.io/get-mo -o mo && chmod +x mo && sudo mv mo /usr/local/bin/
+$ . ./DEPS && curl -fsSL "$MO_URL" -o mo && echo "$MO_SHA256  mo" | shasum -a 256 -c - && chmod +x mo && sudo mv mo /usr/local/bin/
 ```
 
 Installation on Ubuntu:
@@ -74,7 +76,7 @@ $ sudo apt update
 $ sudo apt install z3
 $ sudo snap install solc
 $ curl -sSL https://get.haskellstack.org/ | sh
-$ curl -sSL https://git.io/get-mo -o mo && chmod +x mo && sudo mv mo /usr/local/bin/
+$ . ./DEPS && curl -fsSL "$MO_URL" -o mo && echo "$MO_SHA256  mo" | sha256sum -c - && chmod +x mo && sudo mv mo /usr/local/bin/
 ```
 
 These instructions may not install the exactly correct versions, and that may
