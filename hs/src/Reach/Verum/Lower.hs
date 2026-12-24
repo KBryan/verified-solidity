@@ -29,7 +29,7 @@ import Data.Char (isUpper)
 import qualified Data.IntMap.Strict as IM
 import Data.List (findIndex, intercalate, intersperse, isInfixOf, nub)
 import qualified Data.Set as S
-import Numeric (readHex, showHex)
+import Numeric (readHex)
 import Reach.Verum.Syntax
 
 data LS = LS
@@ -41,13 +41,14 @@ data LS = LS
   , ls_types :: S.Set String -- types declared in this module
   , ls_match :: Int -- counter for match temporaries
   , ls_views :: S.Set String -- views declared by the protocol
+  , ls_proved :: Bool -- inside a type whose refinements Reach proves
   }
 
 type L = StateT LS (Either VerumError)
 
 lowerModule :: Module -> Either VerumError (IM.IntMap String)
 lowerModule (Module vp v is) =
-  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty)
+  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty False)
   where
     go = do
       at vp
@@ -73,21 +74,11 @@ failAt (Pos l c) m = lift $ Left $ VerumError l (Just c) m
 commaSep :: (a -> L ()) -> [a] -> L ()
 commaSep f = sequence_ . intersperse (txt ", ") . map f
 
+-- | The lexer admits no character here that would need an escape (a quote, a
+-- backslash or a line break). None may be written: Reach does not decode
+-- escapes, so an escaped character would become several.
 jsStr :: String -> String
-jsStr s = "\"" <> concatMap esc s <> "\""
-  where
-    esc = \case
-      '"' -> "\\\""
-      '\\' -> "\\\\"
-      '\n' -> "\\n"
-      '\t' -> "\\t"
-      c
-        | c < ' ' || c == '\DEL' || c == '\x2028' || c == '\x2029' ->
-          -- Never copy a raw control or line-separator character: JavaScript
-          -- may read it as a line break, which would move later lines.
-          "\\u" <> pad4 (showHex (fromEnum c) "")
-        | otherwise -> [c]
-    pad4 h = replicate (4 - length h) '0' <> h
+jsStr s = "\"" <> s <> "\""
 
 --- Scopes
 
@@ -115,6 +106,13 @@ bindPat p = \case
   PWild -> return ()
   PTuple ps -> mapM_ (bindPat p) ps
   PRec xs -> mapM_ (bind p) xs
+
+-- | Refuse a name written twice. Reach would keep one and drop the other
+-- without a word.
+once :: Pos -> String -> [String] -> L ()
+once p what xs =
+  forM_ (take 1 [x | (i, x) <- zip [0 :: Int ..] xs, x `elem` take i xs]) $ \x ->
+    failAt p $ "`" <> x <> "` is written twice in " <> what <> ": only one of them would count"
 
 --- Module items
 
@@ -238,6 +236,8 @@ fields :: String -> [Field] -> L ()
 fields what fs = forM_ (zip [0 :: Int ..] fs) $ \(i, f) -> do
   when (i > 0) $ txt ","
   case f of
+    Field p n _
+      | n `elem` [m | Field _ m _ <- take i fs] -> once p "this list of fields" [n, n]
     Field p n ty -> do
       noRefine p what ty
       at p
@@ -451,6 +451,7 @@ decl = \case
     txt $ " const " <> n <> " = Events(" <> jsStr n <> ", {"
     forM_ (zip [0 :: Int ..] es) $ \(i, (q, e, ts)) -> do
       when (i > 0) $ txt ","
+      when (e `elem` [d | (_, d, _) <- take i es]) $ once q "this list of events" [e, e]
       mapM_ (noRefine q "an event's field") ts
       at q
       txt $ " " <> e <> ": ["
@@ -875,6 +876,7 @@ pType (Type p t) = case t of
     pType r
     txt ")"
   TRec fs -> do
+    once p "this record type" (map fst fs)
     txt "Object({ "
     commaSep (\(k, ty) -> txt (k <> ": ") >> pType ty) fs
     txt " })"
@@ -921,7 +923,11 @@ pPostTarget e@(Expr _ k) = case k of
 pE :: Expr -> L ()
 pE (Expr p k) =
   at p >> case k of
-    EName x -> txt x
+    EName x -> do
+      refined <- gets (S.member x . ls_refined)
+      proved <- gets ls_proved
+      when (refined && not proved) $ failAt p (unprovedMsg x)
+      txt x
     ENum n -> txt n
     EStr s -> txt $ jsStr s
     EBool b -> txt $ if b then "true" else "false"
@@ -929,8 +935,8 @@ pE (Expr p k) =
     ETuple es -> txt "[" >> commaSep pE es >> txt "]"
     EArr as -> txt "[" >> commaSep pArg as >> txt "]"
     ERec [] -> txt "{}"
-    ERec fs -> txt "{ " >> commaSep pRF fs >> txt " }"
-    ECtorRec c fs -> txt (c <> "({ ") >> commaSep pRF fs >> txt " })"
+    ERec fs -> recOnce fs >> txt "{ " >> commaSep pRF fs >> txt " }"
+    ECtorRec c fs -> recOnce fs >> txt (c <> "({ ") >> commaSep pRF fs >> txt " })"
     EBin o a b
       -- Reach's `==` compares values of different types and finds them
       -- unequal, so `b == 0` for a Bool would be false rather than an
@@ -943,8 +949,14 @@ pE (Expr p k) =
     ENot a -> txt "(!" >> pE a >> txt ")"
     ECall (Expr _ (EName "reveal")) as -> txt "declassify(" >> commaSep pArg as >> txt ")"
     ECall (Expr _ (EDot (Expr _ (EName c)) "new")) as
-      | c `elem` ["Map", "Set"] -> txt ("new " <> c <> "(") >> commaSep pArg as >> txt ")"
-    ECall f as -> pPostTarget f >> txt "(" >> commaSep pArg as >> txt ")"
+      | c `elem` ["Map", "Set"] -> mapM_ seen as >> txt ("new " <> c <> "(") >> commaSep pArg as >> txt ")"
+    ECall f as -> call f as
+    -- The value given to a constructor of `Maybe(T)` is proved to be a `T`.
+    EDot (Expr _ (ECall (Expr _ (EName c)) as)) f
+      | c `elem` ["Maybe", "Either"] -> do
+        txt $ c <> "("
+        provedType $ commaSep pArg as
+        txt $ ")." <> f
     EDot a f -> pPostTarget a >> txt ("." <> f)
     EIndex a i -> pPostTarget a >> txt "[" >> pE i >> txt "]"
     ELam ps b -> txt "(" >> lambdaBody ps Nothing b >> txt ")"
@@ -959,6 +971,7 @@ pE (Expr p k) =
     EMatch e arms cp -> do
       n <- fresh
       let m = "m$" <> show n
+      forM_ arms $ \(Arm ap' pt _ _) -> patOnce ap' pt
       txt $ "(() => { const " <> m <> " = "
       pE e
       -- A lowercase name at the top of an arm binds. It was a constructor
@@ -1008,11 +1021,41 @@ pE (Expr p k) =
           at cp
           txt $ " return (" <> d <> "); })()"
     EPipe x f@(Expr fp fk) -> case fk of
-      ECall g as -> pPostTarget g >> txt "(" >> commaSep pArg (AExpr x : as) >> txt ")"
+      ECall g as -> call g (AExpr x : as)
       EName _ -> pE f >> txt "(" >> pE x >> txt ")"
       EDot {} -> pE f >> txt "(" >> pE x >> txt ")"
       _ -> failAt fp "the right side of `|>` must be a function or a call, as in `xs |> Array.map(f)`"
   where
+    provedType :: L () -> L ()
+    provedType act = do
+      old <- gets ls_proved
+      modify $ \o -> o {ls_proved = True}
+      act
+      modify $ \o -> o {ls_proved = old}
+    call f as = do
+      pPostTarget f
+      txt "("
+      case (f, as) of
+        -- `is(v, T)` proves the refinements of `T`.
+        (Expr _ (EName "is"), [v, t]) -> pArg v >> txt ", " >> provedType (pArg t)
+        (Expr _ (EName "array"), t : _) -> seen t >> commaSep pArg as
+        _ -> commaSep pArg as
+      txt ")"
+    -- Reach neither proves nor assumes a refinement in the type of an array's
+    -- elements or a map's entries. A type Verum cannot see might have one.
+    seen = \case
+      AExpr e@(Expr q _) -> do
+        let ns = S.toList (namesE e)
+        r <- or <$> mapM (\n -> refinedType (Type q (TName n []))) ns
+        when r $
+          failAt q $ "this type may have a refinement, which would not be proved of an array's elements or a map's entries: use a type without one, declared with `type`, and `check` or `assert` the condition"
+      ASpread _ -> return ()
+    recOnce fs = once p "this record" $ concatMap (\case RKV key _ -> [key]; RShort key -> [key]; RSpread _ -> []) fs
+    patOnce q = \case
+      MTuple ps -> mapM_ (patOnce q) ps
+      MCtor _ (MPOne x) -> patOnce q x
+      MCtor _ (MPRec fs) -> once q "this pattern" (map fst fs) >> mapM_ (patOnce q . snd) fs
+      _ -> return ()
     pArg = \case
       ASpread e -> txt "..." >> pE e
       AExpr e -> pE e
@@ -1044,6 +1087,10 @@ pE (Expr p k) =
         forM_ tl $ \e -> at (exprPos e) >> txt " return (" >> pE e >> txt ");"
         at cp
         txt " }"
+
+unprovedMsg :: String -> String
+unprovedMsg x =
+  "the refinement type `" <> x <> "` may not be used as a value here: its condition would not be proved. Annotate a parameter or a result with it, or write `is(v, " <> x <> ")`"
 
 fresh :: L Int
 fresh = do

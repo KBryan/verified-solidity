@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: Verum refuses three things that it used to accept while losing part of what was written: a name written twice in a pattern, record or list of fields; a backslash in a string, which Reach would keep as a character; and a refinement type in `array` or `Map.new`, which was not proved.
+  A program that uses one must be changed; review any deployed contract whose source does.
+  See @{seclink("guide-verum")}.
 + 2026/12/24: The VS Code extension and the Verum language server show inlay hints in Verum programs: the types of names, and the parameters that literal arguments are for.
   See @{seclink("guide-verum")}.
 + 2026/12/24: The VS Code extension and the Verum language server offer code actions in Verum programs: fixes for JavaScript spellings and other mistakes with one correction, and a `match`'s missing arms.
