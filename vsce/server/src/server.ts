@@ -37,6 +37,7 @@ import {
   SymbolInformation,
   SymbolKind,
   SignatureHelp,
+  FoldingRange,
   SemanticTokens,
   SemanticTokensBuilder,
   SemanticTokensRefreshRequest,
@@ -72,6 +73,7 @@ import KEYWORD_TO_DOCUMENTATION from './keywordToDocumentation';
 import { verumSyntaxErrors } from './verum/syntax';
 import { CompletionKind, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
+import { verumFolds } from './verum/folding';
 import { verumDefinition } from './verum/definition';
 import { VerumFiles, VerumReference, verumReferences } from './verum/references';
 import { OutlineKind, verumOutline, VerumSymbol } from './verum/outline';
@@ -206,6 +208,10 @@ connection.onInitialize((params: InitializeParams) => {
       legend: { tokenTypes: [...TOKEN_TYPES], tokenModifiers: [...TOKEN_MODIFIERS] },
       full: true,
     };
+  }
+  if (capabilities.textDocument?.foldingRange) {
+    // For Verum only: it replaces the editor's own folding.
+    result.capabilities.foldingRangeProvider = { id: 'verum-folding', documentSelector: [{ pattern: '**/*.verum' }] };
   }
   if (hasWorkspaceFolderCapability) {
     result.capabilities.workspace = {
@@ -1117,6 +1123,18 @@ function verumDocumentHover(doc: TextDocument, position: HoverParams['position']
     return null;
   }
 }
+
+connection.onFoldingRanges((params): FoldingRange[] | null => {
+  const doc = documents.get(params.textDocument.uri);
+  if (doc === undefined || !isVerum(doc.uri)) { return null; }
+  try {
+    return verumFolds(doc.getText()).map(f => ({ startLine: f.start, endLine: f.end, kind: f.kind }));
+  } catch (e) {
+    // As with completion: say so in the log, fold nothing.
+    connection.console.error(`Verum folding failed on ${doc.uri}: ${e}`);
+    return null;
+  }
+});
 
 connection.languages.semanticTokens.on((params): SemanticTokens => {
   const doc = documents.get(params.textDocument.uri);

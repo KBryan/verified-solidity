@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: The VS Code extension and the Verum language server fold a Verum program by its structure: blocks, steps with their clauses, types, imports, comments and `// #region` sections.
+  See @{seclink("guide-verum")}.
 + 2026/12/24: The VS Code extension and the Verum language server color the names in a Verum program by what they are, and contextual words such as `within` as keywords only where they are.
   See @{seclink("guide-verum")}.
 + 2026/12/24: The VS Code extension and the Verum language server show the parameters of a call as you write its arguments in a Verum program.

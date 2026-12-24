@@ -459,6 +459,12 @@ Under the protocol it also lists the steps in order: `at` and `each` blocks, wha
 In VS Code it is the Outline view, the breadcrumbs above the editor, and **Go to Symbol in Editor**.
 Names bound inside an expression's parentheses, as in a function passed to `Array.map`, are not listed.
 
+Code folding follows the program's structure.
+A block or any other bracketed group folds, and so does a declaration, step, case or `match` arm that goes on over several lines, such as a `publishes` with its clauses or a pipeline.
+Imports in a row fold together, and so do comment lines in a row.
+To fold a section of your own, put it between `// #region Name` and `// #endregion`.
+A block that is not closed yet does not fold.
+
 The language server also runs outside VS Code: started with `node server/out/server.js --stdio`, it serves any client that speaks the Language Server Protocol.
 
 ## Roadmap
