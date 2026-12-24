@@ -7,3 +7,7 @@ at https://github.com/reach-sh/reach-lang under the Apache License 2.0.
 Copyright for the original work belongs to its authors; see LICENSE.
 Modifications and continued development in this repository:
 Copyright the verified-solidity contributors.
+
+scripts/vendor/mo contains mo (https://github.com/tests-always-included/mo),
+unmodified, under the license in scripts/vendor/mo/LICENSE.md.
+This product includes software developed by contributors.

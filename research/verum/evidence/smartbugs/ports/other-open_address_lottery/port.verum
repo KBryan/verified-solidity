@@ -8,11 +8,11 @@ let price = 100_000_000_000_000_000
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { }
-  api Player {
+  api Player by rule {
     fund: (UInt) -> ()
     participate: (UInt) -> Bool
   }
-  api Admin {
+  api Admin by Owner {
     forceReseed: () -> ()
     kill: () -> ()
   }
@@ -23,6 +23,7 @@ protocol main {
       invariant balance() == pot
       while alive {
         on api Player.fund(amount)
+          allowing true
           checking { check(amount <= UInt.max - pot, "full") }
           paying amount
           as k {
@@ -30,10 +31,10 @@ protocol main {
           next (pot + amount, seed, true)
         }
         on api Player.participate(bet)
+          allowing not winners.member(this)
           checking {
             check(bet >= price and bet <= UInt.max / 7, "not a bet")
             check(bet <= UInt.max - pot, "full")
-            check(not winners.member(this), "you have won already")
           }
           paying bet
           as k {
@@ -46,13 +47,11 @@ protocol main {
           next (all - win, thisConsensusTime(), true)
         }
         on api Admin.forceReseed()
-          checking { check(this == Owner, "only the owner") }
           as k {
           k(())
           next (pot, thisConsensusTime(), true)
         }
         on api Admin.kill()
-          checking { check(this == Owner, "only the owner") }
           as k {
           k(())
           next (pot, seed, false)

@@ -4,7 +4,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Deployer { launched: (Contract) -> () }
-  api Saver { deposit: (UInt) -> UInt }
+  api Saver by anyone { deposit: (UInt) -> UInt }
 
   Deployer publishes () {
     Deployer.interact.launched(getContract())

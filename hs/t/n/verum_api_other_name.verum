@@ -1,0 +1,8 @@
+verum 0.1
+// Another name for an `api` would lose its rule.
+protocol main {
+  participant M { }
+  api A by M { f: () -> () }
+  M publishes () { let B = A }
+  call B.f() as k { k(()) }
+}

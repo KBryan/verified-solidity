@@ -5,8 +5,8 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Merchant { }
-  api Customer { pay: (UInt) -> UInt }
-  api Owner { spend: (UInt) -> UInt }
+  api Customer by anyone { pay: (UInt) -> UInt }
+  api Owner by Merchant { spend: (UInt) -> UInt }
 
   Merchant publishes () {
     reduce (treasury = 0)
@@ -20,10 +20,7 @@ protocol main {
           next treasury + amount
         }
         on api Owner.spend(amount)
-          checking {
-            check(this == Merchant, "only the merchant")
-            check(amount <= treasury, "not enough in the treasury")
-          }
+          checking { check(amount <= treasury, "not enough in the treasury") }
           as k {
           assert(this == Merchant, "only the merchant spends")
           transfer amount to Merchant

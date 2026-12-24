@@ -1,0 +1,8 @@
+verum 0.1
+// `by anyone` would have two meanings.
+protocol main {
+  participant anyone { }
+  api A by anyone { f: () -> () }
+  anyone publishes ()
+  call A.f() as k { k(()) }
+}

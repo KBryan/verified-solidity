@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this rule says nothing about who calls `A.f`: write a condition on `this`, or `allowing true` if anyone may call it. Put other conditions in `checking`
+
+  ./verum_api_rule_not_caller.verum:7:24
+
+  7|   call A.f(x) allowing x < 5 as k { k(()) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

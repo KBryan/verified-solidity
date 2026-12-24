@@ -3,8 +3,8 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Merchant { }
-  api Customer { pay: (UInt) -> UInt }
-  api Owner { spend: (UInt) -> UInt }
+  api Customer by anyone { pay: (UInt) -> UInt }
+  api Owner by anyone { spend: (UInt) -> UInt }
   Merchant publishes () {
     reduce (treasury = 0)
       invariant balance() == treasury, "b"

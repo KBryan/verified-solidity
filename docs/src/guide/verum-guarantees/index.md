@@ -8,6 +8,8 @@ This page says which claims Verum always makes, which you must state yourself, a
 This treasury verifies:
 
 ```verum
+api Owner by anyone { spend: (UInt) -> UInt }
+...
 on api Owner.spend(amount)
   checking { check(amount <= treasury, "not enough") }
   as k {
@@ -18,18 +20,24 @@ on api Owner.spend(amount)
 ```
 
 Anyone can empty it.
-`Owner` is only the name of an interface; it does not say who may call it.
-The verifier proves that the money is there, and nothing in the program says who should receive it.
+`Owner` is only the name of an interface; `by anyone` says who may call it, and that is the mistake.
+The verifier proves that the money is there, not that the right account receives it.
 
-State the rule, and the compiler enforces it:
+So every `api` must say who may call it, and one that does not is refused:
 
 ```verum
-assert(this == Merchant, "only the merchant spends")
+api Owner by Merchant { spend: (UInt) -> UInt }
 ```
 
-Now the program is rejected until it also has `check(this == Merchant)`.
-Write an `assert` for each rule about who may do what.
-An `assert` costs nothing when the contract runs.
+- The contract refuses every other caller, and the verifier must prove that it does.
+- For a set of accounts, or one chosen while the program runs, write `by rule`, and `allowing this == ...` on each function.
+  See [who may call](##guide-verum-allowing).
+
+The compiler cannot tell whether you named the right account, so review these lines first.
+`by anyone` and `allowing true` are the ones to look for.
+
+They are refused on a function with a `check` or `enforce` that decides on the caller, such as `check(this == Merchant)`.
+That test reads the text of the condition in the call itself: it does not see one hidden in a function or a `let`.
 
 ## {#guide-verum-guarantees-matrix} The guarantees
 
@@ -45,7 +53,8 @@ An `assert` costs nothing when the contract runs.
 | Steps happen in the protocol's order | always | generated code checks it at run time |
 | No step starts while another runs | always | generated code refuses it at run time |
 | Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
-| Only the right account can act | **only if you write it** | `check` enforces it; `assert` makes the verifier prove it |
+| Every `api` says who may call it | always | compiler check; whether it is the right account is yours to review |
+| Nobody else can call it | always | checked when it runs, and proved to be |
 | A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
 | A participant cannot lock the others out | **only if you write** `within` | not checked; the compiler does not ask for a deadline |
 | Money can eventually be withdrawn | **not checked** | test it |

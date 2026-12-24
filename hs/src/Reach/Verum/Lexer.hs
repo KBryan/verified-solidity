@@ -351,5 +351,5 @@ contStart :: TokK -> Bool
 contStart = \case
   TSym s -> s `elem` ["|>", ".", ")", "]", "{", "|"]
   TKw k -> k `elem` ["else", "and", "or", "publishes"]
-  TIdent w -> w `elem` ["paying", "within", "checking", "invariant", "while", "as", "when", "then"]
+  TIdent w -> w `elem` ["allowing", "paying", "within", "checking", "invariant", "while", "as", "when", "then"]
   _ -> False

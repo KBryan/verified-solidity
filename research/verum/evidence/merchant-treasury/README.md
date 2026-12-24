@@ -2,6 +2,9 @@
 
 Recorded on 2026-12-22, with `reachc` built from the branch `feat/verum-agent-diagnostics`, Z3 4.12.5, solc 0.8.26 and forge 1.10.1 on macOS (arm64).
 
+The recorded programs are kept as they were written.
+Since 2026-12-24 an `api` must say who may call it, so they need `by anyone` and `by Merchant` to compile today.
+
 ## What was done
 
 Two AI agents (Claude, run as Claude Code subagents without this project's conversation) worked in separate directories.

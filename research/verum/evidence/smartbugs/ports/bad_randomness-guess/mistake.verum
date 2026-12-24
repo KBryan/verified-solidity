@@ -9,7 +9,7 @@ protocol main {
   setOptions({ connectors: [ETH] })
   participant Host { }
   //@ participant Guesser { }
-  api Player { guess: (UInt) -> Bool }
+  api Player by anyone { guess: (UInt) -> Bool }
 
   Host publishes () paying ether { let answer = thisConsensusTime() % 256 }
   //@ unknowable(Guesser, Host(answer))

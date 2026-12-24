@@ -27,7 +27,7 @@ assert(use(Sword { damage: 7 }).points == 7)
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Game { }
-  api Player {
+  api Player by anyone {
     takePotion: (UInt) -> ()
     takeSword: (UInt) -> ()
     use: () -> UInt

@@ -30,9 +30,9 @@ If it does none of these, it is left out.
   By principle 2 the compiler should do more on its own; by principle 5 it should not add behaviour the author cannot see.
   Verum adds proofs freely, and run-time behaviour only where the structure demands it.
 - **Catching omissions against noise.**
-  A program that forgets who may call an `api` verifies.
-  A warning would catch it, and would also fire on every `api` that is meant to be open.
-  See [proposal 2](proposals/README.md#2-say-who-may-call-an-api).
+  A program that forgot who may call an `api` used to verify.
+  A warning would also fire on every `api` that is meant to be open, so an open one now says `by anyone`, and leaving `by` out is an error.
+  See the [spec](../../specs/verum-api-callers.md).
 - **Smallness against convenience.**
   Several patterns, such as `check(amount <= UInt.max - total)`, are repeated in almost every contract.
   They stay explicit because each can refuse a caller, which the author should see.

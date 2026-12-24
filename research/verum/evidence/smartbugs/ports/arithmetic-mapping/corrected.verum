@@ -4,7 +4,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Deployer { }
-  api Anyone { start: (UInt, UInt) -> () }
+  api Anyone by anyone { start: (UInt, UInt) -> () }
 
   Deployer publishes () {
     let map = Map.new(UInt, UInt)

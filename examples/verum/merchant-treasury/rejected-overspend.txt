@@ -6,30 +6,30 @@ Verification failed:
   when ALL participants are honest
   of theorem: assert
   msg: "balance sufficient for transfer"
-  at ./rejected-overspend.verum:28:20:application
-  at ./rejected-overspend.verum:24:99:application call to [unknown function] (defined at: ./rejected-overspend.verum:24:99:function exp)
+  at ./rejected-overspend.verum:25:20:application
+  at ./rejected-overspend.verum:22:149:application call to [unknown function] (defined at: ./rejected-overspend.verum:22:149:function exp)
 
   // Violation Witness
 
   const UInt.max = 18446744073709551615;
 
-  const netBalance/317 = <loop variable>;
+  const netBalance/319 = <loop variable>;
   //    ^ could = 18446744073709551614
   //      from: ./rejected-overspend.verum:12:34:while
-  const _/338 = protect<Tuple(UInt)>("Owner_spend".interact.in());
+  const _/340 = protect<Tuple(UInt)>("Owner_spend".interact.in());
   //    ^ could = [18446744073709551615 ]
   //      from: ./rejected-overspend.verum:1:23:application
-  const data_id/419 = <switch case binding for Owner_spend0_32([18446744073709551615 ] )>;
+  const data_id/422 = <switch case binding for Owner_spend0_32([18446744073709551615 ] )>;
   //    ^ could = [18446744073709551615 ]
   //      from: ./rejected-overspend.verum:12:34:switch
 
   // Theorem Formalization
 
-  const v461 = data_id/419[0] <= netBalance/317;
+  const v465 = data_id/422[0] <= netBalance/319;
   //    ^ would be false
-  assert(v461);
+  assert(v465);
 
   Verifying when NO participants are honest
-Checked 46 theorems; 3 failures (and 2 omitted repeats) :'(
+Checked 47 theorems; 3 failures (and 2 omitted repeats) :'(
 
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

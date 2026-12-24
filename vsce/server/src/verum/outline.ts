@@ -20,7 +20,7 @@ export interface VerumSymbol extends Span {
 }
 
 const MAX_TEXT = 80;
-const CLAUSES = new Set(['checking', 'paying', 'within', 'when', 'as', 'then', 'invariant', 'while', 'publishes', 'pays']);
+const CLAUSES = new Set(['allowing', 'checking', 'paying', 'within', 'when', 'as', 'then', 'invariant', 'while', 'publishes', 'pays']);
 
 class Outline {
   private readonly a: Analysis;
@@ -98,9 +98,11 @@ class Outline {
         case 'participant':
         case 'api':
         case 'view':
-        case 'events':
+        case 'events': {
           if (!named) { return []; }
-          return [this.symbol(T[i].text === 'interface' ? 'interface' : 'participant', T[n].text, T[i].text, from, to, n, n + 1, this.is(n + 1, '{') && n + 1 < to ? this.fields(n + 1) : [])];
+          const o = this.a.declBody(i);
+          return [this.symbol(T[i].text === 'interface' ? 'interface' : 'participant', T[n].text, T[i].text, from, to, n, n + 1, this.is(o, '{') && o < to ? this.fields(o) : [])];
+        }
         case 'protocol':
           return named ? [this.symbol('protocol', T[n].text, 'protocol', from, to, n, n + 1, this.inner(n + 1, to))] : [];
         case 'at':

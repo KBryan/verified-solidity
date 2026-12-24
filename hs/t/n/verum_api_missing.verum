@@ -1,0 +1,8 @@
+verum 0.1
+// An `api` must say who may call it.
+protocol main {
+  participant M { }
+  api A { f: (UInt) -> UInt }
+  M publishes ()
+  call A.f(x) as k { k(x) }
+}

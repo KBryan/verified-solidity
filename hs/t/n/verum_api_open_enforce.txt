@@ -1,0 +1,8 @@
+reachc: error[RP0014]: this condition decides who may call `A.f`, which says that anyone may: declare the `api` `by rule`, and write the condition as `allowing ...`
+
+  ./verum_api_open_enforce.verum:10:26
+
+  10|           _ => { enforce(not (this != M), "only M")
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

@@ -6,7 +6,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Owner { deadline: UInt, close: () -> Bool }
-  api Fan { tip: (UInt) -> UInt }
+  api Fan by anyone { tip: (UInt) -> UInt }
 
   at Owner { let deadline = reveal(interact.deadline) }
   Owner publishes deadline

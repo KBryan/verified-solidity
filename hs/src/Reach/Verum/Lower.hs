@@ -42,15 +42,24 @@ data LS = LS
   , ls_types :: S.Set String -- types declared in this module
   , ls_match :: Int -- counter for match temporaries
   , ls_views :: S.Set String -- views declared by the protocol
+  , ls_parts :: S.Set String -- participants declared by the protocol
+  , ls_acted :: S.Set String -- those with a step so far
+  , ls_apis :: M.Map String Callers -- APIs declared by the protocol
   , ls_proved :: Bool -- inside a type whose refinements Reach proves
   , ls_ifaces :: M.Map String (S.Set String) -- interfaces whose fields are all known
   }
+
+-- | Who may call the functions of an API: @by P@, @by anyone@ or @by rule@.
+data Callers
+  = OnlyBy String
+  | Anyone
+  | ByRule
 
 type L = StateT LS (Either VerumError)
 
 lowerModule :: Module -> Either VerumError (IM.IntMap String)
 lowerModule (Module vp v is) =
-  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty False stdInterfaces)
+  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty S.empty S.empty M.empty False stdInterfaces)
   where
     go = do
       at vp
@@ -381,7 +390,14 @@ item c top (Item p k) = case k of
     txt ";"
     bindPat p pt
   IFn ex f ps r b -> fnItem top ex p f ps r b
-  IExpr e -> at p >> pStmtExpr e >> txt ";"
+  IExpr e -> do
+    at p
+    pStmtExpr e
+    txt ";"
+    case e of
+      -- `P.set(a)` gives the participant an address, as acting does.
+      Expr _ (ECall (Expr _ (EDot who "set")) _) -> acts who
+      _ -> return ()
   IIf cnd t e -> ifStmt c p cnd t e
   IEach who b | c /= Cons -> localBlock p "each(" who ", () => {" b
   IAt who b | c /= Cons -> at p >> pPostTarget who >> localBlock' ".only(() => {" b
@@ -468,7 +484,7 @@ protocol p n ds ss cp = do
   -- views are the protocol's own: another protocol's `V.f = e` must not
   -- treat a name of its own as one (found by independent review)
   outer <- gets ls_views
-  modify $ \o -> o {ls_views = S.empty}
+  modify $ \o -> o {ls_views = S.empty, ls_parts = S.fromList [x | DParticipant _ x _ _ <- ds], ls_acted = S.empty, ls_apis = M.empty}
   withScope $ do
     forM_ ds decl
     txt " init();"
@@ -484,7 +500,10 @@ protocol p n ds ss cp = do
 decl :: Decl -> L ()
 decl = \case
   DParticipant p n fs cp -> named p n "Participant" fs cp
-  DApi p n fs cp -> named p n "API" fs cp
+  DApi p n who fs cp -> do
+    w <- callers p n who
+    modify $ \o -> o {ls_apis = M.insert n w (ls_apis o)}
+    named p n "API" fs cp
   DView p n fs cp -> do
     named p n "View" fs cp
     modify $ \o -> o {ls_views = S.insert n (ls_views o)}
@@ -587,30 +606,33 @@ step loopState (Item p k) = case k of
   IEach who b -> localBlock p "each(" who ", () => {" b >> return MStep
   IPublish who as cl mb -> do
     at p
+    acts who
     pPostTarget who
     txt $ ".publish(" <> intercalate ", " as <> ")"
     clauses Nothing cl
     txt ";"
-    consensus mb
+    consensus (return ()) mb
   IPays who amt cl mb -> do
     at p
+    acts who
     pPostTarget who
     txt ".pay("
     pE amt
     txt ")"
     clauses Nothing cl
     txt ";"
-    consensus mb
+    consensus (return ()) mb
   ICall f ps cl kn mb -> do
     at p
     txt $ "const [[" <> intercalate ", " ps <> "], " <> kn <> "] = call("
-    pE f
+    pApiFun f
     txt ")"
-    clauses (Just ps) cl
+    rule <- callerRule f cl (maybe [] pure mb)
+    clauses (Just (ps, rule)) cl
     txt ";"
     mapM_ (bind p) ps
     bind p kn
-    consensus mb
+    consensus (requireRule "assert" rule) mb
   IFork hs tmo cp -> do
     -- `fork().case(...)...timeout(...)`: the cases race once; whichever
     -- wins runs its consensus block, and all rejoin after the fork, where
@@ -629,7 +651,7 @@ step loopState (Item p k) = case k of
     at p
     txt "fork()"
     forM_ hs $ handler "a `fork` case" (\_ -> forkBody)
-    forM_ tmo $ \(tp, t, h) -> at tp >> clauses Nothing (Clauses Nothing Nothing (Just (t, h)))
+    forM_ tmo $ \(tp, t, h) -> at tp >> clauses Nothing (noClauses {c_within = Just (t, h)})
     at cp
     -- When every case ends the program, nothing rejoins: Reach is then in
     -- step mode after the fork, and nothing may follow it.
@@ -638,27 +660,146 @@ step loopState (Item p k) = case k of
       False -> txt "; commit();" >> return MStep
   _ -> failAt p "internal error: not a step"
   where
-    consensus = \case
-      Nothing -> txt " commit();" >> return MStep
+    consensus :: L () -> Maybe Block -> L Mode
+    consensus before = \case
+      Nothing -> before >> txt " commit();" >> return MStep
       Just (Block is cp) -> do
+        before
         endsNext <- consBlock loopState is
         case endsNext of
           True -> return MCons
           False -> at cp >> txt " commit();" >> return MStep
+
+--- Who may call an API
+
+-- | What an API's declaration says about its callers. It must say something.
+callers :: Pos -> String -> Maybe (Pos, String) -> L Callers
+callers p n = \case
+  Nothing ->
+    failAt p $
+      "`api " <> n <> "` does not say who may call it. Write `api " <> n <> " by P` if only the participant P may, or `api " <> n <> " by anyone` if everyone may. For a set of accounts, or one chosen while the program runs, write `by rule` and give each function `allowing <condition on this>`"
+  Just (q, w) -> do
+    isPart <- gets (S.member w . ls_parts)
+    case w of
+      _
+        | w `elem` ["anyone", "rule"] && isPart ->
+          failAt q $ "`by " <> w <> "` has a meaning of its own, and a participant is called `" <> w <> "` too: rename the participant"
+      "anyone" -> return Anyone
+      "rule" -> return ByRule
+      _
+        | isPart -> return $ OnlyBy w
+        | otherwise ->
+          failAt q $ "`" <> w <> "` is not a participant of this protocol, and no other account is known here. Write `by rule`, and `allowing this == ...` on each function"
+
+-- | The rule for the callers of an API function: a condition to enforce and
+-- its message, or Nothing when anyone may call. @bs@ are the blocks that run
+-- in the call. Refuses a rule that cannot mean what it says.
+callerRule :: Expr -> Clauses -> [Block] -> L (Maybe (Expr, String))
+callerRule f cl bs = do
+  who <- case f of
+    Expr p (EDot (Expr _ (EName a)) _) ->
+      gets (M.lookup a . ls_apis) >>= \case
+        Just w -> return w
+        -- another name for an API would lose its rule
+        Nothing -> failAt p $ "`" <> a <> "` is not an `api` of this protocol"
+    Expr p _ -> failAt p "expected `A.f`, a function of an `api`"
+  case (who, c_allow cl) of
+    (OnlyBy _, Just e) -> failAt (exprPos e) (already "names the only account that may call it")
+    (Anyone, Just e) -> failAt (exprPos e) (already "says that anyone may call it")
+    (OnlyBy x, Nothing) -> do
+      let q = exprPos f
+          e = Expr q (EBin "==" (Expr q (EName "this")) (Expr q (EName x)))
+      known q e
+      return $ Just (e, "only " <> x <> " may call " <> apiName f)
+    (Anyone, Nothing) -> open >> return Nothing
+    (ByRule, Nothing) ->
+      failAt (exprPos f) $
+        "who may call `" <> apiName f <> "`? Its `api` is declared `by rule`, so write `allowing <condition on this>`, or `allowing true` if anyone may call it"
+    (ByRule, Just (Expr _ (EBool True))) -> open >> return Nothing
+    (ByRule, Just e) -> do
+      unless (S.member "this" (namesE e)) $
+        failAt (exprPos e) $
+          "this rule says nothing about who calls `" <> apiName f <> "`: write a condition on `this`, or `allowing true` if anyone may call it. Put other conditions in `checking`"
+      known (exprPos e) e
+      return $ Just (e, "the `allowing` rule of " <> apiName f)
+  where
+    already what = "`allowing` may not be used here: the declaration of this `api` " <> what <> ". Declare it `by rule` to give each function a rule of its own"
+    known q e = do
+      unknown <- gets (\o -> S.toList (S.intersection (namesE e) (ls_parts o) `S.difference` ls_acted o))
+      forM_ (take 1 unknown) $ \x ->
+        failAt q $ "`" <> x <> "` has not acted yet, so its address is not known here: let it publish or pay first"
+    -- `by anyone` must not hide a rule: it would be missing from the
+    -- declaration, and nothing would prove that it is enforced.
+    open = forM_ (take 1 $ filter decidesCaller $ concatMap (concatMap runtimeChecks . exprsBlock) (maybe id (:) (c_check cl) bs)) $ \e ->
+      failAt (exprPos e) $
+        "this condition decides who may call `" <> apiName f <> "`, which says that anyone may: declare the `api` `by rule`, and write the condition as `allowing ...`"
+
+-- | The conditions that a call enforces when it runs.
+runtimeChecks :: Expr -> [Expr]
+runtimeChecks (Expr _ k) = case k of
+  ECall (Expr _ (EName c)) (AExpr e : _) | enforces c -> [e]
+  EPipe e (Expr _ (EName c)) | enforces c -> [e]
+  EPipe e (Expr _ (ECall (Expr _ (EName c)) _)) | enforces c -> [e]
+  _ -> []
+  where
+    enforces = (`elem` ["check", "enforce", "require"])
+
+-- | Is some part of the condition about who the caller is? One that puts
+-- things in order, such as @amount <= held(this)@, only limits an amount.
+-- This looks at the text, so it can be avoided: see the guarantees page.
+decidesCaller :: Expr -> Bool
+decidesCaller e@(Expr _ k) = case k of
+  EBin o a b
+    | o `elem` ["&&", "||"] -> decidesCaller a || decidesCaller b
+    | o `elem` ["<", "<=", ">", ">="] -> False
+  ENot a -> decidesCaller a
+  _ -> S.member "this" (namesE e)
+
+-- | A caller's rule becomes both a @check@, which the contract requires, and
+-- an @assert@ at the start of the consensus block, which the verifier must
+-- prove from that check. So losing the check would be noticed.
+requireRule :: String -> Maybe (Expr, String) -> L ()
+requireRule how rule = forM_ rule $ \(e, msg) -> do
+  txt $ " " <> how <> "("
+  pE e
+  txt $ ", " <> jsStr (msg <> after) <> ");"
+  where
+    after = if how == "assert" then " (when its block starts, after any payment)" else ""
+
+-- | The function @A.f@ that a step waits for; 'callerRule' has its rule.
+pApiFun :: Expr -> L ()
+pApiFun = \case
+  Expr p (EDot (Expr q (EName a)) f) -> at p >> at q >> txt (a <> "." <> f)
+  Expr p _ -> failAt p "expected `A.f`, a function of an `api`"
+
+apiName :: Expr -> String
+apiName = \case
+  Expr _ (EDot (Expr _ (EName a)) f) -> a <> "." <> f
+  _ -> "this function"
+
+-- | Remember that a participant has acted, so its address is known.
+acts :: Expr -> L ()
+acts = \case
+  Expr _ (EName x) -> modify $ \o -> o {ls_acted = S.insert x (ls_acted o)}
+  _ -> return ()
 
 -- | The clauses of a step. @checking@ is Reach's @.check@, which is both
 -- assumed for honest participants and required by the contract, for
 -- @publishes@ and for @call@ alike. For @call@, the check and the payment are
 -- functions of the call's arguments, and there is no @within@ (Reach's
 -- @call@ has no @.timeout@).
-clauses :: Maybe [String] -> Clauses -> L ()
-clauses call (Clauses ch pay w) = do
-  forM_ ch $ \(Block is cp) -> do
+clauses :: Maybe ([String], Maybe (Expr, String)) -> Clauses -> L ()
+clauses api (Clauses _ ch pay w) = do
+  let call = fst <$> api
+  let rule = snd =<< api
+  unless (null rule && null ch) $ do
     txt $ case call of
       Nothing -> ".check(() => {"
       Just ps -> ".check((" <> intercalate ", " ps <> ") => {"
-    withScope $ mapM_ (item Local False) is
-    at cp
+    requireRule "check" rule
+    forM_ ch $ \(Block is cp) -> do
+      withScope $ mapM_ (item Local False) is
+      at cp
     txt " })"
   forM_ pay $ \e -> case call of
     Nothing -> txt ".pay(" >> pE e >> txt ")"
@@ -735,7 +876,7 @@ consItem it@(Item p k) = case k of
 -- | @on api A.f(ps) checking { c } paying e as k { body; next s }@ is
 -- @.api_(A.f, (ps) => { c; return [e, (k) => { body; return [s]; }]; })@.
 handler :: String -> ([String] -> [Item] -> Pos -> L ()) -> Handler -> L ()
-handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp) mthen) = do
+handler what body (HCase p who loc pp as mw (Clauses _ ch pay w) (Block is cp) mthen) = do
   -- @on P { local } publishes xs when e paying e2 { body; next s }@ is
   -- @.case(P, (() => { local; return { msg: xs, when: e }; }),
   --   ((xs) => e2), ((xs) => { body; return [s]; }))@.
@@ -746,6 +887,7 @@ handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp) mth
   forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   forM_ ch $ \(Block _ cp') ->
     failAt cp' (what <> " has no `checking`: write its `check`s first in the case's block, where they are required of whoever publishes")
+  acts who
   txt ".case("
   pE who
   txt ", (() => {"
@@ -781,20 +923,23 @@ handler what body (HCase p who loc pp as mw (Clauses ch pay w) (Block is cp) mth
       [] -> "_"
       [x] -> x
       _ -> "[" <> intercalate ", " as <> "]"
-handler what body (Handler p f ps (Clauses ch pay w) kn (Block is cp) mthen) = do
+handler what body (Handler p f ps cl@(Clauses _ ch pay w) kn (Block is cp) mthen) = do
   at p
+  rule <- callerRule f cl [Block is cp]
   forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   txt ".api_("
-  pE f
+  pApiFun f
   txt $ ", (" <> intercalate ", " ps <> ") => {"
   withScope $ do
     mapM_ (bind p) ps
+    requireRule "check" rule
     forM_ ch $ \(Block cs _) -> mapM_ (item Local False) cs
     txt " return ["
     forM_ pay $ \e -> pE e >> txt ", "
     txt $ "(" <> kn <> ") => {"
     withScope $ do
       bind p kn
+      requireRule "assert" rule
       body ps is cp
       thenSteps cp mthen
     txt " }]; })"
@@ -1078,6 +1223,9 @@ pE (Expr p k) =
     name x = do
       when (x == "array") $ failAt p (onlyCalled "array" "array(T, [a, b])")
       when (x == "Map") $ failAt p (onlyCalled "Map" "Map.new(T)")
+      -- Code that is given an API could call it without its rule.
+      api <- gets (M.member x . ls_apis)
+      when api $ failAt p $ "`" <> x <> "` is an `api`, and not a value: use it in `call " <> x <> ".f(...)` or `on api " <> x <> ".f(...)`, where its rule about who may call applies"
       refined <- gets (S.member x . ls_refined)
       proved <- gets ls_proved
       when (refined && not proved) $ failAt p (unprovedMsg x)
@@ -1354,6 +1502,55 @@ namesItem (Item _ k) = case k of
   IMapDel a b -> namesE a <> namesE b
   IIf c t e -> namesE c <> namesBlock t <> maybe S.empty (either namesItem namesBlock) e
   _ -> S.empty
+
+-- | Every expression in a block, outermost first. A nested @loop@, @reduce@ or
+-- @fork@ is left out: there, @this@ is another caller.
+exprsBlock :: Block -> [Expr]
+exprsBlock (Block is _) = concatMap exprsItem is
+
+exprsItem :: Item -> [Expr]
+exprsItem (Item _ k) = case k of
+  ILet _ _ e -> exprsE e
+  IFn _ _ _ _ b -> exprsBody b
+  IExpr e -> exprsE e
+  ITransfer a b -> exprsE a <> exprsE b
+  INext e -> exprsE e
+  IMapSet a b c -> exprsE a <> exprsE b <> exprsE c
+  IMapDel a b -> exprsE a <> exprsE b
+  IViewSet _ _ _ e -> exprsE e
+  IIf c t e -> exprsE c <> exprsBlock t <> maybe [] (either exprsItem exprsBlock) e
+  _ -> []
+
+exprsBody :: Body -> [Expr]
+exprsBody = \case
+  BodyExpr e -> exprsE e
+  BodyBlock b -> exprsBlock b
+
+exprsE :: Expr -> [Expr]
+exprsE e0@(Expr _ k) =
+  e0 : case k of
+    ETuple es -> concatMap exprsE es
+    EArr as -> concatMap arg as
+    ERec fs -> concatMap rf fs
+    ECtorRec _ fs -> concatMap rf fs
+    EBin _ a b -> exprsE a <> exprsE b
+    ENot a -> exprsE a
+    ECall f as -> exprsE f <> concatMap arg as
+    EDot a _ -> exprsE a
+    EIndex a i -> exprsE a <> exprsE i
+    ELam _ b -> exprsBody b
+    EIf c t e -> exprsE c <> exprsBlock t <> exprsBlock e
+    EMatch e as _ -> exprsE e <> concat [maybe [] exprsE g <> exprsBody b | Arm _ _ g b <- as]
+    EPipe x f -> exprsE x <> exprsE f
+    _ -> []
+  where
+    arg = \case
+      ASpread e -> exprsE e
+      AExpr e -> exprsE e
+    rf = \case
+      RSpread e -> exprsE e
+      RKV _ e -> exprsE e
+      RShort _ -> []
 
 namesE :: Expr -> S.Set String
 namesE (Expr _ k) = case k of

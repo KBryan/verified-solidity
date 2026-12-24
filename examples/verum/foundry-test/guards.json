@@ -193,7 +193,7 @@
     },
     {
       "contract": "10-multisig-treasury",
-      "guard": "check(isOwner(this), \"only an owner\")",
+      "guard": "allowing isOwner(this)",
       "occurrence": 1,
       "caught_by": "tests",
       "tests": [
@@ -212,7 +212,7 @@
     },
     {
       "contract": "10-multisig-treasury",
-      "guard": "check(isOwner(this), \"only an owner\")",
+      "guard": "allowing isOwner(this)",
       "occurrence": 2,
       "caught_by": "verifier",
       "category": "assertion",
@@ -248,7 +248,7 @@
     },
     {
       "contract": "11-village-granary",
-      "guard": "check(isNone(waiting[this]), \"already a member\")",
+      "guard": "allowing isNone(waiting[this])",
       "occurrence": 1,
       "caught_by": "tests",
       "tests": [
@@ -275,7 +275,7 @@
     },
     {
       "contract": "11-village-granary",
-      "guard": "check(isWaiting(this), \"one ration for each member\")",
+      "guard": "allowing isWaiting(this)",
       "occurrence": 1,
       "caught_by": "tests",
       "tests": [
@@ -322,7 +322,7 @@
     },
     {
       "contract": "12-agent-coordination",
-      "guard": "check(this == first or this == second, \"only a named worker\")",
+      "guard": "allowing this == first or this == second",
       "occurrence": 1,
       "caught_by": "tests",
       "tests": [
@@ -341,7 +341,7 @@
     },
     {
       "contract": "12-agent-coordination",
-      "guard": "check(this == Proposer, \"only the proposer\")",
+      "guard": "allowing this == Proposer",
       "occurrence": 1,
       "caught_by": "tests",
       "tests": [
@@ -369,7 +369,7 @@
     },
     {
       "contract": "merchant-treasury",
-      "guard": "check(this == Merchant, \"only the merchant\")",
+      "guard": "api Owner by Merchant",
       "occurrence": 1,
       "caught_by": "verifier",
       "category": "assertion",

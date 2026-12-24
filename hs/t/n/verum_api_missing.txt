@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `api A` does not say who may call it. Write `api A by P` if only the participant P may, or `api A by anyone` if everyone may. For a set of accounts, or one chosen while the program runs, write `by rule` and give each function `allowing <condition on this>`
+
+  ./verum_api_missing.verum:5:3
+
+  5|   api A { f: (UInt) -> UInt }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

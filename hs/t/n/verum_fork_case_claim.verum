@@ -5,7 +5,7 @@ protocol main {
   setOptions({ connectors: [ETH] })
   participant Alice { deposit: UInt, deadline: UInt, withdraw: () -> Bool }
   participant Bob { bonus: UInt }
-  api Fan { tip: (UInt) -> UInt }
+  api Fan by anyone { tip: (UInt) -> UInt }
 
   at Alice {
     let deposit = reveal(interact.deposit)

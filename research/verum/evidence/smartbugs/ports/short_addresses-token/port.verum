@@ -4,7 +4,7 @@ verum 0.1
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Deployer { }
-  api Holder { sendCoin: (Address, UInt) -> Bool }
+  api Holder by anyone { sendCoin: (Address, UInt) -> Bool }
 
   Deployer publishes () {
     let balances = Map.new(UInt)

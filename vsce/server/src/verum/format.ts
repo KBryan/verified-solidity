@@ -15,7 +15,7 @@ export interface FormatOptions { tabSize: number; insertSpaces: boolean }
 
 // The blocks whose items a comma does not separate (`invariant c, "msg"`).
 const CODE: Set<BlockKind> = new Set(['top', 'protocol', 'steps', 'cases', 'local', 'body']);
-const CLAUSES = new Set(['publishes', 'pays', 'checking', 'paying', 'within', 'when', 'as', 'invariant', 'while']);
+const CLAUSES = new Set(['publishes', 'pays', 'allowing', 'checking', 'paying', 'within', 'when', 'as', 'invariant', 'while']);
 
 // A token or a comment, with the line breaks before it.
 interface Atom extends Span {

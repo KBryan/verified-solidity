@@ -6,7 +6,7 @@ protocol main {
   setOptions({ connectors: [ETH] })
   participant Host { fee: UInt, ready: () -> (), see: (UInt) -> () }
   participant Guest { agree: (UInt) -> () }
-  api Visitor { tip: (UInt) -> Bool }
+  api Visitor by anyone { tip: (UInt) -> Bool }
 
   at Host { let fee = reveal(interact.fee) }
   Host publishes fee checking { check(fee < 1000000) } {

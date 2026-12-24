@@ -1,0 +1,8 @@
+reachc: error[RP0014]: `allowing` may not be used here: the declaration of this `api` says that anyone may call it. Declare it `by rule` to give each function a rule of its own
+
+  ./verum_api_anyone_allowing.verum:7:23
+
+  7|   call A.f() allowing this == M as k { k(()) }
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+

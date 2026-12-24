@@ -1,0 +1,8 @@
+verum 0.1
+// A declaration can only name a participant: `owner` does not exist yet.
+protocol main {
+  participant M { }
+  api A by owner { f: () -> () }
+  M publishes () { let owner = this }
+  call A.f() as k { k(()) }
+}
