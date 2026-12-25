@@ -1,0 +1,398 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: any-sender",
+ "program": "05-coin-toss",
+ "trace": {
+  "number": 5,
+  "steps": [
+   {
+    "action": "Alice@23",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Alice": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "commit1": {
+       "Digest": [
+        {
+         "UInt": "1005"
+        },
+        {
+         "Bool": false
+        }
+       ]
+      },
+      "guessBy": {
+       "UInt": "1010"
+      },
+      "revealBy": {
+       "UInt": "1020"
+      },
+      "stake": {
+       "UInt": "1010"
+      }
+     },
+     "waitsFor": [
+      "Bob@36",
+      "closeTo@37"
+     ]
+    },
+    "args": [
+     {
+      "Digest": [
+       {
+        "UInt": "1005"
+       },
+       {
+        "Bool": false
+       }
+      ]
+     },
+     {
+      "UInt": "1010"
+     },
+     {
+      "UInt": "1010"
+     },
+     {
+      "UInt": "1020"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "-1010",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Alice@23"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x000000000000000000000000000000000000000000000000000000000000000093fe33d985f7fd17dd340dbbc9cce4bd6bdf6826c4ffcdd5a8748eed8ee94d8300000000000000000000000000000000000000000000000000000000000003f200000000000000000000000000000000000000000000000000000000000003f200000000000000000000000000000000000000000000000000000000000003fc",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "1010",
+     "line": null,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256,uint256,uint256,uint256,uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "1010",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Alice@23(digest of [1005,false], 1010, 1010, 1020) from host paying 1010 in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "Bob@36",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Alice": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "Bob": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "commit1": {
+       "Digest": [
+        {
+         "UInt": "1005"
+        },
+        {
+         "Bool": false
+        }
+       ]
+      },
+      "guess": {
+       "Bool": true
+      },
+      "guessBy": {
+       "UInt": "1010"
+      },
+      "revealBy": {
+       "UInt": "1020"
+      },
+      "stake": {
+       "UInt": "1010"
+      }
+     },
+     "waitsFor": [
+      "Alice@40",
+      "closeTo@41"
+     ]
+    },
+    "args": [
+     {
+      "Bool": true
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "-1010",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Alice": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "commit1": {
+       "Digest": [
+        {
+         "UInt": "1005"
+        },
+        {
+         "Bool": false
+        }
+       ]
+      },
+      "guessBy": {
+       "UInt": "1010"
+      },
+      "revealBy": {
+       "UInt": "1020"
+      },
+      "stake": {
+       "UInt": "1010"
+      }
+     },
+     "waitsFor": [
+      "Bob@36",
+      "closeTo@37"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "2020",
+     "line": 36,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "((uint256,bool))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "1010",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Bob@36(true) from host paying 1010 in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "closeTo@41",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Alice": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "Bob": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "commit1": {
+       "Digest": [
+        {
+         "UInt": "1005"
+        },
+        {
+         "Bool": false
+        }
+       ]
+      },
+      "guess": {
+       "Bool": true
+      },
+      "guessBy": {
+       "UInt": "1010"
+      },
+      "revealBy": {
+       "UInt": "1020"
+      },
+      "stake": {
+       "UInt": "1010"
+      }
+     },
+     "waitsFor": [
+      "Alice@40",
+      "closeTo@41"
+     ]
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Alice": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "Bob": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "commit1": {
+       "Digest": [
+        {
+         "UInt": "1005"
+        },
+        {
+         "Bool": false
+        }
+       ]
+      },
+      "guess": {
+       "Bool": true
+      },
+      "guessBy": {
+       "UInt": "1010"
+      },
+      "revealBy": {
+       "UInt": "1020"
+      },
+      "stake": {
+       "UInt": "1010"
+      }
+     },
+     "waitsFor": [
+      "Alice@40",
+      "closeTo@41"
+     ]
+    },
+    "caller": "0x00000000000000000000000000000000000a11ce",
+    "category": "caller",
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "2020",
+     "line": 41,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "reason": "another participant's step",
+    "status": "rejected",
+    "text": "closeTo@41() from alice in block 1021",
+    "time": 1021,
+    "tokens": "0"
+   }
+  ]
+ },
+ "why": "only the participant that began can reveal"
+}

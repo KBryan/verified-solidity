@@ -1,0 +1,94 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: step-checking",
+ "program": "10-multisig-treasury",
+ "trace": {
+  "number": 3,
+  "steps": [
+   {
+    "action": "Deployer@20",
+    "after": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Deployer@20"
+     ]
+    },
+    "args": [
+     {
+      "Address": "0x00000000000000000000000000000000000ca401"
+     },
+     {
+      "Address": "0x00000000000000000000000000000000000a11ce"
+     },
+     {
+      "Address": "0x00000000000000000000000000000000000a11ce"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Deployer@20"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "category": "check",
+    "evm": {
+     "arguments": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000ca40100000000000000000000000000000000000000000000000000000000000a11ce00000000000000000000000000000000000000000000000000000000000a11ce",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256,address,address,address))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "reason": "check: three different owners",
+    "status": "rejected",
+    "text": "Deployer@20(carol, alice, alice) from host in block 1000",
+    "time": 1000,
+    "tokens": "0"
+   }
+  ]
+ },
+ "why": "the first step checks what is published"
+}

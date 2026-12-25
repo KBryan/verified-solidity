@@ -1,0 +1,352 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: timeout-block",
+ "program": "09-auction",
+ "trace": {
+  "number": 0,
+  "steps": [
+   {
+    "action": "Seller@11",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Seller": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "deadline": {
+       "UInt": "1002"
+      },
+      "held": {
+       "UInt": "0"
+      },
+      "highest": {
+       "UInt": "91"
+      },
+      "leader": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "open": {
+       "Bool": true
+      },
+      "reserve": {
+       "UInt": "91"
+      }
+     },
+     "waitsFor": [
+      "Bidder_bid",
+      "Seller@25"
+     ]
+    },
+    "args": [
+     {
+      "UInt": "91"
+     },
+     {
+      "UInt": "1002"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Seller@11"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005b00000000000000000000000000000000000000000000000000000000000003ea",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256,uint256,uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Seller@11(91, 1002) from host in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "Bidder_bid",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Seller": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "deadline": {
+       "UInt": "1002"
+      },
+      "held": {
+       "UInt": "115792089237316195423570985008687907853269984665640564039457584007913129638915"
+      },
+      "highest": {
+       "UInt": "115792089237316195423570985008687907853269984665640564039457584007913129638915"
+      },
+      "leader": {
+       "Address": "0x00000000000000000000000000000000000ca401"
+      },
+      "open": {
+       "Bool": true
+      },
+      "reserve": {
+       "UInt": "91"
+      }
+     },
+     "waitsFor": [
+      "Bidder_bid",
+      "Seller@25"
+     ]
+    },
+    "args": [
+     {
+      "UInt": "115792089237316195423570985008687907853269984665640564039457584007913129638915"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "-115792089237316195423570985008687907853269984665640564039457584007913129638915",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Seller": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "deadline": {
+       "UInt": "1002"
+      },
+      "held": {
+       "UInt": "0"
+      },
+      "highest": {
+       "UInt": "91"
+      },
+      "leader": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "open": {
+       "Bool": true
+      },
+      "reserve": {
+       "UInt": "91"
+      }
+     },
+     "waitsFor": [
+      "Bidder_bid",
+      "Seller@25"
+     ]
+    },
+    "caller": "0x00000000000000000000000000000000000ca401",
+    "events": [],
+    "evm": {
+     "arguments": "0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffc03",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "115792089237316195423570985008687907853269984665640564039457584007913129638915",
+     "line": null,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "Bidder_bid(uint256)",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "115792089237316195423570985008687907853269984665640564039457584007913129638915",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Bidder_bid(115792089237316195423570985008687907853269984665640564039457584007913129638915) from carol paying 115792089237316195423570985008687907853269984665640564039457584007913129638915 in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": [
+     {
+      "amount": "0",
+      "currency": "network",
+      "to": "0x0000000000000000000000000000000000004057"
+     }
+    ]
+   },
+   {
+    "action": "Seller@25",
+    "after": {
+     "terminated": true,
+     "values": {},
+     "waitsFor": []
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "115792089237316195423570985008687907853269984665640564039457584007913129638915",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Seller": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "deadline": {
+       "UInt": "1002"
+      },
+      "held": {
+       "UInt": "115792089237316195423570985008687907853269984665640564039457584007913129638915"
+      },
+      "highest": {
+       "UInt": "115792089237316195423570985008687907853269984665640564039457584007913129638915"
+      },
+      "leader": {
+       "Address": "0x00000000000000000000000000000000000ca401"
+      },
+      "open": {
+       "Bool": true
+      },
+      "reserve": {
+       "UInt": "91"
+      }
+     },
+     "waitsFor": [
+      "Bidder_bid",
+      "Seller@25"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "115792089237316195423570985008687907853269984665640564039457584007913129638915",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": 25,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "((uint256))",
+     "terminated": true,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Seller@25() from host in block 1003",
+    "time": 1003,
+    "tokens": "0",
+    "transfers": [
+     {
+      "amount": "115792089237316195423570985008687907853269984665640564039457584007913129638915",
+      "currency": "network",
+      "to": "0x0000000000000000000000000000000000004057"
+     }
+    ]
+   }
+  ]
+ },
+ "why": "what follows the time limit of a `reduce` ends the auction"
+}

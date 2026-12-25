@@ -1,0 +1,618 @@
+{
+ "callsInEach": 16,
+ "environment": {
+  "changedFiles": true,
+  "commit": "1116f73aab4598ded8adbce60f2aacda6857d6e8",
+  "evmVersion": "paris",
+  "forge": "forge Version: 1.10.1",
+  "reachc": "reachc 0.1.14 - Reach compiler",
+  "solc": "Version: 0.8.26+commit.8a97fa7a.Darwin.appleclang",
+  "solidityOptimizer": "via_ir, 200 runs",
+  "z3": "Z3 version 4.12.5 - 64 bit"
+ },
+ "format": "verum-differential/1",
+ "programs": {
+  "01-hello": {
+   "calls": 1299,
+   "deployments": {
+    "accepted": 399,
+    "rejected": 2
+   },
+   "functions": {
+    "Guest_wave": {
+     "accepted": 399,
+     "rejected": 900
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 399,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "payment": 104,
+    "state": 796
+   },
+   "sequences": 400,
+   "soliditySha256": "21f0486bc3ce49c799da21011a8d51ef15632eb26fd28f476d91c2cd1fb0c07d",
+   "sourceSha256": "36597bd073adbc8b33c5f1ed3dc864fbe86565d79ff8fb3842bff9acc6728fdf",
+   "status": "agrees",
+   "theorems": 5,
+   "transfers": 0
+  },
+  "02-calculator": {
+   "calls": 6368,
+   "deployments": {
+    "accepted": 398,
+    "rejected": 2
+   },
+   "functions": {
+    "Calc_average": {
+     "accepted": 3058,
+     "rejected": 176
+    },
+    "Calc_divide": {
+     "accepted": 2839,
+     "rejected": 295
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 0,
+   "rejectedBecause": {
+    "check": 104,
+    "payment": 367
+   },
+   "sequences": 400,
+   "soliditySha256": "23699ed3a340509489033d636a1fc11c9c2d260511bad814c7f7eee075fe74ea",
+   "sourceSha256": "c109258dd08b624445ee8b2bfb0bc64b739577649ba2ffe0caeb43cb807959d0",
+   "status": "agrees",
+   "theorems": 32,
+   "transfers": 0
+  },
+  "03-health": {
+   "calls": 6368,
+   "deployments": {
+    "accepted": 398,
+    "rejected": 2
+   },
+   "functions": {
+    "Player_drink": {
+     "accepted": 2975,
+     "rejected": 217
+    },
+    "Player_hit": {
+     "accepted": 2951,
+     "rejected": 225
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 0,
+   "rejectedBecause": {
+    "payment": 442
+   },
+   "sequences": 400,
+   "soliditySha256": "561a0949ec6ad1dd03ac2f974da83342957d563e9323c655f4813ca977cf8a63",
+   "sourceSha256": "f95ba995705dd78e725ee392ec49bb54726b54d3551224efaeb6dca91a6d00a7",
+   "status": "agrees",
+   "theorems": 62,
+   "transfers": 0
+  },
+  "04-inventory": {
+   "calls": 6368,
+   "deployments": {
+    "accepted": 398,
+    "rejected": 2
+   },
+   "functions": {
+    "Player_takePotion": {
+     "accepted": 2018,
+     "rejected": 169
+    },
+    "Player_takeSword": {
+     "accepted": 1989,
+     "rejected": 148
+    },
+    "Player_use": {
+     "accepted": 1873,
+     "rejected": 171
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 0,
+   "rejectedBecause": {
+    "payment": 488
+   },
+   "sequences": 400,
+   "soliditySha256": "672073c1ea490baa37aa2b98a13729dc01077a30c8ad1bcf28efc8657294547d",
+   "sourceSha256": "2f64e81a65770928c97bed32fc4a16aef25ab8568bd5214df8d0e7b8ce3ec2c8",
+   "status": "agrees",
+   "theorems": 42,
+   "transfers": 0
+  },
+  "05-coin-toss": {
+   "calls": 1803,
+   "deployments": {
+    "accepted": 374,
+    "rejected": 28
+   },
+   "functions": {
+    "Alice@40": {
+     "accepted": 194,
+     "rejected": 416
+    },
+    "Bob@36": {
+     "accepted": 275,
+     "rejected": 402
+    },
+    "closeTo@37": {
+     "accepted": 99,
+     "rejected": 201
+    },
+    "closeTo@41": {
+     "accepted": 77,
+     "rejected": 139
+    }
+   },
+   "notEvaluated": [
+    {
+     "claim": "`unknowable`",
+     "line": 33
+    }
+   ],
+   "programsEnded": 370,
+   "recordedCases": 2,
+   "rejectedBecause": {
+    "caller": 56,
+    "commitment": 63,
+    "payment": 97,
+    "state": 803,
+    "time": 139
+   },
+   "sequences": 400,
+   "soliditySha256": "a2953336b302cbe3a70b7e338656d4531661e61c2ca3dcc276e56d644414ac5c",
+   "sourceSha256": "4213c1189cf5ee5804347f0a731ebf8dc1109636a4dab89f4cc979e5f75ff479",
+   "status": "agrees",
+   "theorems": 47,
+   "transfers": 370
+  },
+  "06-rock-paper-scissors": {
+   "calls": 1882,
+   "deployments": {
+    "accepted": 374,
+    "rejected": 27
+   },
+   "functions": {
+    "Alice@54": {
+     "accepted": 183,
+     "rejected": 411
+    },
+    "Bob@48": {
+     "accepted": 278,
+     "rejected": 415
+    },
+    "closeTo@51": {
+     "accepted": 96,
+     "rejected": 210
+    },
+    "closeTo@56": {
+     "accepted": 92,
+     "rejected": 197
+    }
+   },
+   "notEvaluated": [
+    {
+     "claim": "`unknowable`",
+     "line": 42
+    }
+   ],
+   "programsEnded": 371,
+   "recordedCases": 2,
+   "rejectedBecause": {
+    "caller": 75,
+    "check": 36,
+    "commitment": 55,
+    "payment": 95,
+    "state": 813,
+    "time": 159
+   },
+   "sequences": 399,
+   "soliditySha256": "a61ed23b2bdc899d4fa427c3c8b60f1656d9bb4b82bbb8931058da9ba29fd139",
+   "sourceSha256": "a1e68d5027e4fa9c4c4091090a0292b97f09c51242b551fed4ab6521363be73b",
+   "status": "agrees",
+   "theorems": 57,
+   "transfers": 460
+  },
+  "07-merchant-shop": {
+   "calls": 2223,
+   "deployments": {
+    "accepted": 375,
+    "rejected": 26
+   },
+   "functions": {
+    "Customer_buy": {
+     "accepted": 1028,
+     "rejected": 1195
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 332,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "check": 214,
+    "payment": 106,
+    "state": 875
+   },
+   "sequences": 400,
+   "soliditySha256": "008f99350cc4327e8e187020181e94a9b11802c7f894721257ede58df44de0db",
+   "sourceSha256": "9b28d5dd25ebab0766a3778a852b5ec949a1ec056a706312f63b22c3e2434838",
+   "status": "agrees",
+   "theorems": 32,
+   "transfers": 1028
+  },
+  "08-escrow": {
+   "calls": 1537,
+   "deployments": {
+    "accepted": 395,
+    "rejected": 6
+   },
+   "functions": {
+    "Buyer@21": {
+     "accepted": 211,
+     "rejected": 676
+    },
+    "closeTo@22": {
+     "accepted": 184,
+     "rejected": 466
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 395,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "caller": 110,
+    "payment": 88,
+    "state": 788,
+    "time": 156
+   },
+   "sequences": 400,
+   "soliditySha256": "baa16db4d15bfc1c75e4943e21a7117dd219bcbe53f372b6e790a55c9bcb8e83",
+   "sourceSha256": "3e9dc34308f2f5ea023a93516c8398aba17327235496f2c84f08100f34940a6b",
+   "status": "agrees",
+   "theorems": 17,
+   "transfers": 395
+  },
+  "09-auction": {
+   "calls": 3629,
+   "deployments": {
+    "accepted": 397,
+    "rejected": 5
+   },
+   "functions": {
+    "Bidder_bid": {
+     "accepted": 704,
+     "rejected": 2270
+    },
+    "Seller@25": {
+     "accepted": 350,
+     "rejected": 305
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 350,
+   "recordedCases": 2,
+   "rejectedBecause": {
+    "caller": 105,
+    "check": 1061,
+    "payment": 190,
+    "state": 674,
+    "time": 545
+   },
+   "sequences": 400,
+   "soliditySha256": "9407a6573436856f5ad5c9c1bb0e3e939575c617e2286b7d11c48f99f0776733",
+   "sourceSha256": "9e7ed51d5bbc16aa3bd505ff3e14efbef2b1d1e8b890e34e61d306be073b8b8d",
+   "status": "agrees",
+   "theorems": 24,
+   "transfers": 1054
+  },
+  "10-multisig-treasury": {
+   "calls": 5984,
+   "deployments": {
+    "accepted": 374,
+    "rejected": 27
+   },
+   "functions": {
+    "Anyone_deposit": {
+     "accepted": 1798,
+     "rejected": 258
+    },
+    "Owner_approve": {
+     "accepted": 692,
+     "rejected": 1265
+    },
+    "Owner_propose": {
+     "accepted": 1669,
+     "rejected": 302
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "caller": 737,
+    "check": 776,
+    "payment": 312
+   },
+   "sequences": 400,
+   "soliditySha256": "34e4a50aacdc59ada8adc7d277750fce9a3e10e8380ce564013c2f411d964870",
+   "sourceSha256": "94b3c0ef0db5b1b4c8f41f23d984c02a60f8f5e07323f8028bac34c2fee7b977",
+   "status": "agrees",
+   "theorems": 87,
+   "transfers": 145
+  },
+  "11-village-granary": {
+   "calls": 6368,
+   "deployments": {
+    "accepted": 398,
+    "rejected": 2
+   },
+   "functions": {
+    "Villager_donate": {
+     "accepted": 1816,
+     "rejected": 242
+    },
+    "Villager_join": {
+     "accepted": 1508,
+     "rejected": 626
+    },
+    "Villager_takeRation": {
+     "accepted": 884,
+     "rejected": 1292
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 0,
+   "rejectedBecause": {
+    "caller": 1684,
+    "check": 97,
+    "payment": 379
+   },
+   "sequences": 400,
+   "soliditySha256": "3f7d513a3949adefa6217faa68f324df29a98f6d721d82e888ac286ce2fe6350",
+   "sourceSha256": "c4856f5e1fcf24d3696904cfd69784bd05a344e183d583314ff7cd87b6a1abad",
+   "status": "agrees",
+   "theorems": 94,
+   "transfers": 884
+  },
+  "12-agent-coordination": {
+   "calls": 2864,
+   "deployments": {
+    "accepted": 386,
+    "rejected": 15
+   },
+   "functions": {
+    "Agent_cancel": {
+     "accepted": 85,
+     "rejected": 550
+    },
+    "Agent_execute": {
+     "accepted": 20,
+     "rejected": 818
+    },
+    "Proposer@64": {
+     "accepted": 270,
+     "rejected": 229
+    },
+    "Worker_accept": {
+     "accepted": 420,
+     "rejected": 472
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 375,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "caller": 332,
+    "check": 462,
+    "payment": 139,
+    "state": 735,
+    "time": 401
+   },
+   "sequences": 400,
+   "soliditySha256": "e89d17c20898616c34cc172dfa7848040d8a68411b205024a107c8adb22e8531",
+   "sourceSha256": "b3c25e2c394b3dc36a8f1ec2e7d6e775ca209eada93ad1d8c8a66a2c34e738e3",
+   "status": "agrees",
+   "theorems": 97,
+   "transfers": 395
+  },
+  "13-token-vault": {
+   "calls": 6385,
+   "deployments": {
+    "accepted": 400,
+    "rejected": 1
+   },
+   "functions": {
+    "Saver_deposit": {
+     "accepted": 2142,
+     "rejected": 1063
+    },
+    "Saver_withdraw": {
+     "accepted": 2485,
+     "rejected": 695
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "caller": 487,
+    "check": 717,
+    "payment": 554
+   },
+   "sequences": 400,
+   "soliditySha256": "36be1f0d7c2e843d304c1812b517d13dfceaa09e603b617cb2d269758c5aa1cb",
+   "sourceSha256": "b29dee636ac3599dabd4920c79e14284a32b4f566c64b6cfa8ac84d55d02c116",
+   "status": "agrees",
+   "theorems": 267,
+   "transfers": 4970
+  },
+  "caller-rules": {
+   "calls": 6372,
+   "deployments": {
+    "accepted": 399,
+    "rejected": 2
+   },
+   "functions": {
+    "A_checked": {
+     "accepted": 399,
+     "rejected": 407
+    },
+    "A_forkChecked": {
+     "accepted": 202,
+     "rejected": 239
+    },
+    "A_pay": {
+     "accepted": 940,
+     "rejected": 161
+    },
+    "A_spend": {
+     "accepted": 738,
+     "rejected": 412
+    },
+    "B_forkPlain": {
+     "accepted": 197,
+     "rejected": 255
+    },
+    "B_plain": {
+     "accepted": 399,
+     "rejected": 420
+    },
+    "B_spendChecked": {
+     "accepted": 666,
+     "rejected": 420
+    },
+    "Merchant@34": {
+     "accepted": 397,
+     "rejected": 120
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "caller": 1051,
+    "check": 99,
+    "payment": 403,
+    "state": 881
+   },
+   "sequences": 400,
+   "soliditySha256": "9c0616059eef1fee4ea70bb733dfb096668cb8ff66a170fdd58d43f3955c9da2",
+   "sourceSha256": "5c4348e724ec348faadf72f6f6003514087867a7550c48602b8da80391e28847",
+   "status": "agrees",
+   "theorems": 291,
+   "transfers": 1404
+  },
+  "merchant-treasury": {
+   "calls": 6369,
+   "deployments": {
+    "accepted": 399,
+    "rejected": 2
+   },
+   "functions": {
+    "Customer_pay": {
+     "accepted": 2843,
+     "rejected": 377
+    },
+    "Owner_spend": {
+     "accepted": 2129,
+     "rejected": 1020
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "caller": 779,
+    "check": 266,
+    "payment": 352
+   },
+   "sequences": 400,
+   "soliditySha256": "167f3b362ced85f01c856280722ce90b1356c0224526ea1adc737c09541f9edf",
+   "sourceSha256": "e1529ab684bc728a4fe5089d1bded58ac7f0f6c52db0f4e4240df96d40110b32",
+   "status": "agrees",
+   "theorems": 49,
+   "transfers": 2129
+  },
+  "operations": {
+   "calls": 6146,
+   "deployments": {
+    "accepted": 385,
+    "rejected": 16
+   },
+   "functions": {
+    "Maths_atLeast": {
+     "accepted": 599,
+     "rejected": 54
+    },
+    "Maths_box": {
+     "accepted": 607,
+     "rejected": 47
+    },
+    "Maths_circle": {
+     "accepted": 612,
+     "rejected": 44
+    },
+    "Maths_grade": {
+     "accepted": 614,
+     "rejected": 55
+    },
+    "Maths_remainder": {
+     "accepted": 652,
+     "rejected": 59
+    },
+    "Member_change": {
+     "accepted": 208,
+     "rejected": 514
+    },
+    "Member_join": {
+     "accepted": 559,
+     "rejected": 131
+    },
+    "Member_leave": {
+     "accepted": 163,
+     "rejected": 536
+    },
+    "Member_score": {
+     "accepted": 149,
+     "rejected": 543
+    }
+   },
+   "notEvaluated": [],
+   "programsEnded": 0,
+   "recordedCases": 1,
+   "rejectedBecause": {
+    "caller": 1609,
+    "check": 26,
+    "payment": 348
+   },
+   "sequences": 400,
+   "soliditySha256": "79ab92014ea1d909cc294599badd5103c29a61ea843d2ad01ebbf7aff31f2b24",
+   "sourceSha256": "09bf5fed5f88909818d84c70adabc3e76dcdcd458059d8669b7e971b027e5bf6",
+   "status": "agrees",
+   "theorems": 472,
+   "transfers": 559
+  }
+ },
+ "seed": 4242,
+ "sequences": 400,
+ "totals": {
+  "agrees": 16,
+  "disagreement": 0,
+  "false-claim": 0,
+  "infrastructure": 0,
+  "not-covered": 0,
+  "rejected-by-verifier": 0,
+  "unsupported": 0
+ }
+}

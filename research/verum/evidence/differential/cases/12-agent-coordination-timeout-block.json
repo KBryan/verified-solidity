@@ -1,0 +1,242 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: timeout-block",
+ "program": "12-agent-coordination",
+ "trace": {
+  "number": 0,
+  "steps": [
+   {
+    "action": "Proposer@27",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Proposer": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "deadline": {
+       "UInt": "1005"
+      },
+      "first": {
+       "Address": "0x0000000000000000000000000000000000000b0b"
+      },
+      "one": {
+       "Bool": false
+      },
+      "phase": {
+       "Data": {
+        "constructor": "Proposed",
+        "payload": null
+       }
+      },
+      "second": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "share": {
+       "UInt": "1020"
+      },
+      "two": {
+       "Bool": false
+      }
+     },
+     "waitsFor": [
+      "Worker_accept",
+      "Agent_execute",
+      "Agent_cancel",
+      "Proposer@64"
+     ]
+    },
+    "args": [
+     {
+      "Address": "0x0000000000000000000000000000000000000b0b"
+     },
+     {
+      "Address": "0x0000000000000000000000000000000000004057"
+     },
+     {
+      "UInt": "1020"
+     },
+     {
+      "UInt": "1005"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "-2040",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Proposer@27"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000b0b000000000000000000000000000000000000000000000000000000000000405700000000000000000000000000000000000000000000000000000000000003fc00000000000000000000000000000000000000000000000000000000000003ed",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "2040",
+     "line": null,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256,address,address,uint256,uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "2040",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Proposer@27(bob, host, 1020, 1005) from host paying 2040 in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "Proposer@64",
+    "after": {
+     "terminated": true,
+     "values": {},
+     "waitsFor": []
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "2040",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Proposer": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "deadline": {
+       "UInt": "1005"
+      },
+      "first": {
+       "Address": "0x0000000000000000000000000000000000000b0b"
+      },
+      "one": {
+       "Bool": false
+      },
+      "phase": {
+       "Data": {
+        "constructor": "Proposed",
+        "payload": null
+       }
+      },
+      "second": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "share": {
+       "UInt": "1020"
+      },
+      "two": {
+       "Bool": false
+      }
+     },
+     "waitsFor": [
+      "Worker_accept",
+      "Agent_execute",
+      "Agent_cancel",
+      "Proposer@64"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "2040",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": 64,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "((uint256))",
+     "terminated": true,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Proposer@64() from host in block 1019",
+    "time": 1019,
+    "tokens": "0",
+    "transfers": [
+     {
+      "amount": "2040",
+      "currency": "network",
+      "to": "0x0000000000000000000000000000000000004057"
+     }
+    ]
+   }
+  ]
+ },
+ "why": "what follows the time limit of a `reduce` cancels the job"
+}

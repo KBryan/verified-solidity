@@ -1,0 +1,458 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: any-sender",
+ "program": "caller-rules",
+ "trace": {
+  "number": 7,
+  "steps": [
+   {
+    "action": "Merchant@21",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      }
+     },
+     "waitsFor": [
+      "B_plain"
+     ]
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Merchant@21"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Merchant@21() from host in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "B_plain",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      }
+     },
+     "waitsFor": [
+      "A_checked"
+     ]
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      }
+     },
+     "waitsFor": [
+      "B_plain"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "B_plain()",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "B_plain() from host in block 1001",
+    "time": 1001,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "A_checked",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "n": {
+       "UInt": "1"
+      }
+     },
+     "waitsFor": [
+      "B_forkPlain",
+      "A_forkChecked"
+     ]
+    },
+    "args": [
+     {
+      "UInt": "1"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      }
+     },
+     "waitsFor": [
+      "A_checked"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000001",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "A_checked(uint256)",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "A_checked(1) from host in block 1001",
+    "time": 1001,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "A_forkChecked",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "m": {
+       "UInt": "2"
+      },
+      "n": {
+       "UInt": "1"
+      }
+     },
+     "waitsFor": [
+      "Merchant@34"
+     ]
+    },
+    "args": [
+     {
+      "UInt": "2"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "n": {
+       "UInt": "1"
+      }
+     },
+     "waitsFor": [
+      "B_forkPlain",
+      "A_forkChecked"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000002",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "A_forkChecked(uint256)",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "A_forkChecked(2) from host in block 1001",
+    "time": 1001,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "Merchant@34",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "m": {
+       "UInt": "2"
+      },
+      "n": {
+       "UInt": "1"
+      }
+     },
+     "waitsFor": [
+      "Merchant@34"
+     ]
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "m": {
+       "UInt": "2"
+      },
+      "n": {
+       "UInt": "1"
+      }
+     },
+     "waitsFor": [
+      "Merchant@34"
+     ]
+    },
+    "caller": "0x00000000000000000000000000000000000ca401",
+    "category": "caller",
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": 34,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "reason": "another participant's step",
+    "status": "rejected",
+    "text": "Merchant@34() from carol in block 1001",
+    "time": 1001,
+    "tokens": "0"
+   }
+  ]
+ },
+ "why": "only the participant can take a step after a `fork`"
+}
