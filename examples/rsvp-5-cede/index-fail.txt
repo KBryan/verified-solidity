@@ -15,15 +15,15 @@ Verification failed:
   const howMany/739 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1399 = <map reduction>;
+  const v1651 = <map reduction>;
   //    ^ could = 1
   //      from: reach standard library:170:21:application
 
   // Theorem Formalization
 
-  const v1407 = v1399 == (howMany/739 - 1);
+  const v1659 = v1651 == (howMany/739 - 1);
   //    ^ would be false
-  assert(v1407);
+  assert(v1659);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -39,15 +39,15 @@ Verification failed:
   const howMany/739 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1041 = <map reduction>;
+  const v1097 = <map reduction>;
   //    ^ could = 1
   //      from: reach standard library:170:21:application
 
   // Theorem Formalization
 
-  const v1049 = v1041 == (howMany/739 - 1);
+  const v1105 = v1097 == (howMany/739 - 1);
   //    ^ would be false
-  assert(v1049);
+  assert(v1105);
 
 Verification failed:
   when NO participants are honest
@@ -62,16 +62,16 @@ Verification failed:
   const howMany/739 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1152 = <map reduction>;
+  const v1264 = <map reduction>;
   //    ^ could = 1
   //      from: reach standard library:170:21:application
 
   // Theorem Formalization
 
-  const v1160 = v1152 == (howMany/739 - 1);
+  const v1272 = v1264 == (howMany/739 - 1);
   //    ^ would be false
-  assert(v1160);
+  assert(v1272);
 
-Checked 48 theorems; 3 failures :'(
+Checked 58 theorems; 3 failures :'(
 
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

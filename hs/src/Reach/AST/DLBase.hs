@@ -1172,6 +1172,22 @@ instance IsPure PrimOp where
     MUL_DIV PV_Safe -> False
     _ -> True
 
+-- | Whether an operation is valid only for some arguments, so it cannot be
+-- moved to where they have not been checked: whatever its `PrimVM` is, because
+-- `PV_Veri` means that the check was a claim at its place in the program.
+hasSideCondition :: PrimOp -> Bool
+hasSideCondition = \case
+  ADD {} -> True
+  SUB {} -> True
+  MUL {} -> True
+  DIV {} -> True
+  MOD {} -> True
+  UCAST {} -> True
+  MUL_DIV {} -> True
+  UINT_TO_BYTES {} -> True
+  BYTESDYN_SLICE {} -> True
+  _ -> False
+
 instance IsPure DLExpr where
   isPure = \case
     DLE_Arg {} -> True

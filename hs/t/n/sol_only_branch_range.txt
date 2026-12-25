@@ -1,0 +1,165 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "sub"
+  at ./sol_only_branch_range.rsh:33:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const subV/252 = "A".interact.subV;
+  //    ^ could = [0, 1 ]
+  //      from: ./sol_only_branch_range.rsh:10:9:property binding
+
+  // Theorem Formalization
+
+  const v277 = subV/252[0] >= subV/252[1];
+  //    ^ would be false
+  assert(v277);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add"
+  at ./sol_only_branch_range.rsh:34:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const addV/234 = "A".interact.addV;
+  //    ^ could = [1, 18446744073709551615 ]
+  //      from: ./sol_only_branch_range.rsh:10:18:property binding
+
+  // Theorem Formalization
+
+  const v287 = addV/234[0] <= (UInt.max - addV/234[1]);
+  //    ^ would be false
+  assert(v287);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "mul"
+  at ./sol_only_branch_range.rsh:35:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551616;
+
+  const v358 = <function return>;
+  //    ^ could = false
+  //      from: ./sol_only_branch_range.rsh:35:23:?:
+
+  // Theorem Formalization
+
+  assert(v358);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "muldiv"
+  at ./sol_only_branch_range.rsh:36:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const mdV/246 = "A".interact.mdV;
+  //    ^ could = [18446744073709551615, 18446744073709551615 ]
+  //      from: ./sol_only_branch_range.rsh:10:53:property binding
+
+  // Theorem Formalization
+
+  const v368 = ((mdV/246[0] < UInt.max) ? true : (mdV/246[1] < UInt.max));
+  //    ^ would be false
+  assert(v368);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "cast"
+  at ./sol_only_branch_range.rsh:37:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const wide/255 = "A".interact.wide;
+  //    ^ could = 18446744073709551616
+  //      from: ./sol_only_branch_range.rsh:11:9:property binding
+
+  // Theorem Formalization
+
+  const v320 = wide/255 b<= (cast(,b, PV_Veri)UInt.max);
+  //    ^ would be false
+  assert(v320);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "sub in a function"
+  at ./sol_only_branch_range.rsh:38:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const fnV/240 = "A".interact.fnV;
+  //    ^ could = [0, 1 ]
+  //      from: ./sol_only_branch_range.rsh:10:35:property binding
+
+  // Theorem Formalization
+
+  const v328 = fnV/240[0] >= fnV/240[1];
+  //    ^ would be false
+  assert(v328);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "sub after &&"
+  at ./sol_only_branch_range.rsh:39:9:application
+
+  // Violation Witness
+
+  const UInt.max = 55340232221128654841;
+
+  const bothV/237 = "A".interact.bothV;
+  //    ^ could = [0, 1 ]
+  //      from: ./sol_only_branch_range.rsh:10:45:property binding
+
+  // Theorem Formalization
+
+  const v333 = bothV/237[0] >= bothV/237[1];
+  //    ^ would be false
+  assert(v333);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "sub in a match"
+  at ./sol_only_branch_range.rsh:40:9:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const v377 = <function return>;
+  //    ^ could = false
+  //      from: ./sol_only_branch_range.rsh:40:19:block app
+
+  // Theorem Formalization
+
+  assert(v377);
+
+  Verifying when NO participants are honest
+Checked 41 theorems; 16 failures (and 8 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+Artifacts: sol_only_branch_range.main.verify.json

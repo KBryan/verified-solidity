@@ -367,7 +367,7 @@ floatIf mkk at ansDv c tt ft k = do
   case isPure tt && isPure ft of
     True ->
       case (liftPure ansDv tt, liftPure ansDv ft) of
-        (Just (ta, t_lifts), Just (fa, f_lifts)) -> do
+        (Just (ta, t_lifts), Just (fa, f_lifts)) | not (any conditional $ t_lifts <> f_lifts) -> do
           mVal <- updateVarSet ansDv mSub1
           -- Track that we successfully lifted this assignment
           let asn v = DL_Let at (DLV_Let DVC_Many v) $ DLE_PrimOp at IF_THEN_ELSE [c, ta, fa]
@@ -384,6 +384,12 @@ floatIf mkk at ansDv c tt ft k = do
   where
     meh = return $ mkk (DL_LocalIf at (Just ansDv) c tt ft) k
     mSub1 = Just . maybe 0 (\x -> x - 1)
+    -- The branch may be what makes such an operation valid, as in
+    -- `x >= y ? x - y : 0`. Outside of it, the verifier would take the result
+    -- to be in range on every path, and conclude that `x >= y`.
+    conditional = \case
+      DL_Let _ _ (DLE_PrimOp _ op _) -> hasSideCondition op
+      _ -> False
 
 float :: IsCom a => (DLStmt -> a -> a) -> a -> App a
 float mk t =

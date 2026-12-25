@@ -12,13 +12,13 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const v676 = <map reduction>;
+  const v868 = <map reduction>;
   //    ^ could = false
   //      from: reach standard library:134:21:application
 
   // Theorem Formalization
 
-  assert(v676);
+  assert(v868);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -31,13 +31,13 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const v407 = <map reduction>;
+  const v439 = <map reduction>;
   //    ^ could = false
   //      from: reach standard library:134:21:application
 
   // Theorem Formalization
 
-  assert(v407);
+  assert(v439);
 
 Verification failed:
   when NO participants are honest
@@ -49,15 +49,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const v536 = <map reduction>;
+  const v632 = <map reduction>;
   //    ^ could = false
   //      from: reach standard library:134:21:application
 
   // Theorem Formalization
 
-  assert(v536);
+  assert(v632);
 
-Checked 32 theorems; 3 failures :'(
+Checked 42 theorems; 3 failures :'(
 
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
 Artifacts: sol_only_map_capture.main.verify.json

@@ -1,9 +1,9 @@
 # Fix: the verifier can prove false claims about branches and Map reductions
 
-Status on 2026-12-25: **awaiting approval**. No compiler code is written in this branch.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions-needed).
 The [ERC-20 vault](verum-erc20-vault.md) (branch `feat/verum-vault`) should wait for this.
 
-This describes a flaw that can be exploited in deployed contracts, and the repository is public. This branch has not been pushed.
+This describes a flaw that can be exploited in deployed contracts. It is published with the fix, and not before.
 
 ## Problem
 
@@ -27,7 +27,7 @@ The verifier reads the program after that, so the value has no branch left, and 
 
 ### C. `Map.reduce` is assumed not to depend on order
 
-After a write to `m[k]`, the verifier treats `k` as the last entry of the reduction. It may be any key, so that is right only if the order does not matter. Nothing checks that.
+After a write to `m[k]`, the verifier treats `k` as the last entry of the reduction. It may be any key, so that is right only if the order does not matter. The reference asks for that, but nothing checks it.
 
 ```reach
 .invariant(m.reduce(0, (a, b) => b) == last)
@@ -51,8 +51,8 @@ None of the 660 programs in this repository gets a different verdict with the fi
 ## Solution
 
 1. **A**: assert the equation only under the conditions of its branch (`smtAssertCtxt`). The variable itself may keep its range: with no equation it is only an unknown number.
-2. **B**: `floatIf` does not lift `+`, `-` or `*`. Comparisons and other operations that have a value for every input are still lifted.
-3. **C**: where a reduction is proved, also prove that the order does not matter: `f(f(b, x), y) == f(f(b, y), x)` for all `b`, `x`, `y`. If that fails, or the solver answers `unknown`, the program is refused, with a message that says so.
+2. **B**: `floatIf` does not lift an operation that is valid only for some inputs: `+`, `-`, `*`, `/`, `%`, `muldiv`, casts, `Bytes.fromUInt` and `BytesDyn.slice`. Comparisons and other operations that have a value for every input are still lifted.
+3. **C**: where a reduction is proved, also prove that the order does not matter: `f(f(b, x), y) == f(f(b, y), x)` for all `b` and all entries `x` and `y` with different keys. If that fails, or the solver answers `unknown`, the program is refused, with a message that says so.
 
 ## Contract
 
@@ -68,15 +68,25 @@ None of the 660 programs in this repository gets a different verdict with the fi
 
 **Failure behaviour**: a solver `unknown` is a failure, as now.
 
-**Cached answers**: the cache key must change, or not depend on this, so that an old answer is never reused. To check: the key is the query's text, which changes with A.
+**Cached answers**: an old answer is never reused, because the key is a hash of the solver's version and of everything that was asserted, and that changes with A.
 
 ## Measurements
 
-From a scratch build with all three rules, outside this branch:
+- None of the 660 programs in the repository changes its exit status or its failures.
+- The Solidity of 22 changes. In 10 of them only generated names differ. In the other 12, a calculation stays inside its `if` instead of coming before it.
+- The token vault takes 267 theorems instead of 177, and 2.0 seconds instead of 1.4.
+- I took out each part of the fix, and ran the new tests:
 
-- All 40 programs that I wrote for this get the right answer: every false one is refused, and the correct ones pass.
-- Of the 660 programs in the repository, none changes its exit status or its failures. 23 have different Solidity, because of rule 2.
-- `Map.reduce` costs more to prove: 267 theorems instead of 177 for the token vault, and 2.0 seconds instead of 1.4.
+| Taken out | Noticed by a test |
+|---|---|
+| Rule 1 | yes |
+| Rule 2, all of it | yes |
+| Rule 2 for `-`, for casts, for `+` | yes, each |
+| Rule 2 for `*` and `muldiv` | **no** |
+| Rule 3 | yes |
+| Rule 3, that keys differ | yes, by a correct program that is then refused |
+
+For `*` and `muldiv`, I found no program that needs rule 2: the claim that they do not overflow stays in the branch, and keeps them there. They are in the rule because nothing guarantees that.
 
 ## Alternatives rejected
 
@@ -86,14 +96,18 @@ From a scratch build with all three rules, outside this branch:
 - **Allow only `sum`, `size`, `all` and `any` instead of C.** Simpler, but it would refuse the vault's reduction.
 - **Document it.** A verifier that proves false claims cannot be documented away.
 
-## Still to examine
+## What else I examined
 
-I found these three while writing one example, so there may be more. In this work I would also look at:
+I found these three while writing one example, so I looked for more.
 
-- `ceBounds` in `Optimize.hs`, which derives ranges and drops checks, for the same mistake;
-- `/`, `%` and `muldiv` in a branch;
-- the same faults in `DL_LocalSwitch`, that is `match`;
-- entries of a `Map`, which the verifier does not know to be at most `UInt.max`. This is only incomplete, not unsound.
+- **Casts** to a narrower integer, and `muldiv`, have fault B. `UInt(w)` in a branch proved that `w` fits. My first fix, for `+`, `-` and `*` only, missed the cast. So rule 2 now covers every operation that has a condition.
+- **`match`** has fault A. Rule 1 covers it.
+- **`/` and `%`** do not have it: the solver gives `x / 0` some value, which is allowed to be in range. Rule 2 covers them anyway, so that nobody has to work out which operations are safe.
+- **`uintBounds` in `Optimize.hs`**, which decides comparisons from ranges, does not have it. It derives a range from the operands, and never the reverse.
+- **The optimizer moves array reads out of a branch.** That proves nothing false. But on Algorand `i < 3 ? a[i] : 7` fails when `i` is 9, instead of giving 7. This is a separate bug, for its own PR.
+
+**A true program can now fail.** The verifier does not assume that a published value is at most `UInt.max`, which the tutorial says. Fault A sometimes supplied that by accident: with `x <= UInt.max - y ? x + y : UInt.max`, the claim that the result is at least `x` now needs `check(x <= UInt.max)`.
+To assume the bound would be sound, and more convenient. It would also make more programs provable, which this fix must not do, so I left it out.
 
 ## Tests
 

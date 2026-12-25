@@ -3,7 +3,7 @@ Verifying knowledge assertions
 Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
-Checked 48 theorems; No failures!
+Checked 58 theorems; No failures!
 warning[RW0007]: Money can get stuck in this program:
  * Waiting at line 34, it needs `host` to pay out its network tokens.
 This is a warning, not a proof, and a program without it can have the same problem.
