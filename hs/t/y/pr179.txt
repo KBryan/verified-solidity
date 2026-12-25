@@ -4,5 +4,15 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 162 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 83, it needs `Contractor` to pay out its network tokens.
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./pr179.rsh:83:16:dot
+
+  83|     Contractor.publish(evidence, progress);
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+
 WARNING: Compiler instructed to emit for Algorand, but we can statically determine that this program will not work on Algorand, because:
  * Step 0 uses 1176 bytes of logs, but the limit is 1024. Step 0 starts at ./pr179.rsh:61:11:dot.

@@ -1,0 +1,22 @@
+verum 0.1
+// expect: no warning. The last step takes money in, and pays out everything.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { }
+  api C by anyone { pay: (UInt) -> (), last: (UInt) -> () }
+  M publishes () {
+    reduce (t = 0, open = true)
+      invariant balance() == t
+      while open {
+        on api C.pay(n)
+          checking { check(n <= UInt.max - t, "full") }
+          paying n
+          as k { k(()); next (t + n, true) }
+        on api C.last(n)
+          checking { check(n <= UInt.max - t, "full") }
+          paying n
+          as k { k(()); next (t + n, false) }
+      }
+    transfer t to M
+  }
+}

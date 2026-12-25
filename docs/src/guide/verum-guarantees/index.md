@@ -57,7 +57,7 @@ That test reads the text of the condition in the call itself: it does not see on
 | Nobody else can call it | always | checked when it runs, and proved to be |
 | A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
 | A participant cannot lock the others out | **only if you write** `within` | not checked; the compiler does not ask for a deadline |
-| Money can eventually be withdrawn | **not checked** | test it |
+| Money can eventually be withdrawn | **not proved** | a [warning](##guide-verum-guarantees-stuck) finds some cases; test it |
 | The contract holds only what the program knows of | **no** | see [below](##guide-verum-guarantees-outside) |
 | The contract does what you meant | **not checked** | review and test it |
 
@@ -68,6 +68,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
 - **Whether steps can happen.**
   The verifier proves that every step that happens is safe.
   A contract that never pays anyone verifies if it never ends.
+  The compiler [warns](##guide-verum-guarantees-stuck) about some such contracts.
   A transfer to a contract that refuses it reverts the step, so avoid paying others in a step that must succeed.
   A smart-contract wallet can be paid, however much gas it needs.
 - **Ether that is forced into the contract.**
@@ -105,3 +106,46 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
 - **The tools.**
   The compiler, Z3, `solc` and the target chain are trusted.
   Proofs are about the program, and the translation to Solidity and TEAL is tested but not proved correct.
+
+## {#guide-verum-guarantees-stuck} The warning about stuck money
+
+The compiler gives warning @{seclink("RW0007")} when a program can hold money and no step pays it out, or none can without one named account.
+It gives the same warning for `.rsh` programs.
+**It is not a proof, in either direction.**
+
+It checks each place where the program waits for a transaction, and each currency.
+A way out is a step that ends the program, or that pays some of the currency and takes in none of it.
+Then it leaves out one account at a time, and warns if no way out remains.
+
+**It warns, and the money is not stuck**, when:
+
+- a step takes in and pays out amounts that it cannot compare, as in a pool whose only function is a swap;
+- everything was paid out, but no invariant says `balance() == 0` in those words;
+- the money belongs to the account that it names, as in `examples/verum/08-escrow`;
+- the account that it names cannot disappear.
+
+**It says nothing, and money can get stuck**, when:
+
+- the way out depends on a condition that is never true, but is not plainly `false`;
+- only part of the money can leave;
+- the account that it needs can change in a loop, as in "only the highest bidder can withdraw";
+- the rule for who may act is one that it does not read, such as membership of a `Map`, or an account that the step itself looks up in an array;
+- more than one account stops responding, or the others miss their deadlines:
+  after the deadline of `examples/verum/12-agent-coordination`, only the proposer can end it;
+- a deadline is so far away that it never comes;
+- a recipient refuses to be paid;
+- the money is not in `balance()`, such as ether that was forced in.
+
+To avoid the problem, let anyone take the step that pays, and pay a fixed account.
+In `examples/verum/09-auction` only the seller can close, so an absent seller locks the highest bid.
+Here anyone can close once the deadline has passed, and the seller is still the one who is paid:
+
+```verum
+on api Bidder.close() as k {
+  enforce(thisConsensusTime() >= deadline, "too early")
+  k(())
+  next (leader, held, false)
+}
+```
+
+If several accounts are owed money, let each collect their own in a step of their own, so that one who is absent, or refuses to be paid, blocks only themselves.

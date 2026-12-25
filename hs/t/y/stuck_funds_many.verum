@@ -1,0 +1,33 @@
+verum 0.1
+// expect: Account2, Account3, Account4, Account5, Account6, Account7, Account8, Account9. More than the text has room for.
+// Each acts once before there is money: until then, anyone can be that account.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Account1 { }
+  participant Account2 { }
+  participant Account3 { }
+  participant Account4 { }
+  participant Account5 { }
+  participant Account6 { }
+  participant Account7 { }
+  participant Account8 { }
+  participant Account9 { }
+  Account1 publishes ()
+  Account2 publishes ()
+  Account3 publishes ()
+  Account4 publishes ()
+  Account5 publishes ()
+  Account6 publishes ()
+  Account7 publishes ()
+  Account8 publishes ()
+  Account9 publishes ()
+  Account1 publishes () paying 1
+  Account2 publishes ()
+  Account3 publishes ()
+  Account4 publishes ()
+  Account5 publishes ()
+  Account6 publishes ()
+  Account7 publishes ()
+  Account8 publishes ()
+  Account9 publishes () { transfer 1 to Account1 }
+}

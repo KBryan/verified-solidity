@@ -1,6 +1,6 @@
 # Feature: warn when money can get stuck
 
-Status on 2026-12-24: **approved**, with the recommendations under [Decisions](#decisions-needed).
+Status on 2026-12-25: **implemented**, with the recommendations under [Decisions](#decisions-needed), which were approved.
 This is item 5 of the plan to close the gaps in Verum. It applies to `.rsh` and `.verum` programs alike.
 
 ## Feature Description
@@ -66,17 +66,18 @@ A program that is refused, or compiled without verification, gets no answer.
 
 ### What it says
 
-Text, on standard error, with a new code `RW0007`, one warning for each program (wording may change slightly):
+Text, on standard error, with a new code `RW0007`, one warning for each application:
 
 ```
-WARNING: Money can get stuck in this program. This is a warning, not a proof, and its absence is not one either.
- * While the program waits at 09-auction/index.verum:20, only `Seller` can make it pay out its ether.
-See https://docs.reach.sh/rsh/errors/#RW0007
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 14, it needs `Seller` to pay out its network tokens.
+This is a warning, not a proof, and a program without it can have the same problem.
 ```
 
-For `never-pays-out`: `no step pays out its ether`. If the named account is also the only one that pays in, the line adds `Only Seller pays in.`
+For `never-pays-out`: `no step pays out its network tokens`. If the named account is also the only one that pays in, the line adds `(nobody else pays in)`.
+Messages are cut at 512 characters, so a long list ends with how many more there are. The two JSON documents have them all.
 
-`--diagnostics`: one entry, `severity: "warning"`, `category: "stuck_funds"`, `code: "RW0007"`, and a new field `stuckFunds` with the list below.
+`--diagnostics`: one entry, `severity: "warning"`, `category: "stuck_funds"`, `code: "RW0007"`, and a new field `stuckFunds` with the list below, whose fields are named `currency`, `needs`, `onlyPayer` and `waitsAt` there.
 Its `status` is a new value, `possible`: `failed` would claim a counterexample. `outcome` and `verified` do not change.
 
 `verify.json`: a new field `vr_stuckFunds`, a list of:
@@ -129,6 +130,9 @@ It also found something new: in `examples/rental`, `fair` has no timeout on the 
 
 The script takes 2 seconds for all of them.
 
+These counts are of the applications that the first version of the script read: for a file with several, not all of them.
+With all of them, the script and the compiler both find 83 that warn: 6 nobody, 30 only payer, and 47 others.
+
 ## Relevant Files
 
 - `hs/src/Reach/Compiler.hs`: run the analysis after `verify` succeeds.
@@ -144,7 +148,7 @@ The grammar, the parsers, the editor support, the verifier and the connectors do
 ### New Files
 
 - `hs/src/Reach/StuckFunds.hs`
-- `hs/t/y/stuck_funds_*.verum` and one `.rsh`: the programs under [Testing Strategy](#testing-strategy)
+- `hs/t/y/stuck_funds_*`: the programs under [Testing Strategy](#testing-strategy)
 
 ## Contract
 
@@ -178,7 +182,7 @@ It changes no proof and no emitted code. The harm is a false sense of safety whe
 - **A condition that is never true, but not plainly `false`**: `check(n > 5); check(n < 3)`.
 - **A way out for only part of the money**: a step that pays 1 wei once.
 - **An account that changes in a loop**: "only the current leader can withdraw".
-- **Rules it does not read**, such as membership of a `Map` or a signature.
+- **Rules it does not read**, such as membership of a `Map` or a signature, or an account that the step itself looks up, as in `this == owners[0]`. The last was found while testing.
 - **More than one absent account.** It leaves out one at a time, and assumes that the others act before their deadlines. In `12-agent-coordination`, once the deadline has passed only the proposer can end the program (F5).
 - **A deadline that never comes** (F6).
 - **A recipient that refuses payment** (F4).
@@ -224,7 +228,7 @@ Goldens, playground script, docs.
 - Explain each difference. Check that Solidity, ABI, TEAL, JavaScript and theorem counts are identical.
 
 ### 5. Accept and review the goldens
-- 69 programs with a warning have a golden text. Only the warning may be added.
+- 76 programs with a warning have a golden text. Only the warning may be added.
 
 ### 6. Update the docs, and run the validation commands
 

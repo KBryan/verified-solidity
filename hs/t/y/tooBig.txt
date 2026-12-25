@@ -4,6 +4,16 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 243 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at lines 9 and 11, it needs `D` to pay out its network tokens (nobody else pays in).
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./tooBig.rsh:9:7:dot
+
+  9|     D.publish(x).pay(x);
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+
 WARNING: The Solidity compiler, run with optimization, fails on this program, but succeeds without optimization. This indicates a problem with Solidity that Reach is not working around; typically, because it is not possible to do so. You could report this error to Solidity (or Reach). If you do so, this is the message from Solidity:
 The runtime code exceeds the maximum limit; it is 48789, but the limit is 24576
 WARNING: The Solidity compiler, run with optimization, fails on this program, but succeeds without optimization. This indicates a problem with Solidity that Reach is not working around; typically, because it is not possible to do so. You could report this error to Solidity (or Reach). If you do so, this is the message from Solidity:

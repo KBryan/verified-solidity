@@ -4,3 +4,13 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 20 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at lines 52 and 60, it needs `Alice` to pay out its network tokens.
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./index.rsh:52:7:dot
+
+  52|   Bob.publish(handBob)
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

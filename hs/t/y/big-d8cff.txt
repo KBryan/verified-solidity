@@ -4,3 +4,13 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 52 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 85, it needs `Admin` to pay out its network tokens.
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./big-d8cff.rsh:85:19:dot
+
+  85|             Admin.publish(winnerTitle);
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

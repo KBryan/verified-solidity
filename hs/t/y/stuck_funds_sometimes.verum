@@ -1,0 +1,25 @@
+verum 0.1
+// expect: no warning. One branch of a step pays out.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { }
+  api C by anyone { pay: (UInt) -> (), out: (UInt) -> () }
+  M publishes () {
+    reduce (t = 0)
+      invariant balance() == t
+      while true {
+        on api C.pay(n)
+          checking { check(n <= UInt.max - t, "full") }
+          paying n
+          as k { k(()); next t + n }
+        on api C.out(n)
+          checking { check(n <= t, "t") }
+          as k {
+          let odd = n % 2 == 1
+          if odd { transfer n to this }
+          k(())
+          next (if odd { t - n } else { t })
+        }
+      }
+  }
+}

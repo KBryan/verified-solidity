@@ -1,0 +1,19 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 39 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 25, it needs `Account2` to pay out its network tokens.
+ * Waiting at lines 25 and 26, it needs `Account3` to pay out its network tokens.
+ * Waiting at lines 25, 26 and 27, it needs `Account4` to pay out its network tokens.
+ * and 5 more, listed by --diagnostics and in verify.json
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./stuck_funds_many.verum:25:10:dot
+
+  25|   Account2 publishes ()
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

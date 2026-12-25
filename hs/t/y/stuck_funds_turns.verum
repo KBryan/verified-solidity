@@ -1,0 +1,14 @@
+verum 0.1
+// expect: Alice, Bob. They take turns, and nobody has a deadline.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { a: UInt, by1: UInt, by2: UInt }
+  participant Bob { }
+  at Alice { let (a, by1, by2) = reveal((interact.a, interact.by1, interact.by2)) }
+  Alice publishes (a, by1, by2)
+    checking { check(by1 <= UInt.max and by2 <= UInt.max, "blocks") }
+    paying a
+  Bob publishes () paying a
+  Alice publishes ()
+  Bob publishes () { transfer 2 * a to Bob }
+}

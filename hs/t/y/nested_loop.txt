@@ -4,3 +4,13 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 39 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at lines 25, 30 and 44, it needs `A` to pay out its network tokens.
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./nested_loop.rsh:25:11:dot
+
+  25|         B.pay(10);
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

@@ -1,0 +1,19 @@
+verum 0.1
+// expect: nobody. A known limit: a swap can take out more than it brings in,
+// but the two amounts cannot be compared.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { a: UInt }
+  api C by anyone { swap: (UInt, UInt) -> () }
+  at M { let a = reveal(interact.a) }
+  M publishes a paying a {
+    reduce (t = a)
+      invariant balance() == t
+      while true {
+        on api C.swap(i, o)
+          checking { check(i <= UInt.max - t, "full"); check(o <= t, "too much") }
+          paying i
+          as k { transfer o to this; k(()); next t + i - o }
+      }
+  }
+}

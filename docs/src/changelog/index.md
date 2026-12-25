@@ -10,6 +10,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: The compiler warns, with `RW0007`, when money can get stuck in a program: when it can hold money and no step pays it out, or none can without one named account.
+  It is a warning and not a proof, and it changes neither what is proved nor what is emitted.
+  `--diagnostics` reports it as `stuck_funds`, with the new `status` `possible`, and `verify.json` has a new field `vr_stuckFunds`.
+  See @{seclink("guide-verum-guarantees-stuck")}.
 + 2026/12/24: On Ethereum, a contract can now pay ether to smart-contract wallets that need more than 2,300 gas to take it.
   Every contract that pays ether now holds a lock for the whole of each step, so the recipient cannot call it back, or read its `{!rsh} View`s, while it is paid.
   A step costs about 3,200 gas more, unless the contract held the lock already.

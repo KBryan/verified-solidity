@@ -6,12 +6,13 @@ module Reach.Warning
 where
 
 import Data.Char (toLower, toUpper)
-import Data.List (intercalate)
+import Data.List (intercalate, nub)
 import Data.List.Extra (splitOn)
 import Data.Maybe (fromMaybe)
 import GHC.Generics
-import Reach.AST.Base (ErrorMessageForJson, ErrorSuggestions (..), HasErrorCode (..), SrcLoc, getErrorMessage, makeCompilationError, makeErrorJson)
-import Reach.Diagnostics (fromCompilationError, recordDiagnostic)
+import Reach.AST.Base (ErrorMessageForJson, ErrorSuggestions (..), HasErrorCode (..), SrcLoc, getErrorMessage, makeCompilationError, makeErrorJson, srcloc_line_col)
+import Reach.Diagnostics (DiagStatus (..), Diagnostic (..), fromCompilationError, recordDiagnostic)
+import Reach.StuckFunds
 import Reach.UnsafeUtil (unsafeIsErrorFormatJson, unsafeTermSupportsColor)
 import qualified System.Console.Pretty as TC
 import System.IO (hPutStrLn)
@@ -46,6 +47,8 @@ data Warning
   | W_NoPublish
   | W_ExternalObject
   | W_NetworkSeconds
+  | -- | Not empty
+    W_StuckFunds [StuckFunds]
   deriving (Eq, Generic, ErrorMessageForJson)
 
 instance HasErrorCode Warning where
@@ -58,6 +61,7 @@ instance HasErrorCode Warning where
     W_NoPublish {} -> 4
     W_ExternalObject {} -> 5
     W_NetworkSeconds {} -> 6
+    W_StuckFunds {} -> 7
 
 instance ErrorSuggestions Warning where
   errorSuggestions w = case w of
@@ -97,11 +101,48 @@ instance Show Warning where
     W_NoPublish -> "There are no publications in the application."
     W_ExternalObject -> "The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format."
     W_NetworkSeconds -> "This program uses network seconds, which are unreliable on most consensus networks. You should read the article about this warning to ensure that you understand the risks of building on them."
+    W_StuckFunds sfs -> "Money can get stuck in this program:\n" <> showStuckFunds sfs <> "This is a warning, not a proof, and a program without it can have the same problem."
+
+-- | One line for each account. `getErrorMessage` cuts long messages short, so
+-- this leaves out what would not fit; the reports have it all.
+showStuckFunds :: [StuckFunds] -> String
+showStuckFunds sfs0 = concat shown <> rest
+  where
+    ls = map line sfs0
+    shown = map snd $ takeWhile ((<= 310) . fst) $ zip (scanl1 (+) $ map length ls) ls
+    rest = case length ls - length shown of
+      0 -> ""
+      n -> " * and " <> show n <> " more, listed by --diagnostics and in verify.json\n"
+    line (StuckFunds {..}) =
+      let money = maybe "its network tokens" (\t -> if ' ' `elem` t then t else "its " <> named t) sf_currency
+          who = case sf_needs of
+            Nothing -> "no step pays out " <> money
+            Just w -> "it needs " <> named w <> " to pay out " <> money
+          payer = if sf_onlyPayer then " (nobody else pays in)" else ""
+       in " * Waiting at " <> places sf_at <> ", " <> who <> payer <> ".\n"
+    -- Without a name in the source, it is described: "the token set at line 9".
+    named w = if ' ' `elem` w then w else "`" <> w <> "`"
+    places ats =
+      case nub [l | at <- ats, l : _ <- [srcloc_line_col at]] of
+        [] -> "some step"
+        [l] -> "line " <> show l
+        ls'
+          | length ls' > 4 -> "lines " <> intercalate ", " (map show $ take 3 ls') <> " and " <> show (length ls' - 3) <> " more"
+          | otherwise -> "lines " <> intercalate ", " (map show $ init ls') <> " and " <> show (last ls')
 
 emitWarning :: Maybe SrcLoc -> Warning -> IO ()
 emitWarning at d = do
   let at_ = fromMaybe mempty at
-  recordDiagnostic $ fromCompilationError "warning" at_ [] $ makeCompilationError at_ d []
+  let diag = fromCompilationError "warning" at_ [] $ makeCompilationError at_ d []
+  recordDiagnostic $ case d of
+    -- Nothing was refuted, so this must not say "failed".
+    W_StuckFunds sfs ->
+      diag
+        { dg_phase = "analysis"
+        , dg_category = "stuck_funds"
+        , dg_status = DS_Possible sfs
+        }
+    _ -> diag
   case unsafeIsErrorFormatJson of
     True ->
       hPutStrLn stderr $ "warning: " ++ makeErrorJson (fromMaybe mempty at) d [""]

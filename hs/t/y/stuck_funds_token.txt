@@ -1,0 +1,16 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 41 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 12, no step pays out its `tok`.
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./stuck_funds_token.rsh:12:32:dot
+
+  12|   const [e, t] = parallelReduce([0, 0])
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

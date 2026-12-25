@@ -1,0 +1,21 @@
+verum 0.1
+// expect: no warning. A known limit: 1 wei can leave, once, and the rest cannot.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { }
+  api C by anyone { pay: (UInt) -> () }
+  api O by anyone { out: (UInt) -> () }
+  M publishes () {
+    reduce (t = 0, once = false)
+      invariant balance() == t
+      while true {
+        on api C.pay(n)
+          checking { check(n <= UInt.max - t, "full") }
+          paying n
+          as k { k(()); next (t + n, once) }
+        on api O.out(n)
+          checking { check(not once and t >= 1, "once") }
+          as k { transfer 1 to this; k(()); next (t - 1, true) }
+      }
+  }
+}

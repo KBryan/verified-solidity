@@ -43,12 +43,14 @@ import Reach.OutputUtil
 import Reach.Parser (gatherDeps_top)
 import Reach.RematConsts
 import Reach.StateDiagram
+import Reach.StuckFunds
 import Reach.Texty
 import Reach.UnsafeUtil
 import Reach.Util
 import Reach.Verify
 import Reach.VerifyReport
 import Reach.Verum (isVerumPath)
+import Reach.Warning
 import System.Directory
 import System.Exit
 import System.FilePath
@@ -332,6 +334,14 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           unless (ec == ExitSuccess && null fatals) $ writeReport False
           maybeDie ec
           unless (null fatals) $ solDie $ solCheckFatalMsg fatals
+          -- This relies on the invariants, so it waits until they are proved.
+          -- Nothing below reads its answer, except the reports.
+          let sfs = stuckFunds p
+          cwd <- getCurrentDirectory
+          modifyIORef acc_r $ \a ->
+            a {vra_stuckFunds = Just $ map (stuckJson $ T.pack . redactAbsStr cwd . show) sfs}
+          forM_ (listToMaybe $ concatMap sf_at sfs) $ \at ->
+            emitWarning (Just at) $ W_StuckFunds sfs
           return $ do
             when ccSolOnly $
               forM_ (filter (isJust . smr_artifact) companions) $ \smr ->

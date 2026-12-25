@@ -61,7 +61,7 @@ In a loop, the invariant says how it relates to your own state.
 | `severity` | `error` or `warning` |
 | `phase` | the part of the compiler that reported it |
 | `category` | what kind of problem it is; see below |
-| `status` | `failed`: refuted, with a counterexample. `timeout` or `unknown`: the solver did not decide. `error`: not a question for the solver |
+| `status` | `failed`: refuted, with a counterexample. `timeout` or `unknown`: the solver did not decide. `possible`: found without the solver, and neither proved nor refuted. `error`: not a question for the solver |
 | `code` | the compiler's error code, such as `RE0088` |
 | `message` | one sentence |
 | `source` | the line to look at, with its text. For an error inside the standard library, the line that calls it |
@@ -74,6 +74,7 @@ In a loop, the invariant says how it relates to your own state.
 | `solverReason` | why the solver gave up |
 | `alternatives` | for a misspelled name, names that exist |
 | `suggestion` | general advice for the category |
+| `stuckFunds` | for `stuck_funds`, a list: the `currency` (`network`, or a token's name), the account that it `needs` (`null` if no step pays out), whether that is the `onlyPayer`, and the lines where the program `waitsAt` |
 
 A field that does not apply is `null` or empty.
 Three points matter when a program reads this:
@@ -100,6 +101,7 @@ That is why a counterexample can show 18446744073709551615 for a contract on Eth
 | `honest_requirement` | an honest participant could fail a `check` |
 | `impossible_condition`, `when_not_analyzable` | a condition can never hold, or cannot be analyzed |
 | `assertion` | an `assert` is false |
+| `stuck_funds` | a warning: money can get stuck. It is not a proof, and the program still verifies; see @{seclink("RW0007")} |
 | `verum_syntax_or_refusal`, `syntax`, `import`, `invalid_program` | the program is not well formed or well typed |
 | `backend` | the program verified, but a connector could not compile it |
 | `refused` | the options ask for something the compiler does not allow |
