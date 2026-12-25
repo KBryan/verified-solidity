@@ -8,7 +8,7 @@ The [JavaScript frontend reference](##ref-frontends-js) documents every function
 
 ## Running a frontend
 
-With the compiler built (see [Getting started](##guide-verified-solidity-start)) and Docker running, copy the example out of the repository and run it there:
+With the compiler built from source (see [Getting started](##guide-verified-solidity-start-source); a release does not have `{!cmd} reach`) and Docker running, copy the example out of the repository and run it there:
 
 ```cmd
 $ cp -r examples/rps-5-loop-verum ~/rps && cd ~/rps
@@ -33,7 +33,7 @@ $ ETH_NODE_URI=http://localhost:8545 REACH_CONNECTOR_MODE=ETH-devnet node index.
   If verification fails, nothing is written.
 + `{!cmd} docker run` starts Reach's Ethereum devnet.
   `stdlib.newTestAccount` funds accounts from its faucet, so the examples here work only on a devnet.
-+ `{!cmd} npm install` installs the standard library: the latest release candidate of the compiler's version, `0.1.13`.
++ `{!cmd} npm install` installs the standard library: the last release candidate of the original Reach, `0.1.13`.
 + `ETH-devnet` tells the standard library that the network is a devnet, whose clock it may advance (below); plain `ETH` does not.
 
 ## A participant's frontend

@@ -22,7 +22,10 @@ machine-readable verification report that drop into standard Ethereum tooling
 toolchain required for this path.
 
 ```sh
-REACH_DOCKER=0 ./reach sol examples/escrow-verum/index.verum
+curl -fsSLO https://github.com/KBryan/verified-solidity/releases/latest/download/install.sh
+sh install.sh   # Linux on x86-64, or macOS 15 or later on Apple silicon
+
+reach-sol examples/escrow-verum/index.verum
 # build/: index.main.sol  index.main.abi.json  index.main.errors.json  index.main.verify.json
 ```
 
@@ -48,7 +51,7 @@ See [What Verum guarantees](docs/src/guide/verum-guarantees/index.md).
 
 **New here?** Start with
 [the getting-started guide](docs/src/guide/verified-solidity-start/index.md):
-setup with the pinned toolchain, a first Verum contract from failing
+installing a release or building from source, a first Verum contract from failing
 verification to emitted Solidity, and when this tool is (and is not) a better
 choice than writing Solidity directly. Then read
 [the Verum guide](docs/src/guide/verum/index.md).

@@ -1,7 +1,6 @@
 # {#guide-verified-solidity-start} Getting started with verified Solidity
 
 This guide takes you from a fresh machine to a verified escrow contract written in [Verum](##guide-verum), with its Solidity, ABI and verification report.
-Most of the time goes into the first build of the compiler.
 It also explains when this tool is worth using instead of writing Solidity directly, and what it does not prove.
 
 For the reference material on `reach sol`, see [Verified Solidity output](##guide-verified-solidity).
@@ -47,7 +46,40 @@ If those limits rule your contract out, a good Foundry invariant test suite, or 
 
 ## Set up
 
-You need the compiler built from source; there are no prebuilt releases yet.
+On Linux (x86-64) and macOS (Apple silicon), install a release:
+
+```cmd
+$ curl -fsSLO https://github.com/KBryan/verified-solidity/releases/latest/download/install.sh
+$ sh install.sh
+```
+
+It installs `reachc`, the compiler, and `reach-sol`, which runs it to emit verified Solidity.
+It also downloads the z3 and solc that this version is tested with, and keeps them for itself, so they do not replace any that you have.
+Every file is compared with a checksum before it is used, and the script never asks for `sudo`.
+If it prints an `export PATH` line, add that line to `~/.zshrc` or your shell's profile, and open a new terminal.
+
+Check that it works:
+
+```cmd
+$ reachc --version
+```
+
++ On Linux, you need glibc 2.35 or later, as in Ubuntu 22.04 and Debian 12, and `curl` and `unzip`.
++ On a Mac, you need macOS 15 or later.
+  Use `curl` as above: macOS blocks the compiler if you download its archive with a browser, because it is not signed with an Apple certificate.
++ On anything else, [build from source](##guide-verified-solidity-start-source).
++ To see where a file of a release was built, run `gh attestation verify FILE --repo KBryan/verified-solidity`.
++ To uninstall, delete `~/.local/share/reachc`, `~/.local/bin/reachc` and `~/.local/bin/reach-sol`.
+
+**Watch the [releases](https://github.com/KBryan/verified-solidity/releases).**
+The compiler does not look for updates, and a release can fix a mistake that let it prove something false.
+`vr_compiler` in each `verify.json` says which version made it.
+
+You can now skip to [your first contract](##guide-verified-solidity-start-first).
+
+## {#guide-verified-solidity-start-source} Build from source
+
+You need this only to change the compiler, to use `reach run`, or for a system without a release.
 The path below is the one that works on macOS (Apple silicon).
 On Linux, use your package manager for the same tools and the matching z3 and solc release binaries.
 
@@ -126,7 +158,7 @@ Checked 26 theorems; No failures!
 `REACH_DOCKER=0` makes `./reach` run the compiler you just built instead of a Docker image.
 It rebuilds the compiler first if the sources changed.
 
-## Your first contract: an escrow
+## {#guide-verified-solidity-start-first} Your first contract: an escrow
 
 Create a directory outside the repository with this `index.verum`.
 The same program is in the repository as `examples/escrow-verum`.
@@ -189,10 +221,10 @@ First, introduce a bug: pay the Seller one wei more than the contract holds.
       transfer price + 1 to Seller
 ```
 
-Compile it, with the same repository path as in Set up:
+Compile it (if you built from source, with `REACH_DOCKER=0 /path/to/verified-solidity/reach sol` in place of `reach-sol`):
 
 ```cmd
-$ REACH_DOCKER=0 /path/to/verified-solidity/reach sol index.verum
+$ reach-sol index.verum
 ```
 
 The compile fails, with exit status 1:

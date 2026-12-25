@@ -56,7 +56,7 @@ A failing compile exits nonzero, prints the usual counterexample ("Violation Wit
 + `vr_compiler` — the compiler that made the report: its `name`, `version` and `commit`.
   If a version turns out to have proved something false, this finds the reports it made.
   `commit` is `null` unless the compiler is a release, because only a release is certain of it.
-  Reports made before 2026/12/25 do not have this field.
+  Reports made by versions before 0.1.14 do not have this field.
 + `vr_solver` — the `name` and `version` of the SMT solver, as reported by the solver that ran.
   It is `null` if none was started.
   It does not describe solc's SMTChecker, which analyzes companion contracts; `vr_solidity` gives that version.
@@ -95,7 +95,7 @@ When the contract refuses a call, it reverts with `ReachError(uint256)`: a numbe
 ```json
 {
   "schemaVersion": "1.0",
-  "compiler": { "name": "reachc", "version": "0.1.13" },
+  "compiler": { "name": "reachc", "version": "0.1.14" },
   "sol": { "file": "index.main.sol", "sha256": "…" },
   "error": "ReachError(uint256)",
   "errors": [

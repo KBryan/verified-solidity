@@ -8,6 +8,8 @@ module Reach.Version
   , major
   , minor
   , patch
+  , imagesVersionStr
+  , imagesPatch
   , solcVersionStr
   , z3VersionStr
   ) where
@@ -35,6 +37,14 @@ version = makeVersion [major, minor, patch]
 
 versionStr :: String
 versionStr = showVersion version
+
+-- | The version of the Docker images that `reach` uses: those of the original
+-- Reach, because this continuation publishes none.
+imagesVersionStr :: String
+imagesVersionStr = "{{STABLE}}"
+
+imagesPatch :: Int
+imagesPatch = read $ reverse $ takeWhile (/= '.') $ reverse imagesVersionStr
 
 versionHashStr :: String
 versionHashStr = versionStr <> unsafeHashStr

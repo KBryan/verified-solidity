@@ -175,7 +175,7 @@ mkReachVersionOf iv = \case
           <*> ((Just <$> (dot *> decimal <* eof)) <|> xx)
       -- Beware: minor/patch defaults are meaningless when updating
       let rvMinor = fromMaybe (if rvEnvNumericMajor /= ti major then 0 else ti minor) rvEnvNumericMinor
-      let rvPatch = fromMaybe (if rvMinor /= ti minor then 0 else ti patch) rvEnvNumericPatch
+      let rvPatch = fromMaybe (if rvMinor /= ti minor then 0 else ti imagesPatch) rvEnvNumericPatch
       pure $ RVWithMaj RVNumeric {..}
 
 mkReachVersionOf' :: Text -> Either () ReachVersionOf
@@ -188,10 +188,11 @@ mkReachVersion = do
   rv <- either die pure $ mkReachVersionOf ("Invalid `REACH_VERSION`: " <>) mt
   pure $ ReachVersion {..}
 
+-- | The tag of a Docker image
 majMinPat :: RVWithMaj' -> Text
 majMinPat = \case
-  RVDefault -> pack versionStr
-  RVStable -> pack versionStr
+  RVDefault -> pack imagesVersionStr
+  RVStable -> pack imagesVersionStr
   RVNumeric {rvEnvNumeric = RVEnvNumeric {..}, ..} ->
     T.intercalate "." $ map packs [rvEnvNumericMajor, rvMinor, rvPatch]
 

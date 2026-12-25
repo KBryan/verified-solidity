@@ -53,7 +53,7 @@ protocol main {
 }
 ```
 
-To build the compiler and compile your first contract, from a failing proof to emitted Solidity, see [Getting started](##guide-verified-solidity-start).
+To install the compiler and compile your first contract, from a failing proof to emitted Solidity, see [Getting started](##guide-verified-solidity-start).
 
 This is `examples/fee-splitter-verum`, a port of `examples/verified-fee-splitter`.
 Its ABI is the same as the original's, and it checks the same 26 theorems under `reach sol`.
