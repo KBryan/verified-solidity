@@ -1,0 +1,8 @@
+reachc: error[RE0145]: Invalid name: "a b". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`.
+
+  ./Err_InvalidFieldName_value.rsh:9:5:dot
+
+  9|   A.publish(o);
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0145
+

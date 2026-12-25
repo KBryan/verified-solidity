@@ -1,0 +1,8 @@
+reachc: error[RE0145]: Invalid name: "a() external {} function b". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`.
+
+  ./Err_InvalidFieldName_view.rsh:4:17:application
+
+  4|   const V = View('V', { 'a() external {} function b': UInt });
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0145
+
