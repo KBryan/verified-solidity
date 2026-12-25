@@ -1,5 +1,5 @@
 verum 0.1
-// Verifies, although nobody can ever get money out.
+// Verifies, although nobody can ever get money out. The compiler warns (RW0007).
 protocol main {
   setOptions({ connectors: [ETH] })
   participant Merchant { }

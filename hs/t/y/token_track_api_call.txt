@@ -4,3 +4,13 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 21 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 24, it needs `A` to pay out its `tok` (nobody else pays in).
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./token_track_api_call.rsh:24:5:dot
+
+  24|   A.publish();
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

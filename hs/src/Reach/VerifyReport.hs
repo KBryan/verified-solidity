@@ -12,6 +12,7 @@ module Reach.VerifyReport
   , vraAddMode
   , vraAddFailure
   , vraAddAssumption
+  , stuckJson
   , mkVerifyReport
   , writeVerifyReport
   )
@@ -21,7 +22,9 @@ import Data.Aeson
 import Data.Aeson.Encode.Pretty
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as T
+import Reach.AST.Base (SrcLoc)
 import Reach.OutputUtil
+import Reach.StuckFunds
 
 -- The shape of these records is a public interface: CI pipelines consume the
 -- emitted verify.json, so field names must stay stable.
@@ -157,6 +160,17 @@ instance ToJSON CacheUse where
       , "misses" .= cu_misses
       ]
 
+-- Places where money can get stuck, found by a heuristic: neither an entry nor
+-- the lack of one is a proof, and vr_verified does not depend on it.
+stuckJson :: (SrcLoc -> T.Text) -> StuckFunds -> Value
+stuckJson showAt (StuckFunds {..}) =
+  object
+    [ "sf_currency" .= maybe "network" T.pack sf_currency
+    , "sf_needs" .= sf_needs
+    , "sf_onlyPayer" .= sf_onlyPayer
+    , "sf_at" .= map showAt sf_at
+    ]
+
 data VerifyReportAccum = VerifyReportAccum
   { vra_modes :: [VerifyModeResult] -- newest first
   , vra_failures :: [VerifyFailure] -- newest first
@@ -169,11 +183,12 @@ data VerifyReportAccum = VerifyReportAccum
   , vra_cacheEnabled :: Bool
   , vra_cacheHits :: Int
   , vra_cacheMisses :: Int
+  , vra_stuckFunds :: Maybe [Value]
   }
   deriving (Eq, Show)
 
 emptyVerifyReportAccum :: VerifyReportAccum
-emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty 0 0 0 0 Nothing False 0 0
+emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty 0 0 0 0 Nothing False 0 0 Nothing
 
 vraAddMode :: T.Text -> VerifyReportAccum -> VerifyReportAccum
 vraAddMode m a = a {vra_modes = VerifyModeResult m 0 : vra_modes a}
@@ -216,6 +231,8 @@ data VerifyReport = VerifyReport
   , -- Nothing (null) if no solver was started
     vr_solver :: Maybe SolverInfo
   , vr_cache :: CacheUse
+  , -- Nothing (null) if the program was not verified, so not analyzed
+    vr_stuckFunds :: Maybe [Value]
   }
   deriving (Eq, Show)
 
@@ -237,6 +254,7 @@ instance ToJSON VerifyReport where
       , "vr_assumptions" .= vr_assumptions
       , "vr_solver" .= vr_solver
       , "vr_cache" .= vr_cache
+      , "vr_stuckFunds" .= vr_stuckFunds
       ]
 
 mkVerifyReport :: T.Text -> T.Text -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
@@ -251,6 +269,7 @@ mkVerifyReport vr_source vr_app vr_verified vr_verifyArithmetic vr_solidity (Ver
     , vr_failures = reverse vra_failures
     , vr_assumptions = reverse vra_assumptions
     , vr_solver = vra_solver
+    , vr_stuckFunds = vra_stuckFunds
     , vr_cache = CacheUse vra_cacheEnabled vra_cacheHits vra_cacheMisses
     , ..
     }

@@ -1,0 +1,20 @@
+verum 0.1
+// expect: no warning. All of the balance is paid before the last wait.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { }
+  api C by anyone { pay: (UInt) -> (), stop: () -> () }
+  M publishes () {
+    reduce (t = 0, open = true)
+      invariant balance() == t
+      while open {
+        on api C.pay(n)
+          checking { check(n <= UInt.max - t, "full") }
+          paying n
+          as k { k(()); next (t + n, true) }
+        on api C.stop() as k { k(()); next (t, false) }
+      }
+    transfer balance() to M
+  }
+  M publishes ()
+}

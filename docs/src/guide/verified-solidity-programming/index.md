@@ -261,6 +261,9 @@ const deadline = thisConsensusSecs() + window;
 For every step, ask what happens if nobody takes it.
 If the answer is that funds stay locked, add a timeout that **anyone** can trigger and that pays a fixed address.
 
+Warning `RW0007` finds some of these places, when no step pays the money out or when one named account must act first.
+It is not a proof, and it misses others: @{seclink("guide-verum-guarantees-stuck")} lists them.
+
 ## Moving money
 
 These are properties of the emitted Solidity.
@@ -493,6 +496,7 @@ Verify one with `--no-smt-cache`, which ignores the cache; `vr_cache` in `verify
 
 **Liveness**
 
++ Does the compiler give warning `RW0007`, and is each entry in `vr_stuckFunds` intended? An empty list proves nothing.
 + For each step, what happens if nobody takes it?
 + Can anyone trigger each timeout?
 + Is every path to `exit()` tested?

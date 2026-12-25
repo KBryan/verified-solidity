@@ -6,6 +6,7 @@ where
 
 import Data.Aeson (Value, object, toJSON, (.=))
 import Reach.CommandLine
+import Reach.StuckFunds
 import Reach.VerifyReport
 import System.Environment (withArgs)
 import Test.Hspec
@@ -58,6 +59,11 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
             , vra_cacheEnabled = True
             , vra_cacheHits = 3
             , vra_cacheMisses = 1
+            , vra_stuckFunds =
+                Just
+                  [ stuckJson (const "x.rsh:9:3") $ StuckFunds Nothing (Just "Seller") True [mempty]
+                  , stuckJson (const "x.rsh:9:3") $ StuckFunds (Just "gold") Nothing False [mempty]
+                  ]
             }
     let vr = mkVerifyReport "x.rsh" "main" False True [smr] acc'
     let expected :: Value
@@ -123,11 +129,27 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   , "hits" .= (3 :: Int)
                   , "misses" .= (1 :: Int)
                   ]
+            , "vr_stuckFunds"
+                .= [ object
+                       [ "sf_currency" .= ("network" :: String)
+                       , "sf_needs" .= ("Seller" :: String)
+                       , "sf_onlyPayer" .= True
+                       , "sf_at" .= ["x.rsh:9:3" :: String]
+                       ]
+                   , object
+                       [ "sf_currency" .= ("gold" :: String)
+                       , "sf_needs" .= (Nothing :: Maybe String)
+                       , "sf_onlyPayer" .= False
+                       , "sf_at" .= ["x.rsh:9:3" :: String]
+                       ]
+                   ]
             ]
     toJSON vr `shouldBe` expected
   it "says so when no solver ran and the cache was off" $ do
     let vr = mkVerifyReport "x.rsh" "main" False True [] emptyVerifyReportAccum
     vr_solver vr `shouldBe` Nothing
+    -- Not analyzed, which is not the same as nothing found
+    vr_stuckFunds vr `shouldBe` Nothing
     toJSON (vr_cache vr) `shouldBe` object ["enabled" .= False, "hits" .= (0 :: Int), "misses" .= (0 :: Int)]
 
 spec_solCommandLine :: Spec

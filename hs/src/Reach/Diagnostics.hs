@@ -41,6 +41,7 @@ import qualified Data.Text.Encoding.Error as TE
 import Language.JavaScript.Parser (TokenPosn (..))
 import Reach.AST.Base
 import Reach.OutputUtil
+import Reach.StuckFunds
 import Reach.Util
 import Reach.Version (versionStr)
 import Safe (atMay)
@@ -60,6 +61,8 @@ data DiagStatus
     DS_Timeout
   | -- | The solver gave up for another reason: the claim may be true or false
     DS_Unknown
+  | -- | A heuristic found this, and nothing was proved or refuted
+    DS_Possible [StuckFunds]
   | -- | The compiler, not the program, went wrong
     DS_Error
   deriving (Eq, Show)
@@ -69,6 +72,7 @@ instance ToJSON DiagStatus where
     DS_Failed -> "failed"
     DS_Timeout -> "timeout"
     DS_Unknown -> "unknown"
+    DS_Possible _ -> "possible"
     DS_Error -> "error"
 
 -- | A value in a counterexample, or a step of an obligation's derivation.
@@ -221,8 +225,12 @@ suggestion (Diagnostic {..}) =
     DS_Failed -> lookup dg_category failed
     DS_Timeout -> Just "The solver ran out of time, so this claim is neither proved nor refuted. Simplify the claim or the values it depends on, or raise --verify-timeout. Nothing is emitted under --sol until it is proved."
     DS_Unknown -> Just "The solver gave up, so this claim is neither proved nor refuted. Restate it with simpler arithmetic (nonlinear multiplication and division are the usual cause), or add an intermediate `assert`."
+    DS_Possible _ -> lookup dg_category heuristic
     DS_Error -> Nothing
   where
+    heuristic =
+      [ ("stuck_funds", "Give the money another way out: let anyone take the step that pays it, or add a deadline after which someone else can. If the program never holds money there, say so with `balance() == 0` in the loop's invariant.")
+      ]
     failed =
       [ ("insufficient_balance", "Require the obligation before the transfer: `check` it when the amount is received, or transfer only inside an `if` that implies it. If the program already implies it, state how the balance relates to your state in the loop's invariant.")
       , ("arithmetic_overflow", "Bound the operands before this operation: `check` the obligation when the values are received, or compute inside an `if` that implies it.")
@@ -292,6 +300,9 @@ diagJson cwd d@(Diagnostic {..}) = do
   callers <- filter (/= Null) <$> mapM (\(SLC_CloApp call_at _ _) -> locJson cwd False call_at) dg_stack
   cex <- mapM (mapM binding) dg_counterexample
   der <- mapM binding dg_derivation
+  stuck <- case dg_status of
+    DS_Possible sfs -> Just <$> mapM stuckJson sfs
+    _ -> return Nothing
   return $
     object
       [ "code" .= dg_code
@@ -310,6 +321,7 @@ diagJson cwd d@(Diagnostic {..}) = do
       , "counterexample" .= cex
       , "solverReason" .= dg_solverReason
       , "alternatives" .= dg_alternatives
+      , "stuckFunds" .= stuck
       , "suggestion" .= suggestion d
       ]
   where
@@ -326,6 +338,15 @@ diagJson cwd d@(Diagnostic {..}) = do
       return $ case c of
         Null -> Null
         _ -> object ["function" .= mname, "calledAt" .= c, "definedAt" .= f]
+    stuckJson (StuckFunds {..}) = do
+      ats <- filter (/= Null) <$> mapM (locJson cwd False) sf_at
+      return $
+        object
+          [ "currency" .= fromMaybe "network" sf_currency
+          , "needs" .= sf_needs
+          , "onlyPayer" .= sf_onlyPayer
+          , "waitsAt" .= ats
+          ]
     binding (Binding {..}) = do
       at <- maybe (return Null) (locJson cwd False) bi_at
       return $

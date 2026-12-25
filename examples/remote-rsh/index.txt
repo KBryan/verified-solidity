@@ -17,3 +17,14 @@ WARNING: Compiler instructed to emit for Algorand, but the conservative analysis
  * Step 1 calls a remote object at ./index.rsh:96:30:application. This means that Reach's conservative analysis of resource utilization and fees is incorrect, because we cannot take into account the needs of the remote object. Furthermore, the remote object may require special transaction parameters which are not expressed in the Reach API or the Algorand ABI standards.
  * Step 2 calls a remote object at ./index.rsh:100:34:application. This means that Reach's conservative analysis of resource utilization and fees is incorrect, because we cannot take into account the needs of the remote object. Furthermore, the remote object may require special transaction parameters which are not expressed in the Reach API or the Algorand ABI standards.
  * Step 3 calls a remote object at ./index.rsh:103:28:application. This means that Reach's conservative analysis of resource utilization and fees is incorrect, because we cannot take into account the needs of the remote object. Furthermore, the remote object may require special transaction parameters which are not expressed in the Reach API or the Algorand ABI standards.
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 61, it needs `D` to pay out its network tokens.
+ * Waiting at line 61, it needs `D` to pay out its `tok`.
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./index.rsh:61:5:dot
+
+  61|   D.publish();
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

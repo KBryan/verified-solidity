@@ -60,6 +60,10 @@ A failing compile exits nonzero, prints the usual counterexample ("Violation Wit
   A hit is such a query answered from the cache, and a miss is one the solver had to answer again.
   Queries decided quickly count as neither, so both are often 0.
   They count the solver's queries, over every honesty mode, and not theorems.
++ `vr_stuckFunds` — places where money can get stuck, as warning @{seclink("RW0007")} describes.
+  It is not a proof, and `vr_verified` does not depend on it.
+  It is `[]` if the compiler found none, which does not mean that there are none, and `null` if the program did not verify.
+  Each entry has `sf_currency` (`"network"`, or the token's name), `sf_needs` (the account without which nothing is paid out, or `null` if no step pays out), `sf_onlyPayer` (whether nobody else pays in) and `sf_at` (where the program waits).
 
 The first compile of a program fills the cache and the next one uses it, so `vr_cache` can differ between two reports about the same source.
 Do not compare reports byte for byte.

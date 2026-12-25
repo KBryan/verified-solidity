@@ -1,0 +1,24 @@
+verum 0.1
+// expect: no warning. As stuck_funds_auction, but anyone can close after the deadline.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { deadline: UInt }
+  api Bidder by anyone { bid: (UInt) -> (), close: () -> () }
+  at Seller { let deadline = reveal(interact.deadline) }
+  Seller publishes deadline checking { check(deadline <= UInt.max, "block") } {
+    reduce (leader = Seller, held = 0, open = true)
+      invariant balance() == held
+      while open {
+        on api Bidder.bid(n)
+          checking { check(n > held, "more") }
+          paying n
+          as k { transfer held to leader; k(()); next (this, n, true) }
+        on api Bidder.close() as k {
+          enforce(thisConsensusTime() >= deadline, "too early")
+          k(())
+          next (leader, held, false)
+        }
+      }
+    transfer held to Seller
+  }
+}

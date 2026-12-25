@@ -3,7 +3,8 @@
 #
 # usage: scripts/check-verum-playground.sh [OUTDIR]
 #
-# 1. Each program must verify under `reachc --sol`.
+# 1. Each program must verify under `reachc --sol`, and warn that money can
+#    get stuck only where STUCK, below, says so.
 # 2. Each rejected-*.verum must be refused, its first diagnostic must have the
 #    category its `// expect:` line names, and no Solidity may be emitted.
 # 3. The emitted contracts must pass examples/verum/foundry-test (skipped,
@@ -49,6 +50,15 @@ python3 - "$OUT" <<'EOF'
 import glob, json, os, sys
 
 out, bad = sys.argv[1], 0
+# The account that each program needs to pay its money out. It is a limit of the
+# program that its text, or Liveness.t.sol, explains.
+STUCK = {
+    "08-escrow/index.verum": ["Buyer"],
+    "09-auction/index.verum": ["Seller"],
+    "foundry-test/caller-rules.verum": ["Merchant"],
+    "merchant-treasury/index.verum": ["Merchant"],
+    "merchant-treasury/corrected.verum": ["Merchant"],
+}
 for f in sorted(glob.glob("*/*.verum")):
     o = os.path.join(out, f[: -len(".verum")])
     sol = glob.glob(o + "/*.sol")
@@ -64,8 +74,9 @@ for f in sorted(glob.glob("*/*.verum")):
         note = "%s: %s (expected %s)" % (d["outcome"], got, want)
     else:
         n = sum(a["theorems"]["proved"] for a in d["apps"])
-        ok = d["outcome"] == "success" and d["verified"] and n > 0 and len(sol) == 1
-        note = "%s: %d theorems" % (d["outcome"], n)
+        stuck = [s["needs"] for x in d["diagnostics"] for s in x["stuckFunds"] or []]
+        ok = d["outcome"] == "success" and d["verified"] and n > 0 and len(sol) == 1 and stuck == STUCK.get(f, [])
+        note = "%s: %d theorems%s" % (d["outcome"], n, "; needs " + ", ".join(map(str, stuck)) if stuck else "")
     bad += not ok
     print("%s %s: %s" % ("ok  " if ok else "FAIL", f, note))
 sys.exit("%d programs did not behave as expected" % bad if bad else 0)

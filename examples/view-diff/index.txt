@@ -4,3 +4,14 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 38 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at lines 15, 16 and 28, it needs `G` to pay out its `tok1`.
+ * Waiting at lines 15, 16 and 28, it needs `G` to pay out its `tok2` (nobody else pays in).
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./index.rsh:15:5:dot
+
+  15|   O.publish();
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

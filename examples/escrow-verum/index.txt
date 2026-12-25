@@ -4,3 +4,13 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 14 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at line 29, it needs `buyer` to pay out its network tokens (nobody else pays in).
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./index.verum:29:1:dot
+
+  29|   call Buyer.settle(release)
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

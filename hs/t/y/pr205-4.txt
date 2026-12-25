@@ -12,3 +12,13 @@ warning[RW0000]: Using a bare value as a time argument is now deprecated. Please
 
 For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0000
 
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at lines 13 and 16, it needs `A` to pay out its network tokens (nobody else pays in).
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./pr205-4.rsh:13:7:dot
+
+  13|     B.publish();
+
+For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+

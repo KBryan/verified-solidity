@@ -24,7 +24,12 @@ playground = "../examples/verum"
 -- | Compile a program under @--sol@ in a fresh directory. Returns the exit
 -- code, the diagnostics document, and the names of the artifacts.
 compileWith :: [(String, String)] -> [String] -> FilePath -> IO (ExitCode, Value, [FilePath])
-compileWith env args src =
+compileWith env args src = (\(ec, _, d, arts) -> (ec, d, map fst arts)) <$> compileAll env args src
+
+-- | The same, with what the compiler says on stderr, and with the contents of
+-- the artifacts that are JSON.
+compileAll :: [(String, String)] -> [String] -> FilePath -> IO (ExitCode, String, Value, [(FilePath, Maybe Value)])
+compileAll env args src =
   withSystemTempDirectory "diag" $ \tmp -> do
     env0 <- getEnvironment
     let out = tmp </> "build"
@@ -38,10 +43,11 @@ compileWith env args src =
                <> [src])
             { env = Just $ env <> filter ((`notElem` map fst env) . fst) env0
             }
-    (ec, _, _) <- readCreateProcessWithExitCode cp ""
+    (ec, _, err) <- readCreateProcessWithExitCode cp ""
     d <- either fail return =<< eitherDecodeFileStrict doc
-    fs <- listDirectory out
-    return (ec, d, sort fs)
+    fs <- sort <$> listDirectory out
+    vs <- mapM (decodeFileStrict . (out </>)) fs
+    return (ec, err, d, zip fs vs)
 
 (.:.) :: Value -> String -> Value
 v .:. k = case v of
@@ -154,6 +160,33 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
           ""
       ec `shouldBe` ExitFailure 1
       listDirectory tmp `shouldReturn` []
+  it "warns that money can get stuck as each program expects, in the text and both documents" $ do
+    fs <- filter (\f -> "stuck_funds_" `isPrefixOf` f && takeExtension f /= ".txt") <$> listDirectory "t/y"
+    length fs `shouldSatisfy` (>= 32)
+    forM_ (sort fs) $ \f -> do
+      ls <- lines <$> readFile ("t/y" </> f)
+      let expected = takeWhile (/= '.') $ fromMaybe "" $ listToMaybe $ mapMaybe (stripPrefix "// expect: ") ls
+      (ec, err, d, arts) <- compileAll [] [] $ "t/y" </> f
+      -- It is only a warning.
+      (f, ec, d .:. "outcome", d .:. "verified") `shouldBe` (f, ExitSuccess, str "success", Bool True)
+      let report = concat [items $ v .:. "vr_stuckFunds" | (a, Just v) <- arts, ".verify.json" `isSuffixOf` a]
+      let warnings = filter ((== str "stuck_funds") . (.:. "category")) $ items $ d .:. "diagnostics"
+      let diags = concatMap (items . (.:. "stuckFunds")) warnings
+      let whose k = map (\s -> case s .:. k of String t -> T.unpack t; _ -> "nobody")
+      (f, whose "sf_needs" report) `shouldBe` (f, if expected == "no warning" then [] else T.unpack <$> T.splitOn ", " (T.pack expected))
+      (f, whose "needs" diags) `shouldBe` (f, whose "sf_needs" report)
+      map (.:. "currency") diags `shouldBe` map (.:. "sf_currency") report
+      map (.:. "onlyPayer") diags `shouldBe` map (.:. "sf_onlyPayer") report
+      map (length . items . (.:. "waitsAt")) diags `shouldBe` map (length . items . (.:. "sf_at")) report
+      map (\w -> (w .:. "severity", w .:. "status", w .:. "code")) warnings
+        `shouldBe` [(str "warning", str "possible", str "RW0007") | not $ null report]
+      (f, "Money can get stuck" `isInfixOf` err) `shouldBe` (f, not $ null report)
+  it "does not look for stuck money in a program that fails to verify" $ do
+    (ec, err, d, arts) <- compileAll [] [] $ playground </> "09-auction/rejected-keeps-losing-bid.verum"
+    ec `shouldBe` ExitFailure 1
+    [v .:. "vr_stuckFunds" | (_, Just v) <- arts] `shouldBe` [Null]
+    filter ((== str "stuck_funds") . (.:. "category")) (items $ d .:. "diagnostics") `shouldBe` []
+    err `shouldSatisfy` (not . isInfixOf "get stuck")
   it "names a missing solver as a fault of the environment, not of the program" $ do
     reachc <- maybe (fail "reachc is not on PATH") return =<< findExecutable "reachc"
     withSystemTempDirectory "bin" $ \tmp -> do

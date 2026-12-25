@@ -3618,6 +3618,40 @@ range: 24 - 24
 
 This code uses `{!rsh} relativeTime` instead of `{!rsh} relativeSecs` to use real time instead of network time.
 
+## {#RW0007} RW0007
+
+This warning indicates that money can get stuck in your program.
+At the lines it names, the program waits for a transaction while it may hold money, and one of these is true:
+
++ **No step pays the money out**, whoever acts.
++ **The program needs one account** before it can pay the money out.
+  If that account's owner loses the key, or stops responding, the money stays.
+
+The compiler looks for this after it has verified the program.
+It is a warning, **not a proof**: it can be wrong, and a program without it can have the same problem.
+@{seclink("guide-verum-guarantees-stuck")} lists what it gets wrong in both directions.
+
+It does not change what is proved or emitted.
+`--diagnostics` and `verify.json` have the same information for tools.
+
+### Problematic code:
+
+```reach
+Seller.publish();       // Nobody else can end the auction
+transfer(balance()).to(Seller);
+```
+
+### Correct code:
+
+```reach
+Anybody.publish();      // Whoever acts, the seller is paid
+transfer(balance()).to(Seller);
+```
+
+A deadline after which someone else can act also works; see @{seclink("guide-timeout")}.
+If the program needs the account by design, and the money is its own, you can ignore the warning.
+If the program holds no money there, say so in the loop's invariant, as `{!rsh} balance() == 0`.
+
 ## {#RV0000} RV0000
 
 This error indicates your program has failed verification.

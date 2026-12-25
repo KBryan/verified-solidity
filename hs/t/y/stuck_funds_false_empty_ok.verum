@@ -1,0 +1,16 @@
+verum 0.1
+// expect: no warning. As stuck_funds_false_empty, and the invariant says `balance() == 0`.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { a: UInt }
+  api C by anyone { ping: () -> () }
+  at M { let a = reveal(interact.a) }
+  M publishes a checking { check(a > 0, "some") } paying a {
+    transfer a - 1 + 1 to M
+    reduce (n = 0)
+      invariant balance() == 0 and n == 0
+      while true {
+        on api C.ping() as k { k(()); next n }
+      }
+  }
+}

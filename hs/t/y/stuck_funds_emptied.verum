@@ -1,0 +1,18 @@
+verum 0.1
+// expect: no warning. The loop's invariant says that the step before it paid out everything.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { a: UInt }
+  api C by anyone { go: () -> (), ping: () -> () }
+  at M { let a = reveal(interact.a) }
+  M publishes a checking { check(a > 0, "some") } paying a
+  call C.go() as k {
+    transfer a - 1 + 1 to M
+    k(())
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api C.ping() as j { j(()); next n }
+      }
+  }
+}
