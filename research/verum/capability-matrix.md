@@ -57,5 +57,5 @@ Status on 2026-12-22.
 | Diagnostics that name the source variable | Partial | network balance is `netBalance`; some computed values keep names such as `v1506` |
 | Exact columns in Verum errors | Partial | only for syntax errors and refusals |
 | Editor support | Tested | grammar and highlighting checks over the whole corpus |
-| Comparison with a reference interpreter | Prototype | seven programs, by hand; see [the spec](../../specs/verum-reference-interpreter.md) |
+| Comparison with a reference interpreter | Tested | all 16 programs, in CI: [differential testing](assurance/differential-testing.md) |
 | Lowering straight into the evaluator | Proposed | the guide's roadmap |
