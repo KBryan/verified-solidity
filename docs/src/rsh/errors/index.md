@@ -3047,6 +3047,23 @@ const t = thisViewSecs();
 
 You can fix this error by using `{!rsh} thisConsensusSecs` or `{!rsh} lastConsensusSecs` there instead.
 
+## {#RE0145} RE0145
+
+This error indicates that the name of an object's field, a `{!rsh} Data` variant, a view, a remote function, or a field of a participant's interface has a character that is not allowed.
+These names may only have the letters `a` to `z` and `A` to `Z`, digits, `_` and `$`, because the compiler uses them as names in the generated code.
+
+For example, the code below erroneously has a space in a name:
+
+```reach
+const Point = Object({ 'x position': UInt });
+```
+
+You can fix this error by using another name:
+
+```reach
+const Point = Object({ xPosition: UInt });
+```
+
 ## {#RETH0001} RETH0001
 
 This error indicates that a View or API uses more arguments than are supported on the ETH connector.

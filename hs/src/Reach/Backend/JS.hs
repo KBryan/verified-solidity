@@ -39,12 +39,7 @@ jsMapVarCtc :: DLMVar -> Doc
 jsMapVarCtc mpv = jsMapVar mpv <> "_ctc"
 
 jsString :: String -> Doc
-jsString s = squotes $ pretty $ escape s
-  where
-    escape = concatMap escapec
-    escapec = \case
-      '\'' -> "\\'"
-      c -> [c]
+jsString = pretty . singleQuoted
 
 jsArray :: [Doc] -> Doc
 jsArray elems = brackets $ hcat $ punctuate (comma <> space) elems

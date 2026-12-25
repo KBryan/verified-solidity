@@ -96,7 +96,7 @@ instance Show EthError where
 --- Solidity helpers
 
 solString :: String -> Doc
-solString s = squotes $ pretty s
+solString = pretty . singleQuoted
 
 solNum :: Show n => n -> Doc
 solNum i = pretty $ "uint256(" ++ show i ++ ")"
@@ -161,7 +161,7 @@ solRequireMsg' rv_at rv_stack rv_message umsg = do
   idx <- (liftIO . incCounter) =<< (ctxt_requireMsg <$> ask)
   let rv_number = idx
   modifyCtxtIO ctxt_reverts (Revert {..} :)
-  return $ solNum idx <+> "/*" <> solString smsg <> "*/"
+  return $ solNum idx <+> "/*" <> squotes (pretty $ inBlockComment smsg) <> "*/"
 
 -- | The same, for the message alone, or with where it is about
 solRequireMsg :: String -> App Doc

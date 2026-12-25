@@ -38,6 +38,31 @@ t2s = T.unpack
 s2lt :: String -> LT.Text
 s2lt = LT.pack
 
+-- | Text between single quotes, for JavaScript and for Solidity. The text comes
+-- from the program with its escapes not decoded, so those stay as they are.
+singleQuoted :: String -> String
+singleQuoted s = "'" <> go s <> "'"
+  where
+    go = \case
+      '\\' : c : k | c `notElem` ("\n\r" :: String) -> '\\' : c : go k
+      "\\" -> "\\\\"
+      '\'' : k -> "\\'" <> go k
+      '\n' : k -> "\\n" <> go k
+      '\r' : k -> "\\r" <> go k
+      c : k -> c : go k
+      [] -> []
+
+-- | Text for a comment that ends at the end of the line
+inLineComment :: String -> String
+inLineComment = map $ \c -> if c `elem` ("\n\r" :: String) then ' ' else c
+
+-- | Text for a comment that ends at `*/`
+inBlockComment :: String -> String
+inBlockComment = \case
+  '*' : '/' : k -> "* /" <> inBlockComment k
+  c : k -> c : inBlockComment k
+  [] -> []
+
 bunpack :: ByteString -> String
 bunpack = T.unpack . b2t
 
