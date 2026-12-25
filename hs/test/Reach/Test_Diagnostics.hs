@@ -13,6 +13,9 @@ import Data.Maybe
 import qualified Data.Set as S
 import qualified Data.Text as T
 import Numeric (showHex)
+import Reach.BuildInfo
+import Reach.Tools
+import Reach.Version (solcVersionStr)
 import System.Directory
 import System.Environment
 import System.Exit
@@ -303,5 +306,48 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       (ec, d, _) <- compileWith [("PATH", tmp)] [] $ playground </> "merchant-treasury/index.verum"
       ec `shouldNotBe` ExitSuccess
       d .:. "outcome" `shouldBe` str "environment_error"
+      e <- theError d
+      e .:. "category" `shouldBe` str "environment"
+      message e `shouldContain` "cannot find `z3`"
+  it "looks for solc before it proves anything" $ do
+    [reachc, z3] <- forM ["reachc", "z3"] $ \t ->
+      maybe (fail $ t <> " is not on PATH") return =<< findExecutable t
+    withSystemTempDirectory "bin" $ \tmp -> do
+      createFileLink reachc $ tmp </> "reachc"
+      createFileLink z3 $ tmp </> "z3"
+      (ec, d, arts) <- compileWith [("PATH", tmp)] [] $ playground </> "01-hello/index.verum"
+      ec `shouldBe` ExitFailure 1
+      d .:. "outcome" `shouldBe` str "environment_error"
+      d .:. "apps" `shouldBe` toJSON ([] :: [Value])
+      arts `shouldBe` []
+      e <- theError d
+      message e `shouldContain` ("cannot find `solc`, which it needs to compile Solidity. Install version " <> solcVersionStr)
+  it "warns, once, about a solver that is another version, and says which compiler ran" $
+    withSystemTempDirectory "bin" $ \tmp -> do
+      real <- maybe (fail "z3 is not on PATH") return =<< findExecutable "z3"
+      let z3 = tmp </> "z3"
+      writeFile z3 $
+        unlines
+          [ "#!/bin/sh"
+          , "[ \"$1\" = --version ] && { echo 'Z3 version 4.8.0 - 64 bit'; exit 0; }"
+          , "exec '" <> real <> "' \"$@\""
+          ]
+      setPermissions z3 . setOwnerExecutable True =<< getPermissions z3
+      path <- fromMaybe "" <$> lookupEnv "PATH"
+      (ec, d, _) <- compileWith [("PATH", tmp <> ":" <> path)] [] $ playground </> "01-hello/index.verum"
+      ec `shouldBe` ExitSuccess
+      d .:. "outcome" `shouldBe` str "success"
+      d .:. "compiler" `shouldBe` compilerJson
+      [w] <- return $ filter ((== str "RW0008") . (.:. "code")) $ items $ d .:. "diagnostics"
+      w .:. "severity" `shouldBe` str "warning"
+      w .:. "category" `shouldBe` str "environment"
+      message w `shouldContain` "is version 4.8.0"
+  it "reads the versions that the tools print" $ do
+    toolVersion T_Z3 "Z3 version 4.12.5 - 64 bit\n" `shouldBe` Just "4.12.5"
+    toolVersion T_Solc "solc, the solidity compiler commandline interface\nVersion: 0.8.26+commit.8a97fa7a.Linux.g++\n" `shouldBe` Just "0.8.26"
+    toolVersion T_Solc "" `shouldBe` Nothing
   where
+    message v = case v .:. "message" of
+      String t -> T.unpack t
+      _ -> ""
     isRejected f = "rejected-" `isPrefixOf` f && ".verum" `isSuffixOf` f

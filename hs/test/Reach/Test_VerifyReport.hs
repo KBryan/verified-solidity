@@ -5,9 +5,11 @@ module Reach.Test_VerifyReport
 where
 
 import Data.Aeson (Value, object, toJSON, (.=))
+import Reach.BuildInfo
 import Reach.CommandLine
 import Reach.StuckFunds
 import Reach.VerifyReport
+import Reach.Version (versionStr)
 import System.Environment (withArgs)
 import Test.Hspec
 
@@ -118,6 +120,12 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        , "ba_assumed" .= ("havoc: UInt" :: String)
                        ]
                    ]
+            , "vr_compiler"
+                .= object
+                  [ "name" .= ("reachc" :: String)
+                  , "version" .= versionStr
+                  , "commit" .= buildCommit
+                  ]
             , "vr_solver"
                 .= object
                   [ "name" .= ("z3" :: String)
