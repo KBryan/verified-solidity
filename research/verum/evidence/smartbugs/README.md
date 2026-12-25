@@ -115,7 +115,7 @@ Slither's reports on correct contracts are not counted here.
 ## Reproducing it
 
 ```bash
-scripts/check-verum-smartbugs.py          # the ports, secrecy/ and the attacks
+scripts/check-verum-smartbugs.py          # the ports, secrecy/ and the attacks; CI runs this
 
 git clone https://github.com/smartbugs/smartbugs-curated && git -C smartbugs-curated checkout 230e649123477eff332742a59a1c7cc6dc286cab
 uv venv --python 3.12 venv && uv pip install --python venv/bin/python slither-analyzer==0.11.6 solc-select
