@@ -12,15 +12,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const v259 = <map reduction>;
+  const v295 = <map reduction>;
   //    ^ could = 0
   //      from: ./sol_only_map_capture_init.rsh:17:24:application
 
   // Theorem Formalization
 
-  const v263 = v259 == 1000;
+  const v299 = v295 == 1000;
   //    ^ would be false
-  assert(v263);
+  assert(v299);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -33,17 +33,17 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const v222 = <map reduction>;
+  const v234 = <map reduction>;
   //    ^ could = 0
   //      from: ./sol_only_map_capture_init.rsh:17:24:application
 
   // Theorem Formalization
 
-  const v226 = v222 == 1000;
+  const v238 = v234 == 1000;
   //    ^ would be false
-  assert(v226);
+  assert(v238);
 
-Checked 15 theorems; 2 failures :'(
+Checked 19 theorems; 2 failures :'(
 
 For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
 Artifacts: sol_only_map_capture_init.main.verify.json

@@ -1,0 +1,16 @@
+verum 0.1
+
+// `y > x` is possible, so the assertion is false.
+// t/y/branch_range_verum.verum claims only what is true.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt, y: UInt }
+  view V { d: UInt }
+  at A { let (x, y) = reveal((interact.x, interact.y)) }
+  A publishes (x, y) {
+    let d = if x >= y { x - y } else { 0 }
+    assert(x >= y, "x is never less than y")
+    V.d = d
+  }
+  A publishes ()
+}

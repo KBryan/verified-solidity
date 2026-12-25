@@ -3,5 +3,5 @@ Verifying knowledge assertions
 Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
-Checked 79 theorems; No failures!
+Checked 119 theorems; No failures!
 Artifacts: sol_only_map_capture.main.abi.json sol_only_map_capture.main.sol sol_only_map_capture.main.verify.json

@@ -1,0 +1,72 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "Map.reduce must give the same result for every order of the entries"
+  at ./map_reduce_order.rsh:14:24:application
+
+  assert(false);
+
+Checked 46 theorems; 8 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

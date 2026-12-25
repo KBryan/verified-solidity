@@ -1,0 +1,97 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "sum"
+  at ./sol_only_reduce_sum.rsh:18:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const t/463 = <loop variable>;
+  //    ^ could = 18446744073709551614
+  //      from: ./sol_only_reduce_sum.rsh:16:27:while
+  const .api30.dom/510 = protect<Tuple(UInt)>("U_withdraw".interact.in());
+  //    ^ could = [1 ]
+  //      from: ./sol_only_reduce_sum.rsh:1:23:application
+  const data_id/652 = <switch case binding for U_withdraw0_65([1 ] )>;
+  //    ^ could = [1 ]
+  //      from: ./sol_only_reduce_sum.rsh:16:27:switch
+  const v2177 = <map reduction>;
+  //    ^ could = 18446744073709551614
+  //      from: ./sol_only_reduce_sum.rsh:18:24:application
+
+  // Theorem Formalization
+
+  const v2193 = v2177 == (t/463 - data_id/652[0]);
+  //    ^ would be false
+  assert(v2193);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "sum"
+  at ./sol_only_reduce_sum.rsh:18:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709554362;
+
+  const t/463 = <loop variable>;
+  //    ^ could = 18446744073709554361
+  //      from: ./sol_only_reduce_sum.rsh:16:27:while
+  const .fork65.msg/551 = <a publication>;
+  //    ^ could = U_withdraw0_65([1 ] )
+  //      from: ./sol_only_reduce_sum.rsh:16:27:dot
+  const data_id/652 = <switch case binding for .fork65.msg/551>;
+  //    ^ could = [1 ]
+  //      from: ./sol_only_reduce_sum.rsh:16:27:switch
+  const v1038 = <map reduction>;
+  //    ^ could = 18446744073709554361
+  //      from: ./sol_only_reduce_sum.rsh:18:24:application
+
+  // Theorem Formalization
+
+  const v1054 = v1038 == (t/463 - data_id/652[0]);
+  //    ^ would be false
+  assert(v1054);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "sum"
+  at ./sol_only_reduce_sum.rsh:18:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const t/463 = <loop variable>;
+  //    ^ could = 18446744073709551614
+  //      from: ./sol_only_reduce_sum.rsh:16:27:while
+  const .fork65.msg/551 = <a publication>;
+  //    ^ could = U_withdraw0_65([1 ] )
+  //      from: ./sol_only_reduce_sum.rsh:16:27:dot
+  const data_id/652 = <switch case binding for .fork65.msg/551>;
+  //    ^ could = [1 ]
+  //      from: ./sol_only_reduce_sum.rsh:16:27:switch
+  const v1394 = <map reduction>;
+  //    ^ could = 18446744073709551614
+  //      from: ./sol_only_reduce_sum.rsh:18:24:application
+
+  // Theorem Formalization
+
+  const v1410 = v1394 == (t/463 - data_id/652[0]);
+  //    ^ would be false
+  assert(v1410);
+
+Checked 251 theorems; 3 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+Artifacts: sol_only_reduce_sum.main.verify.json
+Assumption: tokenPayment tok at ./sol_only_reduce_sum.rsh:16:27:dot: the contract's balance of this token, with the payment, is at most UInt.max

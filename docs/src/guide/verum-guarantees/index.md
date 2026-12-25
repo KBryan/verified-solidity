@@ -104,8 +104,36 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
 - **Imported `.rsh` modules.**
   Verum's refusals, such as the ban on `assume`, do not apply inside them.
 - **The tools.**
-  The compiler, Z3, `solc` and the target chain are trusted.
+  The compiler, its verifier, Z3, `solc` and the target chain are trusted.
+  The verifier [has been wrong](##guide-verum-guarantees-fixed).
   Proofs are about the program, and the translation to Solidity and TEAL is tested but not proved correct.
+
+## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/25
+
+Until 2026/12/25, the verifier could prove claims that are false.
+If you have deployed a contract that an earlier compiler verified, compile its source again.
+If it no longer verifies, read the failure as a possible bug in the deployed contract.
+
+A calculation in a branch was taken to be in range on every path.
+This program verified, although `amount` can be more than the account has:
+
+```verum
+let left = if old >= amount { old - amount } else { 0 }
+assert(amount <= old, "nobody takes more than they have")
+```
+
+A bank with that mistake let one account withdraw the savings of another.
+`+`, `*`, `muldiv` and casts to a narrower integer had the same fault, and so did ordinary `.rsh` programs.
+
+Also, `Map.reduce` must not depend on the order of the entries.
+The verifier relied on that without checking it, and now proves it.
+
+A correct program may need one more line.
+The verifier puts no upper bound on a published value, and the mistake sometimes supplied one by accident.
+Add `check(x <= UInt.max)`, which always holds when the contract runs.
+
+The verifier itself is not proved correct.
+Test what matters, as well as proving it.
 
 ## {#guide-verum-guarantees-stuck} The warning about stuck money
 

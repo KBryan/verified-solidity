@@ -1082,9 +1082,10 @@ pathAddBound at_dv (Just dv) de se sc = do
   let smlet = Just . SMTLet at_dv dv (DLV_Let DVC_Once dv) sc =<< de
   smtDeclare_v v t smlet
   assertInvariants at_dv t v
-  --- Note: We don't use smtAssertCtxt because variables are global, so
-  --- this variable isn't affected by the path.
-  smtAssert $ smtEq (Atom v) se
+  --- The variable is global, but it has this value only on this path. Without
+  --- the path, `x >= y ? x - y : 0` would imply `x >= y`, because `v` is in
+  --- the range of its type.
+  smtAssertCtxt $ smtEq (Atom v) se
 
 smtMapVar :: DLMVar -> Int -> String
 smtMapVar (DLMVar mi) ri = "map" <> show mi <> "_" <> show ri
@@ -1213,6 +1214,34 @@ smtMapReduceApply at b k a f = do
   a' <- go a_f
   let call_f' = smt_block f'
   return $ (b', k', a', call_f')
+
+-- | Prove that a reduction does not depend on the order of the entries:
+--
+--   f(f(b, k1, a1), k2, a2) == f(f(b, k2, a2), k1, a1), for all b and k1 /= k2
+--
+-- `smtMapReviewRecordReduce` and `smtMapReviewRecordRef` treat the entry that
+-- is written or read as the last one, which is only right if this holds.
+smtMapReduceOrder :: SrcLoc -> DLVar -> DLVar -> DLVar -> DLBlock -> App ()
+smtMapReduceOrder at b k a f = ctxtNewScope $ do
+  let same x y = smtAssertCtxt $ smtEq x y
+  (b0, k1, a1, f_1) <- smtMapReduceApply at b k a f
+  r_1 <- f_1
+  (b1, k2, a2, f_12) <- smtMapReduceApply at b k a f
+  same b1 r_1
+  smtAssertCtxt $ smtNot $ smtEq k1 k2
+  r_12 <- f_12
+  (b0', k2', a2', f_2) <- smtMapReduceApply at b k a f
+  same b0' b0
+  same k2' k2
+  same a2' a2
+  r_2 <- f_2
+  (b2, k1', a1', f_21) <- smtMapReduceApply at b k a f
+  same b2 r_2
+  same k1' k1
+  same a1' a1
+  r_21 <- f_21
+  verify1 at [] (TClaim CT_Assert) (smtEq r_12 r_21) $
+    Just "Map.reduce must give the same result for every order of the entries"
 
 smtMapReviewRecordRef :: SrcLoc -> DLMVar -> SExpr -> DLVar -> App ()
 smtMapReviewRecordRef at x fse res = do
@@ -1670,7 +1699,8 @@ smt_m = \case
         (ctxt_inv_mode <$> ask) >>= \case
           B_Assume _ -> do
             smtMapRecordReduce x $ SMR_Reduce ans z b k a f
-          B_Prove _ ->
+          B_Prove _ -> do
+            smtMapReduceOrder at b k a f
             smtMapReviewRecordReduce at ans x z b k a f
           _ -> impossible $ "Map.reduce outside invariant"
   DL_Only _at (Left who) loc -> smt_lm who loc

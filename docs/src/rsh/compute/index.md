@@ -1437,6 +1437,9 @@ For example, `{!rsh} m.reduce(0, (acc, v) => acc + v)` sums the elements of the 
 
 The function `{!rsh} f` must satisfy the property, for all `{!rsh} z`, `{!rsh} a`, `{!rsh} b`, `{!rsh} f(f(z, b), a) == f(f(z, a), b)`, because the order of evaluation is unpredictable.
 
+The verifier proves this, and refuses the program if it cannot.
+For example, `{!rsh} m.reduce(0, (acc, v) => v)`, which is the last entry, is refused.
+
 #### `Map.reduceWithKey` && `.reduceWithKey`
 
 @{ref("rsh", "Map.reduceWithKey")}
@@ -1449,7 +1452,8 @@ map.reduceWithKey(z, f)
 This may be abbreviated as `{!rsh} map.reduceWithKey(z, f)`.
 For example, `{!rsh} m.reduce(0, (acc, k, v) => acc + k + v)` sums the keys and values of the mapping.
 
-The function `{!rsh} f` must satisfy the property, for all `z`, `k1`, `a`, `k2`, `b`, `{!rsh} f(f(z, k2, b), k1, a) == f(f(z, k1, a), k2, b)`, because the order of evaluation is unpredictable.
+The function `{!rsh} f` must satisfy the property, for all `z`, `k1`, `a`, `k2`, `b`, where `k1` and `k2` are different, `{!rsh} f(f(z, k2, b), k1, a) == f(f(z, k1, a), k2, b)`, because the order of evaluation is unpredictable.
+The verifier proves this, and refuses the program if it cannot.
 
 ### {#ref-programs-objects} Objects
 

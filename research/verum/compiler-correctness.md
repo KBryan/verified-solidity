@@ -108,6 +108,21 @@ Without that line, `rejected-early-reveal.verum` would compile.
 - Ether that is forced into the contract, and whether a payment could make the balance exceed `UInt.max`, which is assumed not to happen.
 - The compiler after verification, Z3, `solc`, the EVM and the AVM.
 
+### 9. Has the verifier been wrong?
+
+Yes, three times that we know of.
+
+- Until 2026-12-19 it reused a fact about a `Map` after a loop variable in it had changed (commit `8404118`).
+- Until 2026-12-25 it took a calculation in a branch to be in range on every path, so `if x >= y { x - y } else { 0 }` proved `x >= y`.
+  The encoding forgot the path, and the optimizer moved the calculation out of the branch before the verifier saw it.
+  Either one was enough.
+- Until 2026-12-25 it took every `Map.reduce` not to depend on the order of the entries.
+  The reference asks for that, but nothing checked it.
+
+All were found by hand, by trying to prove something false.
+The [spec](../../specs/verifier-branch-soundness.md) has the programs, among them a "verified" bank that lost another account's savings on a simulated EVM.
+No test in the repository noticed, because a test that expects a proof cannot tell a true claim from a false one.
+
 ## Trusted base
 
 A verified contract is as trustworthy as all of these:

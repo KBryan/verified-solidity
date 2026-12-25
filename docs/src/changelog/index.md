@@ -10,6 +10,21 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: **The verifier could prove false claims.**
+  **Compile again every program whose proofs you rely on, and review its deployed contract if it no longer verifies.**
+  There were two mistakes, and both could hide a theft or money that is left behind:
+  - A calculation in a branch was taken to be in range on every path.
+    So `{!rsh} const d = x >= y ? x - y : 0;` proved `{!rsh} x >= y`, which is false whenever `x < y`.
+    This affects `+`, `-`, `*`, `{!rsh} muldiv` and casts to a narrower integer in `? :`, in `&&` and `||`, and in an `if` or `match` that only computes a value, in `.rsh` and `.verum` programs.
+  - `{!rsh} Map.reduce` and `{!rsh} Map.reduceWithKey` were taken not to depend on the order of the entries.
+    The reference asks for this, but nothing checked it.
+    The verifier now has to prove it, or it refuses the program.
+    `{!rsh} Map.sum`, `{!rsh} Map.size`, `{!rsh} Map.all`, `{!rsh} Map.any` and their like never depend on it.
+
+  A correct program can fail too, if its proof relied on the first mistake.
+  Usually it needs a check on a published value, such as `{!rsh} check(x <= UInt.max)`.
+  The emitted code changes slightly for some programs, because such a calculation now stays in its branch.
+  See @{seclink("guide-verum-guarantees-fixed")}.
 + 2026/12/25: The compiler warns, with `RW0007`, when money can get stuck in a program: when it can hold money and no step pays it out, or none can without one named account.
   It is a warning and not a proof, and it changes neither what is proved nor what is emitted.
   `--diagnostics` reports it as `stuck_funds`, with the new `status` `possible`, and `verify.json` has a new field `vr_stuckFunds`.
