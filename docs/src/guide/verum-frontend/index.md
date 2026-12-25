@@ -8,11 +8,21 @@ The [JavaScript frontend reference](##ref-frontends-js) documents every function
 
 ## Running a frontend
 
-`{!cmd} reach run` compiles `index.rsh` and does not compile `.verum` files yet, so run the steps yourself.
-With the compiler built (see [Getting started](##guide-verified-solidity-start)), copy the example out of the repository, so that the files `npm` writes stay out of it, and run it there:
+With the compiler built (see [Getting started](##guide-verified-solidity-start)) and Docker running, copy the example out of the repository and run it there:
 
 ```cmd
 $ cp -r examples/rps-5-loop-verum ~/rps && cd ~/rps
+$ REACH_DOCKER=0 REACH_CONNECTOR_MODE=ETH-devnet /path/to/verified-solidity/reach run
+```
+
+[`{!cmd} reach run`](##ref-usage-run) verifies and compiles `index.verum`, starts a devnet, and runs `index.mjs` in a container.
+If verification fails, it stops there.
+`REACH_DOCKER=0` selects the compiler you built: the published Docker images are older than Verum.
+`{!cmd} reach down` stops the devnet.
+
+To run the frontend with your own copy of Node.js instead, do the steps yourself:
+
+```cmd
 $ REACH_DOCKER=0 /path/to/verified-solidity/reach compile index.verum
 $ docker run -d --rm --name devnet -p 8545:8545 reachsh/devnet-eth:0.1.13
 $ npm install @reach-sh/stdlib@0.1.13-rc.3
