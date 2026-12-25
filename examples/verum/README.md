@@ -1,6 +1,6 @@
 # Verum playground
 
-Twelve small contracts, each adding one idea, and a merchant treasury that is used to test the write, reject, repair cycle with AI agents.
+Thirteen small contracts, each adding one idea, and a merchant treasury that is used to test the write, reject, repair cycle with AI agents.
 Each directory has:
 
 - `index.verum`, a complete program that verifies;
@@ -19,7 +19,7 @@ With `reachc`, `z3`, `solc` and (for the behavioural tests) `forge` installed:
 
 ```bash
 scripts/check-verum-playground.sh          # everything below, for every level
-scripts/check-verum-guards.py              # remove each `check` and `enforce`: something must notice
+scripts/check-verum-guards.py              # remove each guard, and make other mistakes: something must notice
 scripts/reach-sol -o out examples/verum/08-escrow/index.verum
 scripts/reach-sol -o out --diagnostics out.json examples/verum/08-escrow/rejected-stuck-funds.verum
 ```
@@ -85,9 +85,21 @@ cast call ADDRESS 'Hello_greeting()(bytes12)' --rpc-url https://sepolia.base.org
 | [10-multisig-treasury](10-multisig-treasury/index.verum) | One owner proposes a numbered payment and another approves it by number, payee and amount | `Maybe` state, `enforce`, `assert` for authorisation | two different owners agreed to every payment, and to its payee and amount | `rejected-one-owner`: approving one's own proposal (`assertion`) | one owner is not enough |
 | [11-village-granary](11-village-granary/index.verum) | Members share what is there equally | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
 | [12-agent-coordination](12-agent-coordination/index.verum) | Propose, accept, ready, execute, in the shape of ERC-8001 | a state machine as a data type | nobody is paid unless both workers accepted | `rejected-early-execute`: runs before acceptance (`invariant_not_preserved`) | the full path, cancelling, and expiry |
+| [13-token-vault](13-token-vault/index.verum) | Keeps an ERC-20 token for anyone, who can withdraw what they put in | a token, and the sum of a `Map` | the accounts add up to what the vault holds | `rejected-no-debit`: a withdrawal is not debited; `rejected-withdraw-all`: anyone can take everything; `rejected-no-cap`: the sum might not be exact (all `invariant_not_preserved`) | everyone gets back what they put in, in any order; five kinds of token |
 
 Level 12 follows the shape of ERC-8001 only.
 It does not implement that standard's interface or signatures, and makes no claim of conformance.
+
+### What the vault's proof does not say
+
+In level 13 the verifier proves that the accounts add up to what the vault holds.
+So it refuses a vault that forgets to debit a withdrawal, which would let one account take everything.
+But the sum is the same whoever is credited, and the vault holds the same whoever is paid.
+**The verifier accepts a vault that pays withdrawals to the deployer, or credits deposits to the deployer.**
+The behavioural tests catch both, and `foundry-test/guards.json` lists these and seven other mistakes with what notices each.
+
+`Map.sum` cannot be proved, so the program adds up with a function that stops at `UInt.max`, and keeps the total below that.
+[The guide](../../docs/src/guide/verified-solidity-programming/index.md) explains why both are needed.
 
 ### Limits the tests record
 
@@ -110,6 +122,10 @@ These are teaching examples, and each of the following is accepted by the verifi
   Bob should read them before he plays, since one that is far away locks his stake while Alice is silent.
 - **Level 11: the shares depend on when they are taken.**
   They are equal, up to rounding, unless someone joins or donates in between.
+- **Level 13: a token that takes a fee, or that rebases, is not supported.**
+  The vault then holds less than its accounts say, and whoever withdraws last is short.
+- **Level 13: tokens sent to the vault without a deposit belong to nobody.**
+  They stay there.
 
 Every level refuses ether that is sent without calling a function, and calls with a misspelled function name.
 Ether can still be forced in, as by `selfdestruct`; it can never leave, and changes nothing that the program does.

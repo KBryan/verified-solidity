@@ -1,7 +1,8 @@
 # Evaluation of the playground
 
 Recorded on 2026-12-22, with `reachc` built from `767b097`, Z3 4.12.5, solc 0.8.26 and forge 1.10.1 on macOS (arm64).
-It covers the twelve levels and the merchant treasury in [`examples/verum`](../../../examples/verum/README.md).
+It covers the first twelve levels and the merchant treasury in [`examples/verum`](../../../examples/verum/README.md).
+[Level 13](#level-13) was added on 2026-12-25, and is described separately; the figures elsewhere do not include it.
 
 Four questions, each answered separately for each contract:
 
@@ -131,6 +132,30 @@ The generated contracts do more.
 Each step checks that the contract is at that step and not locked, reads and writes its whole saved state, can refuse a call made for an older state, and logs the call.
 Each `api` can be called in two ways.
 The references were written to be compared and not to be small, so read the ratios as rough.
+
+## Level 13
+
+The token vault came later, with the same checks except repairs by an agent.
+
+- **Language**: it states its [requirements](requirements.md#13-token-vault).
+- **Verification**: 267 theorems. Its three rejected variants are refused for the right reason.
+  The verifier notices when two of its three guards are removed; a test notices the third.
+  Of nine other mistakes in [`guards.json`](../../../examples/verum/foundry-test/guards.json), it notices seven.
+  **It accepts the other two, which pay or credit the wrong account**, and tests catch them.
+- **Runtime**: it agrees with a hand-written vault on random calls, in what each account has and owns, answers, events, and what is held.
+- **Limits**: tokens that take a fee, and tokens sent directly.
+
+| | Generated | Hand-written | Ratio |
+|---|---|---|---|
+| Size, bytes | 6,202 | 1,097 | 5.7 |
+| Deployment gas | 1,625,076 | 324,047 | 5.0 |
+| First deposit into the vault | 190,094 | 108,853 | 1.7 |
+| First deposit of another account | 138,794 | 74,653 | 1.9 |
+| Another deposit | 102,134 | 57,553 | 1.8 |
+| Withdrawal | 101,753 | 52,446 | 1.9 |
+
+While it was written, the verifier was found to [accept false claims](../compiler-correctness.md), among them a vault that anyone can empty.
+That was fixed first, and `rejected-withdraw-all.verum` is that vault.
 
 ## Reproducing it
 

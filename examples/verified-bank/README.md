@@ -22,7 +22,7 @@ REACH_DOCKER=0 ../../reach sol index.rsh
 
 ## Runtime guards
 
-The accounts always sum to `total`, but the verifier cannot sum a `Map` under `reach sol`.
+The accounts always sum to `total`, but `Map.sum` cannot be proved under `reach sol`, and this example does not use the form that can ([level 13](../verum/13-token-vault/index.verum) of the Verum playground does).
 Two `enforce`s state what follows from it, and never fail:
 
 | API | Guard |

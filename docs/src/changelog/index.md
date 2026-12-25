@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: Added a vault for an ERC-20 token to the Verum playground, in `examples/verum/13-token-vault`, whose accounts are proved to add up to what it holds.
+  The compiler did not change for this: @{seclink("vsp-map-invariants")} shows how to prove a sum over a `{!rsh} Map`, which the guides said was impossible.
 + 2026/12/25: **The verifier could prove false claims.**
   **Compile again every program whose proofs you rely on, and review its deployed contract if it no longer verifies.**
   There were two mistakes, and both could hide a theft or money that is left behind:

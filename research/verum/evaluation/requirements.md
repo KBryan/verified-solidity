@@ -9,7 +9,7 @@ A deadline `d` is a block number: a step is possible in blocks before `d`, and i
 
 The last column says where the requirement is checked.
 "Proved" is a theorem on every compile; the other names are tests in `examples/verum/foundry-test/test`, by contract name.
-All 13 are also checked against a hand-written contract, in `Differential.t.sol`.
+All 14 are also checked against a hand-written contract, in `Differential.t.sol`.
 
 ## 01-hello
 
@@ -129,6 +129,20 @@ All 13 are also checked against a hand-written contract, in `Differential.t.sol`
 | 12-R4 | Until both accepted, only the proposer can cancel, which refunds them. | `CoordinationTest`, `CoordinationAuthority` |
 | 12-R5 | From the deadline on, the proposer recovers the reward. | `CoordinationTest`, `CoordinationLiveness` |
 | 12-R6 | Nothing is left when the program ends. | proved; `CoordinationBalance` |
+
+## 13-token-vault
+
+Written on 2026-12-25 from the [spec](../../../specs/verum-erc20-vault.md), by the author of the program and of the reference contract.
+
+| | Requirement | Checked by |
+|---|---|---|
+| 13-R1 | Anyone can deposit any amount above 0 that they own, unless the total would reach `UInt.max`. | `VaultTest`, `VaultAuthority` |
+| 13-R2 | The deposit is credited to whoever made it. | `VaultTest`; the verifier does not notice another account |
+| 13-R3 | Each account can withdraw up to what it has, and receives it. | `VaultTest`, `VaultAuthority`; that it is debited is proved, that it is paid is not |
+| 13-R4 | Nobody else's balance changes. | `VaultTest`, `VaultDifferential` |
+| 13-R5 | The accounts add up to what the vault holds. | proved; `VaultDifferential` |
+| 13-R6 | Everyone can withdraw everything, whatever the others do, if the token pays them. | `VaultLiveness` |
+| 13-R7 | The deployer has no power over the accounts. | `VaultAuthority` |
 
 ## merchant-treasury
 

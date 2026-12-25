@@ -133,7 +133,7 @@ the Verum lexer, parser and lowering; Reach's evaluator, linearizer and optimize
 In order of value for effort:
 
 1. Test Verum programs against a reference interpreter with random inputs, to find differences between the verified program and the emitted contract.
-   The playground is now compared with hand-written contracts, which covers those 13 programs. An interpreter would cover any program, and would not share a person's misreading.
+   The playground is now compared with hand-written contracts, which covers those 14 programs. An interpreter would cover any program, and would not share a person's misreading.
 2. Run Verum contracts on an Algorand devnet, as is done for Solidity on a simulated EVM.
 3. Record the solver's version and cache use in the verification report, and add an option to verify without the cache.
    Done on 2026-12-24: `vr_solver`, `vr_cache` and `--no-smt-cache`.

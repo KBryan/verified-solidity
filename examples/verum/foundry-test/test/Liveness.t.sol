@@ -373,6 +373,39 @@ contract CoordinationLiveness is Liveness {
     }
 }
 
+contract VaultLiveness is Liveness, VaultHost {
+    // Whatever the others did, everyone can withdraw all they have.
+    function testFuzz_everyone_can_leave_in_any_order(uint256 seed) public {
+        openVault(TestToken.Kind.Plain);
+        for (uint256 i = 0; i < 12; i++) {
+            uint256 r = uint256(keccak256(abi.encode(seed, i)));
+            address who = watched[r % 4];
+            if (r & 256 == 0) run(app, who, 0, deposit((r >> 16) % 300));
+            else run(app, who, 0, withdraw((r >> 16) % 300));
+        }
+        uint256 first = seed % 4;
+        uint256 stride = seed & 4 == 0 ? 1 : 3;
+        for (uint256 i = 0; i < 4; i++) {
+            address who = watched[(first + i * stride) % 4];
+            require(run(app, who, 0, withdraw(saved(who))).ok, "an account cannot leave");
+            holds(who, 1000, 0);
+        }
+        require(token.balanceOf(app) == 0, "something is left");
+    }
+
+    function test_an_account_that_the_token_blocks_stops_only_itself() public {
+        openVault(TestToken.Kind.Plain);
+        yes(alice, 0, deposit(100));
+        yes(bob, 0, deposit(100));
+        token.block_(alice);
+        require(!can(alice, 0, withdraw(100)), "paid");
+        yes(bob, 0, withdraw(100));
+        yes(carol, 0, deposit(5));
+        holds(bob, 1000, 0);
+        require(saved(alice) == 100 && token.balanceOf(app) == 105, "alice's tokens stay hers");
+    }
+}
+
 contract TreasuryLiveness is Liveness {
     function spend(uint256 n) internal pure returns (bytes memory) {
         return abi.encodeWithSignature("Owner_spend(uint256)", n);

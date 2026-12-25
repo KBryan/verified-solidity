@@ -99,8 +99,8 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   This is a check when the contract runs, and not a proof.
   See @{seclink("vsp-tokens")}.
 - **Sums over a `Map`.**
-  The verifier has limited knowledge of a `Map` as a whole.
-  See @{seclink("guide-loop-invs")}.
+  `Map.sum` cannot be proved, but [another form of the sum can](##vsp-map-invariants).
+  It does not show whose account changed, or who was paid.
 - **Imported `.rsh` modules.**
   Verum's refusals, such as the ban on `assume`, do not apply inside them.
 - **The tools.**

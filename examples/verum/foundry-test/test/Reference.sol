@@ -397,3 +397,41 @@ contract RefTreasury {
         return treasury;
     }
 }
+
+contract RefVault {
+    event deposited(address who, uint256 amount);
+    event withdrew(address who, uint256 amount);
+
+    address immutable token;
+    mapping(address => uint256) public balanceOf;
+    uint256 total;
+
+    constructor(address token_) {
+        token = token_;
+    }
+
+    // Succeeds if the token returns `true` or nothing.
+    function move(bytes memory data) internal {
+        (bool ok, bytes memory ret) = token.call(data);
+        require(ok && token.code.length > 0 && (ret.length == 0 || abi.decode(ret, (bool))), "token");
+    }
+
+    function deposit(uint256 amount) external returns (uint256) {
+        require(amount > 0, "deposit something");
+        require(amount < type(uint256).max - total, "the vault is full");
+        total += amount;
+        balanceOf[msg.sender] += amount;
+        move(abi.encodeWithSignature("transferFrom(address,address,uint256)", msg.sender, address(this), amount));
+        emit deposited(msg.sender, amount);
+        return balanceOf[msg.sender];
+    }
+
+    function withdraw(uint256 amount) external returns (uint256) {
+        require(amount <= balanceOf[msg.sender], "more than you have");
+        balanceOf[msg.sender] -= amount;
+        total -= amount;
+        move(abi.encodeWithSignature("transfer(address,uint256)", msg.sender, amount));
+        emit withdrew(msg.sender, amount);
+        return balanceOf[msg.sender];
+    }
+}

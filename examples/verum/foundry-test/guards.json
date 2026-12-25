@@ -12,6 +12,7 @@
     "10-multisig-treasury": "Multisig",
     "11-village-granary": "Granary",
     "12-agent-coordination": "Coordination",
+    "13-token-vault": "Vault",
     "merchant-treasury": "Treasury"
   },
   "guards": [
@@ -360,6 +361,34 @@
       ]
     },
     {
+      "contract": "13-token-vault",
+      "guard": "check(amount > 0, \"deposit something\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "13-token-vault",
+      "guard": "check(amount < UInt.max - total, \"the vault is full\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant total < UInt.max, \"the sum is exact\"",
+      "obligation": "total < UInt.max"
+    },
+    {
+      "contract": "13-token-vault",
+      "guard": "allowing amount <= balanceOf(this)",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "arithmetic_underflow",
+      "source": "let left = balanceOf(this) - amount",
+      "obligation": "fromSome(map0_1[this], 0 ) >= amount"
+    },
+    {
       "contract": "merchant-treasury",
       "guard": "check(amount <= UInt.max - treasury, \"the treasury is full\")",
       "occurrence": 1,
@@ -384,6 +413,100 @@
       "category": "insufficient_balance",
       "source": "transfer amount to Merchant",
       "obligation": "amount <= netBalance"
+    }
+  ],
+  "mistakes": [
+    {
+      "contract": "13-token-vault",
+      "mistake": "a withdrawal is never debited",
+      "from": "let left = balanceOf(this) - amount\n          saved[this] = left",
+      "to": "let left = balanceOf(this) - amount",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.reduce(saved, 0, addUp) == total, \"the accounts add up to the vault\"",
+      "obligation": "p$ == total"
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "a deposit is never credited",
+      "from": "let now = balanceOf(this) + amount\n          saved[this] = now",
+      "to": "let now = balanceOf(this) + amount",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.reduce(saved, 0, addUp) == total, \"the accounts add up to the vault\"",
+      "obligation": "p$ == total"
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "a withdrawal is debited from another account",
+      "from": "saved[this] = left",
+      "to": "saved[Deployer] = left",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.reduce(saved, 0, addUp) == total, \"the accounts add up to the vault\"",
+      "obligation": "p$ == total"
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "the total counts one less than was paid",
+      "from": "next total + amount",
+      "to": "next total + amount - 1",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant balance() == 0 and balance(token) == total, \"the vault is the balance\"",
+      "obligation": "((netBalance == 0) ? (p$ == total) : false)"
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "the cap allows UInt.max",
+      "from": "check(amount < UInt.max - total",
+      "to": "check(amount <= UInt.max - total",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant total < UInt.max, \"the sum is exact\"",
+      "obligation": "total < UInt.max"
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "nothing is said about the sum of the accounts",
+      "from": "      invariant Map.reduce(saved, 0, addUp) == total, \"the accounts add up to the vault\"\n",
+      "to": "",
+      "caught_by": "verifier",
+      "category": "arithmetic_overflow",
+      "source": "let now = balanceOf(this) + amount",
+      "obligation": "fromSome(map0_1[this], 0 ) <= (UInt.max - amount)"
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "the sum might not be exact",
+      "from": "      invariant total < UInt.max, \"the sum is exact\"\n",
+      "to": "",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.reduce(saved, 0, addUp) == total, \"the accounts add up to the vault\"",
+      "obligation": "p$ == total"
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "a withdrawal is paid to the deployer",
+      "from": "transfer [0, [amount, token]] to this",
+      "to": "transfer [0, [amount, token]] to Deployer",
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "13-token-vault",
+      "mistake": "a deposit is credited to the deployer",
+      "from": "let now = balanceOf(this) + amount\n          saved[this] = now",
+      "to": "let now = balanceOf(Deployer) + amount\n          saved[Deployer] = now",
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
     }
   ]
 }

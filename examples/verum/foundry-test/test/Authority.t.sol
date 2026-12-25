@@ -343,6 +343,31 @@ contract CoordinationAuthority is Authority {
     }
 }
 
+contract VaultAuthority is Authority, VaultHost {
+    string constant raw = "_reachp_2((uint256,(uint8,(uint256),(uint256))))";
+
+    function all(uint256 n, uint256 allowed) internal {
+        row("13-token-vault", "Saver_deposit(uint256)", abi.encode(n), 0, ANYONE);
+        row("13-token-vault", "Saver_withdraw(uint256)", abi.encode(n), 0, allowed);
+        row("13-token-vault", "_reachp_2((uint256,(uint8,(uint256),(uint256))))", abi.encode(0, 0, n, 0), 0, ANYONE);
+        row("13-token-vault", raw, abi.encode(0, 1, 0, n), 0, allowed);
+    }
+
+    function table() internal override {
+        openVault(TestToken.Kind.Plain);
+        level = "13-token-vault";
+        all(5, NOBODY);
+        go(alice, 0, "Saver_deposit(uint256)", abi.encode(10));
+        go(bob, 0, "Saver_deposit(uint256)", abi.encode(5));
+        // The deployer has no power over the accounts.
+        all(5, ALICE | BOB);
+        all(10, ALICE);
+        all(11, NOBODY);
+        go(alice, 0, "Saver_withdraw(uint256)", abi.encode(10));
+        all(5, BOB);
+    }
+}
+
 contract TreasuryAuthority is Authority {
     function all(uint256 n, uint256 spend) internal {
         row("merchant-treasury", "Customer_pay(uint256)", abi.encode(n), n, ANYONE);

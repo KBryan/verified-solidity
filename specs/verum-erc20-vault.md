@@ -1,6 +1,6 @@
 # Feature: an ERC-20 vault in Verum
 
-Status on 2026-12-25: **awaiting approval**. No example or compiler code is written in this branch.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions-needed), and implemented.
 This is item 6 of the plan to close the gaps in Verum.
 
 ## Feature Description
@@ -37,11 +37,10 @@ None of this is in the emitted contract: invariants cost no gas.
 
 So there is no `enforce` that hides a gap, and no separate spec for summing. A `Map.sum` that verifies would be more pleasant; it could be a small library change later.
 
-### It must wait for a verifier fix
+### It waited for a verifier fix
 
-While testing this I found that **the verifier can prove false claims**: it accepts a vault that lets anyone withdraw everything, and the invariant above is one of the claims that it "proves".
-[`verifier-branch-soundness.md`](verifier-branch-soundness.md), on the local branch `fix/verifier-branch-soundness`, has the cause and a fix.
-The measurements below use a scratch build with that fix. The vault should be merged after it.
+While testing this I found that **the verifier could prove false claims**: it accepted a vault that lets anyone withdraw everything, and the invariant above was one of the claims that it "proved".
+[`verifier-branch-soundness.md`](verifier-branch-soundness.md) has the cause. It was fixed first, in #120.
 
 ## The contract
 
@@ -97,12 +96,12 @@ Measured with the prototype. "Verifier" means that it does not compile.
 | **`withdraw` never debits** | **verifier**: "the accounts add up to the vault" |
 | `deposit` never credits | verifier, the same |
 | Another account is debited | verifier, the same |
-| Anyone may withdraw up to the total, and is debited what they have | verifier, the same. **Not caught on `main` today** |
+| Anyone may withdraw up to the total, and is debited what they have | verifier, the same. Not caught before #120 |
 | The `allowing` rule is removed | verifier: "sub wraparound" |
 | The cap is removed, or allows `UInt.max` | verifier: "the sum is exact" |
 | `total` counts one less than was paid | verifier: both balance invariants |
 | The invariant about the sum is removed | verifier: the withdrawal can no longer be proved safe |
-| `total < UInt.max` is removed | verifier. **Not caught on `main` today** |
+| `total < UInt.max` is removed | verifier. Not caught before #120 |
 | **The payout goes to the deployer** | **tests only** |
 | **The deposit is credited to the deployer** | **tests only** |
 | The check that a deposit is not 0 is removed | tests only |
