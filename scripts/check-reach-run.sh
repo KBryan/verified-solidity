@@ -36,7 +36,7 @@ OLDER=200001010000
 
 run () {
   mkdir -p "$W/tmp" "$W/config"
-  REACH_EX=reach REACH_CONNECTOR_MODE=ETH-devnet REACH_VERSION='' "$REACH_EXE" \
+  REACH_EX=reach REACH_CONNECTOR_MODE=ETH-devnet REACH_VERSION="${IMAGES:-}" "$REACH_EXE" \
     --dir-embed="$ROOT/hs/app/reach/embed" \
     --dir-project-container="$PWD" --dir-project-host="$PWD" \
     --dir-tmp-container="$W/tmp" --dir-tmp-host="$W/tmp" \
@@ -122,5 +122,20 @@ project shop.rsh shop.mjs
 refuses "a file name that does not exist" "shop.verum doesn't exist" shop.verum
 project index.verum
 refuses "no frontend" "index.mjs doesn't exist"
+
+# The compiler has versions that the Docker images do not: there are none after
+# the original Reach's.
+. "$ROOT/VERSION"
+for IMAGES in "" stable "$MAJOR.$MINOR"; do
+  project index.verum index.mjs
+  what="Docker images for REACH_VERSION='$IMAGES'"
+  if ! run; then
+    fail "$what"
+  elif ! grep -qF "reachsh/runner:$STABLE" Dockerfile || ! grep -qF "reachsh/devnet-eth:$STABLE" "$W/tmp/docker-compose.yml"; then
+    fail "$what: not $STABLE"
+  else
+    echo "ok   $what"
+  fi
+done
 
 exit "$bad"

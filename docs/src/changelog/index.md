@@ -4,12 +4,15 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## 0.1.13: 2022/11 - present
+## 0.1.14: 2026/12
 
-@{verRC("0.1.13")}
+This is the first version that this independent continuation of Reach releases, and it has everything since 0.1.13.
+**If you verified a program with a version built before 2026/12/25, verify it again**: two mistakes in the verifier, below, could prove false claims.
 
-@{rcNext("0.1.13-rc.4")}
-
++ 2026/12/25: There are releases, for Linux and for macOS on Apple silicon, so trying Verum no longer starts with building the compiler.
+  An installer also downloads the z3 and solc that the compiler is tested with, and compares every file with a checksum.
+  See @{seclink("guide-verified-solidity-start")}.
++ 2026/12/25: `{!cmd} reach` still uses the Docker images of Reach 0.1.13, because there are none for later versions.
 + 2026/12/25: `verify.json` says which compiler made it, in the new field `vr_compiler`, and `--diagnostics` gives the commit as well as the version.
   See @{seclink("guide-verified-solidity")}.
 + 2026/12/25: The compiler looks for z3 and solc before it proves anything, and says what to install if one is missing.
@@ -289,6 +292,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/07/22: Upgraded the toolchain to GHC 9.6.7 (Stackage LTS 22.44), solc 0.8.26, and z3 4.12.5.
   Generated Solidity is compiled with `evmVersion: paris`, so contracts avoid the `PUSH0` opcode and deploy on pre-Shanghai chains.
 
+## 0.1.13: 2022/11 - 2023
+
+@{verOld("0.1.13")}
+It is the last version of the original Reach.
+
 @{rcHead("0.1.13-rc.3")}
 
 @{rcHead("0.1.13-rc.2")}
@@ -356,7 +364,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## 0.1.12: 2022/09 - 2022/11
 
-@{verCur("0.1.12")}
+@{verOld("0.1.12")}
 
 @{rcHead("0.1.12-rc.9")}
 

@@ -1,10 +1,12 @@
 MAJOR=0
 MINOR=1
-PATCH=13
+PATCH=14
 # ^ when you change this, reset DRAFT to 0
-DRAFT=3
+DRAFT=0
 # ^ when you change this, add an `rcHead` line to docs/src/changelog/index.md
 
+# The last version of the original Reach. `reach` uses its Docker images, and
+# there are none for later versions.
 STABLE=0.1.13
 
 VERSION=${MAJOR}.${MINOR}.${PATCH}

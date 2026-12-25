@@ -11,15 +11,16 @@ Each step is a complete program that compiles and verifies, and each adds one id
 
 Along the way, you will see the verifier reject three plausible mistakes, and learn to read why.
 
-You need the compiler built from source, as in [Getting started](##guide-verified-solidity-start).
+You need the compiler, as in [Getting started](##guide-verified-solidity-start).
 Each step's program is in the repository, in `examples/rps-1-setup-verum` through `examples/rps-5-loop-verum`.
 Compile one from the repository root with:
 
 ```cmd
-$ REACH_DOCKER=0 ./reach compile examples/rps-1-setup-verum/index.verum
+$ reachc examples/rps-1-setup-verum/index.verum
 ```
 
-Use `reach sol` instead of `reach compile` to also emit verified Solidity; every step verifies under both.
+Use `reach-sol` instead of `reachc` to emit verified Solidity; every step verifies under both.
+If you built the compiler from source, use `REACH_DOCKER=0 ./reach compile` and `REACH_DOCKER=0 ./reach sol`.
 
 ## {#tut-verum-1} The shape of the game
 

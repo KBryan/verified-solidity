@@ -13,7 +13,7 @@
 **Primary Language**: Haskell (stack/GHC 9.6.7, resolver lts-22.44) for the compiler and CLI; TypeScript for the JS runtime/standard library
 **Framework**: None (compiler + language toolchain); legacy distribution is via Docker images (`reachsh/reach`, `reachsh/reach-cli`, `reachsh/runner`, etc.); the verified-Solidity path needs no Docker
 **Repository Type**: Monorepo
-**Current Version**: 0.1.13 (rc.3) — see `VERSION`
+**Current Version**: 0.1.14 — see `VERSION`. A tag `v<VERSION>` on `main` makes a draft release (`.github/workflows/release.yml`)
 **Toolchain pins** (`DEPS`): solc 0.8.26, z3 4.12.5; stack v2.15+ required
 
 ---
