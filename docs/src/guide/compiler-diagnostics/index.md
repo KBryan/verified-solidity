@@ -105,7 +105,7 @@ That is why a counterexample can show 18446744073709551615 for a contract on Eth
 | `verum_syntax_or_refusal`, `syntax`, `import`, `invalid_program` | the program is not well formed or well typed |
 | `backend` | the program verified, but a connector could not compile it |
 | `refused` | the options ask for something the compiler does not allow |
-| `environment`, `internal_compiler_error` | not a problem with the program |
+| `environment`, `internal_compiler_error` | not a problem with the program. `environment` can also be a warning, about a z3 or solc of another version; see @{seclink("RW0008")} |
 | `warning`, `stopped`, `other` | a warning; compilation stopped early; anything else |
 
 `schemaVersion` is `1.0`.

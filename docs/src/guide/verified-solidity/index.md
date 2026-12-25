@@ -53,6 +53,10 @@ A failing compile exits nonzero, prints the usual counterexample ("Violation Wit
 + `vr_theoremCount`, `vr_succeeded`, `vr_failed`, `vr_timedOut`, `vr_omittedRepeats` — theorem counts.
 + `vr_modes` — one entry per honesty mode checked (e.g. "ALL participants are honest", "NO participants are honest"), each with its failure count.
 + `vr_failures` — one entry per failure, with the theorem kind, source location, optional message, a timeout flag, and the full counterexample witness text.
++ `vr_compiler` — the compiler that made the report: its `name`, `version` and `commit`.
+  If a version turns out to have proved something false, this finds the reports it made.
+  `commit` is `null` unless the compiler is a release, because only a release is certain of it.
+  Reports made before 2026/12/25 do not have this field.
 + `vr_solver` — the `name` and `version` of the SMT solver, as reported by the solver that ran.
   It is `null` if none was started.
   It does not describe solc's SMTChecker, which analyzes companion contracts; `vr_solidity` gives that version.

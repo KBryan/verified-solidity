@@ -23,6 +23,7 @@ import Data.Aeson.Encode.Pretty
 import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as T
 import Reach.AST.Base (SrcLoc)
+import Reach.BuildInfo
 import Reach.OutputUtil
 import Reach.StuckFunds
 
@@ -252,6 +253,7 @@ instance ToJSON VerifyReport where
       , "vr_failures" .= vr_failures
       , "vr_solidity" .= vr_solidity
       , "vr_assumptions" .= vr_assumptions
+      , "vr_compiler" .= compilerJson
       , "vr_solver" .= vr_solver
       , "vr_cache" .= vr_cache
       , "vr_stuckFunds" .= vr_stuckFunds

@@ -9,6 +9,7 @@ module Reach.Version
   , minor
   , patch
   , solcVersionStr
+  , z3VersionStr
   ) where
 
 import Data.Version (Version (..), makeVersion, showVersion)
@@ -16,6 +17,9 @@ import Reach.UnsafeUtil
 
 solcVersionStr :: String
 solcVersionStr = "{{SOLC_VERSION}}"
+
+z3VersionStr :: String
+z3VersionStr = "{{Z3_VERSION}}"
 
 major :: Int
 major = {{MAJOR}}

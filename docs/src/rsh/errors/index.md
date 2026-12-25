@@ -3652,6 +3652,14 @@ A deadline after which someone else can act also works; see @{seclink("guide-tim
 If the program needs the account by design, and the money is its own, you can ignore the warning.
 If the program holds no money there, say so in the loop's invariant, as `{!rsh} balance() == 0`.
 
+## {#RW0008} RW0008
+
+This warning indicates that the z3 or solc on your `PATH` is not the version that the compiler is tested with.
+Another z3 may fail to prove something that is true, or have bugs that this version does not.
+Another solc can produce different bytecode, or refuse the program.
+
+You can fix this warning by installing the version it names; @{seclink("guide-verified-solidity-start")} says how.
+
 ## {#RV0000} RV0000
 
 This error indicates your program has failed verification.

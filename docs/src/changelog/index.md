@@ -10,6 +10,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: `verify.json` says which compiler made it, in the new field `vr_compiler`, and `--diagnostics` gives the commit as well as the version.
+  See @{seclink("guide-verified-solidity")}.
++ 2026/12/25: The compiler looks for z3 and solc before it proves anything, and says what to install if one is missing.
+  It used to stop with `createProcess: does not exist`, for solc only after all the proofs.
+  It warns with @{seclink("RW0008")} if one is not the version that it is tested with.
 + 2026/12/25: `{!cmd} reach sol` also writes `<src>.<app>.errors.json`, which gives the message and the line of your program for each number that the contract can put in a `ReachError`.
   Generated contracts do not change.
   See [the table of errors](##guide-verified-solidity-errors).

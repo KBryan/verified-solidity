@@ -22,6 +22,7 @@ module Reach.Diagnostics
   , recordDiagnostic
   , recordApp
   , recordStop
+  , recordEnvironment
   , writeDiagnostics
   , sourceJson
   )
@@ -41,10 +42,10 @@ import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Encoding.Error as TE
 import Language.JavaScript.Parser (TokenPosn (..))
 import Reach.AST.Base
+import Reach.BuildInfo
 import Reach.OutputUtil
 import Reach.StuckFunds
 import Reach.Util
-import Reach.Version (versionStr)
 import Safe (atMay)
 import System.Directory
 import System.FilePath
@@ -147,6 +148,10 @@ recordApp a = modifyIORef diagRef $ \(ds, as) -> (ds, a : as)
 -- coded error.
 recordStop :: String -> IO ()
 recordStop = recordDiagnostic . plain "driver" "refused" DS_Failed
+
+-- | The same, when the fault is in the installation and not in the program.
+recordEnvironment :: String -> IO ()
+recordEnvironment = recordDiagnostic . plain "driver" "environment" DS_Error
 
 plain :: String -> String -> DiagStatus -> String -> Diagnostic
 plain dg_phase dg_category dg_status dg_message =
@@ -270,7 +275,7 @@ writeDiagnostics fp src mexn = do
     (<> "\n") . encodePretty' (defConfig {confCompare = compare}) $
       object
         [ "schemaVersion" .= schemaVersion
-        , "compiler" .= object ["name" .= ("reachc" :: String), "version" .= versionStr]
+        , "compiler" .= compilerJson
         , "source" .= redactAbsStr cwd src
         , "outcome" .= outcome
         , "verified" .= (isNothing mexn && not (null as) && all ar_verified as)
