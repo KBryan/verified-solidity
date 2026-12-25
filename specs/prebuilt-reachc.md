@@ -1,6 +1,6 @@
 # Feature: prebuilt releases of `reachc`
 
-Status on 2026-12-25: **draft**, waiting for the [decisions](#decisions-needed). Nothing is implemented.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Nothing is implemented yet.
 This is the last part of item 8 of the plan to close the gaps in Verum.
 
 ## Feature Description
@@ -101,7 +101,9 @@ This will happen: #120 and #128 each fix such a bug, and both are from 2026-12-2
 - **Homebrew, apt, Docker images and npm.** They can come later and use the same archives.
 - **Algorand.** `reachc` calls `goal` for it, which is not installed. `reachc --sol` does not need it.
 
-## Decisions needed
+## Decisions
+
+All six recommendations were approved on 2026-12-25.
 
 | # | Question | Recommendation |
 |---|---|---|
