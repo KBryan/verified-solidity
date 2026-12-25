@@ -11,5 +11,5 @@ WARNING: Compiler instructed to emit for Algorand, but we can statically determi
 
   32|   transfer(supply, tok).to(B);
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RA0000
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#ra0000-ra0000
 

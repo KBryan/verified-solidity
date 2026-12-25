@@ -9,5 +9,5 @@ reachc: error[RE0088]: These types are mismatched:
 Trace:
   in "inc" from (./verum_annot_wrong.verum:3:21:function exp) at (./verum_annot_wrong.verum:4:14:application)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0088-re0088
 

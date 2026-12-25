@@ -4,6 +4,10 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
+
 ## 0.1.14: 2026/12
 
 This is the first version that this independent continuation of Reach releases, and it has everything since 0.1.13.

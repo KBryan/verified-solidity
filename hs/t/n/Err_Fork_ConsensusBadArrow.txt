@@ -4,5 +4,5 @@ reachc: error[RE0082]: Fork consensus block should be arrow with zero or one par
 
   11|         (a, b, c) => {
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0082
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0082-re0082
 

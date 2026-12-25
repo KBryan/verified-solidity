@@ -10,7 +10,7 @@ warning[RW0000]: The `untrustworthyMaps` option is deprecated. All maps are now 
 
   70|     untrustworthyMaps: false,
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0000
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0000-rw0000
 
 warning[RW0007]: Money can get stuck in this program:
  * Waiting at lines 233, 265, 285 and 4 more, no step pays out its network tokens.
@@ -23,7 +23,7 @@ This is a warning, not a proof, and a program without it can have the same probl
 
   233|   const [initialK, totalAlgoProvided] = parallelReduce([1, 0])
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0007-rw0007
 
 WARNING: Compiler instructed to emit for Algorand, but the conservative analysis found these potential problems:
  * Step 17 calls a remote object at ./gh-1183.rsh:291:45:application. This means that Reach's conservative analysis of resource utilization and fees is incorrect, because we cannot take into account the needs of the remote object. Furthermore, the remote object may require special transaction parameters which are not expressed in the Reach API or the Algorand ABI standards.

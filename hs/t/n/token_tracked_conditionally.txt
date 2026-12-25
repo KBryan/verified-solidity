@@ -6,5 +6,5 @@ The expected state of the program varies between branches because:
 
   10|   if (b) { Token.track(t); }
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0066
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0066-re0066
 

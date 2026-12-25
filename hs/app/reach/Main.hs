@@ -328,7 +328,7 @@ dieConnectorModeNotSpecified =
         "Missing `REACH_CONNECTOR_MODE` environment variable - must be one of:" :
         L.sort s
           <> [ "Reach recommends adding this variable to your shell's profile settings by running `reach config`. See:"
-             , " - https://docs.reach.sh/tool/#ref-usage-config"
+             , " - https://github.com/KBryan/verified-solidity/blob/main/docs/src/tool/index.md#ref-usage-config-refcmd-reach-config-reach-config"
              ]
   where
     s =
@@ -1803,7 +1803,7 @@ config2 = command "config2" $ info f mempty
                 "\n"
                 [ "\nDeclining to set a default connector means you'll need to explicitly supply"
                 , "`REACH_CONNECTOR_MODE` at the command-line or in your scripts. See:"
-                , "\nhttps://docs.reach.sh/tool/#ref-usage-envvar-connector-mode"
+                , "\nhttps://github.com/KBryan/verified-solidity/blob/main/docs/src/tool/index.md#ref-usage-envvar-connector-mode-refcmd-reach_connector_mode-reach_connector_mode"
                 , "\nIf this isn't what you want you may re-run `reach config` at any time to select one."
                 ]
             mkGetY (promptNetSet cm >> netSet cm) (pure n) " (Type 'y'): " "Continue anyway?"

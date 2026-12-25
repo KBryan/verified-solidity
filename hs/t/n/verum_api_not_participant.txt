@@ -4,5 +4,5 @@ reachc: error[RP0014]: `owner` is not a participant of this protocol, and no oth
 
   5|   api A by owner { f: () -> () }
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
 

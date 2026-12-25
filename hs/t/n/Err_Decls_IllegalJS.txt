@@ -4,5 +4,5 @@ reachc: error[RE0022]: Invalid Reach declaration; expected exactly one declarati
 
   3| const x = 1, y = 2;
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0022
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0022-re0022
 

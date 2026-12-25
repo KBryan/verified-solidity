@@ -10,5 +10,5 @@ reachc: error[RC0000]: integer literal out of range for ALGO: 184467440737095516
 
   
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RC0000
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rc0000-rc0000
 

@@ -3064,9 +3064,14 @@ You can fix this error by using another name:
 const Point = Object({ xPosition: UInt });
 ```
 
-## {#RETH0001} RETH0001
+## {#RETH0000} RETH0000
 
 This error indicates that a View or API uses more arguments than are supported on the ETH connector.
+
+## {#RETH0001} RETH0001
+
+This error indicates that your program uses something that the ETH connector does not support, which the message names.
+You can fix this error by removing it, or by not compiling for ETH, if another connector supports it.
 
 ## {#REP0000} REP0000
 

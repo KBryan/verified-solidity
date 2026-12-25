@@ -9,5 +9,5 @@ reachc: error[RE0088]: These types are mismatched:
 Trace:
   in "maybe" from (reach standard library:40:34:function exp) at (./Err_InspectAbstractToken.rsh:15:16:application)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0088-re0088
 

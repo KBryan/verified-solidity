@@ -4,5 +4,5 @@ reachc: error[RE0139]: Bytes.fromHex received a string that does not contain val
 
   4|   const x = Bytes.fromHex('0xt');
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0139
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0139-re0139
 

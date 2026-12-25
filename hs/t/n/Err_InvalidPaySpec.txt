@@ -4,5 +4,5 @@ reachc: error[RE0127]: The `.paySpec` component must specify a syntactic tuple o
 
   25|     .case(A,
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0127
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0127-re0127
 

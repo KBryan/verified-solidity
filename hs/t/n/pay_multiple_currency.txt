@@ -4,7 +4,7 @@ warning[RW0000]: Declaring Participants with a tuple is now deprecated. Please u
 
   12|       ['A', { amts: Array(UInt, N), shouldPay: Fun([], Bool) }],
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0000
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0000-rw0000
 
 reachc: error[RE0056]: Invalid name shadowing. Identifier 'amtIns' is already bound at ./pay_multiple_currency.rsh:28:26:id. It cannot be bound again at ./pay_multiple_currency.rsh:24:21:id
 
@@ -12,5 +12,5 @@ reachc: error[RE0056]: Invalid name shadowing. Identifier 'amtIns' is already bo
 
   32|           .case(A, publishE, payE, consensusE)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0056
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0056-re0056
 

@@ -4,5 +4,5 @@ reachc: error[RE0138]: Invalid coefficient in exponential notation
 
   3| export const x = 1.2.3e34;
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0138
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0138-re0138
 

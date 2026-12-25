@@ -4,5 +4,5 @@ reachc: error[RP0014]: comparisons do not chain: write `a < b and b < c`
 
   2| let ok = 1 < 2 < 3
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
 

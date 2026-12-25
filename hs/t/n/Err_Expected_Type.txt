@@ -4,5 +4,5 @@ reachc: error[RE0114]: Expected a `Type`, but received <primitive: SLPrim_Array>
 
   8|     Some: Array,
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0114
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0114-re0114
 

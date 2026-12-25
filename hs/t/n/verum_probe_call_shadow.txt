@@ -7,5 +7,5 @@ reachc: error[RE0056]: Invalid name shadowing. Identifier 'x' is already bound a
 Trace:
   in [unknown function] from (./verum_probe_call_shadow.verum:9:40:function exp) at (./verum_probe_call_shadow.verum:9:1:application)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0056
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0056-re0056
 

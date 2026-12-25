@@ -314,6 +314,9 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Check the links to documentation that the compiler prints
+        run: python3 scripts/check-help-links.py
+
       - name: Check hs/grammar/Verum.g4 against the .verum corpus
         run: scripts/check-verum-grammar.sh
 

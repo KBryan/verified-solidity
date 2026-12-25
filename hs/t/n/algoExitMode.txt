@@ -4,5 +4,5 @@ reachc: error[RE0014]: Invalid value for app option, ALGOExitMode: invalid optio
 
   4|   setOptions({ ALGOExitMode: 'Bad' });
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0014
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0014-re0014
 

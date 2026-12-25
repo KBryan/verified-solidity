@@ -10,5 +10,5 @@ reachc: error[RETH0001]: The ETH connector does not support static bytes concate
 
   17|   const z1 = x.concat(y);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RETH0001
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#reth0001-reth0001
 
