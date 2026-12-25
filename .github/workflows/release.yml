@@ -1,0 +1,338 @@
+# Builds reachc for a release, checks it, and makes a DRAFT release, which the
+# maintainer reads and publishes by hand. See specs/prebuilt-reachc.md.
+#
+# To release: merge a change of VERSION with its changelog entry, then push the
+# tag v<VERSION> for that commit.
+#
+# Two ways to try it, neither of which can be mistaken for a release:
+# - a pull request that changes these files builds and checks, and stops there
+# - running it by hand on main also makes a draft, named "Rehearsal"
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - scripts/release/**
+
+# Only the last job can write, and it runs nothing that was built here.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The oldest macOS that a runner here has, so the oldest that is tested.
+  MIN_MACOS: '15.0'
+
+# Actions are pinned by commit: a tag can be moved to other code.
+jobs:
+  plan:
+    name: Decide what this is
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      min_macos: ${{ env.MIN_MACOS }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          REF: ${{ github.ref }}
+          RUN: ${{ github.run_id }}
+        run: |
+          . ./VERSION
+          case "$EVENT" in
+            push)
+              if [ "$REF_NAME" != "v$VERSION" ]; then
+                echo "::error::The tag is $REF_NAME, but VERSION says v$VERSION"
+                exit 1
+              fi
+              if ! git merge-base --is-ancestor HEAD origin/main; then
+                echo "::error::The tag is not on main"
+                exit 1
+              fi
+              version="$VERSION" tag="$REF_NAME" ;;
+            *)
+              if [ "$EVENT" = workflow_dispatch ] && [ "$REF" != refs/heads/main ]; then
+                echo "::error::A rehearsal runs on main"
+                exit 1
+              fi
+              version="$VERSION-rehearsal.$RUN" tag="rehearsal-$RUN" ;;
+          esac
+          echo "version=$version" | tee -a "$GITHUB_OUTPUT"
+          echo "tag=$tag" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.platform }})
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Its glibc is the oldest that the pinned z3 works with.
+          - platform: linux-x86_64
+            os: ubuntu-22.04
+          - platform: macos-arm64
+            os: macos-15
+    runs-on: ${{ matrix.os }}
+    # Without a cache, so that nothing from another run gets into a release.
+    timeout-minutes: 240
+    env:
+      MACOSX_DEPLOYMENT_TARGET: ${{ needs.plan.outputs.min_macos }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+      - name: Install mo and what the build needs
+        run: |
+          . ./DEPS
+          mkdir -p "$HOME/.local/bin"
+          echo "${MO_SHA256}  scripts/vendor/mo/mo" | shasum -a 256 -c -
+          install -m 755 scripts/vendor/mo/mo "$HOME/.local/bin/mo"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          if [ "$RUNNER_OS" = macOS ]; then
+            for p in wget pkgconf; do
+              brew list "$p" >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install "$p"
+            done
+          fi
+
+      - uses: haskell-actions/setup@9f3ac506801e8cf9661c4418b85eac599d33e426 # v2
+        with:
+          enable-stack: true
+          stack-no-global: true
+
+      # What needs the network is tried again: raw.githubusercontent.com
+      # sometimes answers 503.
+      - name: Get and build the dependencies
+        run: |
+          retry() {
+            for wait in 30 60 120; do
+              "$@" && return 0
+              echo "::warning::failed, trying again in $wait seconds: $*"
+              sleep "$wait"
+            done
+            "$@"
+          }
+          retry make -C hs expand
+          test -s hs/src/Reach/Version.hs
+          test -s hs/package.yaml
+          test -s hs/sol/stdlib.sol
+          cd hs
+          retry stack setup
+          retry stack build --fast --test --no-run-tests --only-dependencies reach
+
+      # The same flags as for every pull request
+      - name: Build the compiler and the tests
+        run: |
+          REACHC_BUILD_COMMIT="$(git rev-parse HEAD)"
+          export REACHC_BUILD_COMMIT
+          make -C hs hs-build
+
+      - name: Pack the compiler
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          scripts/release/package.sh "reachc-$VERSION-$PLATFORM" dist
+          if [ "$RUNNER_OS" = macOS ]; then
+            tar -xzf "dist/reachc-$VERSION-$PLATFORM.tar.gz" -C "$RUNNER_TEMP"
+            otool -l "$RUNNER_TEMP/reachc-$VERSION-$PLATFORM/bin/reachc" | grep -Fx "    minos $MACOSX_DEPLOYMENT_TARGET"
+          fi
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: archive-${{ matrix.platform }}
+          path: dist/*.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+
+      # For the check below, and never released
+      - name: Pack the tests
+        if: runner.os == 'Linux'
+        run: |
+          mkdir tests
+          cp "hs/$(cd hs && stack path --dist-dir)/build/reach-test/reach-test" tests/
+          tar -czf tests.tar.gz tests hs/package.yaml hs/src/Reach/Version.hs hs/sol/stdlib.sol
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: runner.os == 'Linux'
+        with:
+          name: tests
+          path: tests.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+
+  assemble:
+    name: Write the installer
+    needs: [plan, build]
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          pattern: archive-*
+          merge-multiple: true
+          path: dist
+      - env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          test -s "dist/reachc-$VERSION-linux-x86_64.tar.gz"
+          test -s "dist/reachc-$VERSION-macos-arm64.tar.gz"
+          scripts/release/make-installer.sh "$VERSION" \
+            "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG" "$MIN_MACOS" dist
+          cat dist/SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: release
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+
+  # From here on, only what will be released is run, as the installer puts it.
+  check:
+    name: Check (${{ matrix.os }})
+    needs: assemble
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release
+          path: dist
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+
+      - name: Check the installer
+        run: scripts/release/check-installer.sh dist "$(git rev-parse HEAD)"
+
+      - name: Install it
+        run: |
+          REACHC_BASE_URL="file://$PWD/dist" sh dist/install.sh --prefix "$RUNNER_TEMP/reachc"
+          d="$(echo "$RUNNER_TEMP"/reachc/share/reachc/*)"
+          rm -r dist
+          {
+            echo "$d/bin"
+            echo "$d/solvers"
+          } >> "$GITHUB_PATH"
+          . ./DEPS
+          {
+            echo "RELEASED=$d"
+            echo "FOUNDRY_SOLC_VERSION=$SOLC_VERSION"
+          } >> "$GITHUB_ENV"
+          if [ "$RUNNER_OS" = Linux ]; then
+            echo "LD_LIBRARY_PATH=$d/solvers" >> "$GITHUB_ENV"
+          fi
+
+      - name: Check the Verum playground
+        env:
+          JOBS: '3'
+        run: |
+          test "$(command -v reachc)" = "$RELEASED/bin/reachc"
+          test "$(command -v z3)" = "$RELEASED/solvers/z3"
+          test "$(command -v solc)" = "$RELEASED/solvers/solc"
+          scripts/check-verum-playground.sh
+
+      - name: Verify curated verified-Solidity examples
+        run: scripts/check-verified-examples.sh
+
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        if: runner.os == 'Linux'
+        with:
+          name: tests
+      - name: Haskell tests, with goldens for ETH and ALGO
+        if: runner.os == 'Linux'
+        run: |
+          tar -xzf tests.tar.gz
+          rm tests.tar.gz
+          mv tests "$RUNNER_TEMP/tests"
+          cp "$RELEASED/bin/reachc" "$RUNNER_TEMP/tests/"
+          scripts/check-goldens.py --bin "$RUNNER_TEMP/tests"
+
+  clean-system:
+    name: Install on ${{ matrix.image }}
+    needs: assemble
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['ubuntu:22.04', 'ubuntu:24.04', 'debian:12']
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release
+          path: dist
+      - env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh -euc '
+            apt-get -qq update
+            apt-get -qq install -y --no-install-recommends curl unzip ca-certificates >/dev/null
+            /src/scripts/release/check-installer.sh /src/dist "$1"' sh "$(git rev-parse HEAD)"
+
+  draft:
+    name: Make the draft
+    needs: [plan, check, clean-system]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the draft
+      id-token: write # the attestation
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release
+          path: dist
+      - run: cd dist && sha256sum -c SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: dist/*
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          case "$TAG" in
+            v*) title="reachc $VERSION" first="" ;;
+            *)
+              title="Rehearsal, do not publish ($VERSION)"
+              first="**This is a rehearsal of a release. Delete it, and do not publish it.**" ;;
+          esac
+          {
+            [ -z "$first" ] || printf '%s\n\n' "$first"
+            echo "\`reachc\`, the compiler of Verum, for Linux on x86-64 (glibc 2.35 or later) and macOS $MIN_MACOS or later on Apple silicon."
+            echo
+            echo '```'
+            echo "curl -fsSLO $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/install.sh"
+            echo "sh install.sh"
+            echo '```'
+            echo
+            echo "It installs the z3 and solc that this version is tested with, and compares each file with a checksum."
+            echo "To check where a file was built: \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\`"
+            echo
+            echo "Changes: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/src/changelog/index.md"
+          } > notes.md
+          for f in dist/*.tar.gz; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY"
+          done
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft \
+            --target "$GITHUB_SHA" --title "$title" --notes-file notes.md dist/*
