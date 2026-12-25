@@ -97,6 +97,7 @@ for d in */index.verum; do
 done
 cp "$OUT/merchant-treasury/corrected/corrected.main.sol" "$W/src/merchant-treasury-corrected.sol"
 cp "$OUT/foundry-test/caller-rules/caller-rules.main.sol" "$W/src/caller-rules.sol"
+cp "$OUT/foundry-test/operations/operations.main.sol" "$W/src/operations.sol"
 cat >"$W/foundry.toml" <<EOF
 [profile.default]
 src = "src"

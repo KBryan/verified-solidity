@@ -124,7 +124,9 @@ library:
 tests:
   reach-test:
     main:                Main.hs
-    source-dirs:         test
+    source-dirs:
+    - test
+    - app/verum-interp/lib
     ghc-options:
     - -threaded
     - -rtsopts
@@ -138,7 +140,9 @@ tests:
     - filepath
     - generic-data
     - generic-deriving
+    - cryptonite
     - hspec
+    - mtl
     - process
     - tasty
     - tasty-ant-xml
@@ -161,6 +165,20 @@ _std_exe: &std-exe
   - -with-rtsopts=-N
 
 executables:
+  # Not part of the compiler: see specs/verum-reference-interpreter.md
+  verum-interp:
+    <<: *std-exe
+    source-dirs:
+    - app/verum-interp
+    - app/verum-interp/lib
+    dependencies:
+    - reach
+    - aeson
+    - bytestring
+    - containers
+    - cryptonite
+    - mtl
+    - text
   reachc:
     <<: *std-exe
     source-dirs:         app/reachc

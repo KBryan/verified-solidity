@@ -1,0 +1,122 @@
+verum 0.1
+// For test/Operations.t.sol and the reference interpreter: the parts of the
+// language that no level of the playground uses.
+
+type Shape =
+  | Dot
+  | Circle { r: UInt }
+  | Box((UInt, UInt))
+
+// Guards, literals and nested patterns. The order of the arms matters.
+fn area(s: Shape) -> UInt = match s {
+  Dot => 0
+  Circle { r: 0 } => 1
+  Circle { r } if r >= 100 => 2
+  Circle { r } if r % 7 == 3 => 3
+  Circle { r } => 4 + r
+  Box((0, h)) => 5
+  Box((w, h)) if w == h and h <= 9 => 6 + w * h
+  Box((w, _)) if not (w > 50) => 7
+  Box((w, h)) if h < 10 => (w % 10) * 10 + h
+  _ => 8
+}
+
+fn grade(n: UInt) -> UInt = match n {
+  0 => 10
+  0x10 => 11
+  _ if n >= 90 => 12
+  _ => n % 10
+}
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Host { fee: UInt }
+  api Member by rule {
+    join: (UInt) -> ()
+    leave: () -> ()
+    change: (UInt) -> UInt
+    score: () -> UInt
+  }
+  api Maths by anyone {
+    circle: (UInt) -> UInt
+    box: (UInt, UInt) -> UInt
+    grade: (UInt) -> UInt
+    atLeast: (UInt, UInt) -> Bool
+    remainder: (UInt, UInt) -> UInt
+  }
+  view Club { fee: UInt, scoreOf: (Address) -> UInt, isMember: (Address) -> Bool }
+
+  at Host { let fee = reveal(interact.fee) }
+  Host publishes fee
+    checking { check(fee >= 5 and fee <= 1_000, "a small fee") } {
+    let scores = Map.new(UInt)
+    fn scoreOf(who: Address) -> UInt = fromSome(scores[who], 0)
+    fn isMember(who: Address) -> Bool = isSome(scores[who])
+    Club.fee = fee
+    Club.scoreOf = scoreOf
+    Club.isMember = isMember
+
+    reduce (last = Host)
+      invariant balance() == 0, "fees are passed on"
+      while true {
+        // The fee goes to whoever joined last, or to the host if that is the
+        // same account, back again.
+        on api Member.join(score)
+          allowing isNone(scores[this])
+          paying fee
+          as k {
+          scores[this] = score
+          if last == this { transfer fee to Host } else { transfer fee to last }
+          k(())
+          next this
+        }
+        on api Member.leave()
+          allowing isMember(this)
+          as k {
+          delete scores[this]
+          k(())
+          next last
+        }
+        // Up, out, or down by one.
+        on api Member.change(score) allowing isMember(this) as k {
+          let old = scoreOf(this)
+          if score > old {
+            scores[this] = score
+          } else if score == 0 {
+            delete scores[this]
+          } else {
+            check(old > 0, "nothing to take")
+            scores[this] = old - 1
+          }
+          k(scoreOf(this))
+          next last
+        }
+        on api Member.score() allowing isSome(scores[this]) as k {
+          k(scoreOf(this))
+          next last
+        }
+        on api Maths.circle(r) as k {
+          k(area(Circle { r }))
+          next last
+        }
+        on api Maths.box(w, h) as k {
+          k(area(Box((w, h))))
+          next last
+        }
+        on api Maths.grade(n) as k {
+          k(n |> grade)
+          next last
+        }
+        on api Maths.atLeast(a, b) as k {
+          k(a >= b)
+          next last
+        }
+        on api Maths.remainder(a, b)
+          checking { check(b != 0, "division by zero") }
+          as k {
+          k(a % b)
+          next last
+        }
+      }
+  }
+}
