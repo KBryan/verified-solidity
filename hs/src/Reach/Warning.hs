@@ -49,6 +49,8 @@ data Warning
   | W_NetworkSeconds
   | -- | Not empty
     W_StuckFunds [StuckFunds]
+  | -- | The tool, the version found if it says, and the one that is needed
+    W_ToolVersion String (Maybe String) String
   deriving (Eq, Generic, ErrorMessageForJson)
 
 instance HasErrorCode Warning where
@@ -62,6 +64,7 @@ instance HasErrorCode Warning where
     W_ExternalObject {} -> 5
     W_NetworkSeconds {} -> 6
     W_StuckFunds {} -> 7
+    W_ToolVersion {} -> 8
 
 instance ErrorSuggestions Warning where
   errorSuggestions w = case w of
@@ -102,6 +105,8 @@ instance Show Warning where
     W_ExternalObject -> "The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format."
     W_NetworkSeconds -> "This program uses network seconds, which are unreliable on most consensus networks. You should read the article about this warning to ensure that you understand the risks of building on them."
     W_StuckFunds sfs -> "Money can get stuck in this program:\n" <> showStuckFunds sfs <> "This is a warning, not a proof, and a program without it can have the same problem."
+    W_ToolVersion t found pinned ->
+      "This compiler is tested with " <> t <> " " <> pinned <> ", but the `" <> t <> "` on your PATH " <> maybe "does not say which version it is" ("is version " <>) found <> ". What it proves or emits can differ."
 
 -- | One line for each account. `getErrorMessage` cuts long messages short, so
 -- this leaves out what would not fit; the reports have it all.
@@ -141,6 +146,13 @@ emitWarning at d = do
         { dg_phase = "analysis"
         , dg_category = "stuck_funds"
         , dg_status = DS_Possible sfs
+        }
+    -- It is about the installation, and the program may be right.
+    W_ToolVersion {} ->
+      diag
+        { dg_phase = "driver"
+        , dg_category = "environment"
+        , dg_status = DS_Error
         }
     _ -> diag
   case unsafeIsErrorFormatJson of

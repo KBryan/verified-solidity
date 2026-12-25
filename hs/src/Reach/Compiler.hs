@@ -45,6 +45,7 @@ import Reach.RematConsts
 import Reach.StateDiagram
 import Reach.StuckFunds
 import Reach.Texty
+import Reach.Tools
 import Reach.UnsafeUtil
 import Reach.Util
 import Reach.Verify
@@ -287,6 +288,10 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           putStrLn "!!! This is not safe.       !!!"
           return $ return ()
         True -> do
+          -- Before the proofs, which can take minutes
+          requireTool T_Z3
+          when (ccSolOnly || any ((== "ETH") . conName) dlo_connectors') $
+            requireTool T_Solc
           let vo_out = ccOutput'
           let vo_mvcs = doIf dlo_connectors' dlo_verifyPerConnector
           let vo_timeout = ccVerifyTimeout

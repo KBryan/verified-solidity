@@ -14,11 +14,11 @@ import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.String
 import qualified Data.Text as T
+import Reach.Tools
 import Reach.Util
 import Reach.Warning
 import System.Exit
 import System.FilePath
-import System.Process.ByteString
 
 -- EIP-170: the most runtime code a contract may have.
 maxContractLen :: Int
@@ -277,7 +277,7 @@ try_compile_sol solf cn (OP {..}) = do
   let bp = takeDirectory solf
   (ec, stdout, stderr) <-
     liftIO $
-      readProcessWithExitCode "solc" ["--allow-paths", bp, "--standard-json"] $
+      runSolc ["--allow-paths", bp, "--standard-json"] $
         LB.toStrict $ encode spec
   BS.writeFile (solf <> ".solc.json") stdout
   let show_output =
