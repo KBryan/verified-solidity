@@ -40,18 +40,18 @@ After a program is verified, look at each point where it waits for a transaction
 
 ### What makes it precise enough
 
-I tried simpler versions first. Each point below fixes a wrong answer.
+I switched off each point below in the prototype, except the last two, to see what goes wrong without it.
 
 | Detail | Without it |
 |---|---|
 | A step that also takes in that currency is not a way out | `09-auction` is missed: every bid repays the last one, and brings in more |
-| Equal amounts paid in and out cancel, and known numbers are compared | `07-merchant-shop`, which forwards each payment, is said to hold money |
+| Equal amounts paid in and out cancel, and known numbers are compared | six contracts are wrongly reported, such as the test `verum_api_by` |
 | Constants are followed into a loop's condition | `09-auction` is missed: a bid sets `open = true`, but seems able to leave the loop |
 | A step after `check(false)` cannot happen | `never-pays-out` is missed |
 | A **proved** invariant `balance() == 0` means that nothing is held | the two fee splitters and `sha256-rawcall` are wrongly reported |
-| What a remote call returns is not a payment in | `pq-authority-account` is wrongly reported |
-| Branches are followed separately | money that one branch pays out seems paid out in all of them |
+| Money that `getUntrackedFunds` finds is not a payment in | `pq-authority-account` is wrongly reported |
 | A named account is fixed: set before the loop, not replaced in it | "the highest bidder" would be one account, though anyone can become it |
+| Branches are followed separately | an earlier version cancelled a payment in every branch if one paid it out, and took a pot that grows for empty |
 
 "Only that account" is read from the conditions that the contract checks: `sender == A`, with `and`, `or` and `if`.
 This covers a participant's later steps, `by Merchant` and `allowing this == a or this == b`.
