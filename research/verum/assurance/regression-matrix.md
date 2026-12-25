@@ -1,0 +1,97 @@
+# Regression matrix
+
+Mistakes that were found in the verifier, or in what Verum refuses, and the programs that show that they stay corrected.
+
+```bash
+scripts/check-verum-regressions.py                 # all of them, in a few seconds
+scripts/check-verum-regressions.py branch-range    # one
+```
+
+The data is in [regressions.json](regressions.json).
+Each program is compiled with `--sol --no-smt-cache`, so no earlier answer of the solver is used.
+The check reads the JSON diagnostics: the outcome, the category, which claims fail, and that the solver decided them.
+It also checks that a refused program leaves no Solidity.
+It does not compare the text of messages; the golden tests do.
+
+**Status on 2026-12-25: 56 passed, 0 failed, 0 could not be checked.**
+The last number counts missing tools and answers that never came.
+It is never added to the passes, and makes the check fail.
+
+A pair matters more than one program.
+The refused program shows that a false claim is not proved, and its partner that a true one still is.
+
+## Does it notice?
+
+Four corrections were undone, one at a time, in a scratch copy of the compiler:
+
+| Undone | Noticed by |
+|---|---|
+| The range of a value is assumed only on its path | `branch-range`, `narrowing` |
+| Arithmetic is not moved out of a branch | `branch-range`, `narrowing`, `reduce-order` |
+| A reduction is proved not to depend on order | `reduce-order` |
+| Literals are told apart by all of their bytes | `literal-identity` |
+
+The other corrections were not undone here.
+
+## The matrix
+
+<!-- begin: written by scripts/check-verum-regressions.py --write -->
+| Correction | Intended property | Commits | Program | Expected of the compiler | Expected when run |
+|---|---|---|---|---|---|
+| branch-range | That a calculation in a branch is in range says nothing about a path that does not take the branch. | `f130273` (#120), `e9c0d56` (#126) | [`sol_only_branch_range.rsh`](../../../hs/t/n/sol_only_branch_range.rsh) | refused: `assertion` (sub; add; mul; muldiv; cast; sub in a function; sub after &&; sub in a match) | nothing is emitted |
+|  |  |  | [`branch_range_veri.rsh`](../../../hs/t/n/branch_range_veri.rsh) | refused: `assertion` (the sum never overflows) | nothing is emitted |
+|  |  |  | [`branch_range_verum.verum`](../../../hs/t/n/branch_range_verum.verum) | refused: `assertion` (x is never less than y) | the interpreter finds the claim false |
+|  |  |  | [`sol_only_branch_theft.rsh`](../../../hs/t/n/sol_only_branch_theft.rsh) | refused: `assertion` (nobody takes more than they have) | nothing is emitted |
+|  |  |  | [`sol_only_branch_range.rsh`](../../../hs/t/y/sol_only_branch_range.rsh) | verifies |  |
+|  |  |  | [`branch_range_veri.rsh`](../../../hs/t/y/branch_range_veri.rsh) | verifies |  |
+|  |  |  | [`branch_range_verum.verum`](../../../hs/t/y/branch_range_verum.verum) | verifies |  |
+| narrowing | A cast to a narrower integer in a branch does not prove that the value fits on every path. | `f130273` (#120) | [`sol_only_branch_range.rsh`](../../../hs/t/n/sol_only_branch_range.rsh) | refused: `assertion` (cast) | nothing is emitted |
+|  |  |  | [`sol_only_branch_range.rsh`](../../../hs/t/y/sol_only_branch_range.rsh) | verifies |  |
+| reduce-order | A `Map.reduce` is accepted only if its result is proved not to depend on the order of the entries. | `f130273` (#120) | [`map_reduce_order.rsh`](../../../hs/t/n/map_reduce_order.rsh) | refused: `assertion` (Map.reduce must give the same result for every order of the entries) | nothing is emitted |
+|  |  |  | [`sol_only_reduce_sum.rsh`](../../../hs/t/n/sol_only_reduce_sum.rsh) | refused: `invariant_not_preserved` (sum) | nothing is emitted |
+|  |  |  | [`map_reduce_order.rsh`](../../../hs/t/y/map_reduce_order.rsh) | verifies |  |
+|  |  |  | [`sol_only_reduce_sum.rsh`](../../../hs/t/y/sol_only_reduce_sum.rsh) | verifies |  |
+| map-capture | A reduction that mentions a loop variable is computed again when the variable changes. | `8404118` (#38) | [`sol_only_map_capture.rsh`](../../../hs/t/n/sol_only_map_capture.rsh) | refused: `invariant_not_preserved` (all below cap) | nothing is emitted |
+|  |  |  | [`sol_only_map_capture_init.rsh`](../../../hs/t/n/sol_only_map_capture_init.rsh) | refused: `invariant_not_preserved` (fold is 1000) | nothing is emitted |
+|  |  |  | [`sol_only_map_capture.rsh`](../../../hs/t/y/sol_only_map_capture.rsh) | verifies |  |
+| literal-identity | Two literals are equal to the solver only if all of their bytes are. | `0280dba` (#128) | [`literal_collision.rsh`](../../../hs/t/n/literal_collision.rsh) | refused: `assertion` (Bytes; BytesDyn; StringDyn) | nothing is emitted |
+|  |  |  | [`literal_equality.rsh`](../../../hs/t/y/literal_equality.rsh) | verifies |  |
+| unknowable | A false claim that a secret is `unknowable` is refused. | `09ea237` (#87) | [`verum_unknowable_consensus.verum`](../../../hs/t/n/verum_unknowable_consensus.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_from_some.verum`](../../../hs/t/n/verum_unknowable_from_some.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_is_some.verum`](../../../hs/t/n/verum_unknowable_is_some.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_local.verum`](../../../hs/t/n/verum_unknowable_local.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_local_hash.verum`](../../../hs/t/n/verum_unknowable_local_hash.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_ok_commitment.verum`](../../../hs/t/y/verum_unknowable_ok_commitment.verum) | verifies |  |
+|  |  |  | [`verum_unknowable_ok_mixed.verum`](../../../hs/t/y/verum_unknowable_ok_mixed.verum) | verifies |  |
+|  |  |  | [`verum_unknowable_ok_two_calls.verum`](../../../hs/t/y/verum_unknowable_ok_two_calls.verum) | verifies |  |
+| who-may-call | Every function of an `api` says who may call it, and a proof that two owners agreed cannot be left to one. | `f8ab173` (#112) | [`verum_api_missing.verum`](../../../hs/t/n/verum_api_missing.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_api_rule_missing.verum`](../../../hs/t/n/verum_api_rule_missing.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_api_not_participant.verum`](../../../hs/t/n/verum_api_not_participant.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_api_rule_not_caller.verum`](../../../hs/t/n/verum_api_rule_not_caller.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_api_by_allowing.verum`](../../../hs/t/n/verum_api_by_allowing.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_api_anyone_allowing.verum`](../../../hs/t/n/verum_api_anyone_allowing.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`10-multisig-treasury/rejected-one-owner.verum`](../../../examples/verum/10-multisig-treasury/rejected-one-owner.verum) | refused: `assertion` (two owners agreed) | the interpreter finds the claim false |
+|  |  |  | [`foundry-test/caller-rules.verum`](../../../examples/verum/foundry-test/caller-rules.verum) | verifies |  |
+| dropped-refinement | A refinement that Reach would ignore or assume is refused or proved, and never dropped. | `b147250` (#106) | [`verum_refine_array.verum`](../../../hs/t/n/verum_refine_array.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_refine_map.verum`](../../../hs/t/n/verum_refine_map.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_refine_some.verum`](../../../hs/t/n/verum_refine_some.verum) | refused: `refinement_violation` | nothing is emitted |
+|  |  |  | [`verum_refine_value.verum`](../../../hs/t/n/verum_refine_value.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_refine_proved.verum`](../../../hs/t/y/verum_refine_proved.verum) | verifies |  |
+| silent-replacement | A spread cannot silently replace a field, and `==` compares only values of one type. | `2c398f0` (#110), `4aa2297` (#54) | [`verum_spread_record.verum`](../../../hs/t/n/verum_spread_record.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_eq_bool_number.verum`](../../../hs/t/n/verum_eq_bool_number.verum) | refused: `invalid_program` | nothing is emitted |
+|  |  |  | [`verum_neq_number_bool.verum`](../../../hs/t/n/verum_neq_number_bool.verum) | refused: `invalid_program` | nothing is emitted |
+|  |  |  | [`verum_spread_order.verum`](../../../hs/t/y/verum_spread_order.verum) | verifies |  |
+|  |  |  | [`verum_eq_types.verum`](../../../hs/t/y/verum_eq_types.verum) | verifies |  |
+| verification-cannot-be-weakened | A program cannot turn arithmetic verification off, or assume what it should prove. | none: always required | [`verum_setoptions_arith.verum`](../../../hs/t/n/verum_setoptions_arith.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+|  |  |  | [`verum_assume.verum`](../../../hs/t/n/verum_assume.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
+| mandatory-claims | The claims that every program must prove are still made, and the interpreter finds a run that makes each of these false. | none: always required | [`02-calculator/rejected-average.verum`](../../../examples/verum/02-calculator/rejected-average.verum) | refused: `arithmetic_overflow` (add overflow) | the interpreter finds the claim false |
+|  |  |  | [`03-health/rejected-overheal.verum`](../../../examples/verum/03-health/rejected-overheal.verum) | refused: `refinement_violation` (refinement on `hp`) | the interpreter finds the claim false |
+|  |  |  | [`11-village-granary/rejected-no-members.verum`](../../../examples/verum/11-village-granary/rejected-no-members.verum) | refused: `division_by_zero` (div by zero) | the interpreter finds the claim false |
+|  |  |  | [`merchant-treasury/rejected-overspend.verum`](../../../examples/verum/merchant-treasury/rejected-overspend.verum) | refused: `insufficient_balance` (balance sufficient for transfer) | the interpreter finds the claim false |
+|  |  |  | [`merchant-treasury/index.verum`](../../../examples/verum/merchant-treasury/index.verum) | verifies |  |
+|  |  |  | [`merchant-treasury/corrected.verum`](../../../examples/verum/merchant-treasury/corrected.verum) | verifies |  |
+| solver-undecided | A claim that the solver does not decide is not proved: nothing is emitted. | none: always required | [`02-calculator/index.verum`](../../../examples/verum/02-calculator/index.verum) | refused: undecided, `unknown`, with a solver that answers `unknown` | nothing is emitted |
+|  |  |  | [`02-calculator/index.verum`](../../../examples/verum/02-calculator/index.verum) | refused: undecided, `timeout`, with a solver that runs out of time | nothing is emitted |
+|  |  |  | [`02-calculator/index.verum`](../../../examples/verum/02-calculator/index.verum) | refused: `environment`, with a solver that is not there | nothing is emitted |
+|  |  |  | [`02-calculator/index.verum`](../../../examples/verum/02-calculator/index.verum) | verifies |  |
+<!-- end -->

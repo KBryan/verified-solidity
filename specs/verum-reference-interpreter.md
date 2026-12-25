@@ -154,7 +154,7 @@ A new test program, in `examples/verum/foundry-test/`, uses what they miss: `del
 - Unit tests with expected values written by hand from the language reference, including refused calls and unsupported constructs.
 
 ### 3. The script
-- `scripts/check-verum-interpreter.sh`: compile, generate, replay, report. It should take about a minute.
+- `scripts/check-verum-interpreter.sh` (now [`check-verum-differential.sh`](../research/verum/assurance/differential-testing.md)): compile, generate, replay, report. It should take about a minute.
 
 ### 4. Catch the bugs
 - Run it with each of the nine bugs above, and report which it catches. The compiler with bugs stays out of the repository; the PR shows the changes.

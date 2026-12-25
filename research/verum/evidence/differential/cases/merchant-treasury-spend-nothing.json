@@ -1,0 +1,197 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: `<` for `<=`",
+ "program": "merchant-treasury",
+ "trace": {
+  "number": 0,
+  "steps": [
+   {
+    "action": "Merchant@11",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "treasury": {
+       "UInt": "0"
+      }
+     },
+     "waitsFor": [
+      "Customer_pay",
+      "Owner_spend"
+     ]
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Merchant@11"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Merchant@11() from host in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "Owner_spend",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "treasury": {
+       "UInt": "0"
+      }
+     },
+     "waitsFor": [
+      "Customer_pay",
+      "Owner_spend"
+     ]
+    },
+    "args": [
+     {
+      "UInt": "0"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "treasury": {
+       "UInt": "0"
+      }
+     },
+     "waitsFor": [
+      "Customer_pay",
+      "Owner_spend"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "Owner_spend(uint256)",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "UInt": "0"
+    },
+    "status": "accepted",
+    "text": "Owner_spend(0) from host in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": [
+     {
+      "amount": "0",
+      "currency": "network",
+      "to": "0x0000000000000000000000000000000000004057"
+     }
+    ]
+   }
+  ]
+ },
+ "why": "the merchant can spend nothing from an empty treasury"
+}

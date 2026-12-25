@@ -1,0 +1,205 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: timeout-late",
+ "program": "08-escrow",
+ "trace": {
+  "number": 19,
+  "steps": [
+   {
+    "action": "Buyer@16",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Buyer": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "amount": {
+       "UInt": "100"
+      },
+      "deadline": {
+       "UInt": "1020"
+      },
+      "seller": {
+       "Address": "0x00000000000000000000000000000000000a11ce"
+      }
+     },
+     "waitsFor": [
+      "Buyer@21",
+      "closeTo@22"
+     ]
+    },
+    "args": [
+     {
+      "Address": "0x00000000000000000000000000000000000a11ce"
+     },
+     {
+      "UInt": "100"
+     },
+     {
+      "UInt": "1020"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "-100",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Buyer@16"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000a11ce000000000000000000000000000000000000000000000000000000000000006400000000000000000000000000000000000000000000000000000000000003fc",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "100",
+     "line": null,
+     "returned": "0x",
+     "seen": [],
+     "signature": "((uint256,address,uint256,uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "100",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Buyer@16(alice, 100, 1020) from host paying 100 in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "closeTo@22",
+    "after": {
+     "terminated": true,
+     "values": {},
+     "waitsFor": []
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "100",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Buyer": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "amount": {
+       "UInt": "100"
+      },
+      "deadline": {
+       "UInt": "1020"
+      },
+      "seller": {
+       "Address": "0x00000000000000000000000000000000000a11ce"
+      }
+     },
+     "waitsFor": [
+      "Buyer@21",
+      "closeTo@22"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "100",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": 22,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "seen": [],
+     "signature": "((uint256))",
+     "terminated": true,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "closeTo@22() from host in block 1020",
+    "time": 1020,
+    "tokens": "0",
+    "transfers": [
+     {
+      "amount": "100",
+      "currency": "network",
+      "to": "0x0000000000000000000000000000000000004057"
+     }
+    ]
+   }
+  ]
+ },
+ "why": "a time limit is over in the block of the deadline"
+}

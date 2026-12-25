@@ -1,0 +1,478 @@
+{
+ "format": "verum-regressions/1",
+ "regressions": [
+  {
+   "id": "branch-range",
+   "area": "Path-dependent arithmetic, branch-local assumptions, arithmetic range checks",
+   "commits": [
+    "f130273",
+    "e9c0d56"
+   ],
+   "property": "That a calculation in a branch is in range says nothing about a path that does not take the branch.",
+   "cases": [
+    {
+     "program": "hs/t/n/sol_only_branch_range.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "sub",
+      "add",
+      "mul",
+      "muldiv",
+      "cast",
+      "sub in a function",
+      "sub after &&",
+      "sub in a match"
+     ]
+    },
+    {
+     "program": "hs/t/n/branch_range_veri.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "the sum never overflows"
+     ]
+    },
+    {
+     "program": "hs/t/n/branch_range_verum.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "x is never less than y"
+     ],
+     "interpreter": "false-claim"
+    },
+    {
+     "program": "hs/t/n/sol_only_branch_theft.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "nobody takes more than they have"
+     ]
+    },
+    {
+     "program": "hs/t/y/sol_only_branch_range.rsh",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/branch_range_veri.rsh",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/branch_range_verum.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    120,
+    126
+   ]
+  },
+  {
+   "id": "narrowing",
+   "area": "Narrowing conversions",
+   "commits": [
+    "f130273"
+   ],
+   "property": "A cast to a narrower integer in a branch does not prove that the value fits on every path.",
+   "cases": [
+    {
+     "program": "hs/t/n/sol_only_branch_range.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "cast"
+     ]
+    },
+    {
+     "program": "hs/t/y/sol_only_branch_range.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    120
+   ]
+  },
+  {
+   "id": "reduce-order",
+   "area": "Map reduction order independence",
+   "commits": [
+    "f130273"
+   ],
+   "property": "A `Map.reduce` is accepted only if its result is proved not to depend on the order of the entries.",
+   "cases": [
+    {
+     "program": "hs/t/n/map_reduce_order.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "Map.reduce must give the same result for every order of the entries"
+     ]
+    },
+    {
+     "program": "hs/t/n/sol_only_reduce_sum.rsh",
+     "outcome": "rejected",
+     "category": "invariant_not_preserved",
+     "claims": [
+      "sum"
+     ]
+    },
+    {
+     "program": "hs/t/y/map_reduce_order.rsh",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/sol_only_reduce_sum.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    120
+   ]
+  },
+  {
+   "id": "map-capture",
+   "area": "Invariant preservation",
+   "commits": [
+    "8404118"
+   ],
+   "property": "A reduction that mentions a loop variable is computed again when the variable changes.",
+   "cases": [
+    {
+     "program": "hs/t/n/sol_only_map_capture.rsh",
+     "outcome": "rejected",
+     "category": "invariant_not_preserved",
+     "claims": [
+      "all below cap"
+     ]
+    },
+    {
+     "program": "hs/t/n/sol_only_map_capture_init.rsh",
+     "outcome": "rejected",
+     "category": "invariant_not_preserved",
+     "claims": [
+      "fold is 1000"
+     ]
+    },
+    {
+     "program": "hs/t/y/sol_only_map_capture.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    38
+   ]
+  },
+  {
+   "id": "literal-identity",
+   "area": "Assertion preservation",
+   "commits": [
+    "0280dba"
+   ],
+   "property": "Two literals are equal to the solver only if all of their bytes are.",
+   "cases": [
+    {
+     "program": "hs/t/n/literal_collision.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "Bytes",
+      "BytesDyn",
+      "StringDyn"
+     ]
+    },
+    {
+     "program": "hs/t/y/literal_equality.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    128
+   ]
+  },
+  {
+   "id": "unknowable",
+   "area": "Assertion preservation",
+   "commits": [
+    "09ea237"
+   ],
+   "property": "A false claim that a secret is `unknowable` is refused.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_unknowable_consensus.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_from_some.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_is_some.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_local.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_local_hash.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/y/verum_unknowable_ok_commitment.verum",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/verum_unknowable_ok_mixed.verum",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/verum_unknowable_ok_two_calls.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    87
+   ]
+  },
+  {
+   "id": "who-may-call",
+   "area": "Authorisation declarations",
+   "commits": [
+    "f8ab173"
+   ],
+   "property": "Every function of an `api` says who may call it, and a proof that two owners agreed cannot be left to one.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_api_missing.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_api_rule_missing.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_api_not_participant.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_api_rule_not_caller.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_api_by_allowing.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_api_anyone_allowing.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "examples/verum/10-multisig-treasury/rejected-one-owner.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "two owners agreed"
+     ],
+     "interpreter": "false-claim"
+    },
+    {
+     "program": "examples/verum/foundry-test/caller-rules.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    112
+   ]
+  },
+  {
+   "id": "dropped-refinement",
+   "area": "Assertion preservation",
+   "commits": [
+    "b147250"
+   ],
+   "property": "A refinement that Reach would ignore or assume is refused or proved, and never dropped.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_refine_array.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_refine_map.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_refine_some.verum",
+     "outcome": "rejected",
+     "category": "refinement_violation"
+    },
+    {
+     "program": "hs/t/n/verum_refine_value.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/y/verum_refine_proved.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    106
+   ]
+  },
+  {
+   "id": "silent-replacement",
+   "area": "Assertion preservation",
+   "commits": [
+    "2c398f0",
+    "4aa2297"
+   ],
+   "property": "A spread cannot silently replace a field, and `==` compares only values of one type.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_spread_record.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_eq_bool_number.verum",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/n/verum_neq_number_bool.verum",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/y/verum_spread_order.verum",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/verum_eq_types.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    110,
+    54
+   ]
+  },
+  {
+   "id": "verification-cannot-be-weakened",
+   "area": "Arithmetic range checks",
+   "commits": [],
+   "property": "A program cannot turn arithmetic verification off, or assume what it should prove.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_setoptions_arith.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    },
+    {
+     "program": "hs/t/n/verum_assume.verum",
+     "outcome": "rejected",
+     "category": "verum_syntax_or_refusal"
+    }
+   ],
+   "pulls": []
+  },
+  {
+   "id": "mandatory-claims",
+   "area": "Arithmetic range checks, invariant preservation",
+   "commits": [],
+   "property": "The claims that every program must prove are still made, and the interpreter finds a run that makes each of these false.",
+   "cases": [
+    {
+     "program": "examples/verum/02-calculator/rejected-average.verum",
+     "outcome": "rejected",
+     "category": "arithmetic_overflow",
+     "claims": [
+      "add overflow"
+     ],
+     "interpreter": "false-claim"
+    },
+    {
+     "program": "examples/verum/03-health/rejected-overheal.verum",
+     "outcome": "rejected",
+     "category": "refinement_violation",
+     "claims": [
+      "refinement on `hp`"
+     ],
+     "interpreter": "false-claim"
+    },
+    {
+     "program": "examples/verum/11-village-granary/rejected-no-members.verum",
+     "outcome": "rejected",
+     "category": "division_by_zero",
+     "claims": [
+      "div by zero"
+     ],
+     "interpreter": "false-claim"
+    },
+    {
+     "program": "examples/verum/merchant-treasury/rejected-overspend.verum",
+     "outcome": "rejected",
+     "category": "insufficient_balance",
+     "claims": [
+      "balance sufficient for transfer"
+     ],
+     "interpreter": "false-claim"
+    },
+    {
+     "program": "examples/verum/merchant-treasury/index.verum",
+     "outcome": "success"
+    },
+    {
+     "program": "examples/verum/merchant-treasury/corrected.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  },
+  {
+   "id": "solver-undecided",
+   "area": "Solver result handling",
+   "commits": [],
+   "property": "A claim that the solver does not decide is not proved: nothing is emitted.",
+   "cases": [
+    {
+     "program": "examples/verum/02-calculator/index.verum",
+     "solver": "unknown",
+     "outcome": "undecided",
+     "status": "unknown"
+    },
+    {
+     "program": "examples/verum/02-calculator/index.verum",
+     "solver": "timeout",
+     "outcome": "undecided",
+     "status": "timeout"
+    },
+    {
+     "program": "examples/verum/02-calculator/index.verum",
+     "solver": "missing",
+     "outcome": "environment_error",
+     "category": "environment"
+    },
+    {
+     "program": "examples/verum/02-calculator/index.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  }
+ ]
+}

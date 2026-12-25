@@ -92,7 +92,7 @@ hs-clean: expand
 
 .PHONY: hs-build
 hs-build: expand
-	stack build --fast --test --no-run-tests $(MEVEREST) reach:test:reach-test reach:exe:reachc reach:exe:reach
+	stack build --fast --test --no-run-tests $(MEVEREST) reach:test:reach-test reach:exe:reachc reach:exe:reach reach:exe:verum-interp
 
 .PHONY: hs-build-all
 hs-build-all: expand

@@ -20,7 +20,7 @@ With `reachc`, `z3`, `solc` and (for the behavioural tests) `forge` installed:
 
 ```bash
 scripts/check-verum-playground.sh          # everything below, for every level
-scripts/check-verum-interpreter.sh         # compare some contracts with an interpreter of the source
+scripts/check-verum-differential.sh        # compare each contract with an interpreter of the source
 scripts/check-verum-guards.py              # remove each guard, and make other mistakes: something must notice
 scripts/reach-sol -o out examples/verum/08-escrow/index.verum
 scripts/reach-sol -o out --diagnostics out.json examples/verum/08-escrow/rejected-stuck-funds.verum
