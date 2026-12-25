@@ -1,10 +1,18 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NoOverloadedStrings #-}
 
--- | Writes random calls of a Verum program, and what must happen, as lines of
--- JSON. Used by scripts/check-verum-interpreter.sh.
+-- | The reference interpreter of Verum, for scripts/check-verum-differential.sh.
+-- It writes a header and then traces, one JSON object on each line.
+--
+-- Exit codes: 0; 1, this command was not used as it says; 2, a program or a
+-- trace that makes no sense; 3, something that the interpreter does not
+-- support; 4, a claim that the verifier proves is false; 5, a function or a
+-- step that was never accepted, so that nothing is known of it.
 module Main (main) where
 
 import Control.Monad
+import qualified Data.Aeson as A
+import qualified Data.Aeson.Types as A
 import qualified Data.ByteString.Lazy.Char8 as BL
 import System.Environment
 import System.Exit
@@ -15,26 +23,46 @@ import VerumInterp
 
 main :: IO ()
 main =
-  getArgs >>= \as -> case as of
-    [seed, count, len, fp]
+  getArgs >>= \case
+    ["generate", seed, count, len, fp]
       | Just s <- readMaybe seed
         , Just n <- readMaybe count
         , Just l <- readMaybe len
         , n > 0
-        , l > 0 ->
-        run s n l fp
-    _ -> die "usage: verum-interp SEED SEQUENCES CALLS FILE.verum"
+        , l > 0 -> do
+        pr <- program fp
+        let ts = traces largest s n l pr
+        write pr ts
+        let cs = coverage pr ts
+        forM_ cs $ \(f, (yes, no)) ->
+          hPutStrLn stderr $ "  " <> f <> ": " <> show yes <> " accepted, " <> show no <> " refused"
+        let never = [f | (f, (0, _)) <- cs]
+        unless (null never) $ quit 5 (fp <> ": never accepted: " <> unwords never)
+    ["run", fp] -> do
+      pr <- program fp
+      ls <- filter (not . BL.null) . BL.lines <$> BL.getContents
+      cs <- forM ls $ \l -> either (quit 2) return (A.eitherDecode l >>= A.parseEither decode)
+      when (null cs) $ quit 2 "no traces"
+      write pr (map (rerun pr) cs)
+    _ -> quit 1 "usage: verum-interp generate SEED TRACES CALLS FILE.verum\n       verum-interp run FILE.verum < TRACES"
   where
     -- Ethereum's
     largest = 2 ^ (256 :: Integer) - 1
-    run s n l fp = do
-      src <- readFile fp
-      pr <- either (die . (fp <>) . (": " <>) . showStop) return (load largest fp src)
-      ss <- either (die . (fp <>) . (": " <>)) return (sequences largest s n l pr)
-      -- Written only when everything could be run: no output is not agreement.
-      forM_ ss $ BL.putStrLn . encode pr
-      let cs = coverage pr ss
-      forM_ cs $ \(f, (yes, no)) ->
-        hPutStrLn stderr $ "  " <> f <> ": " <> show yes <> " accepted, " <> show no <> " refused"
-      let never = [f | (f, (0, _)) <- cs]
-      unless (null never) $ die (fp <> ": never accepted: " <> unwords never)
+    program fp = do
+      r <- load largest fp <$> readFile fp
+      BL.putStrLn $ A.encode $ header fp r
+      either (\e -> quit (code e) (fp <> ": " <> showStop e)) return r
+    write pr ts = do
+      forM_ ts $ BL.putStrLn . A.encode . encode pr
+      forM_ (take 1 [(t, e) | t <- ts, (_, Stopped e) <- t_steps t]) $ \(t, e) ->
+        quit (code e) $
+          unlines $
+            ("sequence " <> show (t_number t) <> ": " <> showStop e) : ["  " <> callText c | (c, _) <- t_steps t]
+    code = \case
+      FalseClaim _ _ -> 4
+      Unsupported _ _ -> 3
+      _ -> 2
+    quit n m = do
+      hFlush stdout
+      hPutStrLn stderr m
+      exitWith (ExitFailure n)

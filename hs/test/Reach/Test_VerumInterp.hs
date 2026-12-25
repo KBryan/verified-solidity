@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NoOverloadedStrings #-}
 
 -- | The reference interpreter of Verum, on its own. The expected values are
@@ -8,6 +9,7 @@ module Reach.Test_VerumInterp
 where
 
 import Control.Monad
+import qualified Data.Aeson.Types as A
 import Data.List (isInfixOf, isPrefixOf)
 import System.Directory
 import System.FilePath
@@ -45,11 +47,33 @@ answers top e =
     , "}"
     ]
 
+-- | Call something: who, what is paid, with which arguments.
+to :: String -> Integer -> Integer -> [Val] -> Call
+to f who value_ = Call f who value_ 0 1000
+
+deploy :: Integer -> String -> Call -> Either Stop Live
+deploy mx src c = do
+  p <- load mx "test.verum" src
+  fst <$> call (begin p) c
+
 run :: Integer -> String -> [Val] -> Either Stop String
 run mx src as = do
-  p <- load mx "test.verum" src
-  l <- start p 1 0 []
-  show . res_answer . snd <$> call l (Call "A_f" 2 0 as)
+  l <- deploy mx src (to "Host@7" 1 0 [])
+  show . res_answer . snd <$> call l (to "A_f" 2 0 as)
+
+-- | Make calls in order. Gives what each says: its answer and payments, or why
+-- it is refused.
+play :: Live -> [Call] -> [String]
+play l = \case
+  [] -> []
+  c : cs -> case call l c of
+    Right (l', r) -> (show (res_answer r) <> concat [" " <> show n <> "->" <> show a | (a, _, n) <- res_paid r]) : play l' cs
+    Left e -> showStop e : play l cs
+
+level :: FilePath -> Call -> IO Live
+level fp c = do
+  src <- readFile ("../examples/verum" </> fp </> "index.verum")
+  either (fail . showStop) return (deploy ethereum src c)
 
 value :: String -> String -> Integer -> Either Stop String
 value top e n = run ethereum (answers top e) [VUInt n, VBool True]
@@ -141,47 +165,97 @@ spec_verumInterp = describe "Verum's reference interpreter" $ do
     value "fn g(x: UInt) -> UInt { assert(x < 9, \"small\"); x }" "g(n)" 9 `says` "false, line 2: assert: small"
 
   it "refuses a call without changing anything" $ do
-    let go = do
-          p <- load ethereum "t.verum" (treasury "this == Host" "held - n")
-          l0 <- start p 1 0 []
-          (l1, r1) <- call l0 (Call "A_put" 2 50 [VUInt 50])
-          let no c = refusal (call l1 c)
-              refused =
-                [ no (Call "A_take" 2 0 [VUInt 1])
-                , no (Call "A_take" 1 0 [VUInt 51])
-                , no (Call "A_take" 1 1 [VUInt 1])
-                , no (Call "A_put" 2 49 [VUInt 50])
-                , no (Call "A_put" 2 ethereum [VUInt ethereum])
-                ]
-          (_, r2) <- call l1 (Call "A_take" 1 0 [VUInt 20])
-          return (show (res_answer r1), refused, show (res_answer r2), show (res_paid r2), res_balance r2)
-    go
+    let l = deploy ethereum (treasury "this == Host" "held - n") (to "Host@6" 1 0 [])
+    fmap
+      (`play`
+         [ to "A_put" 2 50 [VUInt 50]
+         , to "A_take" 2 0 [VUInt 1]
+         , to "A_take" 1 0 [VUInt 51]
+         , to "A_take" 1 1 [VUInt 1]
+         , to "A_put" 2 49 [VUInt 50]
+         , to "A_put" 2 0 [VUInt ethereum]
+         , to "A_take" 1 0 [VUInt 20]
+         ])
+      l
       `shouldBe` Right
-        ( "50"
-        , [ "refused: the rule on who may call"
-          , "refused: enforce: not enough"
-          , "refused: the payment is 0"
-          , "refused: the payment is 50"
-          , "refused: check: full"
-          ]
-        , "30"
-        , "fromList [(1,20)]"
-        , 30
-        )
+        [ "50"
+        , "refused: the rule on who may call"
+        , "refused: enforce: not enough"
+        , "refused: the payment is 0"
+        , "refused: the payment is 50"
+        , "refused: check: full"
+        , "30 20->1"
+        ]
+
+  it "cannot be sent more money than there is" $ do
+    l <- level "09-auction" (to "Seller@11" 1 0 [VUInt 0, VUInt 2000])
+    play l [to "Bidder_bid" 2 (ethereum - 9) [VUInt (ethereum - 9)], to "Bidder_bid" 3 ethereum [VUInt ethereum]]
+      `shouldBe` ["() 0->1", "cannot run, line 0: a payment of more money than there is"]
+
+  it "takes steps in order, before their time limit and only from their participant" $ do
+    let commit = VDigest (Right [VUInt 7, VBool True])
+        in_ t c = c {c_time = t}
+        first = to "Alice@23" 1 5 [commit, VUInt 5, VUInt 1010, VUInt 1020]
+        guess = to "Bob@36" 2 5 [VBool True]
+        open_ salt b = to "Alice@40" 1 0 [VUInt salt, VBool b]
+        early = "refused: before the time limit"
+        late = "refused: after the time limit"
+        ended_ = "refused: the program has ended"
+    l <- level "05-coin-toss" first
+    play l [open_ 7 True, in_ 1010 guess, in_ 1009 (to "closeTo@37" 3 0 []), in_ 1010 (to "closeTo@37" 3 0 []), in_ 1010 guess]
+      -- Nobody is Bob yet, so anyone may close.
+      `shouldBe` ["refused: the program does not wait for this", late, early, "() 5->1", ended_]
+    play l [in_ 1009 guess, open_ 7 False, open_ 8 True, (open_ 7 True) {c_who = 2}, in_ 1019 (open_ 7 True)]
+      `shouldBe` [ "()"
+                 , "refused: the commitment is to other values"
+                 , "refused: the commitment is to other values"
+                 , "refused: another participant's step"
+                 , "() 10->2"
+                 ]
+    play l [guess, in_ 1020 (open_ 7 True), in_ 1020 (to "closeTo@41" 3 0 []), in_ 1020 (to "closeTo@41" 1 0 [])]
+      -- Now both are known, and only they may close. Bob is paid.
+      `shouldBe` ["()", late, "refused: another participant's step", "() 10->2"]
+
+  it "ends a `loop` or a `reduce` when its condition is false" $ do
+    shop <- level "07-merchant-shop" (to "Merchant@13" 1 0 [VUInt 3, VUInt 5])
+    play shop [to "Customer_buy" 2 12 [VUInt 4], to "Customer_buy" 2 6 [VUInt 2], to "Customer_buy" 2 3 [VUInt 1], to "Customer_buy" 2 0 [VUInt 0]]
+      `shouldBe` ["1 12->1", "refused: check: not enough stock", "0 3->1", "refused: the program has ended"]
+    auction <- level "09-auction" (to "Seller@11" 1 0 [VUInt 10, VUInt 1005])
+    play auction [to "Bidder_bid" 2 11 [VUInt 11], to "Bidder_bid" 3 12 [VUInt 12], (to "Seller@25" 1 0 []) {c_time = 1005}]
+      `shouldBe` ["() 0->1", "() 11->2", "() 12->1"]
+
+  it "takes tokens only as far as the caller allows it" $ do
+    vault <- level "13-token-vault" (to "Deployer@19" 1 0 [VToken theToken])
+    let deposit n k = (to "Saver_deposit" 2 0 [VUInt n]) {c_tokens = k}
+    play vault [deposit 5 4, deposit 5 5, to "Saver_withdraw" 3 0 [VUInt 1], to "Saver_withdraw" 2 0 [VUInt 2]]
+      `shouldBe` ["refused: the payment is 5 tokens", "5", "refused: the rule on who may call", "3 0->2 2->2"]
+
+  it "proves that nothing is left at the end" $ do
+    let left n = unlines ["verum 0.1", "protocol main {", "  participant Host { }", "  api A by anyone { f: () -> () }", "  Host publishes () paying 5", "  call A.f() as k { transfer " <> n <> " to Host; k(()) }", "}"]
+        end n = refusal (deploy ethereum (left n) (to "Host@5" 1 5 []) >>= \l -> call l (to "A_f" 2 0 []))
+    end "5" `shouldBe` "accepted"
+    end "4" `shouldBe` "a claim that the verifier proves is false, line 7: nothing is left when the program ends: [1]"
+    end "6" `shouldBe` "a claim that the verifier proves is false, line 6: a transfer of 6 out of 5"
+
+  it "writes traces that can be read and run again" $
+    forM_ ["05-coin-toss", "12-agent-coordination", "13-token-vault"] $ \fp -> do
+      src <- readFile ("../examples/verum" </> fp </> "index.verum")
+      p <- either (fail . showStop) return (load ethereum fp src)
+      let ts = map (encode p) (traces ethereum 3 20 12 p)
+      forM_ ts $ \t -> fmap (encode p . rerun p) (A.parseEither decode t) `shouldBe` Right t
 
   it "says that an invariant is false, and which calls lead there" $ do
     let find src = do
-          p <- either (Left . showStop) Right (load ethereum "t.verum" src)
-          sequences ethereum 1 50 16 p
-    either id (const "agrees") (find (treasury "true" "held")) `shouldSatisfy` \e ->
-      all (`isInfixOf` e) ["a claim that the verifier proves is false, line 8: an invariant", "\n  A_take("]
-    either id (const "agrees") (find (treasury "true" "held - n")) `shouldBe` "agrees"
+          p <- load ethereum "t.verum" src
+          return $ take 1 [(c_fun c, showStop e) | t <- traces ethereum 1 50 16 p, (c, Stopped e) <- t_steps t]
+    find (treasury "true" "held") `shouldBe` Right [("A_take", "a claim that the verifier proves is false, line 8: an invariant")]
+    find (treasury "true" "held - n") `shouldBe` Right []
 
   it "makes the same calls from the same seed, and others from another" $ do
     src <- readFile "../examples/verum/foundry-test/operations.verum"
     let calls seed = do
           p <- either (Left . showStop) Right (load ethereum "t.verum" src)
-          map (encode p) <$> sequences ethereum seed 5 10 p
+          return $ map (encode p) (traces ethereum seed 5 10 p)
     fmap length (calls 1) `shouldBe` Right 5
     calls 1 `shouldBe` calls 1
     calls 1 `shouldNotBe` calls 2
@@ -189,20 +263,19 @@ spec_verumInterp = describe "Verum's reference interpreter" $ do
   it "counts how often each function is accepted" $ do
     let count rule = do
           p <- either (Left . showStop) Right (load ethereum "t.verum" (treasury rule "held - n"))
-          map (\(f, (yes, _)) -> (f, yes > 0)) . coverage p <$> sequences ethereum 1 20 16 p
+          return $ map (\(f, (yes, _)) -> (f, yes > 0)) (coverage p (traces ethereum 1 20 16 p))
     count "true" `shouldBe` Right [("A_put", True), ("A_take", True)]
     count "this == Host and this != Host" `shouldBe` Right [("A_put", True), ("A_take", False)]
 
   it "refuses by name what it does not support" $ do
-    let refuses fp m = do
-          src <- readFile ("../examples/verum" </> fp <> ".verum")
-          (fp, refusal (load ethereum fp src)) `shouldSatisfy` ((("not supported by the interpreter, " <> m) ==) . snd)
-    refuses "01-hello/index" "line 8: the type `Bytes`"
-    refuses "05-coin-toss/index" "line 9: an included interface"
-    refuses "07-merchant-shop/index" "line 10: `events`"
-    refuses "09-auction/index" "line 14: a time limit"
-    refuses "13-token-vault/index" "line 10: `Token`"
-    refuses "foundry-test/caller-rules" "line 22: `call`"
+    let refuses step m =
+          refusal (load ethereum "t.verum" (unlines ["verum 0.1", "protocol main {", "  participant P { }", "  P publishes ()", step, "}"]))
+            `shouldBe` ("not supported by the interpreter, line 5: " <> m)
+    "P pays 1" `refuses` "`pays`"
+    "each [P] { }" `refuses` "`each`"
+    "P publishes () within relativeTime(5) else closeTo(P, fn() => ())" `refuses` "a time limit that is not `absoluteTime(...)`"
+    "P publishes () within absoluteTime(5) else { P publishes () }" `refuses` "a block of steps after a time limit"
+    "fork { on P publishes () { } }" `refuses` "a case in which a participant publishes"
     let no e m = value "" e 9 `says` ("not supported by the interpreter, line 14: " <> m)
     "[n, 1].length" `no` "arrays"
     "Array.sum(array(UInt, [n]))" `no` "`Array.sum`"
