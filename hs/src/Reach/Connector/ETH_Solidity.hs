@@ -8,12 +8,14 @@ import Control.Monad
 import Control.Monad.Extra
 import Control.Monad.Reader
 import Control.Monad.Trans.Except
-import Crypto.Hash (SHA1, hash)
+import Crypto.Hash (Digest, SHA1, SHA256, hash)
 import Data.Aeson as Aeson
 import qualified Data.Aeson as AS
+import Data.Aeson.Encode.Pretty
 import Data.Bifunctor (Bifunctor (first))
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as B
+import qualified Data.ByteString.Lazy as LB
 import Data.Foldable
 import Data.IORef
 import Data.List (intersperse)
@@ -34,6 +36,7 @@ import Reach.Connector
 import Reach.Connector.ETH_SolCheck
 import Reach.Connector.ETH_solc
 import Reach.Counter
+import Reach.Diagnostics (sourceJson)
 import Reach.EmbeddedFiles
 import Reach.InterferenceGraph
 import Reach.OutputUtil
@@ -136,19 +139,46 @@ solCommas args = hcat $ intersperse (comma <> space) args
 solApply :: Doc -> [Doc] -> Doc
 solApply f args = f <> parens (solCommas args)
 
-solRequireMsg :: String -> App Doc
-solRequireMsg umsg = do
+-- | One reason for a `ReachError`, for the table of `writeRevertTable`
+data Revert = Revert
+  { rv_number :: Int
+  , rv_message :: Maybe String
+  , rv_at :: SrcLoc
+  , rv_stack :: [SLCtxtFrame]
+  }
+
+-- | The numbers that stdlib_reach.sol uses itself. `ctxt_requireMsg` starts
+-- after them.
+stdlibReverts :: [Revert]
+stdlibReverts =
+  zipWith (\i m -> Revert i (Just m) sb []) [0 ..] $
+    map ("token." <>) ["allowance", "transferFrom", "transfer", "burn", "destroy", "approve", "balanceOf"]
+
+-- | A new number for a `ReachError`, with the string for the comment next to it
+solRequireMsg' :: SrcLoc -> [SLCtxtFrame] -> Maybe String -> String -> App Doc
+solRequireMsg' rv_at rv_stack rv_message umsg = do
   let smsg = unsafeRedactAbsStr umsg
   idx <- (liftIO . incCounter) =<< (ctxt_requireMsg <$> ask)
-  -- XXX save the full string in a dictionary and emit it
+  let rv_number = idx
+  modifyCtxtIO ctxt_reverts (Revert {..} :)
   return $ solNum idx <+> "/*" <> solString smsg <> "*/"
 
-solRequire :: String -> Doc -> App Doc
-solRequire umsg a = do
-  mmsg <- solRequireMsg umsg
+-- | The same, for the message alone, or with where it is about
+solRequireMsg :: String -> App Doc
+solRequireMsg m = solRequireMsg' sb [] (Just m) m
+
+solRequireMsgAt :: SrcLoc -> [SLCtxtFrame] -> String -> App Doc
+solRequireMsgAt at fs m = solRequireMsg' at fs (Just m) $ show (at, fs, m)
+
+solRequire :: App Doc -> Doc -> App Doc
+solRequire msg a = do
+  mmsg <- msg
   return $ solApply "reachRequire" $ [parens a, mmsg]
 
-solRequireS :: String -> Doc -> App Docs
+checkAt :: SrcLoc -> String -> App Doc
+checkAt at m = solRequireMsg' at [] (Just m) $ m <> " at " <> show at
+
+solRequireS :: App Doc -> Doc -> App Docs
 solRequireS x y = do
   z <- solRequire x y
   return [z <> semi]
@@ -342,7 +372,7 @@ solLock r c =
 solViewCheck :: App Docs
 solViewCheck =
   readCtxtIO ctxt_calls >>= \case
-    C_Silent -> solRequireS "a step is running" $ "locked !=" <+> lockHeld
+    C_Silent -> solRequireS (solRequireMsg "a step is running") $ "locked !=" <+> lockHeld
     _ -> return []
 
 -- It must fit in the 2,300 gas that Solidity's `.transfer` forwards, of which
@@ -351,7 +381,7 @@ solViewCheck =
 -- the constructor, when there is no code to call.
 solReceive :: Receive -> App Docs
 solReceive r = do
-  c <- solRequireS "this contract does not take ETH now" $
+  c <- solRequireS (solRequireMsg "this contract does not take ETH now") $
     case r of
       R_Nothing -> "msg.value == 0"
       R_FromRemote -> "msg.value == 0 || locked ==" <+> lockPayable
@@ -359,7 +389,8 @@ solReceive r = do
   return ["receive () external payable" <+> solBraces c]
 
 data SolCtxt = SolCtxt
-  { ctxt_varm :: IORef VarMap
+  { ctxt_reverts :: IORef [Revert]
+  , ctxt_varm :: IORef VarMap
   , ctxt_mvars :: IORef (S.Set DLVar)
   , ctxt_depths :: IORef (M.Map DLVar Int)
   , ctxt_typei :: IORef (M.Map DLType Int)
@@ -969,7 +1000,7 @@ solExpr sp = \case
         CT_Require -> require
         CT_Possible -> impossible "possible"
         CT_Unknowable {} -> impossible "unknowable"
-      require = solRequire (show (at, fs, mmsg)) =<< solF a
+      require = solRequire (solRequireMsg' at fs (bunpack <$> mmsg) $ show (at, fs, mmsg)) =<< solF a
   DLE_Transfer at who amt mtok ->
     spa $ solTransfer at who amt mtok
   DLE_TokenInit {} -> return emptyDoc
@@ -977,7 +1008,7 @@ solExpr sp = \case
     return "(true)"
   DLE_CheckPay at fs amt mtok -> do
     let require :: String -> Doc -> App Doc
-        require msg e = spa $ solRequire (show (at, fs, msg)) e
+        require msg e = spa $ solRequire (solRequireMsgAt at fs msg) e
     amt' <- solF amt
     case mtok of
       Nothing -> do
@@ -1047,7 +1078,8 @@ solTransfer at who amt mtok = do
     Nothing -> do
       -- It forwards all the gas, so it is safe only because the lock is held.
       solSilentCall
-      msg <- solRequireMsg $ show (at, ("transfer failed" :: String))
+      let why = "transfer failed"
+      msg <- solRequireMsg' at [] (Just why) $ show (at, why)
       return $ solApply "safeTransfer" [who', amt', msg]
     Just tok -> do
       tok' <- solF tok
@@ -1116,6 +1148,7 @@ instance SolStmts DLStmt where
       let DLRemote mf (DLPayAmt net ks) as (DLWithBill netBilled nonNetTokRecv nnTokRecvZero) _ _ = dr
       -- `mf = Nothing` is `Contract.rawCall`: as = [calldata, gas].
       let f = fromMaybe "rawCall" mf
+      let here m = solRequireMsg' at fs (Just m) m
       -- XXX make this not rely on pv
       av' <- solF av
       as' <- mapM solF as
@@ -1146,7 +1179,7 @@ instance SolStmts DLStmt where
         concatMapM
           (\(amt, ty) -> do
              approve <- solTokenCall "tokenApprove" [ty, av', amt]
-             solRequireS "Approving remote ctc to transfer tokens" approve)
+             solRequireS (here "Approving remote ctc to transfer tokens") approve)
           ks'
       checkNonNetTokAllowances <-
         concatMapM
@@ -1154,7 +1187,7 @@ instance SolStmts DLStmt where
              -- Ensure that the remote ctc transfered the approved funds
              allowance <- solTokenCall "tokenAllowance" [ty, "address(this)", av']
              eq <- solEq allowance "0"
-             solRequireS "Ensure remote ctc transferred approved funds" eq)
+             solRequireS (here "Ensure remote ctc transferred approved funds") eq)
           ks'
       -- This is for when we don't know how much non-net tokens we will receive. i.e. `withBill`
       -- The amount of non-network tokens received will be stored in this tuple: nnTokRecvVar
@@ -1188,7 +1221,7 @@ instance SolStmts DLStmt where
                tv_after <- allocMemVar at $ T_UInt UI_Word
                tokRecv <- solPrimApply at (SUB UI_Word PV_Veri) [bal, tv_before]
                let s2 = [solSet tv_after tokRecv]
-               s3 <- solRequireS "remote did not transfer unexpected non-network tokens" =<< solEq tv_after "0"
+               s3 <- solRequireS (here "remote did not transfer unexpected non-network tokens") =<< solEq tv_after "0"
                return (s1, s2 <> s3))
             nnTokRecvZero
       let mgas' = case (mf, as') of
@@ -1223,7 +1256,7 @@ instance SolStmts DLStmt where
             Nothing -> parens $ netTokPaid <+> "<=" <+> meBalance <+> "?" <+> netTokPaid <+> ":" <+> "0"
             Just _ -> netTokPaid
       e_before <- solPrimApply at (SUB UI_Word PV_Veri) [meBalance, paidBefore]
-      err_msg <- solRequireMsg $ show (at, fs, ("remote " <> f <> " failed"))
+      err_msg <- solRequireMsgAt at fs $ "remote " <> f <> " failed"
       -- A raw call forwards exactly `gas`, or reverts so that nothing it did is
       -- kept. EIP-150 forwards at most 63/64 of the gas left, so before the CALL
       -- at least gas + gas/63 + 1 must remain beyond the CALL's own charge: cold
@@ -1242,14 +1275,14 @@ instance SolStmts DLStmt where
             concatMapM
               (\tok -> do
                  tok' <- solF tok
-                 solRequireS (show (at, fs, ("rawCall: target is a token this contract holds" :: String))) $
+                 solRequireS (solRequireMsgAt at fs "rawCall: target is a token this contract holds") $
                    av' <+> "!=" <+> tok')
               nnTokRecvZero
           pre_ <-
-            solRequireS (show (at, fs, ("rawCall: insufficient gas to forward" :: String))) $
+            solRequireS (solRequireMsgAt at fs "rawCall: insufficient gas to forward") $
               "gasleft() >=" <+> g <+> "+" <+> g63 <+> "+ 1 + 14500"
           post <-
-            solRequireS (show (at, fs, ("rawCall: gas cap reached" :: String))) $
+            solRequireS (solRequireMsgAt at fs "rawCall: gas cap reached") $
               v_succ <+> "|| gasleft() >" <+> g63
           return (notTok <> pre_, post)
       -- XXX we could assert that the balances of all our tokens is the same as
@@ -1351,7 +1384,7 @@ instance SolStmts DLStmt where
       return $ []
     DL_Let _ (DLV_Eff) (DLE_ContractNew {}) ->
       return $ []
-    DL_Let _ (DLV_Let _ dv) (DLE_ContractNew _at cns dr) -> do
+    DL_Let _ (DLV_Let _ dv) (DLE_ContractNew at cns dr) -> do
       let DLRemote _ _ as _ _ _ = dr
       let DLContractNew {..} = cns M.! conName'
       solSilentCall
@@ -1367,7 +1400,7 @@ instance SolStmts DLStmt where
       let asm = [ctc' <+> ":=" <+> solApply "create" [pay', p', len']]
       --- XXX support payment and bills
       as' <- mapM solF as
-      chk' <- solRequireS "new contract not zero" $ ctc' <+> "!= address(0)"
+      chk' <- solRequireS (let m = "new contract not zero" in solRequireMsg' at [] (Just m) m) $ ctc' <+> "!= address(0)"
       return $
         [ solBraces $
             [ solSet ("bytes memory" <+> bc') (pretty $ "hex\"" <> bc <> "\"")
@@ -1942,7 +1975,7 @@ instance SolStmts CLStmt where
                   CLS_StorageState -> "current_step"
           extendVarMap $ M.singleton v rhs
           return []
-    CLEmitPublish _at which vars -> do
+    CLEmitPublish at which vars -> do
       let msg_ty = T_Tuple $ map varType vars
       -- XXX This should be in CLike, but how can we force the inclusion of
       -- _who?
@@ -1951,14 +1984,14 @@ instance SolStmts CLStmt where
       let ed = ["event" <+> solApply e ["address _who", msg_ty' <+> "_a"] <> semi]
       modifyCtxtIO ctxt_outputs $ M.insert (show e) ed
       -- We are relying on knowing that this is always used for effectful funs
-      msg <- solRequireMsg "locked"
+      msg <- solRequireMsg' at [] (Just "locked") "locked"
       return $ [solApply "_reachEnter" [msg] <> semi, "emit" <+> solApply e ["msg.sender", "_a"] <> semi]
     CLTimeCheck at given -> do
       let actual' = "current_time"
       given' <- solF given
       zeq <- solEq given' $ solNum (0 :: Int)
       teq <- solEq actual' given'
-      solRequireS ("time check at " <> show at) $
+      solRequireS (checkAt at "time check") $
         solBinOp "||" (parens zeq) (parens teq)
     CLStateBind at isSafe svs_vl prev -> do
       s' <-
@@ -1966,7 +1999,7 @@ instance SolStmts CLStmt where
           True -> return []
           False -> do
             s <- solEq "current_step" (solNum prev)
-            solRequireS ("state check at " <> show at) s
+            solRequireS (checkAt at "state check") s
       let svs = map varLetVar svs_vl
       svs_ty' <- solAsnType svs
       addVars_ solSVSVar svs
@@ -1980,7 +2013,7 @@ instance SolStmts CLStmt where
             v' <- solF v
             a' <- solF a
             t <- solPrimApply at op [v', a']
-            solRequireS ("timeout check at " <> show at) t
+            solRequireS (checkAt at "timeout check") t
       let checkTime op = \case
             Nothing -> return []
             Just x -> checkTime1 op x
@@ -2154,7 +2187,7 @@ instance SolStmts CLProg where
 instance (SolStmts a) => SolStmts (IGd a) where
   solS (IGd x _) = solS x
 
-solProg :: (HasCounter a, SolStmts a) => a -> IO (ConnectorObject, Doc)
+solProg :: (HasCounter a, SolStmts a) => a -> IO (ConnectorObject, [Revert], Doc)
 solProg p = do
   ctxt_varm <- newIORef mempty
   ctxt_mvars <- newIORef mempty
@@ -2167,7 +2200,8 @@ solProg p = do
   ctxt_receive <- newIORef R_Nothing
   ctxt_calls <- newIORef C_Nothing
   ctxt_typeidx <- newCounter 0
-  ctxt_requireMsg <- newCounter 7 -- +1 the num used in stdlib_reach.sol
+  ctxt_requireMsg <- newCounter $ length stdlibReverts
+  ctxt_reverts <- newIORef mempty
   ctxt_ints <- newIORef mempty
   ctxt_outputs <- newIORef mempty
   ctxt_which_msg <- newIORef mempty
@@ -2208,7 +2242,33 @@ solProg p = do
         , "pragma abicoder v2" <> semi
         ]
   let fin = preamble <> solVersion <> solStdLib <> typedsp <> intsp <> ctcp
-  return $ (cinfo, vsep fin)
+  reverts <- (stdlibReverts <>) . reverse <$> readIORef ctxt_reverts
+  return $ (cinfo, reverts, vsep fin)
+
+-- | What each number of a `ReachError` means. The numbers change with the
+-- program, so the table names the Solidity that it belongs to.
+writeRevertTable :: FilePath -> FilePath -> [Revert] -> IO ()
+writeRevertTable solf fp rvs = do
+  cwd <- getCurrentDirectory
+  sol <- BS.readFile solf
+  errors <- forM rvs $ \(Revert {..}) -> do
+    (src, stack) <- sourceJson cwd False rv_at rv_stack
+    return $
+      object
+        [ "number" .= rv_number
+        , "message" .= rv_message
+        , "source" .= src
+        , "callStack" .= stack
+        ]
+  atomicWriteFile LB.writeFile fp $
+    (<> "\n") . encodePretty' (defConfig {confCompare = compare}) $
+      object
+        [ "schemaVersion" .= ("1.0" :: String)
+        , "compiler" .= object ["name" .= ("reachc" :: String), "version" .= versionStr]
+        , "sol" .= object ["file" .= takeFileName solf, "sha256" .= show (hash sol :: Digest SHA256)]
+        , "error" .= ("ReachError(uint256)" :: String)
+        , "errors" .= errors
+        ]
 
 compile_sol :: Maybe FilePath -> ConnectorObject -> FilePath -> IO ConnectorInfo
 compile_sol mabif cinfo solf =
@@ -2356,13 +2416,15 @@ connect_eth = Connector {..}
     conCons = conCons'
     conReserved = flip S.member solReservedNames
     conGen (ConGenConfig {..}) cl = do
-      (cinfo, sol) <- solProg cl
+      (cinfo, reverts, sol) <- solProg cl
       let o@(_, solf) = cgOutput (not dontWriteSol) "sol"
       mayOutput o $ flip LTIO.writeFile (render sol)
       let (abiw, abif) = cgOutput cgAbi "abi.json"
       res <- compile_sol (if abiw then Just abif else Nothing) cinfo solf
+      let (errw, errf) = cgOutput cgAbi "errors.json"
+      when errw $ writeRevertTable solf errf reverts
       -- In --sol product mode the solc standard-json debug dump is not one of
-      -- the three advertised artifacts, so drop it.
+      -- the advertised artifacts, so drop it.
       when cgAbi $ do
         let solcJson = solf <> ".solc.json"
         e <- doesFileExist solcJson

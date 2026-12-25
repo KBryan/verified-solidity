@@ -23,6 +23,7 @@ module Reach.Diagnostics
   , recordApp
   , recordStop
   , writeDiagnostics
+  , sourceJson
   )
 where
 
@@ -294,10 +295,7 @@ fromExn ds0 e
 
 diagJson :: FilePath -> Diagnostic -> IO Value
 diagJson cwd d@(Diagnostic {..}) = do
-  src <- locJson cwd exactColumn dg_at
-  stack <- filter (/= Null) <$> mapM frame (filter written dg_stack)
-  -- An error inside the standard library is reported where the program calls it.
-  callers <- filter (/= Null) <$> mapM (\(SLC_CloApp call_at _ _) -> locJson cwd False call_at) dg_stack
+  (src, stack) <- sourceJson cwd exactColumn dg_at dg_stack
   cex <- mapM (mapM binding) dg_counterexample
   der <- mapM binding dg_derivation
   stuck <- case dg_status of
@@ -311,7 +309,7 @@ diagJson cwd d@(Diagnostic {..}) = do
       , "category" .= dg_category
       , "status" .= dg_status
       , "message" .= redactAbsStr cwd dg_message
-      , "source" .= (if src == Null then fromMaybe Null (listToMaybe callers) else src)
+      , "source" .= src
       , "callStack" .= stack
       , "theorem" .= dg_theorem
       , "label" .= dg_label
@@ -328,16 +326,6 @@ diagJson cwd d@(Diagnostic {..}) = do
     -- Verum's own errors carry Verum columns. Later phases see the lowered
     -- text, which keeps lines but not columns.
     exactColumn = dg_code == Just "RP0014"
-    -- The compiler wraps blocks in functions that it calls on the spot; those
-    -- calls are not in the source.
-    written (SLC_CloApp call_at clo_at mname) =
-      isJust mname || srcloc_line_col call_at /= srcloc_line_col clo_at
-    frame (SLC_CloApp call_at clo_at mname) = do
-      c <- locJson cwd False call_at
-      f <- locJson cwd False clo_at
-      return $ case c of
-        Null -> Null
-        _ -> object ["function" .= mname, "calledAt" .= c, "definedAt" .= f]
     stuckJson (StuckFunds {..}) = do
       ats <- filter (/= Null) <$> mapM (locJson cwd False) sf_at
       return $
@@ -357,6 +345,26 @@ diagJson cwd d@(Diagnostic {..}) = do
           , "value" .= bi_value
           , "source" .= at
           ]
+
+-- | Where in the program something is, and the calls that lead there. What is
+-- inside the standard library is given where the program calls it.
+sourceJson :: FilePath -> Bool -> SrcLoc -> [SLCtxtFrame] -> IO (Value, [Value])
+sourceJson cwd exactColumn at fs = do
+  src <- locJson cwd exactColumn at
+  stack <- filter (/= Null) <$> mapM frame (filter written fs)
+  callers <- filter (/= Null) <$> mapM (locJson cwd False . srclocOf) fs
+  return (if src == Null then fromMaybe Null (listToMaybe callers) else src, stack)
+  where
+    -- The compiler wraps blocks in functions that it calls on the spot; those
+    -- calls are not in the source.
+    written (SLC_CloApp call_at clo_at mname) =
+      isJust mname || srcloc_line_col call_at /= srcloc_line_col clo_at
+    frame (SLC_CloApp call_at clo_at mname) = do
+      c <- locJson cwd False call_at
+      f <- locJson cwd False clo_at
+      return $ case c of
+        Null -> Null
+        _ -> object ["function" .= mname, "calledAt" .= c, "definedAt" .= f]
 
 -- | A location in a file, with the text of the line. Null for a location that
 -- is not in a file.

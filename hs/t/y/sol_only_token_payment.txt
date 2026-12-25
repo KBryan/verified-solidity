@@ -16,7 +16,7 @@ This is a warning, not a proof, and a program without it can have the same probl
 
 For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
 
-Artifacts: sol_only_token_payment.main.abi.json sol_only_token_payment.main.sol sol_only_token_payment.main.verify.json
+Artifacts: sol_only_token_payment.main.abi.json sol_only_token_payment.main.errors.json sol_only_token_payment.main.sol sol_only_token_payment.main.verify.json
 Assumption: tokenPayment gold at ./sol_only_token_payment.rsh:27:5:dot: the contract's balance of this token, with the payment, is at most UInt.max
 Assumption: tokenPayment iron at ./sol_only_token_payment.rsh:27:5:dot: the contract's balance of this token, with the payment, is at most UInt.max
 Assumption: remote f at ./sol_only_token_payment.rsh:35:27:application: havoc: Null

@@ -7,8 +7,10 @@ import Control.Monad
 import Data.Aeson
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix)
+import Data.Char (isDigit)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix, tails)
 import Data.Maybe
+import qualified Data.Set as S
 import qualified Data.Text as T
 import System.Directory
 import System.Environment
@@ -30,24 +32,28 @@ compileWith env args src = (\(ec, _, d, arts) -> (ec, d, map fst arts)) <$> comp
 -- the artifacts that are JSON.
 compileAll :: [(String, String)] -> [String] -> FilePath -> IO (ExitCode, String, Value, [(FilePath, Maybe Value)])
 compileAll env args src =
-  withSystemTempDirectory "diag" $ \tmp -> do
-    env0 <- getEnvironment
-    let out = tmp </> "build"
-    let doc = tmp </> "diagnostics.json"
-    -- A document from an earlier run must be replaced.
-    writeFile doc "stale"
-    let cp =
-          (proc "reachc" $
-             ["--disable-reporting", "--sol", "--diagnostics", doc, "-o", out, "--dir-dot-reach", tmp </> ".reach"]
-               <> args
-               <> [src])
-            { env = Just $ env <> filter ((`notElem` map fst env) . fst) env0
-            }
-    (ec, _, err) <- readCreateProcessWithExitCode cp ""
-    d <- either fail return =<< eitherDecodeFileStrict doc
-    fs <- sort <$> listDirectory out
-    vs <- mapM (decodeFileStrict . (out </>)) fs
-    return (ec, err, d, zip fs vs)
+  withSystemTempDirectory "diag" $ \tmp -> compileIn tmp env args src
+
+-- | The same, leaving the artifacts in @build@ in the given directory.
+compileIn :: FilePath -> [(String, String)] -> [String] -> FilePath -> IO (ExitCode, String, Value, [(FilePath, Maybe Value)])
+compileIn tmp env args src = do
+  env0 <- getEnvironment
+  let out = tmp </> "build"
+  let doc = tmp </> "diagnostics.json"
+  -- A document from an earlier run must be replaced.
+  writeFile doc "stale"
+  let cp =
+        (proc "reachc" $
+           ["--disable-reporting", "--sol", "--diagnostics", doc, "-o", out, "--dir-dot-reach", tmp </> ".reach"]
+             <> args
+             <> [src])
+          { env = Just $ env <> filter ((`notElem` map fst env) . fst) env0
+          }
+  (ec, _, err) <- readCreateProcessWithExitCode cp ""
+  d <- either fail return =<< eitherDecodeFileStrict doc
+  fs <- sort <$> listDirectory out
+  vs <- mapM (decodeFileStrict . (out </>)) fs
+  return (ec, err, d, zip fs vs)
 
 (.:.) :: Value -> String -> Value
 v .:. k = case v of
@@ -94,6 +100,23 @@ withUnsureSolver why f =
     setPermissions z3 $ setOwnerExecutable True p
     f d
 
+-- | The numbers that a contract can give to `ReachError`, each with the
+-- comment next to it.
+numbersIn :: String -> [(Integer, String)]
+numbersIn sol = mapMaybe number $ zip (tails sol) $ inits' sol
+  where
+    inits' s = scanl (flip (:)) [] s
+    -- `7 /*'token.x'*/` in the library, and `uint256(7) /*'...'*/` elsewhere
+    number (rest, prev) = do
+      c <- stripPrefix " /*'" rest
+      let n = reverse $ takeWhile isDigit $ dropWhile (== ')') prev
+      guard $ not $ null n
+      return (read n, takeUntil "'*/" c)
+    takeUntil e = \case
+      [] -> []
+      s | e `isPrefixOf` s -> []
+      x : s -> x : takeUntil e s
+
 spec_diagnostics :: Spec
 spec_diagnostics = describe "reachc --diagnostics" $ do
   it "gives every rejected playground variant the category it expects, and emits no Solidity" $ do
@@ -120,7 +143,7 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
     ec `shouldBe` ExitSuccess
     (d .:. "schemaVersion", d .:. "outcome", d .:. "verified") `shouldBe` (str "1.0", str "success", Bool True)
     errorsOf d `shouldBe` []
-    arts `shouldBe` ["index.main.abi.json", "index.main.sol", "index.main.verify.json"]
+    arts `shouldBe` ["index.main.abi.json", "index.main.errors.json", "index.main.sol", "index.main.verify.json"]
   it "gives a failed proof a counterexample and an obligation" $ do
     (_, d, _) <- compileWith [] [] $ playground </> "merchant-treasury/rejected-overspend.verum"
     e <- theError d
@@ -187,6 +210,55 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
     [v .:. "vr_stuckFunds" | (_, Just v) <- arts] `shouldBe` [Null]
     filter ((== str "stuck_funds") . (.:. "category")) (items $ d .:. "diagnostics") `shouldBe` []
     err `shouldSatisfy` (not . isInfixOf "get stuck")
+  it "explains every number that a contract can give to ReachError" $
+    forM_ (map (playground </>) ["01-hello/index.verum", "07-merchant-shop/index.verum", "08-escrow/index.verum", "13-token-vault/index.verum"] <> ["t/y/sol_only_token_payment.rsh", "t/y/sol_companion.rsh"]) $ \f ->
+      withSystemTempDirectory "errors" $ \tmp -> do
+        (ec, _, _, arts) <- compileIn tmp [] [] f
+        (f, ec) `shouldBe` (f, ExitSuccess)
+        t <- maybe (fail "no table") return $ join $ listToMaybe [v | (a, v) <- arts, ".errors.json" `isSuffixOf` a]
+        sol <- readFile $ tmp </> "build" </> (takeBaseName f <> ".main.sol")
+        t .:. "sol" .:. "file" `shouldBe` str (takeBaseName f <> ".main.sol")
+        let es = items $ t .:. "errors"
+        let used = numbersIn sol
+        length used `shouldSatisfy` (> 10)
+        let number :: Value -> Integer
+            number e = case e .:. "number" of
+              Number n -> round n
+              v -> error $ show v
+        -- Each number is there once, and is one that the contract uses.
+        (f, map number es) `shouldBe` (f, S.toAscList $ S.fromList $ map fst used)
+        forM_ es $ \e -> do
+          let why = case e .:. "message" of
+                String m -> T.unpack m
+                -- `check` or `require`, without a message
+                Null -> "],Nothing)"
+                v -> error $ show v
+          let c = fromJust $ lookup (number e) used
+          -- The message is in the contract, next to the number.
+          (f, number e, why `isInfixOf` c) `shouldBe` (f, number e, True)
+          src <- readFile f
+          case e .:. "source" of
+            Null -> (f, why, takeBaseName f `isInfixOf` c) `shouldBe` (f, why, False)
+            s -> case s .:. "line" of
+              Number l -> s .:. "excerpt" `shouldBe` str (dropWhile (== ' ') $ lines src !! (round l - 1))
+              v -> error $ show v
+  it "explains a failed `check` with its message and its line" $
+    withSystemTempDirectory "errors" $ \tmp -> do
+      (_, _, _, arts) <- compileIn tmp [] [] $ playground </> "07-merchant-shop/index.verum"
+      let es = concat [items $ t .:. "errors" | (a, Just t) <- arts, ".errors.json" `isSuffixOf` a]
+      -- It fails inside the standard library, but the program's line is given.
+      [e .:. "source" .:. "excerpt" | e <- es, e .:. "message" == str "not enough stock"]
+        `shouldBe` [str "checking { check(quantity <= left, \"not enough stock\") }"]
+  it "leaves no table from an earlier compile when a program is rejected" $
+    withSystemTempDirectory "errors" $ \tmp -> do
+      src <- readFile $ playground </> "merchant-treasury/rejected-overspend.verum"
+      let f = tmp </> "index.verum"
+      writeFile f src
+      createDirectory $ tmp </> "build"
+      writeFile (tmp </> "build" </> "index.main.errors.json") "{}"
+      (ec, _, _, arts) <- compileIn tmp [] [] f
+      ec `shouldBe` ExitFailure 1
+      map fst arts `shouldBe` ["index.main.verify.json"]
   it "names a missing solver as a fault of the environment, not of the program" $ do
     reachc <- maybe (fail "reachc is not on PATH") return =<< findExecutable "reachc"
     withSystemTempDirectory "bin" $ \tmp -> do

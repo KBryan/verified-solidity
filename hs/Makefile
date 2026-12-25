@@ -126,7 +126,7 @@ reachc-dist: hs-build
 	  '# reachc standalone distribution' \
 	  '' \
 	  'Verified-Solidity compiler: `reach-sol [-o OUTDIR] SRC.rsh` (or `reachc --sol`).' \
-	  'Emits `<src>.<app>.sol`, `<src>.<app>.abi.json`, and `<src>.<app>.verify.json`.' \
+	  'Emits `<src>.<app>.sol`, `<src>.<app>.abi.json`, `<src>.<app>.errors.json`, and `<src>.<app>.verify.json`.' \
 	  '' \
 	  'Runtime prerequisites (must be on PATH):' \
 	  '- solc $(SOLC_VERSION)' \

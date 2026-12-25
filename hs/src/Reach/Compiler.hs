@@ -83,7 +83,7 @@ all_connectors =
       ]
 
 -- The files `--sol` may leave in the output directory for source root `root`:
--- <root>.<app>.{sol,abi.json,verify.json,sol.solc.json} plus companion copies
+-- <root>.<app>.{sol,abi.json,errors.json,verify.json,sol.solc.json} plus companion copies
 -- <root>.<app>.companion.<Contract>.sol. Removes those whose <app> satisfies
 -- `forApp`, matching names exactly so unrelated files are never touched.
 removeSolArtifacts :: FilePath -> String -> (String -> Bool) -> IO ()
@@ -98,7 +98,7 @@ removeSolArtifacts dir root forApp = do
       let (app, x) = break (== '.') rest
       guard $ not (null app) && forApp app
       kind <- stripPrefix "." x
-      return $ kind `elem` ["sol", "abi.json", "verify.json", "sol.solc.json"] || isCompanion kind
+      return $ kind `elem` ["sol", "abi.json", "errors.json", "verify.json", "sol.solc.json"] || isCompanion kind
     isCompanion k = fromMaybe False $ do
       c <- stripPrefix "companion." k
       cn <- reverse <$> stripPrefix (reverse ".sol") (reverse c)

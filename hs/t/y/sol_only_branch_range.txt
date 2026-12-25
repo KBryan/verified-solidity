@@ -4,4 +4,4 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 42 theorems; No failures!
-Artifacts: sol_only_branch_range.main.abi.json sol_only_branch_range.main.sol sol_only_branch_range.main.verify.json
+Artifacts: sol_only_branch_range.main.abi.json sol_only_branch_range.main.errors.json sol_only_branch_range.main.sol sol_only_branch_range.main.verify.json

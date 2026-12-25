@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: `{!cmd} reach sol` also writes `<src>.<app>.errors.json`, which gives the message and the line of your program for each number that the contract can put in a `ReachError`.
+  Generated contracts do not change.
+  See [the table of errors](##guide-verified-solidity-errors).
 + 2026/12/25: Programs with many nested conditionals verify faster again.
   The correction to calculations in branches, below, had made one of the examples take 45 minutes instead of 4.
   The same false claims are still refused, and no emitted contract changes.
