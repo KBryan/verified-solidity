@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709559448;
 
   const subV/252 = "A".interact.subV;
   //    ^ could = [0, 1 ]
@@ -128,7 +128,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 55340232221128654841;
+  const UInt.max = 18446744073709551615;
 
   const bothV/237 = "A".interact.bothV;
   //    ^ could = [0, 1 ]

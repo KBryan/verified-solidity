@@ -1064,6 +1064,8 @@ pathAddUnbound at_dv (Just dv) msmte = do
   let smlet = Just . SMTLet at_dv dv (DLV_Let DVC_Once dv) Witness =<< msmte
   pathAddUnbound_v v t smlet
 
+-- | The range of a value's type, on this path only: `x - y` is in range where
+-- `x >= y` was checked, and assuming it elsewhere would imply `x >= y`.
 assertInvariants :: SrcLoc -> DLType -> String -> App ()
 assertInvariants at_dv t v =
   case t of
@@ -1071,7 +1073,7 @@ assertInvariants at_dv t v =
       rhs <- case ut of
         UI_Word -> smt_c at_dv DLC_UInt_max
         UI_256 -> return $ smt_lt at_dv $ DLL_Int at_dv ut uint256_Max
-      smtAssert (smtApply "<=" [Atom v, rhs])
+      smtAssertCtxt (smtApply "<=" [Atom v, rhs])
     _ -> return ()
 
 pathAddBound :: SrcLoc -> Maybe DLVar -> Maybe SMTExpr -> SExpr -> SMTCat -> App ()
@@ -1082,10 +1084,14 @@ pathAddBound at_dv (Just dv) de se sc = do
   let smlet = Just . SMTLet at_dv dv (DLV_Let DVC_Once dv) sc =<< de
   smtDeclare_v v t smlet
   assertInvariants at_dv t v
-  --- The variable is global, but it has this value only on this path. Without
-  --- the path, `x >= y ? x - y : 0` would imply `x >= y`, because `v` is in
-  --- the range of its type.
-  smtAssertCtxt $ smtEq (Atom v) se
+  --- This does not need the path. `v` was declared just above and `se` has a
+  --- value for all arguments, so naming that value says nothing about any
+  --- other variable. What does need the path is all that we assume of `v`:
+  --- its type's invariant and its range. Putting the path here instead is
+  --- also sound, but hides each definition behind it, and made the solver
+  --- ten times slower on a program with many nested conditionals: see
+  --- specs/verifier-branch-soundness.md.
+  smtAssert $ smtEq (Atom v) se
 
 smtMapVar :: DLMVar -> Int -> String
 smtMapVar (DLMVar mi) ri = "map" <> show mi <> "_" <> show ri

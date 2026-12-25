@@ -10,10 +10,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709552482;
 
   const total/618 = <loop variable>;
-  //    ^ could = 18446744073709551613
+  //    ^ could = 18446744073709552480
   //      from: ./rejected-no-debit.verum:26:31:while
   const .api34.dom/667 = protect<Tuple(UInt)>("Saver_withdraw".interact.in());
   //    ^ could = [1 ]
@@ -22,7 +22,7 @@ Verification failed:
   //    ^ could = [1 ]
   //      from: ./rejected-no-debit.verum:26:31:switch
   const p$/2381 = <map reduction>;
-  //    ^ could = 18446744073709551613
+  //    ^ could = 18446744073709552480
   //      from: ./rejected-no-debit.verum:28:51:application
 
   // Theorem Formalization
@@ -43,16 +43,16 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const total/618 = <loop variable>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 18588
   //      from: ./rejected-no-debit.verum:26:31:while
   const .fork72.msg/708 = <a publication>;
-  //    ^ could = Saver_withdraw0_72([1 ] )
+  //    ^ could = Saver_withdraw0_72([18588 ] )
   //      from: ./rejected-no-debit.verum:26:31:dot
   const data_id/845 = <switch case binding for .fork72.msg/708>;
-  //    ^ could = [1 ]
+  //    ^ could = [18588 ]
   //      from: ./rejected-no-debit.verum:26:31:switch
   const p$/1317 = <map reduction>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 18588
   //      from: ./rejected-no-debit.verum:28:51:application
 
   // Theorem Formalization
@@ -72,16 +72,16 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const total/618 = <loop variable>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 591
   //      from: ./rejected-no-debit.verum:26:31:while
   const .fork72.msg/708 = <a publication>;
-  //    ^ could = Saver_withdraw0_72([1 ] )
+  //    ^ could = Saver_withdraw0_72([591 ] )
   //      from: ./rejected-no-debit.verum:26:31:dot
   const data_id/845 = <switch case binding for .fork72.msg/708>;
-  //    ^ could = [1 ]
+  //    ^ could = [591 ]
   //      from: ./rejected-no-debit.verum:26:31:switch
   const p$/1642 = <map reduction>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 591
   //      from: ./rejected-no-debit.verum:28:51:application
 
   // Theorem Formalization
