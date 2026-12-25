@@ -316,7 +316,7 @@ Reach does not support tokens that do otherwise.
 A program that pays ether, or uses tokens, `remote` or `{!rsh} new Contract`, holds a lock from the start of each step until its state is saved.
 Any call that would start another step reverts until then.
 
-`View`s, `_reachCurrentState` and `_reachCurrentTime` also revert while a token, a recipient of ether or a new contract's constructor runs, because they would show the state from before the step.
+`View`s, `_reachCurrentState`, `_reachCurrentTime` and the generated getter of each `Map` (`_reachm_0Ref` and so on) also revert while a token, a recipient of ether or a new contract's constructor runs, because they would show the state from before the step.
 They can be read during a `remote` call, where they show that old state, so a contract that you call should not rely on them.
 
 A recipient that insists on calling back, or that refuses the token, reverts the step that pays it.

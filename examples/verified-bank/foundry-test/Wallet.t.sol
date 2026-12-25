@@ -9,6 +9,27 @@ interface VmCode {
     function deal(address, uint256) external;
 }
 
+/// Reads the saver's account in the generated getter of the map, when paid.
+contract Reader {
+    bool public answered;
+    uint256 public received;
+
+    function run(address a, uint256 value, bytes calldata data) external returns (bool ok) {
+        (ok,) = a.call{value: value}(data);
+    }
+
+    function read(address bank) public view returns (bool ok, uint256 saved) {
+        bytes memory ret;
+        (ok, ret) = bank.staticcall(abi.encodeWithSignature("_reachm_0Ref(address)", address(this)));
+        if (ok) (,, saved) = abi.decode(ret, (uint256, bool, uint256));
+    }
+
+    receive() external payable {
+        received++;
+        (answered,) = read(msg.sender);
+    }
+}
+
 contract BankWalletTest {
     VmCode constant vm = VmCode(0x7109709ECfa91a80626fF3989D68f67F5b1DD12D);
     Wallet w;
@@ -46,6 +67,19 @@ contract BankWalletTest {
         require(address(w).balance == 10 && bank.balance == 90, "paid");
         w.set(Wallet.Act.Take);
         require(!w.run(bank, 0, withdraw(1)) && other.run(bank, 0, withdraw(90)) && bank.balance == 0, "the rest");
+    }
+
+    // The getter of a map is refused during a payment, as a view is.
+    function test_the_accounts_cannot_be_read_during_a_payment() public {
+        Reader r = new Reader();
+        vm.deal(address(r), 10);
+        require(r.run(bank, 10, deposit(10)), "deposit");
+        (bool ok, uint256 saved) = r.read(bank);
+        require(ok && saved == 10, "before");
+        require(r.run(bank, 0, withdraw(4)) && r.received() == 1, "withdraw");
+        require(!r.answered(), "read during a payment");
+        (ok, saved) = r.read(bank);
+        require(ok && saved == 6, "after");
     }
 
     // One who cannot be paid blocks only themselves.
