@@ -1,6 +1,7 @@
 # Feature: prebuilt releases of `reachc`
 
-Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Nothing is implemented yet.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions), and **implemented** in #130, #131, #132 and #133.
+The text below is the plan as it was approved, so it describes the project before the first release.
 This is the last part of item 8 of the plan to close the gaps in Verum.
 
 ## Feature Description
