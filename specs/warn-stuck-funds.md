@@ -1,7 +1,6 @@
 # Feature: warn when money can get stuck
 
-Status on 2026-12-24: **waiting for approval**. No compiler code has been written.
-[Decisions](#decisions-needed) lists what needs an answer.
+Status on 2026-12-24: **approved**, with the recommendations under [Decisions](#decisions-needed).
 This is item 5 of the plan to close the gaps in Verum. It applies to `.rsh` and `.verum` programs alike.
 
 ## Feature Description
