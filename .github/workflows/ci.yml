@@ -187,6 +187,14 @@ jobs:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
 
+      # Vulnerable contracts from SmartBugs Curated, written in Verum: which
+      # mistakes are refused, and which are not, must be as recorded in
+      # research/verum/evidence/smartbugs/outcomes.json. Then attacks on the
+      # emitted Solidity.
+      - name: Check the ports of SmartBugs Curated
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: python3 scripts/check-verum-smartbugs.py
+
       # The testnet driver, on local chains with Anvil's public key: CI holds
       # no key and never contacts a public chain.
       - name: Check the testnet driver

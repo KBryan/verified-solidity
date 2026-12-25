@@ -26,6 +26,7 @@ import concurrent.futures
 import glob
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -63,7 +64,12 @@ def compile_(exe, out, path, stated):
     if r["outcome"] != "rejected" or sol:
         raise RuntimeError("%s: %s" % (name, r["outcome"]))
     e = next(x for x in r["diagnostics"] if x["severity"] == "error")
-    return "%s: %s" % (e["category"], " ".join((e["label"] or e["message"]).split())[:120])
+    why = " ".join((e["label"] or e["message"]).split())
+    if e["category"] == "information_leak":
+        # `_s/61` is the program's `_s`. The number is the compiler's own, and
+        # changes when anything before it does.
+        why = re.sub(r"(?<=[\w$])/\d+", "", why)
+    return "%s: %s" % (e["category"], why[:120])
 
 
 def outcome(name, r):
@@ -75,6 +81,14 @@ def outcome(name, r):
             return "rejected"
         return "rejected if stated" if r.get("mistake, stated", "verified") != "verified" else "accepted"
     return "impossible" if "port" in r else "not expressible"
+
+
+def differences(want, got, where=""):
+    """What is not as recorded, one line for each."""
+    if isinstance(want, dict) and isinstance(got, dict):
+        return [d for k in sorted(set(want) | set(got))
+                for d in differences(want.get(k), got.get(k), where + (" / " if where else "") + k)]
+    return [] if want == got else ["%s: recorded %s, but got %s" % (where, want, got)]
 
 
 def main():
@@ -107,9 +121,12 @@ def main():
                 f.write("\n")
         else:
             with open(OUTCOMES) as f:
-                if json.load(f) != got:
-                    print("the results are not those in outcomes.json")
-                    bad = 1
+                wrong = differences(json.load(f), got)
+            for d in wrong:
+                print("FAIL " + d)
+            if wrong:
+                print("the results are not those in outcomes.json")
+                bad = 1
         if not shutil.which("forge"):
             print("forge not installed; skipping the attacks")
             sys.exit(bad)
@@ -124,6 +141,7 @@ def main():
             f.write('[profile.default]\nsrc = "src"\ntest = "test"\nout = "out"\nevm_version = "paris"\nvia_ir = true\n'
                     'optimizer = true\nignored_warnings_from = ["src"]\noffline = true\nsolc = "%s"\n'
                     'fs_permissions = [{ access = "read", path = "./out" }]\n' % shutil.which("solc"))
+        sys.stdout.flush()
         bad |= subprocess.run(["forge", "test"], cwd=w).returncode
     sys.exit(1 if bad else 0)
 
