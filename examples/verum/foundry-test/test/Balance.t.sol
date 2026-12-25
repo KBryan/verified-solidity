@@ -130,6 +130,9 @@ contract GranaryBalance is Balance, GranaryScenario {}
 
 contract CoordinationBalance is Balance, CoordinationScenario {}
 
+// It takes a token and no ether.
+contract VaultBalance is Balance, VaultScenario {}
+
 contract TreasuryBalance is Balance, TreasuryScenario {
     function test_the_surplus_cannot_be_withdrawn() public {
         complete(Stray.Forced);

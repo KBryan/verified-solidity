@@ -293,3 +293,25 @@ abstract contract TreasuryScenario is Scenario {
         step(host, 0, abi.encodeWithSignature("Owner_spend(uint256)", 60), abi.encodeCall(RefTreasury.spend, (60)), 40);
     }
 }
+
+abstract contract VaultScenario is Scenario, VaultHost {
+    function play() internal override {
+        token = new TestToken(TestToken.Kind.Plain);
+        begin(
+            "13-token-vault",
+            0,
+            abi.encode(0, token),
+            abi.encodePacked(type(RefVault).creationCode, abi.encode(token))
+        );
+        fund(token, alice, 1000, app);
+        fund(token, bob, 1000, app);
+        fund(token, alice, 1000, ref);
+        fund(token, bob, 1000, ref);
+        step(alice, 0, deposit(100), abi.encodeCall(RefVault.deposit, (100)), 0);
+        step(bob, 0, deposit(50), abi.encodeCall(RefVault.deposit, (50)), 0);
+        step(alice, 0, deposit(10), abi.encodeCall(RefVault.deposit, (10)), 0);
+        step(alice, 0, withdraw(60), abi.encodeCall(RefVault.withdraw, (60)), 0);
+        step(alice, 0, withdraw(50), abi.encodeCall(RefVault.withdraw, (50)), 0);
+        require(token.balanceOf(app) == 50, "bob's tokens");
+    }
+}

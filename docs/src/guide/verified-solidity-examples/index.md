@@ -65,7 +65,7 @@ Both have Foundry tests, with tokens that return nothing and tokens that call th
 ### Runtime guards for facts the verifier cannot see
 
 Some facts hold in every run but cannot be stated to the verifier.
-The commonest is a sum over a `Map`: ERC-20 balances always add up to the total supply, so a recipient's balance can never overflow, but a loop invariant cannot express a sum over all entries.
+The commonest here is a sum over a `Map`: ERC-20 balances always add up to the total supply, so a recipient's balance can never overflow, but these examples do not prove it.
 The examples state such facts as runtime guards:
 
 + `check` in an API's first function, when the caller can evaluate it before sending the transaction.
@@ -77,6 +77,7 @@ Every guard is listed in its example's README, with the reason it is there.
 When you add one, make sure it can fail only when something the contract maintains is already wrong, or when the input is genuinely out of range, never on a valid call.
 
 `Map.sum()` and `Map.size()` do not help under `reach sol`: their own additions must be proved free of overflow, and they cannot be.
+A sum can be proved with an addition that stops at `UInt.max`, as @{seclink("vsp-map-invariants")} shows; these examples were written before that was known.
 
 ### Bounds at deployment
 

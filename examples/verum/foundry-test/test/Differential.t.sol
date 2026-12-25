@@ -673,6 +673,75 @@ contract CoordinationDifferential is Differential {
     }
 }
 
+contract VaultDifferential is Differential, VaultHost {
+    // Each contract has a token of its own, so that all balances can be compared.
+    TestToken refToken;
+    uint256 total;
+    // Whether the deployer owns enough to fill the vault.
+    bool rich;
+
+    function functions() internal pure override returns (string[] memory) {
+        return list("deposit", "withdraw", "deposit into a vault that is nearly full");
+    }
+
+    function start(uint256 r) internal override returns (bool) {
+        token = new TestToken(TestToken.Kind.Plain);
+        refToken = new TestToken(TestToken.Kind.Plain);
+        total = 0;
+        open("13-token-vault", 0, abi.encode(0, token), abi.encodePacked(type(RefVault).creationCode, abi.encode(refToken)));
+        rich = pick(r, 0, 4) == 0;
+        for (uint256 i = 0; i < 3; i++) {
+            uint256 n = i == 0 && rich ? type(uint256).max : 1000;
+            fund(token, watched[i], n, app);
+            fund(refToken, watched[i], n, ref);
+        }
+        return true;
+    }
+
+    // The accounts are the same in both, and add up to what is held.
+    function same(address who, bool moved, bytes32 topic, bytes32 refTopic, uint256 n) internal {
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 seen;
+        for (uint256 i = 0; i < logs.length; i++) {
+            bool ours = logs[i].emitter == app && logs[i].topics[0] == topic;
+            if (!ours && !(logs[i].emitter == ref && logs[i].topics[0] == refTopic)) continue;
+            require(keccak256(logs[i].data) == keccak256(abi.encode(who, n)), "logged wrongly");
+            seen += ours ? 1 : 16;
+        }
+        require(seen == (moved ? 17 : 0), "one event for each step");
+        uint256 sum;
+        for (uint256 i = 0; i < 5; i++) {
+            uint256 s = saved(watched[i]);
+            require(s == RefVault(ref).balanceOf(watched[i]), "a different account");
+            require(token.balanceOf(watched[i]) == refToken.balanceOf(watched[i]), "someone has other tokens");
+            sum += s;
+        }
+        require(sum == total && token.balanceOf(app) == sum && refToken.balanceOf(ref) == sum, "the sum");
+    }
+
+    function act(uint256 r) internal override {
+        address who = someone(r);
+        vm.recordLogs();
+        if (pick(r, 6, 2) == 0) {
+            bool full = rich && pick(r, 7, 3) > 0;
+            uint256 n = amount(r, full ? type(uint256).max - 1 - total : 1000);
+            bool ok = both(
+                "deposit", who, payment(r, 0), deposit(n), abi.encodeCall(RefVault.deposit, (n)), true
+            );
+            if (ok) total += n;
+            if (ok && total > type(uint256).max - 2000) accepted["deposit into a vault that is nearly full"]++;
+            same(who, ok, keccak256("Log_deposited(address,uint256)"), RefVault.deposited.selector, n);
+        } else {
+            uint256 n = amount(r, saved(who));
+            bool ok = both(
+                "withdraw", who, payment(r, 0), withdraw(n), abi.encodeCall(RefVault.withdraw, (n)), true
+            );
+            if (ok) total -= n;
+            same(who, ok, keccak256("Log_withdrew(address,uint256)"), RefVault.withdrew.selector, n);
+        }
+    }
+}
+
 contract TreasuryDifferential is Differential {
     function functions() internal pure override returns (string[] memory) {
         return list("pay", "spend");

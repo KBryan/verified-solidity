@@ -1,0 +1,57 @@
+verum 0.1
+// expect: invariant_not_preserved
+// A withdrawal is paid and never debited, so it can be repeated until the vault
+// is empty.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { token: Token }
+  api Saver by rule {
+    deposit: (UInt) -> UInt
+    withdraw: (UInt) -> UInt
+  }
+  view Vault { balanceOf: (Address) -> UInt }
+  events Log { deposited(Address, UInt), withdrew(Address, UInt) }
+
+  at Deployer { let token = reveal(interact.token) }
+  Deployer publishes token {
+    let saved = Map.new(UInt)
+    fn balanceOf(who: Address) -> UInt = fromSome(saved[who], 0)
+    Vault.balanceOf = balanceOf
+
+    // `Map.sum` cannot be proved, because its additions might overflow. This one
+    // stops at UInt.max instead, so below that it is the exact sum. It is only
+    // for the proof, and is not in the contract.
+    fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+
+    reduce (total = 0)
+      invariant balance() == 0 and balance(token) == total, "the vault is the balance"
+      invariant Map.reduce(saved, 0, addUp) == total, "the accounts add up to the vault"
+      invariant total < UInt.max, "the sum is exact"
+      while true {
+        on api Saver.deposit(amount)
+          allowing true
+          checking {
+            check(amount > 0, "deposit something")
+            check(amount < UInt.max - total, "the vault is full")
+          }
+          paying [0, [amount, token]]
+          as k {
+          let now = balanceOf(this) + amount
+          saved[this] = now
+          Log.deposited(this, amount)
+          k(now)
+          next total + amount
+        }
+        on api Saver.withdraw(amount)
+          allowing amount <= balanceOf(this)
+          paying [0, [0, token]]
+          as k {
+          let left = balanceOf(this) - amount
+          transfer [0, [amount, token]] to this
+          Log.withdrew(this, amount)
+          k(left)
+          next total - amount
+        }
+      }
+  }
+}

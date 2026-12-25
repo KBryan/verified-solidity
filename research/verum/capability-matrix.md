@@ -19,14 +19,14 @@ Status on 2026-12-22.
 | Refinement types in interfaces, function types and payloads | Unsupported | refused, because Reach would assume them |
 | `publishes`, `pays`, `checking`, `transfer` | Tested | `hs/t/y/verum_protocol`, levels 05 to 09 |
 | `within`, with `closeTo` or a block of steps | Tested | `verum_reduce_timeout`, levels 05, 06, 08, 09 and 12 |
-| `loop` and `reduce` with invariants | Tested | `verum_loop`, `verum_reduce`, levels 03, 07 and 09 to 12 |
+| `loop` and `reduce` with invariants | Tested | `verum_loop`, `verum_reduce`, levels 03, 07 and 09 to 13 |
 | `fork` | Tested | `hs/t/y/verum_fork*` |
 | `call` and `api` | Tested | levels 01 to 04 and 07 |
-| `Map` | Tested | levels 04 and 11 |
-| Invariants over the sum of a `Map` | Partial | limited in Reach's verifier; not tried in the playground |
-| Views and events | Thin | levels 01 and 07; a view cannot be set inside a `reduce` case |
+| `Map` | Tested | levels 04, 11 and 13 |
+| Invariants over the sum of a `Map` | Tested | level 13, with an addition that stops at `UInt.max`. `Map.sum` itself cannot be proved |
+| Views and events | Thin | levels 01, 07 and 13; a view cannot be set inside a `reduce` case |
 | Commitments and `unknowable` | Tested | levels 05 and 06, `hs/t/{y,n}/verum_unknowable_*`, [probes](evidence/smartbugs/README.md#a-gap-in-unknowable) |
-| Tokens other than the network token | Thin | inherited from Reach; no Verum program uses them. Tokens that take a fee or rebase are not supported |
+| Tokens other than the network token | Tested | level 13, on Ethereum, with five kinds of token. Tokens that take a fee or rebase are not supported |
 | Calls to other contracts | Thin | through Reach; no Verum program uses them |
 | `Array.reduce`, `xs.reduce` and other members named by a keyword | Tested | `hs/t/y/verum_reference`; after `.` a keyword is a member name |
 | Importing `.rsh` modules | Tested | `verum_helper`; Verum's refusals do not apply inside |
@@ -51,7 +51,7 @@ Status on 2026-12-22.
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Verified Solidity (`--sol`) | Tested | golden tests; behavioural tests and a comparison with hand-written contracts for 13 programs |
+| Verified Solidity (`--sol`) | Tested | golden tests; behavioural tests and a comparison with hand-written contracts for 14 programs |
 | Algorand TEAL | Thin | the escrow compiles for both; no Verum contract is run on a devnet |
 | JSON diagnostics | Tested | specs; every rejected variant's category |
 | Diagnostics that name the source variable | Partial | network balance is `netBalance`; some computed values keep names such as `v1506` |

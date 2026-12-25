@@ -9,6 +9,8 @@ pragma solidity ^0.8.26;
 // steps are called by signature. The first word of each step is the time of
 // the state it expects; 0 means any.
 
+import "./Token.sol";
+
 interface Vm {
     function deal(address who, uint256 balance) external;
     function prank(address sender) external;
@@ -456,5 +458,156 @@ contract TreasuryTest is Playground {
 contract CorrectedTreasuryTest is TreasuryTest {
     function name() internal pure override returns (string memory) {
         return "merchant-treasury-corrected";
+    }
+}
+
+// The token vault, with a token of any kind.
+abstract contract VaultHost is Playground {
+    TestToken token;
+
+    function deposit(uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Saver_deposit(uint256)", n);
+    }
+
+    function withdraw(uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Saver_withdraw(uint256)", n);
+    }
+
+    // `who` gets `n` tokens, and lets `spender` take them.
+    function fund(TestToken t, address who, uint256 n, address spender) internal {
+        t.mint(who, n);
+        vm.prank(who);
+        t.approve(spender, type(uint256).max);
+    }
+
+    function saved(address who) internal returns (uint256) {
+        return yes(who, 0, abi.encodeWithSignature("Vault_balanceOf(address)", who));
+    }
+
+    function openVault(TestToken.Kind kind) internal {
+        token = new TestToken(kind);
+        deploy("13-token-vault", 0, abi.encode(0, token));
+        fund(token, alice, 1000, app);
+        fund(token, bob, 1000, app);
+        fund(token, carol, 1000, app);
+        fund(token, host, 1000, app);
+    }
+
+    function holds(address who, uint256 inWallet, uint256 inVault) internal {
+        require(token.balanceOf(who) == inWallet && saved(who) == inVault, "an account's tokens");
+    }
+}
+
+contract VaultTest is VaultHost {
+    function test_everyone_has_what_they_put_in() public {
+        openVault(TestToken.Kind.Plain);
+        require(yes(alice, 0, deposit(100)) == 100, "deposit");
+        require(yes(bob, 0, deposit(30)) == 30, "deposit");
+        require(yes(alice, 0, deposit(5)) == 105, "a second deposit");
+        holds(alice, 895, 105);
+        holds(bob, 970, 30);
+        holds(host, 1000, 0);
+        require(yes(alice, 0, withdraw(60)) == 45, "withdraw");
+        holds(alice, 955, 45);
+        holds(bob, 970, 30);
+        holds(host, 1000, 0);
+        require(token.balanceOf(app) == 75 && app.balance == 0, "what the vault holds");
+    }
+
+    function test_nobody_can_withdraw_more_than_they_have() public {
+        openVault(TestToken.Kind.Plain);
+        yes(alice, 0, deposit(100));
+        yes(bob, 0, deposit(1));
+        no(bob, 0, withdraw(2));
+        no(bob, 0, withdraw(101));
+        no(carol, 0, withdraw(1));
+        no(host, 0, withdraw(1));
+        yes(bob, 0, withdraw(1));
+        no(bob, 0, withdraw(1));
+        holds(bob, 1000, 0);
+        holds(alice, 900, 100);
+    }
+
+    function test_the_limits_of_a_deposit() public {
+        openVault(TestToken.Kind.Plain);
+        no(alice, 0, deposit(0));
+        no(alice, 0, deposit(1001));
+        no(alice, 1, deposit(1));
+        fund(token, alice, type(uint256).max - 1000, app);
+        no(alice, 0, deposit(type(uint256).max));
+        yes(alice, 0, deposit(type(uint256).max - 1));
+        no(bob, 0, deposit(1));
+        yes(alice, 0, withdraw(type(uint256).max - 1));
+        holds(alice, type(uint256).max, 0);
+    }
+
+    function test_the_events() public {
+        openVault(TestToken.Kind.Plain);
+        vm.recordLogs();
+        yes(alice, 0, deposit(100));
+        yes(alice, 0, withdraw(40));
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 seen;
+        for (uint256 i = 0; i < logs.length; i++) {
+            bytes32 t = logs[i].topics[0];
+            uint256 n = t == keccak256("Log_deposited(address,uint256)")
+                ? 100
+                : t == keccak256("Log_withdrew(address,uint256)") ? 40 : 0;
+            if (n == 0) continue;
+            require(keccak256(logs[i].data) == keccak256(abi.encode(alice, n)), "logged wrongly");
+            seen++;
+        }
+        require(seen == 2, "one event for each step");
+    }
+
+    function test_a_token_that_returns_nothing() public {
+        openVault(TestToken.Kind.Silent);
+        yes(alice, 0, deposit(100));
+        yes(alice, 0, withdraw(40));
+        holds(alice, 940, 60);
+    }
+
+    function test_a_token_that_returns_false_credits_nothing() public {
+        openVault(TestToken.Kind.Refusing);
+        no(alice, 0, deposit(100));
+        holds(alice, 1000, 0);
+    }
+
+    function test_a_token_that_calls_back_cannot_enter() public {
+        openVault(TestToken.Kind.Calling);
+        yes(bob, 0, deposit(100));
+        Robber robber = new Robber();
+        token.mint(address(robber), 10);
+        robber.start(app, token, 10);
+        uint256 before = robber.tried();
+        require(robber.withdraw(4), "a legitimate step was refused");
+        require(before > 0 && robber.tried() > before, "the token did not call");
+        require(robber.entered() == 0, "the vault was entered during a transfer");
+        holds(address(robber), 4, 6);
+        holds(bob, 900, 100);
+    }
+}
+
+contract VaultLimitTest is VaultHost {
+    // The verifier assumes that a token moves what it is asked to.
+    function test_known_limit_a_token_with_a_fee_leaves_the_last_account_short() public {
+        openVault(TestToken.Kind.Fee);
+        yes(alice, 0, deposit(100));
+        yes(bob, 0, deposit(100));
+        require(token.balanceOf(app) == 198, "the token took its fee");
+        yes(alice, 0, withdraw(100));
+        no(bob, 0, withdraw(100));
+        yes(bob, 0, withdraw(98));
+        require(saved(bob) == 2 && token.balanceOf(app) == 0, "nothing is left for the rest");
+    }
+
+    function test_known_limit_tokens_sent_directly_belong_to_nobody() public {
+        openVault(TestToken.Kind.Plain);
+        yes(alice, 0, deposit(100));
+        token.mint(app, 7);
+        no(alice, 0, withdraw(101));
+        no(host, 0, withdraw(7));
+        yes(alice, 0, withdraw(100));
+        require(token.balanceOf(app) == 7, "the surplus");
     }
 }

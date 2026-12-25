@@ -82,4 +82,6 @@ contract GranaryBenchmark is Benchmark, GranaryScenario {}
 
 contract CoordinationBenchmark is Benchmark, CoordinationScenario {}
 
+contract VaultBenchmark is Benchmark, VaultScenario {}
+
 contract TreasuryBenchmark is Benchmark, TreasuryScenario {}

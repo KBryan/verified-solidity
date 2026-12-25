@@ -188,7 +188,7 @@ It fails with three errors, and each needs a different response:
    Add `check(amt <= savedBy(this), "more than you saved")`.
 2. **`add overflow`** at `savedBy(this) + amt`.
    This cannot happen, because an account never exceeds what the bank holds.
-   The verifier cannot sum a `Map` to see that, so state it with `enforce`.
+   This example does not prove that, so it states it with `enforce`; [an invariant can prove it](##vsp-map-invariants).
 3. **`balance sufficient for transfer`**.
    Your account is covered by the bank's balance for the same reason, and the same remedy applies.
 
@@ -207,7 +207,7 @@ Leave out the balance invariant and the verifier forgets the balance at the top 
 Then add whatever the code after the loop, or a later iteration, relies on.
 [Finding and using loop invariants](##guide-loop-invs) explains the method.
 
-### {#vsp-map-invariants} Map invariants: every entry, but not the sum
+### {#vsp-map-invariants} Map invariants: every entry, and the sum
 
 `m.all((v) => ...)` states a property of every entry in a `Map`.
 The property may mention the entry, literals, values that were fixed before the loop, and loop variables.
@@ -238,9 +238,27 @@ If the cap can only rise, the same invariant verifies.
 Compilers built before 2026/12/19 accepted the false invariant above.
 If you used one on a program with such an invariant, compile the program again.
 
-**The verifier cannot sum a `Map`.**
-Under `reach sol`, an invariant such as `saved.sum() == total` fails with `add overflow`, even when it is true.
-So a fact that depends on what all the entries add up to needs an `enforce` at the point of use, as in the bank, and a test of the per-account records.
+**`Map.sum` does not verify, but a sum can be proved.**
+Under `reach sol`, an invariant such as `saved.sum() == total` fails with `add overflow`, even when it is true: the verifier cannot show that the additions inside `sum` do not overflow.
+Use an addition that stops at `UInt.max` instead, and keep the total below that:
+
+```reach
+const addUp = (a, b) => b <= UInt.max && a <= UInt.max - b ? a + b : UInt.max;
+const total = parallelReduce(0)
+  .invariant(balance() == total)
+  .invariant(saved.reduce(0, addUp) == total, "the accounts add up")
+  .invariant(total < UInt.max, "the sum is exact")
+```
+
+The last invariant is needed.
+Below `UInt.max` the result is the exact sum, but at `UInt.max` it could stand for a larger one.
+So a deposit needs `check(amount < UInt.max - total)`.
+Invariants are not in the contract, so this costs no gas.
+
+With these, the verifier refuses a withdrawal that is not debited, and an overdraft needs no `enforce`.
+It still does not see **whose** account is credited, or **who** is paid: the sum is the same.
+Test that.
+[`examples/verum/13-token-vault`](https://github.com/KBryan/verified-solidity/tree/main/examples/verum/13-token-vault) is a complete vault with these proofs and tests.
 
 ## Deadlines
 
@@ -484,7 +502,7 @@ Verify one with `--no-smt-cache`, which ignores the cache; `vr_cache` in `verify
 
 + Is there a balance invariant for every token in every loop?
 + Does every `enforce` have a comment saying why it cannot fail in a legitimate run?
-+ Does any claim depend on the sum of a `Map`? The verifier cannot prove it, so which `enforce` and which test cover it?
++ Does any claim depend on the sum of a `Map`? [Prove it](##vsp-map-invariants), or say which `enforce` and which test cover it. A proof of the sum does not say whose account changed.
 + Is every access rule stated as both a `check` and an `assert`?
 + Which mutations survive, and which test catches each one?
 

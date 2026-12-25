@@ -1,0 +1,95 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "the accounts add up to the vault"
+  at ./rejected-no-debit.verum:28:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const total/618 = <loop variable>;
+  //    ^ could = 18446744073709551613
+  //      from: ./rejected-no-debit.verum:26:31:while
+  const .api34.dom/667 = protect<Tuple(UInt)>("Saver_withdraw".interact.in());
+  //    ^ could = [1 ]
+  //      from: ./rejected-no-debit.verum:1:23:application
+  const data_id/845 = <switch case binding for Saver_withdraw0_72([1 ] )>;
+  //    ^ could = [1 ]
+  //      from: ./rejected-no-debit.verum:26:31:switch
+  const p$/2381 = <map reduction>;
+  //    ^ could = 18446744073709551613
+  //      from: ./rejected-no-debit.verum:28:51:application
+
+  // Theorem Formalization
+
+  const v2397 = p$/2381 == (total/618 - data_id/845[0]);
+  //    ^ would be false
+  assert(v2397);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "the accounts add up to the vault"
+  at ./rejected-no-debit.verum:28:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const total/618 = <loop variable>;
+  //    ^ could = 18446744073709551614
+  //      from: ./rejected-no-debit.verum:26:31:while
+  const .fork72.msg/708 = <a publication>;
+  //    ^ could = Saver_withdraw0_72([1 ] )
+  //      from: ./rejected-no-debit.verum:26:31:dot
+  const data_id/845 = <switch case binding for .fork72.msg/708>;
+  //    ^ could = [1 ]
+  //      from: ./rejected-no-debit.verum:26:31:switch
+  const p$/1317 = <map reduction>;
+  //    ^ could = 18446744073709551614
+  //      from: ./rejected-no-debit.verum:28:51:application
+
+  // Theorem Formalization
+
+  const v1333 = p$/1317 == (total/618 - data_id/845[0]);
+  //    ^ would be false
+  assert(v1333);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "the accounts add up to the vault"
+  at ./rejected-no-debit.verum:28:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const total/618 = <loop variable>;
+  //    ^ could = 18446744073709551614
+  //      from: ./rejected-no-debit.verum:26:31:while
+  const .fork72.msg/708 = <a publication>;
+  //    ^ could = Saver_withdraw0_72([1 ] )
+  //      from: ./rejected-no-debit.verum:26:31:dot
+  const data_id/845 = <switch case binding for .fork72.msg/708>;
+  //    ^ could = [1 ]
+  //      from: ./rejected-no-debit.verum:26:31:switch
+  const p$/1642 = <map reduction>;
+  //    ^ could = 18446744073709551614
+  //      from: ./rejected-no-debit.verum:28:51:application
+
+  // Theorem Formalization
+
+  const v1658 = p$/1642 == (total/618 - data_id/845[0]);
+  //    ^ would be false
+  assert(v1658);
+
+Checked 251 theorems; 3 failures :'(
+
+For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures

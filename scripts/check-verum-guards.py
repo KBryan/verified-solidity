@@ -11,6 +11,10 @@ another check decides on the caller) and finds out what notices: the verifier,
 a behavioural test, or nothing. The result must match the ledger,
 examples/verum/foundry-test/guards.json, in which "nothing" needs a reason.
 
+The ledger can also list `mistakes`, for what is wrong without a guard being
+gone, such as paying the wrong account. Each names a contract and replaces the
+text `from`, which must occur once, by `to`. Its result must match in the same way.
+
 It also checks that every function of every contract that can change state has a
 row in examples/verum/foundry-test/test/Authority.t.sol.
 
@@ -153,10 +157,16 @@ def stable(text):
     return re.sub(r"\bv\d+\b", "v_", re.sub(r"\bapi\d+\b", "api_", re.sub(r"(?<=[\w$])/\d+", "", text)))
 
 
-def observe(reachc, base, prefix, contract, src, guard, d):
-    """What notices that `guard` is gone, as a ledger entry."""
-    entry = {"contract": contract, "guard": guard[3], "occurrence": guard[4]}
-    doc, sol = compile_program(reachc, without(src, guard), d)
+def with_mistake(src, m):
+    if src.count(m["from"]) != 1 or m["from"] == m["to"]:
+        raise Broken("%s: %s: `from` must occur once, and differ from `to`" % (m["contract"], m["mistake"]))
+    return src.replace(m["from"], m["to"])
+
+
+def observe(reachc, base, prefix, entry, src, d):
+    """What notices the change that `entry` names and `src` has, as a ledger entry."""
+    contract = entry["contract"]
+    doc, sol = compile_program(reachc, src, d)
     errors = [x for x in doc["diagnostics"] if x["severity"] == "error"]
     if doc["outcome"] == "rejected":
         e = errors[0]
@@ -174,7 +184,7 @@ def observe(reachc, base, prefix, contract, src, guard, d):
 
 
 def key(e):
-    return e["contract"], e["guard"], e["occurrence"]
+    return e["contract"], e.get("guard") or e["mistake"], e.get("occurrence", 0)
 
 
 def compare(ledger, observed):
@@ -189,13 +199,13 @@ def compare(ledger, observed):
         if want is None:
             out.append("no ledger entry; observed:\n%s" % json.dumps(e, indent=2))
             continue
-        notes = {"reason", "explanation"}
+        notes = {"reason", "explanation", "from", "to"}
         if {k: v for k, v in want.items() if k not in notes} != e:
             out.append("the ledger says\n%s\nbut observed\n%s" % (json.dumps(want, indent=2), json.dumps(e, indent=2)))
-        if want["caught_by"] == "none" and (
+        if want.get("caught_by") == "none" and (
                 want.get("reason") not in REASONS or not want.get("explanation", "").strip()):
             out.append("%s: %s: nothing notices, so `reason` (%s) and `explanation` are needed"
-                       % (e["contract"], e["guard"], " or ".join(REASONS)))
+                       % (key(e)[:2] + (" or ".join(REASONS),)))
     for k in book:
         out.append("%s: %s (%d): the ledger has it, but no program does" % k)
     return out
@@ -233,6 +243,17 @@ def self_test():
     got = [g[3:] for g in find_guards(src)]
     assert got == [("api C by P", 1), ("check(by)", 1)], got
     assert "api C by anyone { f" in without(src, find_guards(src)[0])
+    m = {"contract": "c", "mistake": "b for a", "from": "a", "to": "b"}
+    assert with_mistake("x a", m) == "x b"
+    for bad in ("x", "a a"):
+        try:
+            with_mistake(bad, m)
+        except Broken:
+            continue
+        raise AssertionError("a mistake that cannot be made: %r" % bad)
+    seen = {"contract": "c", "mistake": "b for a", "caught_by": "tests", "tests": ["behaviour"]}
+    assert compare([dict(m, caught_by="tests", tests=["behaviour"])], [seen]) == []
+    assert len(compare([dict(m, caught_by="verifier")], [seen])) == 1, "a mistake that something else notices"
     v = {"contract": "c", "guard": "check(a)", "occurrence": 1, "caught_by": "verifier", "category": "x"}
     n = {"contract": "c", "guard": "check(b)", "occurrence": 1, "caught_by": "none"}
     ok = dict(n, reason="redundant", explanation="because")
@@ -283,20 +304,28 @@ def main(out, work):
     names = [os.path.basename(os.path.dirname(p)) for p in programs]
     if set(names) != set(prefixes):
         raise Broken("guards.json names other contracts than examples/verum has")
-    jobs = []
+    todo, srcs = [], {}
     for c, p in zip(names, programs):
         with open(p) as f:
-            src = f.read()
-        for g in find_guards(src):
-            jobs.append((reachc, base, prefixes[c], c, src, g, os.path.join(work, "m%02d" % len(jobs))))
-    if not jobs:
+            srcs[c] = f.read()
+        for g in find_guards(srcs[c]):
+            todo.append(({"contract": c, "guard": g[3], "occurrence": g[4]}, without(srcs[c], g)))
+    if not todo:
         raise Broken("no guards were found")
+    for m in book["mistakes"]:
+        if m["contract"] not in srcs:
+            raise Broken("no contract %s" % m["contract"])
+        todo.append(({"contract": m["contract"], "mistake": m["mistake"]}, with_mistake(srcs[m["contract"]], m)))
+    jobs = [(reachc, base, prefixes[e["contract"]], e, src, os.path.join(work, "m%02d" % i))
+            for i, (e, src) in enumerate(todo)]
     with ThreadPoolExecutor(int(os.environ.get("JOBS", "6"))) as ex:
         observed = list(ex.map(lambda j: observe(*j), jobs))
     for e in observed:
-        print("%-9s %s: %s" % (e["caught_by"], e["contract"], e["guard"]))
-    print(", ".join("%s %d" % kv for kv in sorted(Counter(e["caught_by"] for e in observed).items())))
-    return problems + compare(book["guards"], observed)
+        print("%-9s %s: %s" % (e["caught_by"], e["contract"], key(e)[1]))
+    for what, field in (("guards", "guard"), ("mistakes", "mistake")):
+        n = Counter(e["caught_by"] for e in observed if field in e)
+        print("%s: %s" % (what, ", ".join("%s %d" % kv for kv in sorted(n.items()))))
+    return problems + compare(book["guards"] + book["mistakes"], observed)
 
 
 if __name__ == "__main__":

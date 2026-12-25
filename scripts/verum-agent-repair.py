@@ -65,6 +65,7 @@ TASKS = {
     "10-multisig-treasury": ('              enforce(this != by, "a different owner approves")\n', ""),
     "11-village-granary": ('            check(hungry > 0, "nobody is waiting")\n', ""),
     "12-agent-coordination": ('          checking { check(ready(phase), "both workers must accept first") }\n', ""),
+    "13-token-vault": ("          saved[this] = left\n", ""),
     "merchant-treasury": ('          checking { check(amount <= treasury, "not enough in the treasury") }\n', ""),
 }
 
