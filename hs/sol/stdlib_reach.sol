@@ -142,6 +142,17 @@ contract Stdlib {
     amt = abi.decode(ret, (uint256));
   }
 
+  // Pays ETH. It forwards all the gas, so that any wallet can be paid, and does
+  // not copy what the recipient returns, which would cost the caller gas. The
+  // recipient can call anything: use it only while `locked` is held.
+  function safeTransfer(address payable to, uint256 amt, uint256 errMsg) internal {
+    bool ok;
+    assembly ("memory-safe") {
+      ok := call(gas(), to, amt, 0, 0, 0, 0)
+    }
+    reachRequire(ok, errMsg);
+  }
+
   // Whether a call that did not revert worked. Some tokens return nothing, but
   // so does a call to an address without code.
   function tokenSucceeded(address token, bytes memory ret) internal view returns (bool) {

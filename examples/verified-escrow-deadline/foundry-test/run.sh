@@ -18,7 +18,7 @@ fi
 rm -rf foundry-test/scratch
 mkdir -p foundry-test/scratch/src foundry-test/scratch/test
 cp build/index.main.sol foundry-test/scratch/src/
-cp foundry-test/Deploy.t.sol foundry-test/scratch/test/
+cp foundry-test/*.sol ../pay-wallets/foundry-test/Wallet.sol foundry-test/scratch/test/
 
 cat > foundry-test/scratch/foundry.toml <<EOF
 [profile.default]

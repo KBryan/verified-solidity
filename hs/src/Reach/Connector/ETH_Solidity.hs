@@ -286,13 +286,18 @@ data Receive
 -- only in `lockHeld`, where the program does not show that it calls anything:
 -- see `solSilentCall`.
 --
+-- `lockEnded` is only for `R_Untracked`, whose `receive` can afford to read one
+-- word, and must know both whether a step is running and whether the program has
+-- ended. Others end in `lockOpen`, since `current_step` refuses everything.
+--
 -- A step leaves 1 and not 0, because a change from 0 costs far more gas than one
 -- from any other value.
-lockOpen, lockHeld, lockRemote, lockPayable :: Doc
+lockOpen, lockHeld, lockRemote, lockPayable, lockEnded :: Doc
 lockOpen = "1"
 lockHeld = "2"
 lockRemote = "3"
 lockPayable = "4"
+lockEnded = "5"
 
 -- What a program calls, which decides whether its steps hold the lock.
 data Calls
@@ -300,7 +305,8 @@ data Calls
     C_Nothing
   | -- | Only remote objects, which may read its views.
     C_Remote
-  | -- | Tokens or new contracts, whose code the program does not show it runs.
+  | -- | Tokens, new contracts or whoever is paid ETH, whose code the program does
+    -- not show it runs.
     C_Silent
   deriving (Eq, Ord)
 
@@ -318,14 +324,16 @@ solTokenCall f args = do
   solSilentCall
   return $ solApply f args
 
--- What a step does first and last, given what the whole program calls.
-solLock :: Calls -> Docs
-solLock c =
+-- What a step does first and last, given what the whole program does.
+solLock :: Receive -> Calls -> Docs
+solLock r c =
   [ "function _reachEnter(uint256 errMsg) internal" <> mut " view" <+> solBraces (["reachRequire(locked < 2, errMsg);"] <> set lockHeld)
   , "function _reachLeave() internal" <> mut " pure" <+> solBraces (set lockOpen)
+  , "function _reachEnd() internal" <> mut " pure" <+> solBraces (set $ if untracked then lockEnded else lockOpen)
   ]
   where
-    holds = c /= C_Nothing
+    untracked = r == R_Untracked
+    holds = untracked || c /= C_Nothing
     mut m = if holds then "" else m
     set st = if holds then [solSet "locked" st] else []
 
@@ -337,16 +345,17 @@ solViewCheck =
     C_Silent -> solRequireS "a step is running" $ "locked !=" <+> lockHeld
     _ -> return []
 
--- It must fit in the 2,300 gas that `.transfer` forwards, of which one cold
--- storage read takes 2,100. `locked` is warm during the call, and the check of
--- `current_step` has less than 100 gas to spare: do not add to it.
+-- It must fit in the 2,300 gas that Solidity's `.transfer` forwards, of which
+-- one cold storage read takes 2,100. `R_Untracked` has less than 100 gas to spare:
+-- do not add to it. Its `locked` is never 0 here, because the first step runs in
+-- the constructor, when there is no code to call.
 solReceive :: Receive -> App Docs
 solReceive r = do
   c <- solRequireS "this contract does not take ETH now" $
     case r of
       R_Nothing -> "msg.value == 0"
       R_FromRemote -> "msg.value == 0 || locked ==" <+> lockPayable
-      R_Untracked -> "current_step != 0"
+      R_Untracked -> "locked ==" <+> lockOpen <+> "|| locked ==" <+> lockPayable
   return ["receive () external payable" <+> solBraces c]
 
 data SolCtxt = SolCtxt
@@ -961,8 +970,8 @@ solExpr sp = \case
         CT_Possible -> impossible "possible"
         CT_Unknowable {} -> impossible "unknowable"
       require = solRequire (show (at, fs, mmsg)) =<< solF a
-  DLE_Transfer _ who amt mtok ->
-    spa $ solTransfer who amt mtok
+  DLE_Transfer at who amt mtok ->
+    spa $ solTransfer at who amt mtok
   DLE_TokenInit {} -> return emptyDoc
   DLE_TokenAccepted _ _ _ -> do
     return "(true)"
@@ -1030,13 +1039,16 @@ solExpr sp = \case
   where
     spa m = (<> sp) <$> m
 
-solTransfer :: DLArg -> DLArg -> Maybe DLArg -> App Doc
-solTransfer who amt mtok = do
+solTransfer :: SrcLoc -> DLArg -> DLArg -> Maybe DLArg -> App Doc
+solTransfer at who amt mtok = do
   who' <- solF who
   amt' <- solF amt
   case mtok of
-    Nothing ->
-      return $ who' <> "." <> solApply "transfer" [amt']
+    Nothing -> do
+      -- It forwards all the gas, so it is safe only because the lock is held.
+      solSilentCall
+      msg <- solRequireMsg $ show (at, ("transfer failed" :: String))
+      return $ solApply "safeTransfer" [who', amt', msg]
     Just tok -> do
       tok' <- solF tok
       solTokenCall "safeTokenTransfer" [tok', who', amt']
@@ -2030,12 +2042,13 @@ instance SolStmts CLTail where
     CL_Halt _ hm ->
       case hm of
         HM_Pure -> return []
-        HM_Impure -> return leave
+        HM_Impure -> return ["_reachLeave();"]
         HM_Forever -> do
           return $
             [ solSet "current_step" "0x0"
             , solSet "current_time" "0x0"
             , "delete current_svbs;"
+            , "_reachEnd();"
             --
             -- , solApply "selfdestruct" ["payable(msg.sender)"] <> semi
             --
@@ -2046,9 +2059,6 @@ instance SolStmts CLTail where
             -- funds (e.g. on Conflux where there are storage costs), we would
             -- rather not get those, than have users lose funds to dead contracts.
             ]
-              <> leave
-      where
-        leave = ["_reachLeave();"]
 
 data FunX = FunX
   { fx_sfl :: SolFunctionLike
@@ -2151,9 +2161,10 @@ solProg p = do
   -- There is no `fallback`, so a call to an unknown function reverts.
   (p', viewCheck, lock) <- flip runReaderT (SolCtxt {..}) $ do
     d <- solS p
-    r <- solReceive =<< liftIO (readIORef ctxt_receive)
+    receives <- liftIO $ readIORef ctxt_receive
+    r <- solReceive receives
     v <- solViewCheck
-    l <- solLock <$> liftIO (readIORef ctxt_calls)
+    l <- solLock receives <$> liftIO (readIORef ctxt_calls)
     return (d, v, r <> l)
   -- XXX current_time should be part of CLike (AVM uses it too)
   let state_defn :: Docs =
@@ -2161,7 +2172,7 @@ solProg p = do
         , "uint256 current_time;"
         , "  bytes current_svbs;"
         , "uint256 creation_time;"
-        , "   uint8 locked; /* 0, 1: open, 2: held by a step, 3: during a remote call, 4: during one that may send ETH back */"
+        , "   uint8 locked; /* 0, 1: open, 2: held by a step, 3: during a remote call, 4: during one that may send ETH back, 5: ended */"
         , "function _reachCreationTime() external view returns (uint256) { return creation_time; }"
         , "function _reachCurrentTime() external view returns (uint256)" <+> solBraces (viewCheck <> ["return current_time;"])
         , "function _reachCurrentState() external view returns (uint256, bytes memory)" <+> solBraces (viewCheck <> ["return (current_step, current_svbs);"])

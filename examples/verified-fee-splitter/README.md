@@ -20,4 +20,4 @@ REACH_DOCKER=0 ../../reach sol index.rsh
 ## What is not proved
 
 + **Who receives which part.** Swapping the two recipients would still verify.
-+ **That either transfer succeeds.** Ether is sent with Solidity's `transfer`, which forwards 2300 gas. An Owner that cannot receive ether with it makes every payment with a fee fail.
++ **That either transfer succeeds.** An Owner that is a contract which refuses ether makes every payment with a fee fail.

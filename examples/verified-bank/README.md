@@ -33,4 +33,4 @@ Two `enforce`s state what follows from it, and never fail:
 ## What is not proved
 
 + **That the accounts sum to `total`.** If `withdraw` forgot to debit the caller's account, the program would still verify, and one saver could empty the bank. `foundry-test/` checks the accounts.
-+ **That a saver can be paid.** Ether is sent with Solidity's `transfer`, which forwards 2300 gas, so a contract whose `receive` needs more cannot withdraw.
++ **That a saver can be paid.** A saver whose account is a contract that refuses ether cannot withdraw, and blocks only themselves. `foundry-test/` checks this, and that a saver who calls back while being paid gains nothing.
