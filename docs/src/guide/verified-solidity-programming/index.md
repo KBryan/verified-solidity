@@ -463,22 +463,23 @@ Struct names such as `T4` are generated and can change when you edit the program
 
 **Reverts.**
 Failures revert with `ReachError(uint256)`, not with your message.
-The number identifies a line in the emitted source, where your message is in a comment:
+`index.main.errors.json` gives the message and the line of your program for each number:
 
 ```cmd
-$ grep -o "uint256(22) /\*.*\*/" build/index.main.sol
+$ jq '.errors[] | select(.number == 22)' build/index.main.errors.json
 ```
 
-For the bank, that prints a comment ending in `Just "more than the bank holds"`.
+For the bank, that prints the message `more than the bank holds`.
 
-Frontends should decode the number with a table made from the same build, because the numbers change between builds.
+The numbers change between builds, so frontends must decode them with the table from the same build.
+See [the table of errors](##guide-verified-solidity-errors).
 
 **After `exit()`** every API function and view reverts, so do not rely on a view to show a finished contract's result.
 Emit an event instead.
 
 ## Build and deploy
 
-1. Compile with the pinned tools, and commit or archive `index.main.sol`, `index.main.abi.json` and `index.main.verify.json` together.
+1. Compile with the pinned tools, and commit or archive `index.main.sol`, `index.main.abi.json`, `index.main.errors.json` and `index.main.verify.json` together.
 2. Gate the pipeline on the report, not only on the exit status:
 
    ```cmd

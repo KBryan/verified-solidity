@@ -4,5 +4,5 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 256 theorems; No failures!
-Artifacts: sol_only_reduce_sum.main.abi.json sol_only_reduce_sum.main.sol sol_only_reduce_sum.main.verify.json
+Artifacts: sol_only_reduce_sum.main.abi.json sol_only_reduce_sum.main.errors.json sol_only_reduce_sum.main.sol sol_only_reduce_sum.main.verify.json
 Assumption: tokenPayment tok at ./sol_only_reduce_sum.rsh:15:27:dot: the contract's balance of this token, with the payment, is at most UInt.max

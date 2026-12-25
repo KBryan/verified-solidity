@@ -23,7 +23,7 @@ toolchain required for this path.
 
 ```sh
 REACH_DOCKER=0 ./reach sol examples/escrow-verum/index.verum
-# build/: index.main.sol  index.main.abi.json  index.main.verify.json
+# build/: index.main.sol  index.main.abi.json  index.main.errors.json  index.main.verify.json
 ```
 
 If verification fails, the compile exits nonzero with a counterexample witness

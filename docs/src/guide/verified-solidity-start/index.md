@@ -249,10 +249,11 @@ Restore `transfer price to Seller` and compile again:
 Checked 14 theorems; No failures!
 ```
 
-`build/` now holds three files:
+`build/` now holds four files:
 
 + `index.main.sol`: the contract, about 860 lines of Solidity.
 + `index.main.abi.json`: its ABI.
++ `index.main.errors.json`: the message and the line of your program for each number that the contract can revert with.
 + `index.main.verify.json`: the report, with `"vr_verified": true`, `"vr_theoremCount": 14`, `"vr_verifyArithmetic": true` and an empty `vr_assumptions`, because this program calls no other contract.
 
 ### What the ABI looks like

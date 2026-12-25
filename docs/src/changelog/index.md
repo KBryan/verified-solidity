@@ -10,6 +10,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: `{!cmd} reach sol` also writes `<src>.<app>.errors.json`, which gives the message and the line of your program for each number that the contract can put in a `ReachError`.
+  Generated contracts do not change.
+  See [the table of errors](##guide-verified-solidity-errors).
 + 2026/12/25: `{!cmd} reach run` runs Verum programs, with the compiler built from this repository.
   It also accepts a program's file name, such as `index.verum`.
   A directory with both an `index.rsh` and an `index.verum` now needs one: `{!cmd} reach run` used to take `index.rsh`.
