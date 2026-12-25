@@ -680,7 +680,7 @@ When we run `./reach compile rps-4-attack/index-bad.rsh`, it gives details about
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 5-32
 ```
 
@@ -719,7 +719,7 @@ When we run `./reach run`, it reports that this assertion is false:
 
 ```
 load: /examples/rps-4-attack/index-fails.txt
-md5: 50af6bc7a17c513531f63cb7c8ec7efa
+md5: 87a0c43f1c24a093a03d0e02a0dbc81e
 range: 3-7
 ```
 

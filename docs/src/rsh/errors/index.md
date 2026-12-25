@@ -19,7 +19,7 @@ When you try to compile this program, you will get the following error:
 
 ```
 load: /hs/t/n/stack-example.txt
-md5: 5d56c6a6b2a609bd949a3062eb9c2dd1
+md5: e84bbe0312426cbb87d38029145fc337
 ```
 
 The first block (lines 1-4) provides the category (`error` in this case, but could be `warning`), a code (`RE0088`), and an explanation (`These types are mismatched`).
@@ -65,7 +65,7 @@ When you compile this program, Reach detects the problem and produces a lot of o
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 2-2
 ```
 
@@ -74,7 +74,7 @@ This program does not have a violation of knowledge assertions, so there is no m
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 3-3
 ```
 
@@ -86,7 +86,7 @@ If you want to check with the actual connectors you will use, then you can use t
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 4-4
 ```
 
@@ -100,7 +100,7 @@ You will get extra errors in this mode if you include an `{!rsh} assume`, but fo
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 5-9
 ```
 
@@ -116,7 +116,7 @@ In this case, the error says that at the end of the program ("application exit")
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 11-11
 ```
 
@@ -127,7 +127,7 @@ Reach can synthesize example inputs to provide evidence that the violation is po
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 13-13
 ```
 
@@ -138,7 +138,7 @@ You should rarely read too much into this number, unless the problem is about ar
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 15-17
 ```
 
@@ -159,7 +159,7 @@ This variable is free, because Alice can choose anything she wants for the wager
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 18-23
 ```
 
@@ -171,7 +171,7 @@ This information is in your program in the definition of `getHand`, but we can't
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 25
 ```
 
@@ -182,7 +182,7 @@ This section looks like the witness section, except that the phrase `could` is g
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 27-28
 ```
 
@@ -191,7 +191,7 @@ It also reports the definition of the variable, so we can remind ourselves of th
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 29-30
 ```
 
@@ -201,7 +201,7 @@ Since the program doesn't give this variable a name, Reach can't show a name and
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 31-33
 ```
 
@@ -228,7 +228,7 @@ Basically, we've been shown that there would be 1 atomic network unit left in th
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 35-38
 ```
 
