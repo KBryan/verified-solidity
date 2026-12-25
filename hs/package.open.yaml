@@ -81,7 +81,6 @@ library:
   - bytestring
   - containers
   - cryptonite
-  - digest
   - directory
   - dlist
   - edit-distance

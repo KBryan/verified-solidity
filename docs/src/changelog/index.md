@@ -21,6 +21,15 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/12/25: Programs with many nested conditionals verify faster again.
   The correction to calculations in branches, below, had made one of the examples take 45 minutes instead of 4.
   The same false claims are still refused, and no emitted contract changes.
++ 2026/12/25: **Security:** the verifier could prove a false claim about two different strings or byte strings that are written in a program.
+  It told them apart by a 32-bit checksum, so it took `{!rsh} 'plumless'` and `{!rsh} 'buckeroo'` to be equal, as they have the same one.
+  It now uses all of their bytes.
+  Emitted contracts do not change, but a proof made by an earlier version should be made again, if the program has strings that somebody else chose.
++ 2026/12/25: **Security:** text in a program could become code in what the compiler makes from it, while the program was still reported as verified.
+  The message of a `check` could do this in Solidity and in TEAL, a `StringDyn` in Solidity, and the name of a field, variant, view or remote function in the solver's queries, Solidity and JavaScript.
+  Messages and strings are now escaped, and such names are refused, with @{seclink("RE0145")}.
+  Generated contracts do not change otherwise.
+  Whoever writes a program can do this, not whoever calls the contract: if you compiled a program that you did not write, look in it for `*/`, `Bytes.fromHex` in a message, and names in quotes.
 + 2026/12/25: `{!cmd} reach run` runs Verum programs, with the compiler built from this repository.
   It also accepts a program's file name, such as `index.verum`.
   A directory with both an `index.rsh` and an `index.verum` now needs one: `{!cmd} reach run` used to take `index.rsh`.

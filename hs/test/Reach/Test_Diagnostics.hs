@@ -12,6 +12,7 @@ import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix, tails)
 import Data.Maybe
 import qualified Data.Set as S
 import qualified Data.Text as T
+import Numeric (showHex)
 import Reach.BuildInfo
 import Reach.Tools
 import Reach.Version (solcVersionStr)
@@ -262,6 +263,42 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       (ec, _, _, arts) <- compileIn tmp [] [] f
       ec `shouldBe` ExitFailure 1
       map fst arts `shouldBe` ["index.main.verify.json"]
+  it "keeps the text of a program out of the code of its contract" $
+    withSystemTempDirectory "text" $ \tmp -> do
+      let hex :: String -> String
+          hex = concatMap (\c -> showHex (fromEnum c `div` 16) $ showHex (fromEnum c `mod` 16) "")
+      let program connector msg =
+            unlines
+              [ "'reach 0.1';"
+              , "export const main = Reach.App(() => {"
+              , "  setOptions({ connectors: [" <> connector <> "] });"
+              , "  const A = Participant('A', { x: UInt });"
+              , "  const E = Events({ e: [StringDyn] });"
+              , "  init();"
+              , "  A.only(() => { const x = declassify(interact.x); check(x < 5); });"
+              , "  A.publish(x);"
+              , "  check(x < 5, Bytes.fromHex('0x" <> hex msg <> "'));"
+              , if connector == "ETH" then "  E.e(StringDyn(\"it's'); EVIL; ('\"));" else ""
+              , "  commit();"
+              , "  exit();"
+              , "});"
+              ]
+      let f = tmp </> "index.rsh"
+      -- The comment must not end early: what follows would be code.
+      writeFile f $ program "ETH" "small */); EVIL; (0 /*"
+      let reachc args out = readProcessWithExitCode "reachc" (["--disable-reporting", "-o", out, "--dir-dot-reach", tmp </> ".reach"] <> args <> [f]) ""
+      (ec, _, _) <- reachc ["--sol"] $ tmp </> "build"
+      ec `shouldBe` ExitSuccess
+      sol <- readFile $ tmp </> "build" </> "index.main.sol"
+      sol `shouldSatisfy` isInfixOf "small * /); EVIL"
+      sol `shouldSatisfy` isInfixOf "'it\\'s\\'); EVIL; (\\''"
+      sol `shouldSatisfy` (not . isInfixOf "small */")
+      writeFile f $ program "ALGO" "small\nEVIL"
+      let out = tmp </> "algo"
+      (ec', _, _) <- reachc ["--intermediate-files"] out
+      ec' `shouldBe` ExitSuccess
+      teal <- readFile $ out </> "index.main.appApproval.teal"
+      filter (isInfixOf "EVIL") (lines teal) `shouldBe` ["// ^ Claim: small EVIL"]
   it "names a missing solver as a fault of the environment, not of the program" $ do
     reachc <- maybe (fail "reachc is not on PATH") return =<< findExecutable "reachc"
     withSystemTempDirectory "bin" $ \tmp -> do

@@ -174,6 +174,7 @@ data EvalError
   | Err_Bytes_FromUInt_Size
   | Err_BytesDyn_Slice_Size
   | Err_ThisViewSecs_NotInView
+  | Err_InvalidFieldName String
   deriving (Eq, Generic)
 
 instance HasErrorCode EvalError where
@@ -329,6 +330,7 @@ instance HasErrorCode EvalError where
     Err_Bytes_FromUInt_Size {} -> 142
     Err_BytesDyn_Slice_Size {} -> 143
     Err_ThisViewSecs_NotInView {} -> 144
+    Err_InvalidFieldName {} -> 145
 
 --- FIXME I think most of these things should be in Pretty
 
@@ -809,5 +811,7 @@ instance Show EvalError where
       "The size given to `BytesDyn.slice` must be an integer from 1 to 32 that is known at compile time."
     Err_ThisViewSecs_NotInView ->
       "`thisViewSecs` may only be used in the body of a view function, where it is the time of the block in which the view is read."
+    Err_InvalidFieldName n ->
+      "Invalid name: " <> show n <> ". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`."
     where
       displayPrim = drop (length ("SLPrim_" :: String)) . conNameOf

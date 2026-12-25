@@ -1,0 +1,8 @@
+reachc: error[RE0145]: Invalid name: "a b". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`.
+
+  ./Err_InvalidFieldName_data.rsh:3:39:application
+
+  3|   const A = Participant('A', { d: Data({'a b': UInt}) });
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0145
+
