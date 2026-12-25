@@ -9,11 +9,11 @@ import Control.Monad
 import Control.Monad.Reader
 import Crypto.Hash (SHA256 (..), hashFinalize, hashInitWith, hashUpdate)
 import Data.Bits (popCount)
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Char (isAlphaNum, isDigit)
 import Data.Containers.ListUtils (nubOrd)
-import Data.Digest.CRC32 (crc32)
 import Data.Foldable
 import Data.Functor
 import Data.IORef
@@ -1398,6 +1398,12 @@ smt_a at_de = \case
   DLA_Literal c -> return $ smt_lt at_de c
   DLA_Interact who i _ -> return $ Atom $ smtInteract who i
 
+-- The number that stands for a literal in the solver: its bytes in base 256,
+-- after a 1 that keeps leading zeros. Two literals with the same number are
+-- equal to the solver, so this must not be a checksum.
+smtLiteralId :: B.ByteString -> SExpr
+smtLiteralId = Atom . show . BS.foldl' (\n b -> n * 256 + toInteger b) 1
+
 smt_la :: SrcLoc -> DLLargeArg -> App SExpr
 smt_la at_de dla = do
   let t = largeArgTypeOf dla
@@ -1414,11 +1420,11 @@ smt_la at_de dla = do
       return $ smtApply (s ++ "_" ++ vn) [vv']
     DLLA_Struct kvs -> cons $ map snd kvs
     DLLA_Bytes bs -> do
-      return $ smtApply "bytes" [Atom (show $ crc32 bs)]
+      return $ smtApply "bytes" [smtLiteralId bs]
     DLLA_BytesDyn bs -> do
-      return $ smtApply "bytesDyn" [Atom (show $ crc32 bs)]
+      return $ smtApply "bytesDyn" [smtLiteralId bs]
     DLLA_StringDyn st -> do
-      return $ smtApply "stringDyn" [Atom (show $ crc32 $ bpack $ T.unpack st)]
+      return $ smtApply "stringDyn" [smtLiteralId $ bpack $ T.unpack st]
 
 smt_e :: SrcLoc -> Maybe DLVar -> DLExpr -> App ()
 smt_e at_dv mdv de = do
