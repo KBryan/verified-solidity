@@ -1,6 +1,6 @@
 # Feature: test the compiler against a reference interpreter
 
-Status on 2026-12-25: **awaiting approval**. Nothing is implemented.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions-needed), and the prototype is implemented. See [Results](#results).
 This is item 7 of the plan to close the gaps in Verum: this spec, and a small prototype.
 
 ## Feature Description
@@ -66,7 +66,7 @@ It could be repaired to look for bugs *after* the lowering. An interpreter of Ve
 
 ### The interpreter
 
-- One Haskell program, `hs/app/verum-interp`. It uses Verum's parser and syntax tree, and **nothing else of the compiler**.
+- One Haskell program, `hs/app/verum-interp`, with its modules in `lib/` there so that the tests can use them. It uses Verum's parser and syntax tree, and **nothing else of the compiler**.
 - It is not part of `reachc`, and changes no compiler file. It adds an executable to `hs/package.open.yaml`.
 - `UInt.max` is a parameter, so that Algorand's 64 bits can be added later.
 - It is a direct reading of the [language reference](../docs/src/guide/verum-reference/index.md), and slow and simple on purpose.
@@ -96,9 +96,9 @@ After each call it compares:
 | Return value | exact bytes |
 | Payments | the change in every account's balance |
 | Balance | what the contract holds |
-| State | every view, and what later calls answer |
+| State | every view, the public getter of each `Map` whose values are one word, and what later calls answer |
 
-**State is only seen through views and later calls.** The contract stores a hash of its state, so there is nothing else to read. State that never affects either is not compared, and does not matter to a user.
+**Other state is only seen through later calls.** The state of a `reduce` is not read directly. The contract can return it, as bytes in an order that the compiler chooses, which the source does not say.
 
 ### What the prototype supports
 
@@ -189,6 +189,34 @@ A new test program, in `examples/verum/foundry-test/`, uses what they miss: `del
 - Everything in the right-hand column above, which includes tokens, time limits and commitments.
 - Events, gas, and what other contracts do when they are called or paid.
 - Agreement on random calls is evidence, and not a proof.
+
+## Results
+
+**The `delete` bug is caught**, on the first sequence. The compiler with the bug proves the same theorems as the correct one, and the comparison says "another state".
+
+The unmodified compiler and the interpreter agree on all seven programs: 1,050 sequences by default, and 14,000 with another seed (167,604 calls accepted and 52,604 refused).
+
+| Bug in the lowering | Comparison | Otherwise |
+|---|---|---|
+| `delete m[k]` does nothing | **caught** | |
+| `>=` becomes `>` | caught | |
+| `<=` becomes `<` | caught, in 4 programs | |
+| `m[k] = v` does nothing | caught, in 3 programs | |
+| The rule on who may call is dropped | caught, in 2 programs | the verifier refuses 2 others |
+| `%` becomes `/` | caught, on an earlier version of the test program | the verifier refuses the final version |
+| `checking` in a `reduce` case is dropped | not reached | the verifier refuses all 5 programs that it affects |
+| The `else` of an `if` statement is dropped | not reached | the verifier refuses the one program that it affects |
+| The guard of a `match` arm is ignored | not reached | the compiler refuses the program: a later arm can never match |
+| *Added:* the names of a pattern are bound in reverse | caught | |
+| *Added:* setting a view does nothing | caught | |
+
+"Not reached" means that no contract was emitted, so there was nothing to compare. It does not show that the comparison would find such a bug in a program that still verified.
+
+**The check of proved claims finds the kind of bug that #120 fixed.** The compiler from before it verifies a vault in ether that anyone can empty, with 148 theorems and no failures. The interpreter answers "a claim that the verifier proves is false", and lists the calls.
+
+Two bugs were at first missed, because no program could tell the difference. The test program now has an `if` with an `else`, and an arm in which the order of two names matters. **The comparison only finds what some program shows.**
+
+The default run takes about 10 seconds after the compiler is built.
 
 ## Decisions needed
 

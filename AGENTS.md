@@ -30,6 +30,7 @@
 | `hs/src/Reach/Diagnostics.hs` | module | JSON diagnostics (`reachc --diagnostics FILE`), recorded where the text errors are printed; documented in `docs/src/guide/compiler-diagnostics/` | `hs/src/Reach/Diagnostics.hs` |
 | `hs/grammar/` | spec | Normative ANTLR 4 grammar of Verum, checked against the corpus by `scripts/check-verum-grammar.sh` | `hs/grammar/Verum.g4` |
 | `hs/app/reach/` | cli | The `reach` CLI tool (Haskell) | `hs/app/reach/Main.hs` |
+| `hs/app/verum-interp/` | test tool | Reference interpreter for a part of Verum, to test the compiler; uses only its parser | `specs/verum-reference-interpreter.md` |
 | `hs/rsh/` | stdlib | Reach language standard library | `hs/rsh/stdlib.rsh` |
 | `hs/sol/` | stdlib | Solidity runtime support (includes vendored OpenZeppelin) | `hs/sol/stdlib_reach.sol` |
 | `hs/ormolu-tool/` | tooling | Isolated stack project that builds the ormolu fork for `make hs-format` | `hs/ormolu-tool/stack.yaml` |
@@ -160,6 +161,9 @@ scripts/check-verum-playground.sh
 
 # Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
 scripts/check-verum-guards.py
+
+# Compare emitted contracts with the reference interpreter of Verum (hs/app/verum-interp); --self-test checks the check
+scripts/check-verum-interpreter.sh
 
 # Give Solidity versions of the mistakes Verum rejects to slither and SMTChecker (needs slither 0.11.6)
 scripts/check-verum-solidity-tools.py

@@ -27,9 +27,14 @@ Tested, not proved.
 Verum has no formal semantics of its own: its meaning is the Reach program it lowers to.
 Specs check that operations are parenthesized, lines are kept, and neither `assume` nor a refined function type is ever emitted.
 Constructs whose meaning would differ are refused, and golden tests cover each refusal.
-The behavioural tests run 14 compiled programs.
-Thirteen are also compared with contracts written by hand from their [requirements](evaluation/requirements.md), on random sequences of calls; no difference was found that was not a mistake in the hand-written one.
+The behavioural tests run the 14 programs of the playground.
+They are also compared with contracts written by hand from their [requirements](evaluation/requirements.md), on random sequences of calls; no difference was found that was not a mistake in the hand-written one.
 A lowering bug would verify a different contract from the one written, so `hs/src/Reach/Verum/` is a high-risk area.
+
+Since 2026-12-25 a [reference interpreter](../../specs/verum-reference-interpreter.md) runs a part of Verum from its syntax tree, and `scripts/check-verum-interpreter.sh` compares seven programs with it on random calls.
+No difference was found.
+It was written because a lowering in which `delete` did nothing passed every check there was; it finds that one.
+It is not run in CI, it shares the parser with the compiler, and it does not support tokens, time limits, events or later steps by participants.
 
 ### 2. Are refinement obligations consistent?
 
