@@ -86,13 +86,12 @@ On Linux, use your package manager for the same tools and the matching z3 and so
 ### 1. Install the build tools
 
 ```cmd
-$ brew install haskell-stack bash wget pkgconf
+$ brew install haskell-stack bash wget
 ```
 
 + `haskell-stack` builds the compiler; it downloads GHC 9.6.7 on first use.
 + `bash` 5 is needed by `mo`, the template tool `make expand` uses. macOS ships bash 3.2, which makes `mo` crash and leaves `hs/src/Reach/Version.hs` empty.
 + `wget` is used by `make expand` to fetch OpenZeppelin 4.5.0.
-+ `pkgconf` provides `pkg-config`, which the `digest` Haskell package needs. Without it the build fails with `The program 'pkg-config' version >=0.9.0 is required but it could not be found.`
 
 You do not need Docker, Node.js, or the Algorand `goal` tool for the verified-Solidity path.
 
