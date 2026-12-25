@@ -11,6 +11,7 @@ import qualified Data.Set as S
 import qualified Data.Text as T
 import Data.Typeable (cast)
 import Reach.AST.Base
+import Reach.BuildInfo
 import Reach.CommandLine
 import Reach.Compiler
 import Reach.Connector.ETH_SolCheck
@@ -40,7 +41,9 @@ apMA f = join . ap f . pure
 main :: IO ()
 main = do
   env@CompilerToolEnv {..} <- getCompilerEnv
-  let hashStr = case cte_REACHC_HASH of
+  -- A release knows its commit; other builds take what `reach` tells them.
+  let mhash = maybe cte_REACHC_HASH Just buildCommit
+  let hashStr = case mhash of
         Just hash -> " (" <> hash <> ")"
         Nothing -> ""
   let versionCliDisp = ("reachc " <> versionStr <> hashStr <> " - Reach compiler")
@@ -52,7 +55,7 @@ main = do
     putStrLn versionStr
     exitSuccess
   when ("--hash" `elem` rawArgs) $ do
-    maybe exitFailure putStrLn $ cte_REACHC_HASH
+    maybe exitFailure putStrLn mhash
     exitSuccess
   when ("--report" `elem` rawArgs) $ do
     rid <- lookupEnv "REACHC_ID"

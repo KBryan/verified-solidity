@@ -10,12 +10,26 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: `verify.json` says which compiler made it, in the new field `vr_compiler`, and `--diagnostics` gives the commit as well as the version.
+  See @{seclink("guide-verified-solidity")}.
++ 2026/12/25: The compiler looks for z3 and solc before it proves anything, and says what to install if one is missing.
+  It used to stop with `createProcess: does not exist`, for solc only after all the proofs.
+  It warns with @{seclink("RW0008")} if one is not the version that it is tested with.
 + 2026/12/25: `{!cmd} reach sol` also writes `<src>.<app>.errors.json`, which gives the message and the line of your program for each number that the contract can put in a `ReachError`.
   Generated contracts do not change.
   See [the table of errors](##guide-verified-solidity-errors).
 + 2026/12/25: Programs with many nested conditionals verify faster again.
   The correction to calculations in branches, below, had made one of the examples take 45 minutes instead of 4.
   The same false claims are still refused, and no emitted contract changes.
++ 2026/12/25: **Security:** the verifier could prove a false claim about two different strings or byte strings that are written in a program.
+  It told them apart by a 32-bit checksum, so it took `{!rsh} 'plumless'` and `{!rsh} 'buckeroo'` to be equal, as they have the same one.
+  It now uses all of their bytes.
+  Emitted contracts do not change, but a proof made by an earlier version should be made again, if the program has strings that somebody else chose.
++ 2026/12/25: **Security:** text in a program could become code in what the compiler makes from it, while the program was still reported as verified.
+  The message of a `check` could do this in Solidity and in TEAL, a `StringDyn` in Solidity, and the name of a field, variant, view or remote function in the solver's queries, Solidity and JavaScript.
+  Messages and strings are now escaped, and such names are refused, with @{seclink("RE0145")}.
+  Generated contracts do not change otherwise.
+  Whoever writes a program can do this, not whoever calls the contract: if you compiled a program that you did not write, look in it for `*/`, `Bytes.fromHex` in a message, and names in quotes.
 + 2026/12/25: `{!cmd} reach run` runs Verum programs, with the compiler built from this repository.
   It also accepts a program's file name, such as `index.verum`.
   A directory with both an `index.rsh` and an `index.verum` now needs one: `{!cmd} reach run` used to take `index.rsh`.

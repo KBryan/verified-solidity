@@ -81,7 +81,6 @@ library:
   - bytestring
   - containers
   - cryptonite
-  - digest
   - directory
   - dlist
   - edit-distance
@@ -107,6 +106,7 @@ library:
   - search-algorithms
   - simple-smt
   - system-filepath
+  - template-haskell
   - temporary
   - text
   - time

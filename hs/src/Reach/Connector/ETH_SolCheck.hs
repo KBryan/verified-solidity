@@ -37,6 +37,7 @@ import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.String
 import qualified Data.Text as T
+import Reach.Tools
 import Reach.Util
 import Reach.VerifyReport
 import System.Directory
@@ -44,7 +45,6 @@ import System.Exit
 import System.FilePath
 import System.IO.Temp
 import System.IO.Unsafe (unsafePerformIO)
-import System.Process.ByteString
 
 data CompanionCheckLevel
   = CCL_Require
@@ -218,7 +218,7 @@ solCheckRunOn :: Integer -> FilePath -> IO (Either String [SolcDiag])
 solCheckRunOn tmo solf = do
   let bp = takeDirectory solf
   (ec, stdout, stderr) <-
-    readProcessWithExitCode "solc" ["--allow-paths", bp, "--standard-json"] $
+    runSolc ["--allow-paths", bp, "--standard-json"] $
       LB.toStrict $ encode $ solCheckRequest tmo solf
   case (ec, eitherDecodeStrict stdout) of
     (ExitFailure c, _) ->
@@ -269,7 +269,7 @@ solCheckSolcVersion =
   readIORef solCheckVersionR >>= \case
     Just v -> return v
     Nothing -> do
-      (_ec, stdout, _stderr) <- readProcessWithExitCode "solc" ["--version"] ""
+      (_ec, stdout, _stderr) <- runSolc ["--version"] ""
       let ls = T.lines $ s2t $ bunpack stdout
       let v =
             case mapMaybe (T.stripPrefix "Version: ") ls of

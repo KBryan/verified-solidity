@@ -12,6 +12,10 @@ import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix, tails)
 import Data.Maybe
 import qualified Data.Set as S
 import qualified Data.Text as T
+import Numeric (showHex)
+import Reach.BuildInfo
+import Reach.Tools
+import Reach.Version (solcVersionStr)
 import System.Directory
 import System.Environment
 import System.Exit
@@ -259,6 +263,42 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       (ec, _, _, arts) <- compileIn tmp [] [] f
       ec `shouldBe` ExitFailure 1
       map fst arts `shouldBe` ["index.main.verify.json"]
+  it "keeps the text of a program out of the code of its contract" $
+    withSystemTempDirectory "text" $ \tmp -> do
+      let hex :: String -> String
+          hex = concatMap (\c -> showHex (fromEnum c `div` 16) $ showHex (fromEnum c `mod` 16) "")
+      let program connector msg =
+            unlines
+              [ "'reach 0.1';"
+              , "export const main = Reach.App(() => {"
+              , "  setOptions({ connectors: [" <> connector <> "] });"
+              , "  const A = Participant('A', { x: UInt });"
+              , "  const E = Events({ e: [StringDyn] });"
+              , "  init();"
+              , "  A.only(() => { const x = declassify(interact.x); check(x < 5); });"
+              , "  A.publish(x);"
+              , "  check(x < 5, Bytes.fromHex('0x" <> hex msg <> "'));"
+              , if connector == "ETH" then "  E.e(StringDyn(\"it's'); EVIL; ('\"));" else ""
+              , "  commit();"
+              , "  exit();"
+              , "});"
+              ]
+      let f = tmp </> "index.rsh"
+      -- The comment must not end early: what follows would be code.
+      writeFile f $ program "ETH" "small */); EVIL; (0 /*"
+      let reachc args out = readProcessWithExitCode "reachc" (["--disable-reporting", "-o", out, "--dir-dot-reach", tmp </> ".reach"] <> args <> [f]) ""
+      (ec, _, _) <- reachc ["--sol"] $ tmp </> "build"
+      ec `shouldBe` ExitSuccess
+      sol <- readFile $ tmp </> "build" </> "index.main.sol"
+      sol `shouldSatisfy` isInfixOf "small * /); EVIL"
+      sol `shouldSatisfy` isInfixOf "'it\\'s\\'); EVIL; (\\''"
+      sol `shouldSatisfy` (not . isInfixOf "small */")
+      writeFile f $ program "ALGO" "small\nEVIL"
+      let out = tmp </> "algo"
+      (ec', _, _) <- reachc ["--intermediate-files"] out
+      ec' `shouldBe` ExitSuccess
+      teal <- readFile $ out </> "index.main.appApproval.teal"
+      filter (isInfixOf "EVIL") (lines teal) `shouldBe` ["// ^ Claim: small EVIL"]
   it "names a missing solver as a fault of the environment, not of the program" $ do
     reachc <- maybe (fail "reachc is not on PATH") return =<< findExecutable "reachc"
     withSystemTempDirectory "bin" $ \tmp -> do
@@ -266,5 +306,48 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       (ec, d, _) <- compileWith [("PATH", tmp)] [] $ playground </> "merchant-treasury/index.verum"
       ec `shouldNotBe` ExitSuccess
       d .:. "outcome" `shouldBe` str "environment_error"
+      e <- theError d
+      e .:. "category" `shouldBe` str "environment"
+      message e `shouldContain` "cannot find `z3`"
+  it "looks for solc before it proves anything" $ do
+    [reachc, z3] <- forM ["reachc", "z3"] $ \t ->
+      maybe (fail $ t <> " is not on PATH") return =<< findExecutable t
+    withSystemTempDirectory "bin" $ \tmp -> do
+      createFileLink reachc $ tmp </> "reachc"
+      createFileLink z3 $ tmp </> "z3"
+      (ec, d, arts) <- compileWith [("PATH", tmp)] [] $ playground </> "01-hello/index.verum"
+      ec `shouldBe` ExitFailure 1
+      d .:. "outcome" `shouldBe` str "environment_error"
+      d .:. "apps" `shouldBe` toJSON ([] :: [Value])
+      arts `shouldBe` []
+      e <- theError d
+      message e `shouldContain` ("cannot find `solc`, which it needs to compile Solidity. Install version " <> solcVersionStr)
+  it "warns, once, about a solver that is another version, and says which compiler ran" $
+    withSystemTempDirectory "bin" $ \tmp -> do
+      real <- maybe (fail "z3 is not on PATH") return =<< findExecutable "z3"
+      let z3 = tmp </> "z3"
+      writeFile z3 $
+        unlines
+          [ "#!/bin/sh"
+          , "[ \"$1\" = --version ] && { echo 'Z3 version 4.8.0 - 64 bit'; exit 0; }"
+          , "exec '" <> real <> "' \"$@\""
+          ]
+      setPermissions z3 . setOwnerExecutable True =<< getPermissions z3
+      path <- fromMaybe "" <$> lookupEnv "PATH"
+      (ec, d, _) <- compileWith [("PATH", tmp <> ":" <> path)] [] $ playground </> "01-hello/index.verum"
+      ec `shouldBe` ExitSuccess
+      d .:. "outcome" `shouldBe` str "success"
+      d .:. "compiler" `shouldBe` compilerJson
+      [w] <- return $ filter ((== str "RW0008") . (.:. "code")) $ items $ d .:. "diagnostics"
+      w .:. "severity" `shouldBe` str "warning"
+      w .:. "category" `shouldBe` str "environment"
+      message w `shouldContain` "is version 4.8.0"
+  it "reads the versions that the tools print" $ do
+    toolVersion T_Z3 "Z3 version 4.12.5 - 64 bit\n" `shouldBe` Just "4.12.5"
+    toolVersion T_Solc "solc, the solidity compiler commandline interface\nVersion: 0.8.26+commit.8a97fa7a.Linux.g++\n" `shouldBe` Just "0.8.26"
+    toolVersion T_Solc "" `shouldBe` Nothing
   where
+    message v = case v .:. "message" of
+      String t -> T.unpack t
+      _ -> ""
     isRejected f = "rejected-" `isPrefixOf` f && ".verum" `isSuffixOf` f

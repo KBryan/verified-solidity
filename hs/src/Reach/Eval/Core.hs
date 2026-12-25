@@ -11,6 +11,7 @@ import Data.Bits
 import Data.Bool (bool)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Base16 as B16
+import Data.Char (isAlphaNum, isAscii, isDigit)
 import Data.Either
 import Data.Foldable
 import Data.Functor ((<&>))
@@ -48,7 +49,6 @@ import Safe (atMay, maximumMay, readMay)
 import System.Directory
 import System.FilePath
 import Text.ParserCombinators.Parsec.Number (numberValue)
-import Text.RE.TDFA (RE, compileRegex, matched, (?=~))
 
 --- New Types
 
@@ -456,8 +456,7 @@ verifyName :: SrcLoc -> String -> [String] -> String -> App ()
 verifyName at ty keys ns = do
   when (isSpecialBackendIdent ns) $
     expect_ $ Err_InvalidNameExport ty ns
-  regex <- nameRegex
-  unless (matched $ ns ?=~ regex) $
+  unless (isValidName ns) $
     expect_ $ Err_InvalidNameRegex ty ns
   usedNames <- ar_entities <$> aisiGet aisi_res
   let add n =
@@ -1044,6 +1043,7 @@ compileArgExpr mt = \case
     as <- compileArgExprs aes
     mk $ DLLA_Tuple as
   DLAE_Obj me -> do
+    verifyFieldNames me
     m <- compileArgExprMap me
     mk $ DLLA_Obj m
   DLAE_Data t v ae -> do
@@ -3093,11 +3093,27 @@ mustBeUIntTy atExpected atActual ty = case ty of
   T_UInt {} -> return ty
   _ -> expect_ $ Err_Type_Mismatch (T_UInt UI_Word) ty atExpected atActual
 
-structKeyRegex :: App RE
-structKeyRegex = liftIO $ compileRegex "^([_a-zA-Z][_a-zA-Z0-9]*)$"
+-- These decide what the compiler copies, as it is, into the SMT queries and
+-- the generated code. They are not regular expressions because `$` there also
+-- matches before a newline.
+isStructKey :: String -> Bool
+isStructKey s = isFieldName s && all (/= '$') s && not (any isDigit $ take 1 s)
 
-nameRegex :: App RE
-nameRegex = liftIO $ compileRegex "^([a-zA-Z][_a-zA-Z0-9]*)$"
+isValidName :: String -> Bool
+isValidName s = isStructKey s && take 1 s /= "_"
+
+isFieldName :: String -> Bool
+isFieldName s = not (null s) && all (\c -> isAscii c && isAlphaNum c || c `elem` ("_$" :: String)) s
+
+-- | For the name of a field, a variant or a function that is not checked by
+-- `verifyName`
+verifyFieldName :: String -> App ()
+verifyFieldName s =
+  unless (isFieldName s) $
+    expect_ $ Err_InvalidFieldName s
+
+verifyFieldNames :: M.Map SLVar a -> App ()
+verifyFieldNames = mapM_ verifyFieldName . M.keys
 
 tokenPay :: Maybe DLArg -> DLArg -> B.ByteString -> ReaderT Env IO ()
 tokenPay mtok_a amt_a msg = do
@@ -3596,12 +3612,11 @@ evalPrim p sargs =
         one_arg >>= \case
           SLV_Tuple _ x -> return x
           _ -> illegal_args
-      regex <- structKeyRegex
       seenKeysRef <- liftIO $ newIORef S.empty
       let go = \case
             SLV_Tuple _ [kv, tv] -> do
               kbs <- mustBeBytes kv
-              k <- verifyStructId regex $ bunpack kbs
+              k <- verifyStructId $ bunpack kbs
               seenKeys <- liftIO $ readIORef seenKeysRef
               when (S.member k seenKeys) $
                 expect_ $ Err_Struct_Key_Not_Unique (S.toList seenKeys) k
@@ -3612,10 +3627,10 @@ evalPrim p sargs =
       kts <- mapM go as
       retV $ (lvl, SLV_Type $ ST_Struct kts)
       where
-        verifyStructId r s = do
+        verifyStructId s = do
           at <- withAt id
           verifyNotReserved at s
-          bool (expect_ $ Err_Struct_Key_Invalid s) (return s) $ matched $ s ?=~ r
+          bool (expect_ $ Err_Struct_Key_Invalid s) (return s) $ isStructKey s
     SLPrim_Struct_fromTuple ts -> do
       tv <- one_arg
       at <- withAt id
@@ -3678,6 +3693,7 @@ evalPrim p sargs =
           return (lvl, SLV_Tuple at tupvs')
     SLPrim_Object -> do
       objm <- mustBeObject =<< one_arg
+      verifyFieldNames objm
       vm <-
         mapWithKeyM
           (\k v -> do
@@ -3711,6 +3727,7 @@ evalPrim p sargs =
       (val_t, val_a) <- compileTypeOf val_v
       fieldName <- mustBeBytes field_v
       let fieldName' = bunpack fieldName
+      verifyFieldName fieldName'
       let objFields = M.fromList $ objstrTypes obj_t
       let result_t = T_Object $ M.insert fieldName' val_t objFields
       -- DLE_ObjectSet only applies when updating an existing field,
@@ -3859,6 +3876,7 @@ evalPrim p sargs =
     SLPrim_Data -> do
       at <- withAt id
       argm <- mustBeObject =<< one_arg
+      verifyFieldNames argm
       varm <-
         mapWithKeyM
           (\k v -> do
@@ -4003,6 +4021,7 @@ evalPrim p sargs =
       let go k (at, t) = do
             warnInteractType t
             m_alias <- fromMaybe [] <$> mapM mustBeTupleOfBytes (M.lookup k aliasEnv)
+            mapM_ verifyFieldName $ k : map bunpack m_alias
             when (isNothing nv) $ do
               let names = k : map bunpack m_alias
               mapM_ (verifyName at "View" []) names
@@ -4138,6 +4157,7 @@ evalPrim p sargs =
               m_alias <- mapM (return . bunpack <=< mustBeBytes . sss_val) $ M.lookup k ae
               -- XXX support raw calls
               let k' = Just $ fromMaybe k m_alias
+              mapM_ verifyFieldName k'
               return $
                 SLSSVal at Public uni $
                   SLV_Prim $
@@ -4821,6 +4841,7 @@ evalPrim p sargs =
       let checkint = \case
             SLSSVal t_at _ _ (SLV_Type t) -> return $ (t_at, t)
             SLSSVal idAt _ _ idV -> locAt idAt $ expect_t idV $ Err_App_InvalidInteract
+      verifyFieldNames objEnv
       SLInterface <$> mapM checkint objEnv
     makeParticipant :: Bool -> Bool -> App SLSVal
     makeParticipant isAPI isClass = do

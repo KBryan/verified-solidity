@@ -3047,6 +3047,23 @@ const t = thisViewSecs();
 
 You can fix this error by using `{!rsh} thisConsensusSecs` or `{!rsh} lastConsensusSecs` there instead.
 
+## {#RE0145} RE0145
+
+This error indicates that the name of an object's field, a `{!rsh} Data` variant, a view, a remote function, or a field of a participant's interface has a character that is not allowed.
+These names may only have the letters `a` to `z` and `A` to `Z`, digits, `_` and `$`, because the compiler uses them as names in the generated code.
+
+For example, the code below erroneously has a space in a name:
+
+```reach
+const Point = Object({ 'x position': UInt });
+```
+
+You can fix this error by using another name:
+
+```reach
+const Point = Object({ xPosition: UInt });
+```
+
 ## {#RETH0001} RETH0001
 
 This error indicates that a View or API uses more arguments than are supported on the ETH connector.
@@ -3651,6 +3668,14 @@ transfer(balance()).to(Seller);
 A deadline after which someone else can act also works; see @{seclink("guide-timeout")}.
 If the program needs the account by design, and the money is its own, you can ignore the warning.
 If the program holds no money there, say so in the loop's invariant, as `{!rsh} balance() == 0`.
+
+## {#RW0008} RW0008
+
+This warning indicates that the z3 or solc on your `PATH` is not the version that the compiler is tested with.
+Another z3 may fail to prove something that is true, or have bugs that this version does not.
+Another solc can produce different bytecode, or refuse the program.
+
+You can fix this warning by installing the version it names; @{seclink("guide-verified-solidity-start")} says how.
 
 ## {#RV0000} RV0000
 

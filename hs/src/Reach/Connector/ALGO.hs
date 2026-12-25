@@ -639,7 +639,7 @@ render ilvlr = \case
       IDo -> modifyIORef ilvlr $ \x -> x - 1
     case t of
       "" -> return []
-      _ -> r ["//", t]
+      _ -> r ["//", line t]
   TLabel lab -> r [lab <> ":"]
   TFor_top maxi ->
     r [("// for runs " <> texty maxi <> " times")]
@@ -647,12 +647,13 @@ render ilvlr = \case
     r ["bnz", top_lab, ("// for runs " <> texty maxi <> " times")]
   TLog sz ->
     r ["log", ("// up to " <> texty sz <> " bytes")]
-  TStore sl lab -> r ["store", texty sl, ("// " <> lab)]
-  TLoad sl lab -> r ["load", texty sl, ("// " <> lab)]
+  TStore sl lab -> r ["store", texty sl, ("// " <> line lab)]
+  TLoad sl lab -> r ["load", texty sl, ("// " <> line lab)]
   TResource rs -> r [("// resource: " <> texty rs)]
   TCostCredit i -> r [("// cost credit: " <> texty i)]
   TCheckOnCompletion -> r [("// checked on completion")]
   where
+    line = LT.pack . inLineComment . LT.unpack
     r l = do
       i <- readIORef ilvlr
       let i' = replicate i " "

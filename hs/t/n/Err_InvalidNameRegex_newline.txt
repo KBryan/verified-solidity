@@ -1,0 +1,9 @@
+reachc: error[RE0017]: Invalid Participant name. Participant names must be of the format [a-zA-Z][_a-zA-Z0-9]* but received: `A
+B evil`
+
+  ./Err_InvalidNameRegex_newline.rsh:4:24:application
+
+  4|   const A = Participant(Bytes.fromHex('0x410a42206576696c'), {});
+
+For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0017
+
