@@ -7,6 +7,14 @@ SOLC_IMAGE=ethereum/solc:${SOLC_VERSION}-alpine
 ALPINE_VERSION=3.15.0
 ALPINE_IMAGE=alpine:${ALPINE_VERSION}
 Z3_VERSION=4.12.5
+# The files that CI and the setup guide download; update them with the versions
+# above. Those of solc are also in https://binaries.soliditylang.org (list.json).
+# z3 publishes none, so these are of the files as downloaded on 2026-12-25.
+SOLC_LINUX_SHA256=d5f23436f443edb85d8e76906d12f0a86ce0490e7663a9e608efeb7a93f149ef
+SOLC_MACOS_SHA256=0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30ab9
+Z3_LINUX_X64_SHA256=f036574d5e2029c9204fff3503cfe68ddf41fa6fdebb39beed99e1bf355b7fee
+Z3_MACOS_ARM64_SHA256=dff1bb8dc0544cd71ae91430f76013f9675bcefd9147be433b663490bf1a30d0
+Z3_MACOS_X64_SHA256=bdae89502a83f564e4b8da490e5f2596f1e6fa24196c98f5b8544b25c1775794
 GOLANG_VERSION=1.18.4-alpine3.15
 GOLANG_IMAGE=golang:${GOLANG_VERSION}
 DEBIAN_VERSION=buster-slim

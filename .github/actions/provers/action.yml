@@ -1,5 +1,5 @@
 name: Install solc and z3
-description: The versions pinned in DEPS, on PATH. Also sets SOLC_VERSION, Z3_VERSION and MO_SHA256.
+description: The versions pinned in DEPS, on PATH, after comparing their checksums. Also sets SOLC_VERSION, Z3_VERSION and MO_SHA256.
 runs:
   using: composite
   steps:
@@ -10,6 +10,8 @@ runs:
         {
           echo "SOLC_VERSION=$SOLC_VERSION"
           echo "Z3_VERSION=$Z3_VERSION"
+          echo "SOLC_LINUX_SHA256=$SOLC_LINUX_SHA256"
+          echo "Z3_LINUX_X64_SHA256=$Z3_LINUX_X64_SHA256"
           echo "MO_SHA256=$MO_SHA256"
         } >> "$GITHUB_ENV"
         mkdir -p "$HOME/.local/bin"
@@ -20,6 +22,7 @@ runs:
       run: |
         curl -fsSL --retry 5 --retry-all-errors -o "$HOME/.local/bin/solc" \
           "https://github.com/ethereum/solidity/releases/download/v${SOLC_VERSION}/solc-static-linux"
+        echo "${SOLC_LINUX_SHA256}  $HOME/.local/bin/solc" | sha256sum -c -
         chmod +x "$HOME/.local/bin/solc"
 
     - name: Install z3
@@ -28,6 +31,7 @@ runs:
         name="z3-${Z3_VERSION}-x64-glibc-2.35"
         curl -fsSL --retry 5 --retry-all-errors -o z3.zip \
           "https://github.com/Z3Prover/z3/releases/download/z3-${Z3_VERSION}/${name}.zip"
+        echo "${Z3_LINUX_X64_SHA256}  z3.zip" | sha256sum -c -
         unzip -q z3.zip -d "$HOME/z3"
         rm z3.zip
         d="$HOME/z3/${name}/bin"
