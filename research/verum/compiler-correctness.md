@@ -31,10 +31,10 @@ The behavioural tests run the 14 programs of the playground.
 They are also compared with contracts written by hand from their [requirements](evaluation/requirements.md), on random sequences of calls; no difference was found that was not a mistake in the hand-written one.
 A lowering bug would verify a different contract from the one written, so `hs/src/Reach/Verum/` is a high-risk area.
 
-Since 2026-12-25 a [reference interpreter](../../specs/verum-reference-interpreter.md) runs a part of Verum from its syntax tree, and `scripts/check-verum-interpreter.sh` compares seven programs with it on random calls.
-No difference was found.
-It was written because a lowering in which `delete` did nothing passed every check there was; it finds that one.
-It is not run in CI, it shares the parser with the compiler, and it does not support tokens, time limits, events or later steps by participants.
+Since 2026-12-25 a [reference interpreter](assurance/reference-interpreter.md) runs Verum programs from their syntax tree, and `scripts/check-verum-differential.sh` makes the same random calls on it and on the contract.
+All 16 programs of the playground agree, also in CI.
+It was written because a lowering in which `delete` did nothing passed every check there was; it finds that one, and [ten more that were planted](assurance/differential-testing.md#can-it-find-anything).
+It shares the parser with the compiler, and [refuses by name](assurance/reference-interpreter.md#what-it-does-not-support) what it does not support.
 
 ### 2. Are refinement obligations consistent?
 
@@ -138,7 +138,7 @@ the Verum lexer, parser and lowering; Reach's evaluator, linearizer and optimize
 In order of value for effort:
 
 1. Test Verum programs against a reference interpreter with random inputs, to find differences between the verified program and the emitted contract.
-   The playground is now compared with hand-written contracts, which covers those 14 programs. An interpreter would cover any program, and would not share a person's misreading.
+   Done on 2026-12-25 for the 16 programs of the playground: [differential testing](assurance/differential-testing.md). Programs that nobody wrote for a test would find more.
 2. Run Verum contracts on an Algorand devnet, as is done for Solidity on a simulated EVM.
 3. Record the solver's version and cache use in the verification report, and add an option to verify without the cache.
    Done on 2026-12-24: `vr_solver`, `vr_cache` and `--no-smt-cache`.

@@ -1,0 +1,242 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: event",
+ "program": "07-merchant-shop",
+ "trace": {
+  "number": 2,
+  "steps": [
+   {
+    "action": "Merchant@13",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "left": {
+       "UInt": "25"
+      },
+      "price": {
+       "UInt": "1"
+      },
+      "stock": {
+       "UInt": "25"
+      }
+     },
+     "waitsFor": [
+      "Customer_buy"
+     ]
+    },
+    "args": [
+     {
+      "UInt": "1"
+     },
+     {
+      "UInt": "25"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Merchant@13"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000019",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x",
+     "seen": [
+      "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "0x0000000000000000000000000000000000000000000000000000000000000019"
+     ],
+     "signature": "((uint256,uint256,uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Merchant@13(1, 25) from host in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "Customer_buy",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "left": {
+       "UInt": "25"
+      },
+      "price": {
+       "UInt": "1"
+      },
+      "stock": {
+       "UInt": "25"
+      }
+     },
+     "waitsFor": [
+      "Customer_buy"
+     ]
+    },
+    "args": [
+     {
+      "UInt": "0"
+     }
+    ],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Merchant": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      },
+      "left": {
+       "UInt": "25"
+      },
+      "price": {
+       "UInt": "1"
+      },
+      "stock": {
+       "UInt": "25"
+      }
+     },
+     "waitsFor": [
+      "Customer_buy"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [
+     {
+      "args": [
+       {
+        "Address": "0x0000000000000000000000000000000000004057"
+       },
+       {
+        "UInt": "0"
+       }
+      ],
+      "name": "Log_sold"
+     }
+    ],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [
+      {
+       "data": "0x00000000000000000000000000000000000000000000000000000000000040570000000000000000000000000000000000000000000000000000000000000000",
+       "topic": "0x9ce9b23c7acd949fd9a6268d9423973765a58b7796a4d8e90a77240c36b3ed9f"
+      }
+     ],
+     "held": "0",
+     "line": null,
+     "returned": "0x0000000000000000000000000000000000000000000000000000000000000019",
+     "seen": [
+      "0x0000000000000000000000000000000000000000000000000000000000000001",
+      "0x0000000000000000000000000000000000000000000000000000000000000019"
+     ],
+     "signature": "Customer_buy(uint256)",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "UInt": "25"
+    },
+    "status": "accepted",
+    "text": "Customer_buy(0) from host in block 1001",
+    "time": 1001,
+    "tokens": "0",
+    "transfers": [
+     {
+      "amount": "0",
+      "currency": "network",
+      "to": "0x0000000000000000000000000000000000004057"
+     }
+    ]
+   }
+  ]
+ },
+ "why": "a sale emits its event"
+}

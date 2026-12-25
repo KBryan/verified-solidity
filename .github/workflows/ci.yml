@@ -8,12 +8,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Once a week, with more random calls than a pull request makes, and others.
+  schedule:
+    - cron: "17 4 * * 1"
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -70,6 +73,7 @@ jobs:
         run: |
           mkdir compiler
           cp "$(cd hs && stack exec -- which reachc)" compiler/
+          cp "$(cd hs && stack exec -- which verum-interp)" compiler/
           cp "hs/$(cd hs && stack path --dist-dir)/build/reach-test/reach-test" compiler/
           tar -czf compiler.tar.gz compiler \
             hs/package.yaml hs/src/Reach/Version.hs hs/sol/stdlib.sol
@@ -190,6 +194,36 @@ jobs:
         env:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
+
+      # The same calls on each Verum program, as a reference interpreter reads
+      # it, and on its contract: a fixed seed, and the recorded cases. The
+      # self-test first shows that a difference, and a comparison that did not
+      # happen, are both noticed. A run that is started by hand or by the
+      # schedule makes four times as many calls, with a seed of its own, which
+      # is in the report.
+      - name: Compare the contracts with the reference interpreter
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        env:
+          SEED: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.run_number || 1 }}
+          SEQUENCES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 400 || 100 }}
+        run: |
+          scripts/check-verum-differential.sh --self-test
+          scripts/check-verum-differential.sh "$RUNNER_TEMP/differential"
+
+      - name: Upload the report of the comparison
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: verum-differential
+          path: |
+            ${{ runner.temp }}/differential/report.json
+            ${{ runner.temp }}/differential/cases/
+          if-no-files-found: ignore
+
+      # Each mistake that was found in the verifier stays corrected.
+      - name: Check the corrections to the verifier
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: scripts/check-verum-regressions.py
 
       # Vulnerable contracts from SmartBugs Curated, written in Verum: which
       # mistakes are refused, and which are not, must be as recorded in

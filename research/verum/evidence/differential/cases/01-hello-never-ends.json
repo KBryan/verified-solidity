@@ -1,0 +1,173 @@
+{
+ "format": "verum-case/1",
+ "foundWith": "a planted mistake: never-ends",
+ "program": "01-hello",
+ "trace": {
+  "number": 0,
+  "steps": [
+   {
+    "action": "Host@10",
+    "after": {
+     "terminated": false,
+     "values": {
+      "Host": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      }
+     },
+     "waitsFor": [
+      "Guest_wave"
+     ]
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {},
+     "waitsFor": [
+      "Host@10"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x0000000000000000000000000000000000000000000000000000000000000000",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x",
+     "seen": [
+      "0x48656c6c6f2c20566572756d0000000000000000000000000000000000000000"
+     ],
+     "signature": "((uint256))",
+     "terminated": false,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "Unit": null
+    },
+    "status": "accepted",
+    "text": "Host@10() from host in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   },
+   {
+    "action": "Guest_wave",
+    "after": {
+     "terminated": true,
+     "values": {},
+     "waitsFor": []
+    },
+    "args": [],
+    "balanceChanges": {
+     "alice": {
+      "network": "0",
+      "token": "0"
+     },
+     "bob": {
+      "network": "0",
+      "token": "0"
+     },
+     "carol": {
+      "network": "0",
+      "token": "0"
+     },
+     "host": {
+      "network": "0",
+      "token": "0"
+     },
+     "payee": {
+      "network": "0",
+      "token": "0"
+     }
+    },
+    "before": {
+     "terminated": false,
+     "values": {
+      "Host": {
+       "Address": "0x0000000000000000000000000000000000004057"
+      }
+     },
+     "waitsFor": [
+      "Guest_wave"
+     ]
+    },
+    "caller": "0x0000000000000000000000000000000000004057",
+    "events": [],
+    "evm": {
+     "arguments": "0x",
+     "balances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "events": [],
+     "held": "0",
+     "line": null,
+     "returned": "0x000000000000000000000000000000000000000000000000000000000000002a",
+     "seen": [
+      "0x"
+     ],
+     "signature": "Guest_wave()",
+     "terminated": true,
+     "tokenBalances": [
+      "0",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     "tokensHeld": "0"
+    },
+    "payment": "0",
+    "returns": {
+     "UInt": "42"
+    },
+    "status": "accepted",
+    "text": "Guest_wave() from host in block 1000",
+    "time": 1000,
+    "tokens": "0",
+    "transfers": []
+   }
+  ]
+ },
+ "why": "nothing is possible after the program has ended"
+}
