@@ -50,7 +50,7 @@ None of the 660 programs in this repository gets a different verdict with the fi
 
 ## Solution
 
-1. **A**: assert the equation only under the conditions of its branch (`smtAssertCtxt`). The variable itself may keep its range: with no equation it is only an unknown number.
+1. **A**: assert the range of the value only under the conditions of its branch (`smtAssertCtxt`), and its equation on every path. The variable is new, and its expression has some value for all arguments, so the equation alone only names that value and restricts no other variable. (Changed after the first version of this fix; see [Speed](#speed).)
 2. **B**: `floatIf` does not lift an operation that is valid only for some inputs: `+`, `-`, `*`, `/`, `%`, `muldiv`, casts, `Bytes.fromUInt` and `BytesDyn.slice`. Comparisons and other operations that have a value for every input are still lifted.
 3. **C**: where a reduction is proved, also prove that the order does not matter: `f(f(b, x), y) == f(f(b, y), x)` for all `b` and all entries `x` and `y` with different keys. If that fails, or the solver answers `unknown`, the program is refused, with a message that says so.
 
@@ -87,6 +87,23 @@ None of the 660 programs in this repository gets a different verdict with the fi
 | Rule 3, that keys differ | yes, by a correct program that is then refused |
 
 For `*` and `muldiv`, I found no program that needs rule 2: the claim that they do not overflow stays in the branch, and keeps them there. They are in the rule because nothing guarantees that.
+
+### Speed
+
+The first version of rule 1 did the reverse: the equation only on its branch, and the range on every path.
+That is sound too, but then the solver can use a definition only where it has decided the branches around it, which is probably why it was slow.
+On `examples/pq-authority-account/verifier.rsh`, which has thousands of nested conditionals, it was about 11 times slower:
+
+| Compiler | Time | Theorems |
+|---|---|---|
+| Before this fix (635b415) | 3m59s | 254, no failures |
+| First version of rule 1 (1ed9a0b) | 45m31s | 254, no failures |
+| Rule 1 as it is now | 4m28s | 254, no failures |
+
+I compiled all programs in the repository but this one with `--sol`, 1216 of them, with both versions of rule 1.
+1214 have the same exit status, the same failures and the same Solidity; some failures show another counterexample.
+The other two, `hs/t/y/array_groups.rsh` and `hs/t/y/pow.rsh`, took more than 200 seconds with both, so I stopped them. They pass as golden tests, without `--sol`.
+With the range on every path again, `sol_only_branch_range` and `branch_range_veri` fail.
 
 ## Alternatives rejected
 

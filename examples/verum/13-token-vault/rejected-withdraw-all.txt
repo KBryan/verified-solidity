@@ -10,10 +10,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709583212;
 
   const total/601 = <loop variable>;
-  //    ^ could = 18446744073709551613
+  //    ^ could = 18446744073709583210
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .api34.dom/650 = protect<Tuple(UInt)>("Saver_withdraw".interact.in());
   //    ^ could = [1 ]
@@ -22,7 +22,7 @@ Verification failed:
   //    ^ could = [1 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
   const p$/2429 = <map reduction>;
-  //    ^ could = 18446744073709551613
+  //    ^ could = 18446744073709583210
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization
@@ -43,7 +43,7 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const total/601 = <loop variable>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 1
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .fork72.msg/687 = <a publication>;
   //    ^ could = Saver_withdraw0_72([1 ] )
@@ -52,7 +52,7 @@ Verification failed:
   //    ^ could = [1 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
   const p$/1287 = <map reduction>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 1
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization
@@ -72,16 +72,16 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const total/601 = <loop variable>;
-  //    ^ could = 18446744073709551613
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .fork72.msg/687 = <a publication>;
-  //    ^ could = Saver_withdraw0_72([1 ] )
+  //    ^ could = Saver_withdraw0_72([18446744073709551614 ] )
   //      from: ./rejected-withdraw-all.verum:26:31:dot
   const data_id/819 = <switch case binding for .fork72.msg/687>;
-  //    ^ could = [1 ]
+  //    ^ could = [18446744073709551614 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
   const p$/1643 = <map reduction>;
-  //    ^ could = 18446744073709551613
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization

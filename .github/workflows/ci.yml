@@ -205,13 +205,43 @@ jobs:
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verum-testnet.sh
 
+  # The hardest program for the solver: a post-quantum signature verifier
+  # with thousands of nested conditionals. It takes a few minutes, and once
+  # took 45 after a change to the verifier that no other check noticed. The
+  # limit is for that, so find out what became slow before raising it.
+  pq-verifier:
+    name: Post-quantum verifier, with a time limit
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - uses: ./.github/actions/compiler
+
+      - name: Verify pq-authority-account/verifier.rsh
+        working-directory: examples/pq-authority-account
+        env:
+          LIMIT_MINUTES: 15
+        run: |
+          rm -rf build
+          start=$SECONDS
+          status=0
+          timeout "${LIMIT_MINUTES}m" reachc --disable-reporting --sol verifier.rsh || status=$?
+          echo "took $((SECONDS - start)) seconds"
+          if [ "$status" = 124 ]; then
+            echo "::error::verifier.rsh took more than $LIMIT_MINUTES minutes to verify: did a change make the solver slower?"
+          fi
+          [ "$status" = 0 ] || exit "$status"
+          python3 -c 'import json,sys; d=json.load(open("build/verifier.main.verify.json")); sys.exit(0 if d["vr_verified"] and d["vr_theoremCount"] > 0 else "verify.json does not report full verification")'
+
   # The check that the branch protection of `main` requires, by this name.
   # It must run even if a job above failed or was cancelled: GitHub counts a
   # skipped required check as passed.
   verified-solidity:
     name: Build + verified-Solidity tests
     if: ${{ always() }}
-    needs: [build, haskell-tests, examples]
+    needs: [build, haskell-tests, examples, pq-verifier]
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
@@ -219,8 +249,8 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "build, haskell-tests, examples: $RESULTS"
-          test "$RESULTS" = "success success success"
+          echo "build, haskell-tests, examples, pq-verifier: $RESULTS"
+          test "$RESULTS" = "success success success success"
 
   format:
     name: Haskell formatting (ormolu)
