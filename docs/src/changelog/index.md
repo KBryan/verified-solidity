@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/24: On Ethereum, the getter that is generated for each `Map` (`_reachm_0Ref` and so on) is now refused while the contract pays ether, moves a token or creates a contract, as a `{!rsh} View` is.
+  Before, it could show another contract the state from before the step.
 + 2026/12/24: On Ethereum, a contract can now pay ether to smart-contract wallets that need more than 2,300 gas to take it.
   Every contract that pays ether now holds a lock for the whole of each step, so the recipient cannot call it back, or read its `{!rsh} View`s, while it is paid.
   A step costs about 3,200 gas more, unless the contract held the lock already.

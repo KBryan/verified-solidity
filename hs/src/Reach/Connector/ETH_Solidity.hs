@@ -1878,13 +1878,26 @@ instance SolStmts SMapY where
     let int_defn =
           solFunctionLike (SFLFun False False (solMapRefInt_ name) ret) args $
             solIf_ eq do_some do_none
-    let ext_defn =
-          solFunctionLike (SFLFun True False (solMapRefExt_ name) ret) args $
-            [solSet "res" (solApply (solMapRefInt_ name) ["addr"])]
     return $
       ["mapping (" <> keyTy <> " => " <> valTy <> ") " <> name <> semi]
         <> int_defn
-        <> ext_defn
+
+-- The getter of a map, which anyone can call, so it refuses when a view does.
+-- `solViewCheck` needs every step to have been emitted.
+newtype MapGetX = MapGetX (CLVar, CLDef)
+
+instance SolStmts MapGetX where
+  solS (MapGetX (v, d)) =
+    case d of
+      CLD_Map {..} -> do
+        let name = pclv v
+        keyTy <- solType_ $ maybe (T_UInt UI_Word) (const cldm_kt) $ M.lookup cldm_kt baseTypes
+        valTy <- solType $ maybeT cldm_ty
+        check <- solViewCheck
+        return $
+          solFunctionLike (SFLFun True False (solMapRefExt_ name) (Just $ valTy <> " memory res")) [solDecl "addr" keyTy] $
+            check <> [solSet "res" (solApply (solMapRefInt_ name) ["addr"])]
+      _ -> return []
 
 data SolMap t k v = SolMap ((k, v) -> t) (M.Map k v)
 
@@ -2135,7 +2148,8 @@ instance SolStmts CLProg where
     mem <- createMem clp_defs
     funs <- solSM IntX clp_funs
     apis <- solSM ExtX clp_api
-    return $ defs <> mem <> funs <> apis
+    getters <- solSM MapGetX clp_defs
+    return $ defs <> mem <> funs <> apis <> getters
 
 instance (SolStmts a) => SolStmts (IGd a) where
   solS (IGd x _) = solS x
