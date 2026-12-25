@@ -166,7 +166,9 @@ The `{!cmd} reach run` command uses the following interface:
 $ reach run [APP or DIR] [ARGS]
 ```
 
-`APP` represents a Reach module name without its extension (e.g. "index" by default).
+`APP` represents a Reach or Verum module name (e.g. "index" by default).
+It may include its extension, `.rsh` or `.verum`.
+If there is both an `APP.rsh` and an `APP.verum`, it must: they compile to the same file, so `{!cmd} reach run` does not guess.
 
 If no `APP` or `DIR` is provided then `index` in the current working directory is assumed.
 
@@ -176,7 +178,8 @@ If `DIR` matches an existing, relative subdirectory of the current working direc
 
 This assumes
 
-+ Your Reach program is named `APP.rsh`.
++ Your program is named `APP.rsh`, or `APP.verum` if it is written in [Verum](##guide-verum).
+  Verum programs need the compiler that is built from this repository, with `{!cmd} REACH_DOCKER=0`: the published Docker images are older than Verum.
 + You are using the JavaScript backend and your frontend is named `APP.mjs`.
 It also assumes the backend is located at `DIR/build/APP.main.mjs`, and only depends on the Reach standard library.
 

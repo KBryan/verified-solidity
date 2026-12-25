@@ -10,6 +10,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 @{rcNext("0.1.13-rc.4")}
 
++ 2026/12/25: `{!cmd} reach run` runs Verum programs, with the compiler built from this repository.
+  It also accepts a program's file name, such as `index.verum`.
+  A directory with both an `index.rsh` and an `index.verum` now needs one: `{!cmd} reach run` used to take `index.rsh`.
+  See @{seclink("ref-usage-run")}.
 + 2026/12/25: CI now checks what Verum does with the vulnerable contracts from SmartBugs Curated, and runs the attacks on the emitted Solidity.
 + 2026/12/25: Added a prototype of a reference interpreter for a part of Verum, for testing the compiler.
   `scripts/check-verum-interpreter.sh` makes random calls on it and on the emitted Solidity, and compares them.

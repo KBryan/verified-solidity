@@ -165,6 +165,9 @@ scripts/check-verum-guards.py
 # Compare emitted contracts with the reference interpreter of Verum (hs/app/verum-interp); --self-test checks the check
 scripts/check-verum-interpreter.sh
 
+# Check which program `reach run` compiles, without running it (no Docker needed)
+scripts/check-reach-run.sh
+
 # Give Solidity versions of the mistakes Verum rejects to slither and SMTChecker (needs slither 0.11.6)
 scripts/check-verum-solidity-tools.py
 

@@ -848,12 +848,16 @@ withCompose DockerMeta {..} wrapped = do
   where
     notw = intercalate "\n" . fmap stripEnd . T.lines
 
+-- | The extensions of the programs that `reach run` compiles
+sourceExts :: [FilePath]
+sourceExts = [".rsh", ".verum"]
+
 argAppOrDir :: Parser FilePath
 argAppOrDir =
   strArgument $
     metavar "APP or DIR"
       <> help
-        "May be either a module name without its extension (e.g. \"index\") or a relative sub-directory path"
+        "May be either a module name (e.g. \"index\") or a relative sub-directory path"
       <> value ""
 
 manyArgs :: String -> Parser [Text]
@@ -1195,7 +1199,13 @@ run' = command "run" . info f $ d <> noIntersperse
       warnDeprecatedFlagIsolate i
       dieConnectorModeBrowser
       e@Env {..} <- ask
-      proj@Project {..} <- projectFrom appOrDir'
+      -- `shop.verum` names the application `shop`, and which program it is
+      (app, mext) <- liftIO $ do
+        isDir <- doesDirectoryExist appOrDir'
+        pure $ case splitExtension appOrDir' of
+          (a, x) | x `elem` sourceExts && not isDir -> (a, Just x)
+          _ -> (appOrDir', Nothing)
+      proj@Project {..} <- projectFrom app
       dd <- devnetDeps e_disableReporting
       let Var {..} = e_var
       let Scaffold {..} = mkScaffold proj
@@ -1208,7 +1218,7 @@ run' = command "run" . info f $ d <> noIntersperse
           , (containerDockerIgnore, hostDockerIgnore)
           ]
       cleanup <- intercalate "\n" <$> forM toClean (pure . (\a -> "rm " <> esc' a) . snd)
-      let rsh = projDirContainer </> unpack projName <> ".rsh"
+      let srcName x = unpack projName <> x
       let mjs = projDirContainer </> unpack projName <> ".mjs"
       -- XXX the program may not have the export 'main'
       let bjs = projDirContainer </> "build" </> unpack projName <> ".main.mjs"
@@ -1216,11 +1226,24 @@ run' = command "run" . info f $ d <> noIntersperse
             liftIO . whenM (not <$> doesFileExist p)
               . die
               $ takeFileName p <> " doesn't exist."
-      abortIfAbsent rsh
+      present <- liftIO $ filterM (\x -> doesFileExist $ projDirContainer </> srcName x) sourceExts
+      ext <- case (mext, present) of
+        (Just x, _) -> pure x
+        (Nothing, [x]) -> pure x
+        (Nothing, []) -> liftIO . die $ L.intercalate " or " (map srcName sourceExts) <> " doesn't exist."
+        -- They compile to the same file, so a guess could run the wrong one
+        (Nothing, xs) ->
+          liftIO . die $
+            "There are both " <> L.intercalate " and " (map srcName xs)
+              <> ". Say which to run, e.g. `reach run "
+              <> srcName (L.last xs)
+              <> "`."
+      let src = projDirContainer </> srcName ext
+      abortIfAbsent src
       abortIfAbsent mjs
       scaffold' False True proj
 
-      let target = pack $ projDirRel </> unpack projName <> ".rsh"
+      let target = pack $ projDirRel </> srcName ext
       let dr = recursiveDisableReporting e_disableReporting
       let recompile' =
             [N.text|
@@ -1237,11 +1260,12 @@ run' = command "run" . info f $ d <> noIntersperse
 
       recompile <- liftIO $
         ifM
-          (not <$> doesFileExist bjs)
+          -- With two programs, the backend may be the other one's
+          (orM [pure $ length present > 1, not <$> doesFileExist bjs])
           (pure $ Just recompile')
           $ do
             b <- modificationTime <$> getFileStatus bjs
-            r <- modificationTime <$> getFileStatus rsh
+            r <- modificationTime <$> getFileStatus src
             pure $ if r > b then Just recompile' else Nothing
 
       let dm@DockerMeta {..} = mkDockerMetaProj e proj Console

@@ -61,6 +61,10 @@ jobs:
         id: build
         run: make -C hs hs-build
 
+      # Which program `reach run` compiles; it runs nothing.
+      - name: Check reach run
+        run: scripts/check-reach-run.sh
+
       # For the jobs below. A tar keeps the binaries executable.
       - name: Pack the compiler, the tests and the generated files
         run: |
