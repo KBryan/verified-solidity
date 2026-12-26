@@ -24,6 +24,7 @@ import GHC.Stack (HasCallStack)
 import Numeric (showHex)
 import Reach.AST.Base
 import Reach.Counter
+import Reach.Inputs (sha256Hex)
 import Reach.Pretty
 import Reach.Texty
 import Reach.Util
@@ -932,21 +933,31 @@ data DLEvmLit
   | EL_Bytes B.ByteString
   deriving (Eq, Ord, Generic)
 
+-- | What a `Contract.evmRead` calls.
+data DLEvmTarget
+  = ET_Address Integer
+  | -- | EVM code, which the constructor deploys as a contract of its own
+    ET_Code B.ByteString
+  deriving (Eq, Ord, Generic)
+
 -- | What `Contract.evmRead` declares, besides its types: where to read, and an
 -- example that the constructor runs, so that the contract cannot be deployed
 -- where the example does not work.
 data DLEvmRead = DLEvmRead
   { der_at :: SrcLoc
-  , der_address :: Integer
+  , der_target :: DLEvmTarget
   , der_example :: [DLEvmLit]
   , -- | What the example gives, if that is known.
     der_expected :: Maybe DLEvmLit
   }
   deriving (Eq, Ord, Generic)
 
--- | The address as the reports show it.
-evmReadAddress :: DLEvmRead -> String
-evmReadAddress (DLEvmRead {..}) = "0x" <> showHex der_address ""
+-- | The target as the reports show it.
+evmReadTarget :: DLEvmRead -> String
+evmReadTarget (DLEvmRead {..}) =
+  case der_target of
+    ET_Address a -> "0x" <> showHex a ""
+    ET_Code c -> "code sha256:" <> sha256Hex c
 
 data DLExpr
   = DLE_Arg SrcLoc DLArg
@@ -1162,7 +1173,7 @@ instance PrettySubst DLExpr where
       return $ "ContractFromAddress" <> parens (render_das [addr'])
     DLE_EvmRead _ _ er _ as -> do
       as' <- render_dasM as
-      return $ "evmRead" <> brackets (pretty $ evmReadAddress er) <> parens as'
+      return $ "evmRead" <> brackets (pretty $ evmReadTarget er) <> parens as'
     DLE_ContractNew _ cns dr -> do
       cns' <- prettySubst cns
       dr' <- prettySubst dr

@@ -23,4 +23,5 @@ This is an example, and nobody has audited it.
 
 `foundry-test/Reads.t.sol` also attacks the emitted code of a second program, `foundry-test/reads.verum`.
 That one reads an address where the tests put code that writes storage, sends ETH, calls back, gives answers of the wrong size, or uses all the gas.
+`Code.t.sol` tests two programs that bring EVM code of their own, for `CLZ` (`clz.verum`) and `BLOBHASH` (`blobhash.verum`), and lets strangers call that code directly.
 They compile for `paris`, and run on the hardfork that each test chooses, so they need a Foundry that knows `osaka`.

@@ -1,0 +1,49 @@
+verum 0.1
+// Nothing is known of what code gives either, also when it is easy to see from
+// its bytes. Each claim is false for one argument and one answer only, so that
+// the solver finds the same counterexample on every platform.
+
+let clz = Contract.evmRead({ code: "0x6000351e60005260206000f3", takes: [UInt], gives: UInt, example: [[1], 255] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    atMost: (UInt) -> UInt
+    asExample: () -> UInt
+    twice: (UInt) -> UInt
+    inBranch: (UInt) -> UInt
+  }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api A.atMost(x) as k {
+          let v = clz(x)
+          assert(x != 0 or v != 257, "FALSE: it is at most 256")
+          k(v)
+          next n
+        }
+        on api A.asExample() as k {
+          let v = clz(1)
+          assert(v != 0, "FALSE: it is as in the example")
+          k(v)
+          next n
+        }
+        on api A.twice(x) as k {
+          let v = clz(x)
+          let w = clz(x)
+          assert(x != 0 or v != 0 or w != 1, "FALSE: two equal reads agree")
+          k(w)
+          next n
+        }
+        on api A.inBranch(x) as k {
+          let v = if x > 5 { clz(x) } else { 0 }
+          assert(x != 6 or v != 257, "FALSE: it is at most 256, in a branch")
+          k(v)
+          next n
+        }
+      }
+  }
+}

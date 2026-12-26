@@ -714,11 +714,15 @@ const identity = Contract.evmRead({
 const y = identity(x);
 ```
 
-Declares a function that reads from a fixed address with the EVM's `STATICCALL`.
-It is for precompiles and system contracts, which take bytes and not the name of a function, such as the P-256 signature check at `{!rsh} 0x100`.
+Declares a function that reads with the EVM's `STATICCALL`, from a fixed address or with EVM code that the program brings.
+An address is for precompiles and system contracts, which take bytes and not the name of a function, such as the P-256 signature check at `{!rsh} 0x100`.
+Code is for opcodes that the pinned solc does not have.
 The declaration may be anywhere, but the function may only be used in a consensus step, and only on Ethereum-like connectors.
 
 + `{!rsh} address` is a number that is known when compiling.
+  A declaration has either this or `{!rsh} code`.
++ `{!rsh} code` is EVM code in hexadecimal, as a string that starts with `0x` and is known when compiling.
+  See [below](#evm-read-code).
 + `{!rsh} takes` is a list of the types of the arguments: `{!rsh} UInt`, `{!rsh} Digest`, `{!rsh} Bytes(n)` or `{!rsh} Array(Bytes(32), n)`.
   Their exact bytes are sent one after another, with no selector, length or padding.
 + `{!rsh} gives` is the type of the answer: `{!rsh} UInt`, `{!rsh} Digest`, `{!rsh} Bytes(n)` where `{!rsh} n` is a multiple of 32, or a `{!rsh} Maybe` of one of these.
@@ -745,6 +749,45 @@ Each use is in `vr_assumptions` in the verification report, with `ba_kind` `evmR
 That the address does what the program says is not proved: the example tests one case, on the chain where the contract is deployed.
 
 See `examples/evm-features-verum` for a program in Verum that pays out for a P-256 signature.
+
+#### {#evm-read-code} Reading with EVM code
+
+```reach
+// PUSH1 0, CALLDATALOAD, CLZ, PUSH1 0, MSTORE, PUSH1 32, PUSH1 0, RETURN
+const clz = Contract.evmRead({
+  code: '0x6000351e60005260206000f3',
+  takes: [UInt],
+  gives: UInt,
+  example: [[1], 255],
+});
+```
+
+This counts the leading zero bits of a number with the opcode `CLZ` ([EIP-7939](https://eips.ethereum.org/EIPS/eip-7939)).
+The constructor deploys the code as a small contract of its own, runs the example with it, and keeps its address.
+If the example runs an opcode that the chain does not have, it fails and nothing is deployed.
+So choose an example that runs every opcode that matters, and give its answer if you can: without one, an opcode that means something else on that chain can go unnoticed.
+The arguments are the call data of the code, and what it returns is the answer.
+
+Anyone can call that small contract directly, so the compiler refuses code with opcodes that would let them change it or its answers, or that have no use in a read:
+
++ `SELFDESTRUCT`, `DELEGATECALL` and `CALLCODE`;
++ `CALL`, `STATICCALL`, `CREATE`, `CREATE2` and `LOG0` to `LOG4`;
++ `SLOAD`, `SSTORE`, `TLOAD` and `TSTORE`, which would use the storage of the small contract and not of yours;
++ `GAS`, because whoever calls your program chooses how much there is;
++ `BALANCE` and `SELFBALANCE`, because anyone can send ETH to an account, also to the small contract.
+
+It refuses them wherever they are, even if they can never run, but not in the data of a `PUSH`.
+
+An opcode that the compiler does not know is allowed, so that a program can use one that is newer than the compiler.
+Then the compiler cannot say whether someone could misuse it by calling the code directly.
+If the opcode has data after it, the compiler may also have read the rest of the code wrongly, and missed an opcode that it refuses.
+Both are then for you to check, and `vr_assumptions` names each such opcode.
+
+The code is trusted: the verification engine does not look at what it does.
+`vr_assumptions` has its SHA-256 digest.
+Opcodes about the running contract, such as `ADDRESS` and `CALLER`, are about the small contract or the call to it.
+Opcodes about other accounts, such as `EXTCODESIZE` and `EXTCODEHASH`, give what those accounts have at that moment, which others may be able to change.
+Values such as `BLOBHASH` and `PREVRANDAO` are chosen or influenced by whoever sends the transaction or builds the block.
 
 
 ### Mappings: creation and modification

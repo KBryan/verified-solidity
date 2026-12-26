@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: it has no field `gas`; its fields are address, takes, gives, example.
+reachc: error[RE0146]: Invalid `Contract.evmRead`: it has no field `gas`; its fields are address, code, takes, gives, example.
 
   ./Err_EvmRead.verum:3:27:application
 

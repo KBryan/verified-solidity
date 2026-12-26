@@ -1,0 +1,53 @@
+verum 0.1
+// Each read is in the report, with the digest of its code.
+
+let clz = Contract.evmRead({ code: "0x6000351e60005260206000f3", takes: [UInt], gives: UInt, example: [[1], 255] })
+// The same code, declared again
+let clzAgain = Contract.evmRead({ code: "0x6000351E60005260206000F3", takes: [UInt], gives: Maybe(UInt), example: [[1], Maybe(UInt).Some(255)] })
+// Gives back what it gets
+let echo = Contract.evmRead({
+  code: "0x366000600037366000f3", takes: [Bytes(48), Bytes(16)], gives: Bytes(64),
+  example: [["123456789012345678901234567890123456789012345678", "1234567890123456"]]
+})
+// 0x4b is SLOTNUM in EIP-7843, and 0x0c is nothing yet. The report says that they are not known.
+let slot = Contract.evmRead({ code: "0x4b60005260206000f3", takes: [], gives: UInt, example: [[]] })
+let two = Contract.evmRead({ code: "0x4b0c60005260206000f3", takes: [], gives: UInt, example: [[]] })
+// Never used, so it is not in the report
+let unused = Contract.evmRead({ code: "0x00", takes: [UInt], gives: UInt, example: [[1], 1] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    zeros: (UInt) -> UInt
+    same: (UInt) -> Bool
+    echoes: (Bytes(48), Bytes(16)) -> Bytes(64)
+    slots: () -> UInt
+  }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api A.zeros(x) as k {
+          let z = clz(x)
+          enforce(z <= 256, "not a count")
+          assert(z <= 256)
+          k(z)
+          next n
+        }
+        on api A.same(x) as k {
+          k(match clzAgain(x) { Some(z) => z == clz(x), None => false })
+          next n
+        }
+        on api A.echoes(a, b) as k {
+          k(echo(a, b))
+          next n
+        }
+        on api A.slots() as k {
+          k(if slot() > 5 { two() } else { 0 })
+          next n
+        }
+      }
+  }
+}

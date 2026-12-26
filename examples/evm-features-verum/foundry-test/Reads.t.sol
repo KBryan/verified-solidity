@@ -11,6 +11,7 @@ interface Vm {
     function getCode(string calldata) external returns (bytes memory);
     function etch(address, bytes calldata) external;
     function expectCall(address, bytes calldata, uint64 count) external;
+    function blobhashes(bytes32[] calldata) external;
     function signP256(uint256 key, bytes32 digest) external pure returns (bytes32 r, bytes32 s);
     function publicKeyP256(uint256 key) external pure returns (uint256 x, uint256 y);
 }

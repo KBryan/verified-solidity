@@ -1,0 +1,12 @@
+verum 0.1
+
+let r = Contract.evmRead({ code: "0x6000351e60005260206000f3", takes: [UInt], gives: Maybe(UInt), example: [[1]] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  Owner publishes () {
+      let _ = r(1)
+  }
+}

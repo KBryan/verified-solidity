@@ -36,6 +36,7 @@ import Reach.Connector
 import Reach.Counter
 import Reach.Diagnostics
 import Reach.EmbeddedFiles
+import Reach.EvmCode
 import Reach.Freshen
 import Reach.Optimize
 import Reach.OutputUtil
@@ -1632,8 +1633,8 @@ smt_e at_dv mdv de = do
       unbound at
     -- Nothing is assumed of the answer, not even that two reads agree.
     DLE_EvmRead at _ er ty _ -> do
-      recordBoundary at "evmRead" (T.pack $ evmReadAddress er) $
-        "havoc: " <> (T.pack $ show $ pretty ty)
+      recordBoundary at "evmRead" (T.pack $ evmReadTarget er) $
+        "havoc: " <> (T.pack $ show $ pretty ty) <> evmUnknown (der_target er)
       unbound at
     DLE_ContractFromAddress at _addr -> do
       recordBoundary at "contractFromAddress" "Contract.fromAddress" "havoc: Contract"
@@ -1641,6 +1642,18 @@ smt_e at_dv mdv de = do
   where
     bound at se = pathAddBound at mdv (Just $ SMTProgram de) se Context
     unbound at = pathAddUnbound at mdv (Just $ SMTProgram de)
+    -- What the compiler cannot say about code with opcodes that it does not know
+    evmUnknown = \case
+      ET_Address _ -> ""
+      ET_Code c ->
+        case ec_unknown $ readEvmCode c of
+          [] -> ""
+          us@((i, _) : _) ->
+            "; the compiler does not know "
+              <> T.intercalate ", " [T.pack $ showOpcode b <> " at byte " <> show o | (o, b) <- us]
+              <> ": someone who calls the code directly may be able to misuse this, and the check of the code after byte "
+              <> T.pack (show i)
+              <> " is not certain"
     -- Observation only: record what the verification model takes from another
     -- contract, so verify.json can enumerate the trust boundary.
     recordBoundary = recordAssumption vraAddAssumption

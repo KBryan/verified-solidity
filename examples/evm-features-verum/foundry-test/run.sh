@@ -2,7 +2,7 @@
 # Run the emitted Solidity under Foundry.  CI-optional: exits 0 with a
 # notice when forge is not installed.
 #
-# Also compiles reads.verum and twice.rsh, with `reachc` from PATH, or from `stack exec` in
+# Also compiles the other programs in foundry-test, with `reachc` from PATH, or from `stack exec` in
 # hs/.
 set -eu
 
@@ -30,10 +30,11 @@ cp build/index.main.sol foundry-test/scratch/src/
 cp foundry-test/*.t.sol foundry-test/scratch/test/
 (
   cd foundry-test
-  "$REACHC" --disable-reporting --sol --dir-dot-reach scratch/.reach -o scratch/reads reads.verum
-  cp scratch/reads/reads.main.sol scratch/src/
-  "$REACHC" --disable-reporting --sol --dir-dot-reach scratch/.reach -o scratch/twice twice.rsh
-  cp scratch/twice/twice.main.sol scratch/src/
+  for program in reads.verum twice.rsh clz.verum blobhash.verum; do
+    name="${program%.*}"
+    "$REACHC" --disable-reporting --sol --dir-dot-reach scratch/.reach -o "scratch/$name" "$program"
+    cp "scratch/$name/$name.main.sol" scratch/src/
+  done
 )
 
 # Everything is compiled for paris, as the compiler does. The tests choose the
