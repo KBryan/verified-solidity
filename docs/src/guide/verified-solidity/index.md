@@ -57,6 +57,19 @@ In that case there is no `verify.json` either.
 + `vr_theoremCount`, `vr_succeeded`, `vr_failed`, `vr_timedOut`, `vr_omittedRepeats` — theorem counts.
 + `vr_modes` — one entry per honesty mode checked (e.g. "ALL participants are honest", "NO participants are honest"), each with its failure count.
 + `vr_failures` — one entry per failure, with the theorem kind, source location, optional message, a timeout flag, and the full counterexample witness text.
++ `vr_obligations` — every claim that was counted, also those that were proven, with its `kind`, `message`, place (`at`) and `mode`.
+  `status` is `proved`, `failed` or `undecided`, which means that the solver gave up.
+  `by` says what settled it:
+  `solver` is the SMT solver in this run, and `cache` is an answer that it gave before.
+  `weaker-mode` means that it was proven with nobody honest, so it also holds with everybody honest.
+  `knowledge` is the search for who can learn a value, for `{!rsh} unknowable`.
+  `simplification` means that the compiler found it to be true and asked no solver; these have no place yet, so `at` is `null`.
+  Claims that agree in all of this are one entry with a `count`, and the counts add up to `vr_succeeded`, `vr_failed` and `vr_timedOut`.
++ `vr_queries` — the `sha256` of everything that the solver was asked.
+  Two reports with the same digest are about the same questions, even if messages and places cannot show that.
+  It does not depend on the time limit or the directory, and it does not show that the questions are the right ones.
++ `vr_networkAssumptions` — payments of the network token, which the verifier assumes never make the contract's balance exceed `UInt.max`.
+  Its supply makes that true, so unlike those in `vr_assumptions` they need no review.
 + `vr_compiler` — the compiler that made the report: its `name`, `version` and `commit`.
   If a version turns out to have proved something false, this finds the reports it made.
   `commit` is `null` unless the compiler is a release, because only a release is certain of it.

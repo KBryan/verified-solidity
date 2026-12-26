@@ -1,6 +1,6 @@
 # Feature: repeat a verification from its report
 
-Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is merged (#138). Ticket 2 is implemented, and waits for review.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is merged (#138). Ticket 2 is merged (#151). Ticket 3 is implemented, and waits for review.
 This is milestone 6 of [Verum compiler assurance](verum-compiler-assurance.md). It applies to `.rsh`, `.rmo` and `.verum` programs alike.
 
 ## Feature Description
@@ -104,6 +104,9 @@ Details that matter:
 | `cache` | an earlier answer was reused |
 | `weaker-mode` | proved with nobody honest, so also true with everybody honest |
 | `simplification` | the optimiser found it true, and Z3 was not asked |
+| `knowledge` | the verifier's own search of who can learn a value settled an `unknowable` claim, without Z3 |
+
+`knowledge` was not in the approved text, which overlooked these claims: they are counted, and no other value is true of them.
 
 - **Claims that agree in everything are one entry with a `count`.** An unrolled loop makes thousands of them.
 - `simplification` has only a count today, without a place in the source. The entry says so with `"at": null`; giving it one is separate work.

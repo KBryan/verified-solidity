@@ -6,6 +6,9 @@ module Reach.VerifyReport
   , EvmVersion
   , SolModuleReport (..)
   , BoundaryAssumption (..)
+  , ClaimStatus (..)
+  , SettledBy (..)
+  , Obligation (..)
   , SolverInfo (..)
   , CacheUse (..)
   , RunOptions (..)
@@ -18,6 +21,8 @@ module Reach.VerifyReport
   , vraAddMode
   , vraAddFailure
   , vraAddAssumption
+  , vraAddNetworkAssumption
+  , vraAddObligation
   , stuckJson
   , reportSchemaVersion
   , mkVerifyReport
@@ -28,6 +33,8 @@ where
 import Data.Aeson
 import Data.Aeson.Encode.Pretty
 import qualified Data.ByteString.Lazy as BL
+import Data.List (sortOn)
+import qualified Data.Map.Strict as M
 import qualified Data.Text as T
 import Reach.AST.Base (SrcLoc)
 import Reach.BuildInfo
@@ -148,6 +155,64 @@ instance ToJSON BoundaryAssumption where
       , "ba_callee" .= ba_callee
       , "ba_assumed" .= ba_assumed
       ]
+
+-- How a claim ended. A solver that gives up leaves it undecided, which is
+-- never the same as proved.
+data ClaimStatus = CS_Proved | CS_Failed | CS_Undecided
+  deriving (Eq, Ord, Show)
+
+instance ToJSON ClaimStatus where
+  toJSON = \case
+    CS_Proved -> "proved"
+    CS_Failed -> "failed"
+    CS_Undecided -> "undecided"
+
+-- What settled a claim, or gave up on it.
+data SettledBy
+  = -- | The SMT solver, in this run
+    SB_Solver
+  | -- | An answer that the solver gave in an earlier run
+    SB_Cache
+  | -- | It was proved with nobody honest, so it also holds with everybody honest
+    SB_WeakerMode
+  | -- | The verifier's own search of who can learn what, for `unknowable`
+    SB_Knowledge
+  | -- | The compiler found it to be true, so nothing had to prove it
+    SB_Simplification
+  deriving (Eq, Ord, Show)
+
+instance ToJSON SettledBy where
+  toJSON = \case
+    SB_Solver -> "solver"
+    SB_Cache -> "cache"
+    SB_WeakerMode -> "weaker-mode"
+    SB_Knowledge -> "knowledge"
+    SB_Simplification -> "simplification"
+
+-- A claim that was counted. Claims that agree in all of this are one entry.
+data Obligation = Obligation
+  { ob_kind :: T.Text
+  , ob_message :: Maybe T.Text
+  , -- Nothing (null) if the compiler did not keep the place
+    ob_at :: Maybe T.Text
+  , -- Nothing (null) if who is honest does not matter to it
+    ob_mode :: Maybe T.Text
+  , ob_status :: ClaimStatus
+  , ob_by :: SettledBy
+  }
+  deriving (Eq, Ord, Show)
+
+obligationJson :: (Obligation, Int) -> Value
+obligationJson (Obligation {..}, count) =
+  object
+    [ "kind" .= ob_kind
+    , "message" .= ob_message
+    , "at" .= ob_at
+    , "mode" .= ob_mode
+    , "status" .= ob_status
+    , "by" .= ob_by
+    , "count" .= count
+    ]
 
 -- The SMT solver that ran, as it described itself.
 data SolverInfo = SolverInfo
@@ -282,6 +347,11 @@ data VerifyReportAccum = VerifyReportAccum
   { vra_modes :: [VerifyModeResult] -- newest first
   , vra_failures :: [VerifyFailure] -- newest first
   , vra_assumptions :: [BoundaryAssumption] -- newest first, deduplicated
+  , vra_networkAssumptions :: [BoundaryAssumption] -- newest first, deduplicated
+  , -- each with its place among those first seen, and how often it was
+    vra_obligations :: M.Map Obligation (Int, Int)
+  , -- the SHA-256 of all that the solver was asked
+    vra_queries :: Maybe String
   , vra_succ :: Int
   , vra_fail :: Int
   , vra_time :: Int
@@ -295,7 +365,7 @@ data VerifyReportAccum = VerifyReportAccum
   deriving (Eq, Show)
 
 emptyVerifyReportAccum :: VerifyReportAccum
-emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty 0 0 0 0 Nothing False 0 0 Nothing
+emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty mempty mempty Nothing 0 0 0 0 Nothing False 0 0 Nothing
 
 vraAddMode :: T.Text -> VerifyReportAccum -> VerifyReportAccum
 vraAddMode m a = a {vra_modes = VerifyModeResult m 0 : vra_modes a}
@@ -319,6 +389,18 @@ vraAddAssumption b a =
     True -> a
     False -> a {vra_assumptions = b : vra_assumptions a}
 
+vraAddNetworkAssumption :: BoundaryAssumption -> VerifyReportAccum -> VerifyReportAccum
+vraAddNetworkAssumption b a =
+  case elem b $ vra_networkAssumptions a of
+    True -> a
+    False -> a {vra_networkAssumptions = b : vra_networkAssumptions a}
+
+vraAddObligation :: Int -> Obligation -> VerifyReportAccum -> VerifyReportAccum
+vraAddObligation n o a =
+  a {vra_obligations = M.insertWith more o (M.size $ vra_obligations a, n) $ vra_obligations a}
+  where
+    more _ (place, count) = (place, count + n)
+
 data VerifyReport = VerifyReport
   { vr_source :: T.Text
   , vr_app :: T.Text
@@ -335,6 +417,11 @@ data VerifyReport = VerifyReport
   , vr_failures :: [VerifyFailure]
   , vr_solidity :: [SolModuleReport]
   , vr_assumptions :: [BoundaryAssumption]
+  , vr_networkAssumptions :: [BoundaryAssumption]
+  , -- In the order in which they were first settled
+    vr_obligations :: [(Obligation, Int)]
+  , -- Nothing (null) if no solver was started
+    vr_queries :: Maybe String
   , -- Nothing (null) if no solver was started
     vr_solver :: Maybe SolverInfo
   , vr_cache :: CacheUse
@@ -361,6 +448,9 @@ instance ToJSON VerifyReport where
       , "vr_failures" .= vr_failures
       , "vr_solidity" .= vr_solidity
       , "vr_assumptions" .= vr_assumptions
+      , "vr_networkAssumptions" .= vr_networkAssumptions
+      , "vr_obligations" .= map obligationJson vr_obligations
+      , "vr_queries" .= fmap (\h -> object ["sha256" .= h]) vr_queries
       , "vr_compiler" .= compilerJson
       , "vr_solver" .= vr_solver
       , "vr_cache" .= vr_cache
@@ -384,6 +474,9 @@ mkVerifyReport vr_identity vr_source vr_app vr_verified vr_verifyArithmetic vr_s
     , vr_modes = reverse vra_modes
     , vr_failures = reverse vra_failures
     , vr_assumptions = reverse vra_assumptions
+    , vr_networkAssumptions = reverse vra_networkAssumptions
+    , vr_obligations = [(o, n) | (o, (_, n)) <- sortOn (fst . snd) $ M.toList vra_obligations]
+    , vr_queries = vra_queries
     , vr_solver = vra_solver
     , vr_stuckFunds = vra_stuckFunds
     , vr_cache = CacheUse vra_cacheEnabled vra_cacheHits vra_cacheMisses
