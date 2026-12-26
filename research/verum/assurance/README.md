@@ -1,6 +1,6 @@
 # Compiler assurance
 
-Status on 2026-12-25.
+Status on 2026-12-26.
 
 ## Objective
 
@@ -17,6 +17,7 @@ What there is: tests that try to show that it does not, with a record of what th
 | [reference-interpreter.md](reference-interpreter.md) | What does a Verum program mean, independently of the compiler? |
 | [differential-testing.md](differential-testing.md) | Does the contract do that? What would this notice? |
 | [regression-matrix.md](regression-matrix.md) | Which mistakes were made in the verifier, and do they stay corrected? |
+| [reproducibility.md](reproducibility.md) | Does somebody else get the same result from a report? |
 | [../compiler-correctness.md](../compiler-correctness.md) | What does "verified" rest on? |
 
 ## Architecture
@@ -106,6 +107,8 @@ scripts/check-verum-differential.sh --self-test
 scripts/check-verum-differential.sh out
 SEED=4242 SEQUENCES=400 scripts/check-verum-differential.sh out-long
 scripts/check-verum-regressions.py
+scripts/check-verum-playground.sh out-playground
+scripts/check-reproduce.sh out-playground
 scripts/check-goldens.py verumInterp
 ```
 
@@ -115,12 +118,11 @@ scripts/check-goldens.py verumInterp
 - Random calls show differences, and never their absence.
 - A misreading in the shared parser is invisible, except to the hand-written contracts.
 - The number of planted mistakes found says nothing about mistakes of other kinds.
-- The report of the verifier has no digests and no list of what was proved, so a result cannot yet be checked again from its report alone. It is a report, and not a certificate that an independent checker could validate.
+- A result can be [checked again from its report](reproducibility.md), with the same compiler and solver. It is a report, and not a certificate that an independent checker could validate.
 
 ## Open questions
 
 1. A small core of Verum has [a formal semantics](../formal/README.md). Can the lowering of that core be [proved to preserve it](../formal/open-obligations.md)?
-2. What must a report contain so that somebody else can repeat a verification and compare each claim?
-3. Can the interpreter check generated programs, and not only written ones?
-4. Under which assumptions about time and participants can it be proved that money is always paid out?
-5. Can the same traces be run on the AVM?
+2. Can the interpreter check generated programs, and not only written ones?
+3. Under which assumptions about time and participants can it be proved that money is always paid out?
+4. Can the same traces be run on the AVM?

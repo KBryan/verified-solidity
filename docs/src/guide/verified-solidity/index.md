@@ -154,6 +154,8 @@ Then it runs the same `reachc` in a temporary folder, with the options in the re
 + `not-compared` says nothing about the report.
 + If a claim was `proved` and is now `undecided`, the solver gave up, for example on a slower computer.
   That is `different`, and it does not say that the claim is false.
++ The report can be from another platform.
+  Before each release, reports made on macOS are reproduced on Linux, and the other way around.
 + Which counterexample the solver found, how far the cache was used and the number of threads can differ.
 + It compares with the digests in the report, and does not look at the Solidity next to it.
   To know that a file is the one that the report is about, compare its SHA-256 with the one in `vr_outputs`.

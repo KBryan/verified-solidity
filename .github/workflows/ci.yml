@@ -315,6 +315,12 @@ jobs:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
 
+      # `reachc --reproduce` must get the same result from each report that the
+      # step above made. release.yml does this between Linux and macOS.
+      - name: Verify the playground again from its reports
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: scripts/check-reproduce.sh "$RUNNER_TEMP/verum"
+
       # Remove each guard in turn: the verifier or a test must notice, or
       # examples/verum/foundry-test/guards.json must say why nothing does.
       - name: Check that every playground guard matters

@@ -1,6 +1,6 @@
 # Feature: repeat a verification from its report
 
-Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is merged (#138). Ticket 2 is merged (#151). Ticket 3 is merged (#160). Ticket 4 is implemented, and waits for review.
+Status on 2026-12-26: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is merged (#138). Ticket 2 is merged (#151). Ticket 3 is merged (#160). Ticket 4 is merged (#168). Ticket 5 is implemented, and waits for review.
 This is milestone 6 of [Verum compiler assurance](verum-compiler-assurance.md). It applies to `.rsh`, `.rmo` and `.verum` programs alike.
 
 ## Feature Description
@@ -252,7 +252,7 @@ CI, a report repeated on another platform, and the documents.
 
 ### 8. CI and documents
 - Reproduce each playground program on a pull request.
-- Commit a few reports made on a Mac, and reproduce them on Linux.
+- Before a release, reproduce the reports of macOS on Linux, and those of Linux on macOS. The approved text said to commit a few reports made on a Mac. Each change of the version, or of what the solver is asked, would have made those useless until somebody made new ones on a Mac, and `release.yml` builds for both platforms already.
 - Update the guide, the tool page, the changelog and the capability matrix.
 
 ### 9. Run the Validation Commands
