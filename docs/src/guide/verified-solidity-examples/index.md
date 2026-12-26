@@ -19,6 +19,7 @@ To write your own contract, read [the programming guide](##guide-verified-solidi
 | A contract with one or two steps | `examples/verum/01-hello`, `examples/escrow-verum` |
 | Functions that anyone can call, again and again | `examples/fee-splitter-verum`, `examples/verum/07-merchant-shop` |
 | Rules about who may act | `examples/verum/merchant-treasury`, `examples/verum/10-multisig-treasury` |
+| A limit on what one account can spend in a period | `examples/spending-limit-verum` |
 | A balance for each account | `examples/verum/13-token-vault`, for an ERC-20 token |
 | Payments that one recipient cannot block | `examples/verum/14-pull-auction` |
 | A deadline, and what follows it | `examples/verum/08-escrow`, `examples/arbiter-escrow-verum` |
@@ -42,6 +43,9 @@ Its [README](@{REPO}/tree/main/examples/verum#readme) says what each one proves,
 + `examples/fee-splitter-verum`: forwards payments less a fee in basis points.
 + `examples/sale-verum`: a seller can withdraw an offer until a buyer pays, which is a `fork`; the buyer then keeps the item, asks for a discount or returns it before a deadline.
   The arithmetic is in a Verum library with refinement types, and a Foundry test checks who is paid.
++ `examples/spending-limit-verum`: anyone can pay into a treasury, and one account can spend from it, up to a limit in each period, until the owner closes it.
+  A Foundry test compares it with a list of all payments, in random sequences.
+  Its README says what the limit does not prevent.
 + `examples/rps-verum`: rock, paper, scissors for a wager.
   `examples/rps-1-setup-verum` to `examples/rps-5-loop-verum` are the steps of [the tutorial](##tut-verum).
 + `examples/evm-features-verum`: pays out for a P-256 signature, and reads `CLZ`, `BLOBHASH`, beacon roots and block hashes with `Contract.evmRead`.
