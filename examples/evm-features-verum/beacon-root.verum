@@ -1,0 +1,35 @@
+verum 0.1
+// Reads the root of a beacon block, against which anyone can prove what the
+// consensus layer of Ethereum held, such as a validator's balance.
+
+// EIP-4788, a system contract. It takes the timestamp of a block, and gives the
+// root of the beacon block that is the parent of that block. It fails
+// for a time without a block, or one of over 8191 slots ago, about 27 hours, and
+// then so does the step.
+//
+// PUT THE TIMESTAMP OF A RECENT BLOCK HERE BEFORE YOU DEPLOY. The example is
+// fixed when compiling, so once the system contract has forgotten it, this one
+// can no longer be deployed. One that is deployed already goes on working.
+let beaconRoot = Contract.evmRead({
+  address: 0x000F3df6D732807Ef1319fB7B8bB8522d0Beac02,
+  takes: [UInt],
+  gives: Digest,
+  example: [[1798156799]]
+})
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Anyone by anyone { rootAt: (UInt) -> Digest }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api Anyone.rootAt(timestamp) as k {
+          k(beaconRoot(timestamp))
+          next n
+        }
+      }
+  }
+}

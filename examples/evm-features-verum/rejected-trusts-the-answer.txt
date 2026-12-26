@@ -1,0 +1,31 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "a number has 256 bits"
+  at ./rejected-trusts-the-answer.verum:27:7:application
+  at ./rejected-trusts-the-answer.verum:25:46:application call to [unknown function] (defined at: ./rejected-trusts-the-answer.verum:25:46:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const v104 = evmRead[code sha256:eb1d65424660724016bfcfdb00864e344531736d7e7925a6753c8d0897aa410d](1 );
+  //    ^ could = 257
+  //      from: ./rejected-trusts-the-answer.verum:26:18:application
+
+  // Theorem Formalization
+
+  const .api24.rng/105 = emitLog(internal)(v104 );
+  //    ^ would be 257
+  const v107 = ((.api24.rng/105 == 257) ? false : true);
+  //    ^ would be false
+  assert(v107);
+
+  Verifying when NO participants are honest
+Checked 12 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

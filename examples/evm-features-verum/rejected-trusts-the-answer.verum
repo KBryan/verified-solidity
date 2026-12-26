@@ -1,0 +1,33 @@
+verum 0.1
+// Does not verify: it claims something about an answer that it did not check.
+// CLZ never gives 257, but the verifier does not know what the code does.
+// `enforce(zeros != 257, ...)` before the claim would make it true, and stop the
+// step if it were ever wrong. index.verum does that, with `<= 256`.
+//
+// The claim leaves out only one number so that there is only one counterexample.
+
+let clz = Contract.evmRead({
+  code: "0x6000351e60005260206000f3",
+  takes: [UInt],
+  gives: UInt,
+  example: [[1], 255]
+})
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Anyone by anyone { zerosOfOne: () -> UInt }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api Anyone.zerosOfOne() as k {
+          let zeros = clz(1)
+          assert(zeros != 257, "a number has 256 bits")
+          k(zeros)
+          next n
+        }
+      }
+  }
+}

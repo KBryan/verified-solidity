@@ -12,6 +12,10 @@ interface Vm {
     function etch(address, bytes calldata) external;
     function expectCall(address, bytes calldata, uint64 count) external;
     function blobhashes(bytes32[] calldata) external;
+    function readLine(string calldata) external returns (string memory);
+    function parseBytes(string calldata) external pure returns (bytes memory);
+    function warp(uint256) external;
+    function prank(address) external;
     function signP256(uint256 key, bytes32 digest) external pure returns (bytes32 r, bytes32 s);
     function publicKeyP256(uint256 key) external pure returns (uint256 x, uint256 y);
 }
@@ -20,6 +24,8 @@ interface IVault {
     function Anyone_deposit(uint256) external payable returns (uint256);
     function Anyone_withdraw(address payable, uint256, uint256, uint256) external returns (uint256);
     function Anyone_isValid(bytes32, uint256, uint256, uint256, uint256) external returns (bool);
+    function Anyone_leadingZeros(uint256) external returns (uint256);
+    function Anyone_blob(uint256) external returns (uint256);
 }
 
 struct Bytes48 {
@@ -88,7 +94,7 @@ contract P256Test is Base {
         return IVault(this.create(vaultCode(), 0));
     }
 
-    /// The constructor refuses every chain without the precompile.
+    /// The constructor refuses every chain without the precompile or an opcode.
     function testDeploysOnlyWhereThePrecompileIs() public {
         bytes memory code = vaultCode();
         string[4] memory without = ["paris", "shanghai", "cancun", "prague"];
@@ -98,6 +104,46 @@ contract P256Test is Base {
         }
         vm.setEvmVersion("osaka");
         require(deploys(code, 0), "osaka");
+    }
+
+    /// The test vectors of EIP-7951, without those that it has twice. A line is
+    /// the input, and 01 if the signature is valid.
+    function testTheVectorsOfTheEip() public {
+        IVault v = vault();
+        uint256 n;
+        uint256 valid;
+        while (true) {
+            string memory text = vm.readLine("p256-vectors.txt");
+            if (bytes(text).length == 0) break;
+            bytes memory line = vm.parseBytes(string.concat("0x", text));
+            require(line.length == 161, "not a vector");
+            bool expected = line[160] == 0x01;
+            assembly {
+                mstore(line, 160)
+            }
+            (bytes32 h, uint256 r, uint256 s, uint256 x, uint256 y) =
+                abi.decode(line, (bytes32, uint256, uint256, uint256, uint256));
+            require(v.Anyone_isValid(h, r, s, x, y) == expected, "another answer than the EIP");
+            n++;
+            if (expected) valid++;
+        }
+        require(n == 294 && valid == 210, "vectors are missing");
+    }
+
+    /// The opcodes of the same program. Code.t.sol tests them further.
+    function testTheOpcodes() public {
+        IVault v = vault();
+        // The test cases of EIP-7939
+        require(v.Anyone_leadingZeros(0) == 256, "0");
+        require(v.Anyone_leadingZeros(1 << 255) == 0, "the highest bit");
+        require(v.Anyone_leadingZeros(type(uint256).max) == 0, "all bits");
+        require(v.Anyone_leadingZeros(1 << 254) == 1, "the second bit");
+        require(v.Anyone_leadingZeros(type(uint256).max >> 1) == 1, "all but one");
+        require(v.Anyone_leadingZeros(1) == 255, "the lowest bit");
+        bytes32[] memory hashes = new bytes32[](1);
+        hashes[0] = bytes32(uint256(1) << 248 | 5);
+        vm.blobhashes(hashes);
+        require(v.Anyone_blob(0) == uint256(hashes[0]) && v.Anyone_blob(1) == 0, "another blob");
     }
 
     function testFuzzValidAndAltered(uint248 key, bytes32 h, uint8 which, uint256 change) public {
