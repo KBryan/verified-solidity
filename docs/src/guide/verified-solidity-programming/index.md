@@ -13,9 +13,9 @@ The complete programs are `examples/verified-escrow-deadline`, `examples/verifie
 | | Examples |
 |---|---|
 | **Proved, always** | Every transfer is covered by the contract's balance. The balance is zero at `exit()`. Arithmetic never overflows, underflows or divides by zero. |
-| **Proved, if you state it** | Every `assert` and every loop `invariant`. |
+| **Proved, if you state it** | Every `assert` and every loop `invariant`, such as [that per-account records add up](##vsp-map-invariants). |
 | **Checked when the contract runs** | Every `check` and `enforce`, the order of the steps, the deadlines and the amounts paid in. |
-| **Neither** | That the right person is paid. That per-account records add up. That anyone will act. That a payout can be received. That another contract behaves. |
+| **Neither** | That the right person is paid. That the right account is credited. That anyone will act. That a payout can be received. That another contract behaves. |
 
 Write the last row at the top of your review notes.
 Everything in it needs an `assert`, a test or a design decision from you.
@@ -188,15 +188,18 @@ It fails with three errors, and each needs a different response:
    This is a real bug: nothing stops you withdrawing more than you saved.
    Add `check(amt <= savedBy(this), "more than you saved")`.
 2. **`add overflow`** at `savedBy(this) + amt`.
-   This cannot happen, because an account never exceeds what the bank holds.
-   This example does not prove that, so it states it with `enforce`; [an invariant can prove it](##vsp-map-invariants).
+   This cannot happen, because the accounts add up to what the bank holds, so none is larger than that.
+   The verifier does not know it, so state it as an invariant, which [the next section](##vsp-map-invariants) explains.
 3. **`balance sufficient for transfer`**.
-   Your account is covered by the bank's balance for the same reason, and the same remedy applies.
+   Your account is covered by the bank's balance for the same reason, and the same invariant proves it.
+
+You could write an `enforce` for each instead, such as `enforce(amt <= total)`, and the program would verify.
+But a bank that never debits an account would then verify too, and the invariant refuses it.
 
 ```reach
 load: /examples/verified-bank/index.rsh
-md5: 4114c0808f3a07d5a41d14615f093d26
-range: 33 - 63
+md5: a708e5f69f53707e086001bd74eaea44
+range: 33 - 67
 ```
 
 ### Find the invariant
@@ -276,6 +279,10 @@ It still does not see **whose** account is credited, or **who** is paid: the sum
 Test that.
 [`examples/verum/13-token-vault`](https://github.com/KBryan/verified-solidity/tree/main/examples/verum/13-token-vault) is a complete vault with these proofs and tests.
 
+This works when each step changes one entry.
+A transfer between two accounts changes two, and the verifier does not see that both together are at most the sum.
+There, keep an `enforce` for the recipient, as `examples/verified-erc20` does.
+
 ## Deadlines
 
 Use absolute deadlines.
@@ -312,6 +319,7 @@ If a recipient refuses the ether, the whole step reverts, with every other payme
 A recipient can also waste the gas of whoever runs the step, up to the limit that they set.
 
 + **Let recipients withdraw** rather than paying several in one step, so that one who cannot be paid blocks only themselves.
+  `examples/verum/14-pull-auction` does this for losing bids, and proves that what it owes adds up.
 + If the only way forward is a payment to a fixed address, that address can block the contract. Choose it carefully.
 
 Contracts compiled before 2026/12/24 give recipients only 2,300 gas, which some wallets cannot be paid with, and those that are deployed do not change.
@@ -436,18 +444,20 @@ These are real results for the guide's three examples:
 | Escrow: delete `check(this == buyer)` | Caught, only because of the `assert` |
 | Escrow: send the refund to the **Seller** | **Verifies** |
 | Bank: delete the check on withdrawals | Caught: `sub wraparound` |
-| Bank: return `total` unchanged after a withdrawal | Caught: `balance is the total saved` |
+| Bank: return `total` unchanged after a withdrawal | Caught: `balance is the total saved` and `the accounts add up` |
 | Bank: pay withdrawals to the **Deployer** | **Verifies** |
-| Bank: never **debit the account** | **Verifies** |
+| Bank: credit deposits to the **Deployer** | **Verifies** |
+| Bank: never debit the account | Caught, only because of the invariant about the sum: `the accounts add up` |
+| Bank: the same, with an `enforce` and no such invariant | **Verifies** |
 | Fee splitter: allow a 200% fee | Caught: `the fee never exceeds the payment` |
 | Fee splitter: subtract the fee twice | Caught: `holds no funds` |
 
-Look at the bank that never debits an account.
-One saver can withdraw their deposit over and over until the bank is empty.
-Every theorem still holds: each withdrawal is covered, and the balance always equals `total`.
+Look at the last two rows.
+In a bank that never debits an account, one saver can withdraw their deposit over and over until the bank is empty.
+Without the invariant every theorem still holds: each withdrawal is covered, and the balance always equals `total`.
 
 The pattern is general.
-The verifier follows the total, and it does not follow whose money it is.
+The verifier follows the totals that you state, and it does not follow whose money it is.
 For each mutation that survives, add an `assert` if the property can be stated, and a test if it cannot.
 
 ## Test the emitted contract
@@ -469,7 +479,7 @@ vm.prank(alice);
 require(!ok, "no withdrawal beyond the account");
 ```
 
-It fails on the bank that never debits an account.
+It fails on a bank that pays or credits the wrong account, which the verifier accepts.
 
 **Constructor arguments.**
 The constructor takes one tuple: a time check, for which `0` means none, and then the first `publish`'s values in order.
@@ -482,10 +492,10 @@ Failures revert with `ReachError(uint256)`, not with your message.
 `index.main.errors.json` gives the message and the line of your program for each number:
 
 ```cmd
-$ jq '.errors[] | select(.number == 22)' build/index.main.errors.json
+$ jq '.errors[] | select(.number == 21)' build/index.main.errors.json
 ```
 
-For the bank, that prints the message `more than the bank holds`.
+For the bank, that prints the message `more than you saved`.
 
 The numbers change between builds, so frontends must decode them with the table from the same build.
 See [the table of errors](##guide-verified-solidity-errors).

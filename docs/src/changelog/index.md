@@ -4,6 +4,11 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/26: Two new Verum examples: `examples/verum/14-pull-auction`, in which losing bidders collect their own money, and `examples/sale-verum`, with a `fork` and a library.
++ 2026/12/26: `examples/verified-bank`, `examples/verified-crowdfund` and `examples/verum/11-village-granary` prove what their maps add up to, or how many entries they have, instead of checking a part of it when they run.
+
 ## 0.1.15: 2026/12
 
 This version corrects contracts that did not do what was proved, when somebody sent or returned bytes that the frontend never makes, or when the product in a `{!rsh} muldiv` was too large.

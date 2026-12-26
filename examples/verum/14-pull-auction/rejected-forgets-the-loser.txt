@@ -1,0 +1,112 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "what is owed adds up"
+  at ./rejected-forgets-the-loser.verum:26:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709566295;
+
+  const debts/495 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const held/496 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const p$/4066 = <map reduction>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:26:51:application
+
+  // Theorem Formalization
+
+  const v4082 = p$/4066 == (debts/495 + held/496);
+  //    ^ would be false
+  assert(v4082);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "what is owed adds up"
+  at ./rejected-forgets-the-loser.verum:26:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const debts/495 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const held/496 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const p$/1334 = <map reduction>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:26:51:application
+
+  // Theorem Formalization
+
+  const v1350 = p$/1334 == (debts/495 + held/496);
+  //    ^ would be false
+  assert(v1350);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "what is owed adds up"
+  at ./rejected-forgets-the-loser.verum:26:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const debts/495 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const held/496 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const p$/1865 = <map reduction>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:26:51:application
+
+  // Theorem Formalization
+
+  const v1881 = p$/1865 == (debts/495 + held/496);
+  //    ^ would be false
+  assert(v1881);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "what is owed adds up"
+  at ./rejected-forgets-the-loser.verum:26:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const debts/495 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const held/496 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./rejected-forgets-the-loser.verum:23:60:while
+  const p$/2396 = <map reduction>;
+  //    ^ could = 0
+  //      from: ./rejected-forgets-the-loser.verum:26:51:application
+
+  // Theorem Formalization
+
+  const v2412 = p$/2396 == (debts/495 + held/496);
+  //    ^ would be false
+  assert(v2412);
+
+Checked 506 theorems; 4 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

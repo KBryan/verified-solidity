@@ -144,6 +144,19 @@ Written on 2026-12-25 from the [spec](../../../specs/verum-erc20-vault.md), by t
 | 13-R6 | Everyone can withdraw everything, whatever the others do, if the token pays them. | `VaultLiveness` |
 | 13-R7 | The deployer has no power over the accounts. | `VaultAuthority` |
 
+## 14-pull-auction
+
+Written on 2026-12-26 by the author of the program and of the reference contract.
+
+| | Requirement | Checked by |
+|---|---|---|
+| 14-R1 | The seller deploys with a reserve and a deadline. | `PullAuctionTest` |
+| 14-R2 | Before the deadline anyone can bid, paying exactly the bid. It must be higher than the reserve and the highest bid. | `PullAuctionTest`, `PullAuctionAuthority` |
+| 14-R3 | The previous bid is owed to whoever made it, who can collect it at any time, once. | `PullAuctionTest`, `PullAuctionLiveness`; that it is recorded and crossed out is proved, to whom is not |
+| 14-R4 | From the deadline on, anyone can close the auction, once. The highest bid is then owed to the seller. | `PullAuctionTest`, `PullAuctionAuthority` |
+| 14-R5 | The contract holds exactly the highest bid and what it owes. | proved; `PullAuctionBalance` |
+| 14-R6 | Nobody can stop others from bidding, closing or collecting. | `PullAuctionTest`, `PullAuctionLiveness` |
+
 ## merchant-treasury
 
 | | Requirement | Checked by |

@@ -1,0 +1,62 @@
+verum 0.1
+// An auction that nobody can block. A losing bid is not sent back: it is
+// recorded, and whoever made it collects it. So a bidder who cannot be paid,
+// or a seller who is absent, stops nobody else (compare level 09).
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { reserve: UInt, deadline: UInt }
+  api Bidder by anyone { bid: (UInt) -> () }
+  api Anyone by anyone {
+    close: () -> ()
+    collect: () -> UInt
+  }
+  view Auction { owed: (Address) -> UInt }
+
+  at Seller { let (reserve, deadline) = reveal((interact.reserve, interact.deadline)) }
+  Seller publishes (reserve, deadline) {
+    let credit = Map.new(UInt)
+    fn owed(who: Address) -> UInt = fromSome(credit[who], 0)
+    Auction.owed = owed
+
+    // The sum of what is owed, for the proof only: see level 13.
+    fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+
+    // `held` is the highest bid, until the auction is closed. `debts` is what
+    // is waiting to be collected.
+    reduce (leader = Seller, highest = reserve, held = 0, debts = 0, open = true)
+      invariant debts < UInt.max and held < UInt.max - debts, "the sum is exact"
+      invariant balance() == held + debts, "the contract holds the highest bid and what it owes"
+      invariant Map.reduce(credit, 0, addUp) == debts, "what is owed adds up"
+      while true {
+        on api Bidder.bid(amount)
+          checking {
+            check(amount > highest, "bid more than the highest bid")
+            check(amount < UInt.max - (held + debts), "the bid is too large")
+          }
+          paying amount
+          as k {
+          enforce(thisConsensusTime() < deadline, "too late to bid")
+          credit[leader] = owed(leader) + held
+          k(())
+          next (this, amount, amount, debts + held, true)
+        }
+        // Anyone can close, and the seller is the one who is owed the money.
+        on api Anyone.close()
+          checking { check(open, "the auction is closed") }
+          as k {
+          enforce(thisConsensusTime() >= deadline, "too early to close")
+          credit[Seller] = owed(Seller) + held
+          k(())
+          next (leader, highest, 0, debts + held, false)
+        }
+        on api Anyone.collect() as k {
+          let mine = owed(this)
+          delete credit[this]
+          transfer mine to this
+          k(mine)
+          next (leader, highest, held, debts - mine, open)
+        }
+      }
+  }
+}

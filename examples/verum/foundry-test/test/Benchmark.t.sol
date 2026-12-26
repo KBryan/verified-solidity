@@ -84,4 +84,6 @@ contract CoordinationBenchmark is Benchmark, CoordinationScenario {}
 
 contract VaultBenchmark is Benchmark, VaultScenario {}
 
+contract PullAuctionBenchmark is Benchmark, PullAuctionScenario {}
+
 contract TreasuryBenchmark is Benchmark, TreasuryScenario {}

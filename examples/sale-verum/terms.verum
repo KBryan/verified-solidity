@@ -1,0 +1,17 @@
+verum 0.1
+// Arithmetic that several sale contracts can share. The compiler checks this
+// file again in each program that imports it.
+
+pub let BPS = 10000
+
+// The largest price for which `partOf` cannot overflow.
+pub let MAX_PRICE = UInt.max / BPS
+
+// `bps` basis points of `price`, rounded down. Both limits are proved at every
+// call, and the result type at every return.
+pub fn partOf(price: { p: UInt | p <= MAX_PRICE }, bps: { b: UInt | b <= BPS }) -> { r: UInt | r <= price } =
+  price * bps / BPS
+
+assert(partOf(200, 250) == 5)
+assert(partOf(99, 100) == 0)
+assert(partOf(99, BPS) == 99)

@@ -611,3 +611,69 @@ contract VaultLimitTest is VaultHost {
         require(token.balanceOf(app) == 7, "the surplus");
     }
 }
+
+contract PullAuctionTest is Playground {
+    bytes constant close = abi.encodeWithSignature("Anyone_close()");
+    bytes constant collect = abi.encodeWithSignature("Anyone_collect()");
+
+    function bid(uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Bidder_bid(uint256)", n);
+    }
+
+    function owed(address who) internal returns (uint256) {
+        return yes(who, 0, abi.encodeWithSignature("Auction_owed(address)", who));
+    }
+
+    function start() internal {
+        deploy("14-pull-auction", 0, abi.encode(0, 5, block.number + 10));
+    }
+
+    function test_losers_and_the_seller_collect() public {
+        start();
+        no(alice, 5, bid(5));
+        yes(alice, 6, bid(6));
+        no(bob, 6, bid(6));
+        yes(bob, 9, bid(9));
+        require(alice.balance == 0 && owed(alice) == 6 && owed(bob) == 0, "the loser is owed the bid");
+        require(yes(alice, 0, collect) == 6 && alice.balance == 6, "collected");
+        require(yes(alice, 0, collect) == 0 && alice.balance == 6, "only once");
+        no(carol, 0, close);
+        vm.roll(block.number + 10);
+        no(alice, 20, bid(20));
+        yes(carol, 0, close);
+        no(carol, 0, close);
+        require(owed(host) == 9 && owed(bob) == 0 && owed(carol) == 0, "the seller is owed the highest bid");
+        require(yes(host, 0, collect) == 9 && host.balance == 9 && app.balance == 0, "the seller is paid");
+    }
+
+    function test_all_of_ones_losing_bids_add_up() public {
+        start();
+        yes(alice, 6, bid(6));
+        yes(alice, 7, bid(7));
+        yes(bob, 8, bid(8));
+        require(owed(alice) == 13 && yes(alice, 0, collect) == 13, "both bids");
+        require(app.balance == 8, "the highest bid stays");
+    }
+
+    function test_no_bids() public {
+        start();
+        vm.roll(block.number + 10);
+        yes(carol, 0, close);
+        require(yes(host, 0, collect) == 0 && app.balance == 0, "nobody is owed anything");
+    }
+
+    // In level 09 this leader stops every later bid.
+    function test_a_leader_that_refuses_money_blocks_nobody() public {
+        start();
+        RefusesMoney griefer = new RefusesMoney();
+        vm.deal(address(this), 6);
+        griefer.bid{value: 6}(app, 6);
+        yes(bob, 100, bid(100));
+        require(owed(address(griefer)) == 6, "it is still owed its bid");
+        no(address(griefer), 0, collect);
+        vm.roll(block.number + 10);
+        yes(alice, 0, close);
+        yes(host, 0, collect);
+        require(host.balance == 100 && app.balance == 6, "everyone else is paid");
+    }
+}

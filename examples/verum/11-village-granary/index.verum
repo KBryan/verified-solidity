@@ -20,6 +20,7 @@ protocol main {
     // `hungry` is how many of them there are.
     reduce (grain = 0, hungry = 0)
       invariant balance() == grain, "the granary is the balance"
+      invariant Map.count(waiting, fn(w) => w) == hungry, "hungry is how many are waiting"
       while true {
         on api Villager.join()
           allowing isNone(waiting[this])
@@ -39,12 +40,8 @@ protocol main {
         }
         on api Villager.takeRation()
           allowing isWaiting(this)
-          checking {
-            // True whenever someone is waiting. The contract checks it here; an
-            // invariant about `waiting.count` could prove it instead.
-            check(hungry > 0, "nobody is waiting")
-          }
           as k {
+          // Not a division by 0: this member is waiting, so `hungry` counts them.
           let ration = grain / hungry
           waiting[this] = false
           transfer ration to this

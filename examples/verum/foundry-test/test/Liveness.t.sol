@@ -406,6 +406,81 @@ contract VaultLiveness is Liveness, VaultHost {
     }
 }
 
+contract PullAuctionLiveness is Liveness {
+    bytes constant close = abi.encodeWithSignature("Anyone_close()");
+    bytes constant collect = abi.encodeWithSignature("Anyone_collect()");
+
+    function bid(uint256 n) internal pure returns (bytes memory) {
+        return abi.encodeWithSignature("Bidder_bid(uint256)", n);
+    }
+
+    function start(address seller) internal {
+        deployBy(seller, "14-pull-auction", 0, abi.encode(0, 5, block.number + 10));
+    }
+
+    function test_the_deadline() public {
+        start(host);
+        yes(alice, 6, bid(6));
+        boundary(block.number + 10, bob, 7, bid(7), carol, close);
+    }
+
+    // F5 in level 09: an absent seller locks the highest bid. Here somebody
+    // else closes, and the money waits for the seller.
+    function test_an_absent_seller_blocks_nobody() public {
+        start(host);
+        yes(alice, 6, bid(6));
+        yes(bob, 9, bid(9));
+        vm.roll(block.number + 1000000);
+        yes(carol, 0, close);
+        require(paid(alice, collect)[1] == 6, "the loser leaves");
+        require(paid(host, collect)[0] == 9 && app.balance == 0, "the seller comes back");
+    }
+
+    // F4 in level 09: a seller who cannot be paid gets no bids.
+    function test_a_seller_who_refuses_money_blocks_only_themselves() public {
+        start(address(new Refuser()));
+        yes(alice, 6, bid(6));
+        yes(bob, 9, bid(9));
+        vm.roll(block.number + 10);
+        yes(carol, 0, close);
+        require(paid(alice, collect)[1] == 6 && app.balance == 9, "the loser leaves");
+    }
+
+    // Whatever was bid, everyone gets their losing bids, in any order.
+    function testFuzz_everyone_can_leave_in_any_order(uint256 seed) public {
+        start(host);
+        uint256[5] memory lost;
+        uint256 highest = 5;
+        uint256 leader = 5;
+        for (uint256 i = 0; i < 8; i++) {
+            uint256 r = uint256(keccak256(abi.encode(seed, i)));
+            uint256 n = highest + 1 + (r >> 8) % 50;
+            require(run(app, watched[r % 4], n, bid(n)).ok, "a bid");
+            if (leader < 5) lost[leader] += highest;
+            (leader, highest) = (r % 4, n);
+        }
+        vm.roll(block.number + 10);
+        require(run(app, carol, 0, close).ok, "close");
+        lost[0] += highest;
+        for (uint256 i = 0; i < 4; i++) {
+            uint256 w = (seed % 4 + i) % 4;
+            require(paid(watched[w], collect)[w] == lost[w], "not what is owed");
+        }
+        require(app.balance == 0, "something is left");
+    }
+
+    // The contract never ends, so whoever never collects leaves money there.
+    function test_known_limit_what_nobody_collects_stays() public {
+        start(host);
+        yes(alice, 6, bid(6));
+        yes(bob, 9, bid(9));
+        vm.roll(block.number + 10);
+        yes(carol, 0, close);
+        yes(host, 0, collect);
+        require(paid(carol, collect)[3] == 0 && app.balance == 6, "somebody else took it");
+    }
+}
+
 contract TreasuryLiveness is Liveness {
     function spend(uint256 n) internal pure returns (bytes memory) {
         return abi.encodeWithSignature("Owner_spend(uint256)", n);

@@ -13,6 +13,7 @@
     "11-village-granary": "Granary",
     "12-agent-coordination": "Coordination",
     "13-token-vault": "Vault",
+    "14-pull-auction": "PullAuction",
     "merchant-treasury": "Treasury"
   },
   "guards": [
@@ -251,11 +252,10 @@
       "contract": "11-village-granary",
       "guard": "allowing isNone(waiting[this])",
       "occurrence": 1,
-      "caught_by": "tests",
-      "tests": [
-        "behaviour",
-        "differential"
-      ]
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.count(waiting, fn(w) => w) == hungry, \"hungry is how many are waiting\"",
+      "obligation": "p$ == .api_.rng"
     },
     {
       "contract": "11-village-granary",
@@ -277,16 +277,6 @@
     {
       "contract": "11-village-granary",
       "guard": "allowing isWaiting(this)",
-      "occurrence": 1,
-      "caught_by": "tests",
-      "tests": [
-        "behaviour",
-        "differential"
-      ]
-    },
-    {
-      "contract": "11-village-granary",
-      "guard": "check(hungry > 0, \"nobody is waiting\")",
       "occurrence": 1,
       "caught_by": "verifier",
       "category": "division_by_zero",
@@ -387,6 +377,55 @@
       "category": "arithmetic_underflow",
       "source": "let left = balanceOf(this) - amount",
       "obligation": "fromSome(map0_1[this], 0 ) >= amount"
+    },
+    {
+      "contract": "14-pull-auction",
+      "guard": "check(amount > highest, \"bid more than the highest bid\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "14-pull-auction",
+      "guard": "check(amount < UInt.max - (held + debts), \"the bid is too large\")",
+      "occurrence": 1,
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant debts < UInt.max and held < UInt.max - debts, \"the sum is exact\"",
+      "obligation": "v_"
+    },
+    {
+      "contract": "14-pull-auction",
+      "guard": "enforce(thisConsensusTime() < deadline, \"too late to bid\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "14-pull-auction",
+      "guard": "check(open, \"the auction is closed\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "14-pull-auction",
+      "guard": "enforce(thisConsensusTime() >= deadline, \"too early to close\")",
+      "occurrence": 1,
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
     },
     {
       "contract": "merchant-treasury",
@@ -507,6 +546,69 @@
         "behaviour",
         "differential"
       ]
+    },
+    {
+      "contract": "14-pull-auction",
+      "mistake": "a losing bid is owed to the new leader",
+      "from": "credit[leader] = owed(leader) + held",
+      "to": "credit[this] = owed(this) + held",
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "14-pull-auction",
+      "mistake": "whoever closes is owed the highest bid",
+      "from": "credit[Seller] = owed(Seller) + held",
+      "to": "credit[this] = owed(this) + held",
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "14-pull-auction",
+      "mistake": "what is owed is paid to the seller",
+      "from": "transfer mine to this",
+      "to": "transfer mine to Seller",
+      "caught_by": "tests",
+      "tests": [
+        "behaviour",
+        "differential"
+      ]
+    },
+    {
+      "contract": "14-pull-auction",
+      "mistake": "a losing bid is not recorded",
+      "from": "          credit[leader] = owed(leader) + held\n",
+      "to": "",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.reduce(credit, 0, addUp) == debts, \"what is owed adds up\"",
+      "obligation": "p$ == debts"
+    },
+    {
+      "contract": "14-pull-auction",
+      "mistake": "what is collected is still owed",
+      "from": "          delete credit[this]\n",
+      "to": "",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.reduce(credit, 0, addUp) == debts, \"what is owed adds up\"",
+      "obligation": "p$ == debts"
+    },
+    {
+      "contract": "11-village-granary",
+      "mistake": "whoever takes a ration can take another",
+      "from": "waiting[this] = false",
+      "to": "waiting[this] = true",
+      "caught_by": "verifier",
+      "category": "invariant_not_preserved",
+      "source": "invariant Map.count(waiting, fn(w) => w) == hungry, \"hungry is how many are waiting\"",
+      "obligation": "p$ == hungry"
     }
   ]
 }
