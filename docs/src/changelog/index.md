@@ -6,6 +6,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: `{!cmd} reach sol` refuses a contract that is too large to deploy on Ethereum, with @{seclink("RETH0002")}.
+  Before, it succeeded, with a warning that the program "succeeds without optimization".
+  `--allow-oversized` accepts such a contract, for a network that allows it.
+  `{!cmd} reach compile` still accepts it, and its warning, @{seclink("RW0009")}, now says what is wrong.
 + 2026/12/25: The warning that Solidity "succeeds without optimization" is given only if it does.
   When every attempt fails, the error is the only message, and if the attempts fail for different reasons, it gives each.
   An error such as "stack too deep" is shown, where it was hidden by one about invalid JSON.

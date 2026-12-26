@@ -1,5 +1,7 @@
 module Reach.Connector.ETH_solc
   ( compile_sol_
+  , SolcError (..)
+  , solcAllowOversized
   , SolcFor (..)
   , solSources
   , compile_sol_extract
@@ -14,9 +16,11 @@ import Data.Aeson.Encode.Pretty
 import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as LB
-import Data.List (intercalate, nub, stripPrefix)
+import Data.IORef
+import Data.List (intercalate, minimumBy, nub, stripPrefix)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Ord (comparing)
 import Data.String
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -25,6 +29,7 @@ import Reach.Util
 import Reach.Warning
 import System.Exit
 import System.FilePath
+import System.IO.Unsafe (unsafePerformIO)
 
 -- EIP-170: the most runtime code a contract may have.
 maxContractLen :: Int
@@ -333,45 +338,67 @@ try_compile_sol for solf cn (OP {..}) = do
     ExitFailure _ -> return $ Left $ bunpack show_output
     ExitSuccess -> return $ (\r -> r {csrSettings = Just $ object settings}) <$> compile_sol_extract False solf cn stdout
 
--- | EIP-170 limits the runtime code, and EIP-3860 the creation code, which
--- also holds the constructor. Without the runtime code's length, the
--- creation code is held to the runtime limit, which is stricter.
-checkLen :: E CompiledSolRec -> E CompiledSolRec
-checkLen = \case
-  Left x -> Left x
-  Right x@(CompiledSolRec {..}) ->
-    case csrRuntimeLen of
-      Just rlen
-        | rlen > maxContractLen -> tooBig "runtime code" rlen maxContractLen
-        | clen > maxInitcodeLen -> tooBig "creation code" clen maxInitcodeLen
-        | otherwise -> Right x
-      Nothing
-        | clen > maxContractLen -> tooBig "bytecode" clen maxContractLen
-        | otherwise -> Right x
-    where
-      clen = hexLen csrCode
-      tooBig what len lim = Left $ "The " <> what <> " exceeds the maximum limit; it is " <> show len <> ", but the limit is " <> show lim
+-- | Why there is no compiled contract
+data SolcError
+  = SE_Failed String
+  | -- | It compiles, but no network with Ethereum's limits would deploy it
+    SE_TooLarge CodeSize
 
--- | Tries each policy until one works. Only then is it true that the others
--- failed where this one did not, so only then is there a warning about them.
-compile_sol_ :: SolcFor -> FilePath -> String -> IO (E CompiledSolRec)
-compile_sol_ for solf cn = try [] policies
+-- | Whether to accept a contract that is over the limits, with a warning
+allowOversizedR :: IORef Bool
+allowOversizedR = unsafePerformIO $ newIORef True
+{-# NOINLINE allowOversizedR #-}
+
+solcAllowOversized :: Bool -> IO ()
+solcAllowOversized = writeIORef allowOversizedR
+
+-- | What is over a limit, if anything. EIP-170 limits the runtime code, and
+-- EIP-3860 the creation code, which also holds the constructor. Without the
+-- runtime code's length, the creation code is held to the runtime limit, which
+-- is stricter.
+oversize :: CompiledSolRec -> Maybe CodeSize
+oversize (CompiledSolRec {..}) =
+  case csrRuntimeLen of
+    Just rlen
+      | rlen > maxContractLen -> Just $ CodeSize "runtime code" rlen maxContractLen
+      | clen > maxInitcodeLen -> Just $ CodeSize "creation code" clen maxInitcodeLen
+      | otherwise -> Nothing
+    Nothing
+      | clen > maxContractLen -> Just $ CodeSize "bytecode" clen maxContractLen
+      | otherwise -> Nothing
   where
-    try fails = \case
-      [] -> return $ Left $ "The Solidity compiler failed with the message:\n" <> showFails (reverse fails)
-      opt : more -> do
-        let f = case more of
-              [] -> id
-              _ -> checkLen
-        (f <$> try_compile_sol for solf cn opt) >>= \case
-          Right x -> do
-            forM_ (reverse fails) $ emitWarning Nothing . W_SolidityOptimizeFailure . snd
-            return $ Right x
-          Left bado -> try ((opt, bado) : fails) more
+    clen = hexLen csrCode
+
+-- | Tries each policy until one gives a contract that can be deployed. Only
+-- then is it true that the others failed where this one did not, so only then
+-- is there a warning about them.
+compile_sol_ :: SolcFor -> FilePath -> String -> IO (Either SolcError CompiledSolRec)
+compile_sol_ for solf cn = try [] [] policies
+  where
+    -- `large` has those that compile but are too large.
+    try fails large = \case
+      opt : more ->
+        try_compile_sol for solf cn opt >>= \case
+          Right x ->
+            case oversize x of
+              Nothing -> do
+                forM_ (reverse fails) $ emitWarning Nothing . W_SolidityOptimizeFailure . snd
+                return $ Right x
+              Just cs -> try ((opt, show cs) : fails) ((x, cs) : large) more
+          Left bado -> try ((opt, bado) : fails) large more
+      [] ->
+        case large of
+          [] -> return $ Left $ SE_Failed $ "The Solidity compiler failed with the message:\n" <> showFails (reverse fails)
+          _ -> do
+            let (x, best) = minimumBy (comparing $ hexLen . csrCode . fst) large
+            readIORef allowOversizedR >>= \case
+              False -> return $ Left $ SE_TooLarge best
+              True -> do
+                emitWarning Nothing $ W_SolidityTooLarge best
+                return $ Right x
     -- Usually every policy fails for the same reason. If not, the last reason
-    -- can hide the one that matters: a contract that is too large may also
-    -- have too many variables to compile without the IR. Each then gets one
-    -- short line, because `getErrorMessage` cuts what follows 512 characters.
+    -- can hide the one that matters. Each then gets one short line, because
+    -- `getErrorMessage` cuts what follows 512 characters.
     showFails fails =
       case nub $ map snd fails of
         [e] -> e
