@@ -152,6 +152,7 @@ jobs:
             "stray-ether:" \
             "token-safety:--companion-check off" \
             "pay-wallets:" \
+            "data-digest:" \
             "verified-atomic-swap:" \
             "verified-secured-loan:" \
             "erc1155-companion:--companion-check off" \
