@@ -1,0 +1,54 @@
+verum 0.1
+// One function for each thing that the Lean model of expressions says.
+// The verifier refuses this program, and should: some of these can fail.
+// Tests/Fixtures use it to compare what fails, and how. See ../README.md.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone {
+    add: (UInt, UInt) -> UInt
+    sub: (UInt, UInt) -> UInt
+    mul: (UInt, UInt) -> UInt
+    div: (UInt, UInt) -> UInt
+    rem: (UInt, UInt) -> UInt
+    less: (UInt, UInt) -> Bool
+    lessEq: (UInt, UInt) -> Bool
+    greater: (UInt, UInt) -> Bool
+    greaterEq: (UInt, UInt) -> Bool
+    same: (UInt, UInt) -> Bool
+    differ: (UInt, UInt) -> Bool
+    both: (UInt, UInt) -> Bool
+    either: (UInt, UInt) -> Bool
+    distance: (UInt, UInt) -> UInt
+    order: (UInt, UInt) -> UInt
+    bound: (UInt, UInt) -> UInt
+    claimed: (UInt, UInt) -> UInt
+    checked: (UInt, UInt) -> UInt
+  }
+
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.add(a, b) as answer { answer(a + b); next () }
+        on api Ops.sub(a, b) as answer { answer(a - b); next () }
+        on api Ops.mul(a, b) as answer { answer(a * b); next () }
+        on api Ops.div(a, b) as answer { answer(a / b); next () }
+        on api Ops.rem(a, b) as answer { answer(a % b); next () }
+        on api Ops.less(a, b) as answer { answer(a < b); next () }
+        on api Ops.lessEq(a, b) as answer { answer(a <= b); next () }
+        on api Ops.greater(a, b) as answer { answer(a > b); next () }
+        on api Ops.greaterEq(a, b) as answer { answer(a >= b); next () }
+        on api Ops.same(a, b) as answer { answer(a == b); next () }
+        on api Ops.differ(a, b) as answer { answer(a != b); next () }
+        on api Ops.both(a, b) as answer { answer(b > 0 and a / b > 1); next () }
+        on api Ops.either(a, b) as answer { answer(b == 0 or a / b > 1); next () }
+        on api Ops.distance(a, b) as answer { answer(if a < b { b - a } else { a - b }); next () }
+        on api Ops.order(a, b) as answer { answer((a - b) + a * b); next () }
+        on api Ops.bound(a, b) as answer { let s = a + b; answer(s * s); next () }
+        on api Ops.claimed(a, b) as answer { assert(a <= b); answer(b - a); next () }
+        on api Ops.checked(a, b) checking { check(b > 0) } as answer { answer(a / b); next () }
+      }
+  }
+}

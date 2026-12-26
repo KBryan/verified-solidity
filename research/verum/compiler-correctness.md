@@ -4,6 +4,8 @@ Status on 2026-12-24.
 Each statement says how it is known: **proved** (by Z3, for each program), **enforced** (the compiler refuses otherwise), **checked at run time**, **tested**, or **reasoned** (from reading the code).
 No model checker is used, and no part of the compiler is itself proved correct.
 
+A small core of Verum has [a formal semantics](formal/README.md) in Lean, with a proof that a research compiler preserves it; that is not a proof about this compiler.
+
 ## Guarantees by layer
 
 | Property | Verum | Reach | Backend | Evidence |

@@ -57,6 +57,10 @@ components:
     path: "research/verum/"
     entry: "research/verum/README.md"
     what: "Verum design principles, capability matrix, trusted base, proposals (not supported syntax) and recorded evidence"
+  verum-formal:
+    path: "research/verum/formal/"
+    entry: "research/verum/formal/README.md"
+    what: "Formal semantics of a core of Verum in Lean 4, with proofs, tests and fixtures. Research: the compiler does not use it, and it proves nothing about the compiler"
   verum-playground:
     path: "examples/verum/"
     entry: "examples/verum/README.md"
@@ -102,6 +106,7 @@ run:
   foundry-test-interop: "examples/verified-solidity-interop/foundry-test/run.sh"
   check-verum-playground: "scripts/check-verum-playground.sh"  # examples/verum: verify, reject variants for the expected category, forge tests
   check-verum-guards: "scripts/check-verum-guards.py"  # examples/verum: remove each guard; the verifier or a test must notice (guards.json)
+  check-verum-lean: "scripts/check-verum-lean.sh"  # proofs, axioms, tests and fixtures of research/verum/formal/lean (needs elan; no compiler)
   check-verum-agent-repair: "scripts/verum-agent-repair.py --self-test"  # the repair harness, without a model; a real run costs money
   check-verum-testnet: "scripts/check-verum-testnet.sh"  # the Base Sepolia driver, on local Anvil chains
   deploy-verum-testnet: "scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum"  # simulates; --broadcast sends (needs AA_DEPLOYER_KEY)

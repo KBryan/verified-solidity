@@ -35,3 +35,7 @@ MO_URL=https://raw.githubusercontent.com/tests-always-included/mo/40a715137c1307
 MO_SHA256=2ced83493e63194f5ffc84fa82817c6c664b635e46de06d66d56bcacc019cda5
 SHELLCHECK_VERSION=0.12.0
 SHELLCHECK_SHA256=28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+# Installs Lean for research/verum/formal/lean, which pins its own version of
+# Lean. Nothing that compiles a program uses either.
+ELAN_VERSION=4.5.0
+ELAN_LINUX_SHA256=797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4
