@@ -233,7 +233,7 @@ Someone who did not write it must review `Verify/`, `Connector/` and `EvmCode.hs
 | `code` with `SELFDESTRUCT`, `CALLCODE`, `DELEGATECALL`: a stranger could remove the helper | `RE0146`, with the offset |
 | `code` with `CALL`, `STATICCALL`, `CREATE`, `CREATE2`, `LOG0` to `LOG4`: a helper only computes | the same |
 | `code` with `SLOAD`, `SSTORE`, `TLOAD`, `TSTORE`: this is the helper's storage, not the contract's | the same |
-| `code` with `GAS` or `SELFBALANCE`: the caller, or anyone who sends ETH to the helper, could choose the answer. Added after the review of ticket 2, which did both | the same |
+| `code` with `GAS`, `BALANCE` or `SELFBALANCE`: the caller, or anyone who sends ETH to the helper or another account, could choose the answer. Added after the review of ticket 2, which did it with `GAS` and `SELFBALANCE`; `BALANCE` was added later, because `ADDRESS BALANCE` is `SELFBALANCE` | the same |
 | An `address` or `code` that is not known when compiling, or an address of 0 or over 160 bits | `RE0146` |
 | A type outside the [table](#types), or with a refinement, also behind an alias | `RE0146` |
 | No `example`, one of the wrong types, or one that expects `None` | `RE0146` |

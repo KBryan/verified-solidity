@@ -6,10 +6,12 @@
 -- then it can do whatever its bytes say. If it can destroy itself, a stranger can
 -- remove it, and every later read gets an answer without any bytes.
 --
--- `GAS` and `SELFBALANCE` are refused because of what they answer. Whoever calls
--- the program chooses the gas, and anyone can send ETH to the code, so either
--- could choose the answer. Without `GAS`, too little gas can only make the call
--- fail, and then the step reverts.
+-- `GAS`, `BALANCE` and `SELFBALANCE` are refused because of what they answer.
+-- Whoever calls the program chooses the gas, and anyone can send ETH to the code
+-- or another account, so each could choose the answer. `BALANCE` is refused for
+-- every account, because `ADDRESS BALANCE` is `SELFBALANCE`, and the account is
+-- not known here. Without `GAS`, too little gas can only make the call fail, and
+-- then the step reverts.
 --
 -- The bytes are read in order, and the data after `PUSH1` to `PUSH32` is skipped.
 -- The EVM finds the valid jump targets in the same way, so nothing that it can
@@ -49,7 +51,7 @@ data EvmReason
     ER_Storage
   | -- | Whoever calls the program chooses what it gives
     ER_Gas
-  | -- | Anyone can change what it gives, by sending ETH to the code
+  | -- | Anyone can change what it gives, by sending ETH
     ER_Balance
   deriving (Eq, Show)
 
@@ -81,6 +83,7 @@ opcode b
   | b >= 0xa0 && b <= 0xa4 = Refused ("LOG" <> show (b - 0xa0)) ER_Acts
   | otherwise =
     case b of
+      0x31 -> Refused "BALANCE" ER_Balance
       0x47 -> Refused "SELFBALANCE" ER_Balance
       0x54 -> Refused "SLOAD" ER_Storage
       0x55 -> Refused "SSTORE" ER_Storage
@@ -103,7 +106,7 @@ opcode b
         [ b <= 0x0b -- STOP to SIGNEXTEND
         , b >= 0x10 && b <= 0x1e -- LT to CLZ
         , b == 0x20 -- KECCAK256
-        , b >= 0x30 && b <= 0x4a -- ADDRESS to BLOBBASEFEE, without the one above
+        , b >= 0x30 && b <= 0x4a -- ADDRESS to BLOBBASEFEE, without those above
         , b >= 0x50 && b <= 0x5f -- POP to PUSH0, without those above
         , b >= 0x80 && b <= 0x9f -- DUP1 to SWAP16
         , b == 0xf3 -- RETURN

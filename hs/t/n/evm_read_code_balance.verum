@@ -1,0 +1,12 @@
+verum 0.1
+// ADDRESS BALANCE, which is the same as SELFBALANCE
+let r = Contract.evmRead({ code: "0x303160005260206000f3", takes: [UInt], gives: UInt, example: [[7], 0] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  Owner publishes () {
+      let _ = r(1)
+  }
+}

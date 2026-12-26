@@ -774,7 +774,8 @@ Anyone can call that small contract directly, so the compiler refuses code with 
 + `SELFDESTRUCT`, `DELEGATECALL` and `CALLCODE`;
 + `CALL`, `STATICCALL`, `CREATE`, `CREATE2` and `LOG0` to `LOG4`;
 + `SLOAD`, `SSTORE`, `TLOAD` and `TSTORE`, which would use the storage of the small contract and not of yours;
-+ `GAS`, because whoever calls your program chooses how much there is, and `SELFBALANCE`, because anyone can send ETH to the small contract.
++ `GAS`, because whoever calls your program chooses how much there is;
++ `BALANCE` and `SELFBALANCE`, because anyone can send ETH to an account, also to the small contract.
 
 It refuses them wherever they are, even if they can never run, but not in the data of a `PUSH`.
 
@@ -786,7 +787,7 @@ Both are then for you to check, and `vr_assumptions` names each such opcode.
 The code is trusted: the verification engine does not look at what it does.
 `vr_assumptions` has its SHA-256 digest.
 Opcodes about the running contract, such as `ADDRESS` and `CALLER`, are about the small contract or the call to it.
-Opcodes about other accounts, such as `BALANCE` and `EXTCODEHASH`, give what those accounts have at that moment, which others may be able to change.
+Opcodes about other accounts, such as `EXTCODESIZE` and `EXTCODEHASH`, give what those accounts have at that moment, which others may be able to change.
 Values such as `BLOBHASH` and `PREVRANDAO` are chosen or influenced by whoever sends the transaction or builds the block.
 
 

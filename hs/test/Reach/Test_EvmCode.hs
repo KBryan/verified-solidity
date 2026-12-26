@@ -24,7 +24,8 @@ osaka =
 
 refused :: [(Word8, String, EvmReason)]
 refused =
-  [ (0x47, "SELFBALANCE", ER_Balance)
+  [ (0x31, "BALANCE", ER_Balance)
+  , (0x47, "SELFBALANCE", ER_Balance)
   , (0x54, "SLOAD", ER_Storage)
   , (0x55, "SSTORE", ER_Storage)
   , (0x5a, "GAS", ER_Gas)

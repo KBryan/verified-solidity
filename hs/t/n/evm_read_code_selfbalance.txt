@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SELFBALANCE at byte 0; anyone can send ETH to this code, and could then change the answer.
+reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SELFBALANCE at byte 0; anyone can send ETH to an account, and could then change the answer.
 
   ./evm_read_code_selfbalance.verum:3:27:application
 
