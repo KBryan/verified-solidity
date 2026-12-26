@@ -94,6 +94,47 @@
    ]
   },
   {
+   "id": "muldiv-product",
+   "area": "Arithmetic range checks",
+   "commits": [],
+   "property": "On Ethereum, `muldiv` is accepted only if its product is proved to fit, and the contract checks a `verifyMuldiv` that the verifier assumes.",
+   "cases": [
+    {
+     "program": "hs/t/n/sol_only_muldiv_product.rsh",
+     "outcome": "rejected",
+     "category": "arithmetic_overflow",
+     "claims": [
+      "mul overflow"
+     ]
+    },
+    {
+     "program": "hs/t/n/sol_only_muldiv_quotient_guard.rsh",
+     "outcome": "rejected",
+     "category": "arithmetic_overflow",
+     "claims": [
+      "mul overflow"
+     ]
+    },
+    {
+     "program": "hs/t/n/muldiv_product_verum.verum",
+     "outcome": "rejected",
+     "category": "arithmetic_overflow",
+     "claims": [
+      "mul overflow"
+     ]
+    },
+    {
+     "program": "hs/t/y/sol_only_muldiv_product.rsh",
+     "outcome": "success"
+    },
+    {
+     "program": "examples/muldiv-bank/index.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  },
+  {
    "id": "reduce-order",
    "area": "Map reduction order independence",
    "commits": [
@@ -162,6 +203,45 @@
    "pulls": [
     38
    ]
+  },
+  {
+   "id": "invariant-claims",
+   "area": "Loop invariants",
+   "commits": [],
+   "property": "An `enforce`, `require` or `verifyMuldiv` in an invariant is proved, because the contract does not check it.",
+   "cases": [
+    {
+     "program": "hs/t/n/sol_only_invariant_enforce.rsh",
+     "outcome": "rejected",
+     "category": "assertion"
+    },
+    {
+     "program": "hs/t/n/sol_only_invariant_require.rsh",
+     "outcome": "rejected",
+     "category": "assertion"
+    },
+    {
+     "program": "hs/t/n/sol_only_invariant_verify.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "muldiv overflow"
+     ]
+    },
+    {
+     "program": "hs/t/n/verum_invariant_enforce.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "n is 7"
+     ]
+    },
+    {
+     "program": "hs/t/y/sol_only_invariant_claims.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
   },
   {
    "id": "literal-identity",

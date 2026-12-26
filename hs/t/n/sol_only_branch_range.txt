@@ -10,17 +10,17 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709559448;
+  const UInt.max = 18446744073709552454;
 
-  const subV/252 = "A".interact.subV;
+  const subV/256 = "A".interact.subV;
   //    ^ could = [0, 1 ]
   //      from: ./sol_only_branch_range.rsh:10:9:property binding
 
   // Theorem Formalization
 
-  const v277 = subV/252[0] >= subV/252[1];
+  const v281 = subV/256[0] >= subV/256[1];
   //    ^ would be false
-  assert(v277);
+  assert(v281);
 
 Verification failed:
   when ALL participants are honest
@@ -32,15 +32,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const addV/234 = "A".interact.addV;
+  const addV/238 = "A".interact.addV;
   //    ^ could = [1, 18446744073709551615 ]
   //      from: ./sol_only_branch_range.rsh:10:18:property binding
 
   // Theorem Formalization
 
-  const v287 = addV/234[0] <= (UInt.max - addV/234[1]);
+  const v291 = addV/238[0] <= (UInt.max - addV/238[1]);
   //    ^ would be false
-  assert(v287);
+  assert(v291);
 
 Verification failed:
   when ALL participants are honest
@@ -52,13 +52,13 @@ Verification failed:
 
   const UInt.max = 18446744073709551616;
 
-  const v358 = <function return>;
+  const v366 = <function return>;
   //    ^ could = false
   //      from: ./sol_only_branch_range.rsh:35:23:?:
 
   // Theorem Formalization
 
-  assert(v358);
+  assert(v366);
 
 Verification failed:
   when ALL participants are honest
@@ -70,15 +70,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const mdV/246 = "A".interact.mdV;
+  const mdV/250 = "A".interact.mdV;
   //    ^ could = [18446744073709551615, 18446744073709551615 ]
   //      from: ./sol_only_branch_range.rsh:10:53:property binding
 
   // Theorem Formalization
 
-  const v368 = ((mdV/246[0] < UInt.max) ? true : (mdV/246[1] < UInt.max));
+  const v376 = ((mdV/250[0] < UInt.max) ? true : (mdV/250[1] < UInt.max));
   //    ^ would be false
-  assert(v368);
+  assert(v376);
 
 Verification failed:
   when ALL participants are honest
@@ -90,15 +90,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const wide/255 = "A".interact.wide;
+  const wide/259 = "A".interact.wide;
   //    ^ could = 18446744073709551616
   //      from: ./sol_only_branch_range.rsh:11:9:property binding
 
   // Theorem Formalization
 
-  const v320 = wide/255 b<= (cast(,b, PV_Veri)UInt.max);
+  const v328 = wide/259 b<= (cast(,b, PV_Veri)UInt.max);
   //    ^ would be false
-  assert(v320);
+  assert(v328);
 
 Verification failed:
   when ALL participants are honest
@@ -110,15 +110,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const fnV/240 = "A".interact.fnV;
+  const fnV/244 = "A".interact.fnV;
   //    ^ could = [0, 1 ]
   //      from: ./sol_only_branch_range.rsh:10:35:property binding
 
   // Theorem Formalization
 
-  const v328 = fnV/240[0] >= fnV/240[1];
+  const v336 = fnV/244[0] >= fnV/244[1];
   //    ^ would be false
-  assert(v328);
+  assert(v336);
 
 Verification failed:
   when ALL participants are honest
@@ -130,15 +130,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const bothV/237 = "A".interact.bothV;
+  const bothV/241 = "A".interact.bothV;
   //    ^ could = [0, 1 ]
   //      from: ./sol_only_branch_range.rsh:10:45:property binding
 
   // Theorem Formalization
 
-  const v333 = bothV/237[0] >= bothV/237[1];
+  const v341 = bothV/241[0] >= bothV/241[1];
   //    ^ would be false
-  assert(v333);
+  assert(v341);
 
 Verification failed:
   when ALL participants are honest
@@ -150,16 +150,16 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const v377 = <function return>;
+  const v385 = <function return>;
   //    ^ could = false
   //      from: ./sol_only_branch_range.rsh:40:19:block app
 
   // Theorem Formalization
 
-  assert(v377);
+  assert(v385);
 
   Verifying when NO participants are honest
-Checked 41 theorems; 16 failures (and 8 omitted repeats) :'(
+Checked 43 theorems; 16 failures (and 8 omitted repeats) :'(
 
 For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
 Artifacts: sol_only_branch_range.main.verify.json

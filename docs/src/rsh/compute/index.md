@@ -2427,7 +2427,15 @@ muldiv(a, b, c)
 
  Multiplies `{!rsh} a` by `{!rsh} b`, then immediately divides the product by `{!rsh} c`.
 The intermediate value may be larger than `{!rsh} UInt.max` if the connector supports wide arithmetic operations.
-The resulting quotient must be less than `{!rsh} UInt.max`.
+The resulting quotient must be at most `{!rsh} UInt.max`.
+
+If arithmetic is verified, the compiler makes these claims:
+
++ `{!rsh} c` is not zero;
++ the quotient is at most `{!rsh} UInt.max`;
++ if the program is compiled for Ethereum, the product `{!rsh} a * b` is at most `{!rsh} UInt.max` too, because Ethereum's product would wrap.
+  A bound on the quotient is not enough there.
+  An `{!rsh} export` of a module has no `connectors` option, so this applies to it as well.
 
 ```reach
 load: /examples/pr855/index.rsh
@@ -2445,7 +2453,7 @@ veriMuldiv(a, b, c)
 ```
 
 Behaves the same as `{!rsh} muldiv`.
-This operation is statically verified regardless of `{!rsh} verifyArithmetic`.
+This operation is statically verified regardless of `{!rsh} verifyArithmetic`, with the claims that are listed for `{!rsh} muldiv`.
 No runtime checks will be generated for this operation.
 
 ### `safeMuldiv`
@@ -2463,7 +2471,8 @@ Runtime checks will be generated for this operation.
 ### `verifyMuldiv`
 
 :::note
-`verifyMuldiv` is required to verify `{!rsh} muldiv` when using `verifyArithmetic`
+`verifyMuldiv` is one way to give the bound that `{!rsh} muldiv` needs when using `verifyArithmetic`.
+Any other bound that implies it will do, such as `{!rsh} check(b == 0 || a <= UInt.max / b)`.
 :::
 
 @{ref("rsh", "verifyMuldiv")}
@@ -2477,9 +2486,13 @@ verifyMuldiv(x, y, z);
 const r = muldiv(x, y, z);
 ```
 
- `{!rsh} verifyMuldiv` generates a claim that the result of applying the same arguments to `{!rsh} muldiv` will not overflow.
-When used inside of a local step or export, it will generate an `{!rsh} assume` claim.
-When used inside of a consensus step, it will generate a `{!rsh} require` claim.
+ `{!rsh} verifyMuldiv` generates a claim that applying the same arguments to `{!rsh} muldiv` will not overflow.
+If the program is compiled for Ethereum, the claim is that the product fits in a `{!rsh} UInt`; otherwise, that the quotient does.
+It does not claim that the divisor is not zero.
+When used inside of a local step, it will generate an `{!rsh} assume` claim.
+When used inside of an export, it will generate an `{!rsh} enforce` claim.
+When used inside of a consensus step, it will generate a `{!rsh} require` claim, which the contract checks.
+When used inside of an invariant, it is proved with the invariant, because the contract does not have invariants.
 When used inside of any other step, it will generate an `{!rsh} assert` claim.
 
 ```reach

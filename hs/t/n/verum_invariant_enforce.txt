@@ -1,0 +1,52 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "n is 7"
+  at ./verum_invariant_enforce.verum:10:61:application
+  at ./verum_invariant_enforce.verum:11:107:application call to "seven" (defined at: ./verum_invariant_enforce.verum:10:23:function exp)
+  at ./verum_invariant_enforce.verum:11:43:application call to [unknown function] (defined at: ./verum_invariant_enforce.verum:11:43:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/107 = protect<Tuple(UInt)>("A_f".interact.in());
+  //    ^ could = [0 ]
+  //      from: ./verum_invariant_enforce.verum:1:23:application
+
+  // Theorem Formalization
+
+  const v169 = _/107[0] == 7;
+  //    ^ would be false
+  assert(v169);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "n is 7"
+  at ./verum_invariant_enforce.verum:10:61:application
+  at ./verum_invariant_enforce.verum:11:107:application call to "seven" (defined at: ./verum_invariant_enforce.verum:10:23:function exp)
+  at ./verum_invariant_enforce.verum:11:43:application call to [unknown function] (defined at: ./verum_invariant_enforce.verum:11:43:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const .fork35.msg/114 = <a publication>;
+  //    ^ could = [0 ]
+  //      from: ./verum_invariant_enforce.verum:11:27:dot
+
+  // Theorem Formalization
+
+  const v149 = .fork35.msg/114[0] == 7;
+  //    ^ would be false
+  assert(v149);
+
+Checked 16 theorems; 2 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

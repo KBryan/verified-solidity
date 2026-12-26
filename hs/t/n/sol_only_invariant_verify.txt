@@ -1,0 +1,31 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "muldiv overflow"
+  at ./sol_only_invariant_verify.rsh:16:17:application
+  at ./sol_only_invariant_verify.rsh:20:36:application call to "bound" (defined at: ./sol_only_invariant_verify.rsh:15:20:function exp)
+  at ./sol_only_invariant_verify.rsh:20:13:application call to [unknown function] (defined at: ./sol_only_invariant_verify.rsh:20:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const x/74 = <a publication>;
+  //    ^ could = 9223372036854775808
+  //      from: ./sol_only_invariant_verify.rsh:14:5:dot
+
+  // Theorem Formalization
+
+  const v88 = x/74 <= (UInt.max / 2);
+  //    ^ would be false
+  assert(v88);
+
+Checked 20 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
+Artifacts: sol_only_invariant_verify.main.verify.json

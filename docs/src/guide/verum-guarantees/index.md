@@ -140,7 +140,7 @@ Anyone can call the code that a program brings, so the compiler refuses opcodes 
 Some answers are chosen by others.
 Whoever sends a transaction chooses its blobs, and so what `BLOBHASH` gives, and whoever builds the block influences `PREVRANDAO`.
 
-## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/25
+## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/26
 
 Until 2026/12/25, the verifier could prove claims that are false.
 If you have deployed a contract that an earlier compiler verified, compile its source again.
@@ -156,6 +156,29 @@ assert(amount <= old, "nobody takes more than they have")
 
 A bank with that mistake let one account withdraw the savings of another.
 `+`, `*`, `muldiv` and casts to a narrower integer had the same fault, and so did ordinary `.rsh` programs.
+
+Until 2026/12/26, `muldiv` had another.
+On Ethereum, `a * b` in `muldiv(a, b, c)` wraps if it is too large, and the verifier computed it exactly.
+So this was proved, although 2^255 shares cost nothing:
+
+```verum
+let cost = muldiv(shares, 2, 2)
+assert(cost == shares, "a share costs what it is worth")
+```
+
+Now the compiler demands a bound on the product.
+Also, `verifyMuldiv` in a consensus step was assumed to hold, and the contract did not check it.
+Now it does.
+
+Until 2026/12/26, an `enforce` or a `require` in an invariant was assumed to hold too.
+Only the contract checks those, and it does not have the invariant.
+With this function in the invariant, `n == 7` was proved, although callers chose `n`:
+
+```verum
+fn seven(n: UInt) -> Bool { enforce(n == 7, "n is 7"); true }
+```
+
+Now they are proved with the invariant.
 
 Also, `Map.reduce` must not depend on the order of the entries.
 The verifier relied on that without checking it, and now proves it.

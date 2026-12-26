@@ -6,12 +6,14 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## 0.1.15: 2026/12
 
-This version corrects contracts that did not do what was proved, when somebody sent or returned bytes that the frontend never makes.
+This version corrects contracts that did not do what was proved, when somebody sent or returned bytes that the frontend never makes, or when the product in a `{!rsh} muldiv` was too large.
 **Contracts that are already deployed keep these problems.**
 Compile and deploy again:
 
 + on Ethereum, a program that hashes a value with a `{!rsh} Data` or a `{!rsh} Null` in it, such as a `{!rsh} Maybe`, compares it with `{!rsh} ==`, or uses it as the key of a `{!rsh} Map`;
-+ on Algorand, a program that does the same with a `{!rsh} Data`, that takes arguments, or that calls other contracts.
++ on Algorand, a program that does the same with a `{!rsh} Data`, that takes arguments, or that calls other contracts;
++ on Ethereum, a program that uses `{!rsh} muldiv` and verifies arithmetic, as `{!cmd} reach sol` and Verum always do, or that uses `{!rsh} veriMuldiv`;
++ on either, a program that uses `{!rsh} verifyMuldiv` in a consensus step, or whose loop invariant calls something with an `{!rsh} enforce` or a `{!rsh} require` in it.
 
 Each is described below, under **Security**.
 
@@ -20,9 +22,30 @@ Before you change to this version:
 + On Algorand, contracts can get larger, and their transactions can have higher fees.
   Another program that calls such a contract without the frontend must send arguments that are encoded exactly as their types.
 + `{!cmd} reach sol` refuses a contract that is too large for Ethereum, which it accepted before.
++ On Ethereum, a program that uses `{!rsh} muldiv` may need a bound that it did not need before.
++ An `{!rsh} enforce`, `{!rsh} require` or `{!rsh} verifyMuldiv` in a loop invariant is proved, so a program with one may be refused.
+  If the claim is about a loop variable, state its bound first, as in `{!rsh} i <= 3 && f(i)`.
+  A claim about the values of a `{!rsh} Map`, in the function of `{!rsh} Map.all` or `{!rsh} Map.reduce`, may not be provable even if it is true.
 
 The changes are:
 
++ 2026/12/26: **Security:** a false `{!rsh} enforce`, `{!rsh} require` or `{!rsh} verifyMuldiv` in a loop invariant is refused, in `.rsh` and `.verum` programs.
+  The verifier assumed that the contract checks it, but the contract does not have the invariant.
+  Anything could be proved from it, about the loop and what follows.
+  Now these claims are proved with the invariant, wherever the loop is entered or continued.
+  Contracts that are already deployed keep the problem.
++ 2026/12/26: **Security:** on Ethereum, a claim about `{!rsh} muldiv` or `{!rsh} veriMuldiv` could be proved and be false.
+  In `{!rsh} muldiv(a, b, c)` the contract computes `a * b` modulo 2^256, and the verifier computed it exactly.
+  Nothing claimed that it fits, so a bank that sold shares for `{!rsh} muldiv(shares, 2, 2)` verified, and gave away 2^255 of them, with which the money of others could be withdrawn.
+  Now the compiler claims that the product fits, and the program is refused with `mul overflow` if it may not.
+  A bound such as `{!rsh} check(b == 0 || a <= UInt.max / b)` proves it.
+  Programs only for Algorand, which has a wide product, are not affected, and neither is `{!rsh} safeMuldiv`.
+  An `{!rsh} export` of a module has no `connectors` option, so there the product must fit also for a program only for Algorand.
+  Contracts that are already deployed keep the problem.
++ 2026/12/26: **Security:** `{!rsh} verifyMuldiv` in a consensus step is checked by the contract, on Ethereum and on Algorand.
+  Before, the verifier assumed that it held when participants are dishonest, and the contract did not check it, so whoever did not use the frontend could make it false.
+  On Ethereum it now also claims that the product fits, and not only the quotient.
+  Contracts that are already deployed keep the problem.
 + 2026/12/26: **Security:** on Algorand, a contract makes sure that what a remote call returns is a value of its type.
   Before, the contract that it called could return a `{!rsh} Bool` that acted as `{!rsh} true` but was not equal to it, or a `{!rsh} Data` of a variant that does not exist.
   Now any `{!rsh} Bool` that is not 0 is `{!rsh} true`, also the `0x80` of Algorand's ABI, and the call fails if there is no such variant or if there are too few bytes.
