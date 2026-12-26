@@ -18,7 +18,7 @@ import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy as LB
 import Data.Foldable
 import Data.IORef
-import Data.List (intersperse)
+import Data.List (intercalate, intersperse)
 import Data.List.Extra (splitOn)
 import qualified Data.Map.Strict as M
 import Data.Maybe (catMaybes, fromMaybe, isNothing)
@@ -44,7 +44,9 @@ import Reach.OutputUtil
 import Reach.Texty
 import Reach.UnsafeUtil
 import Reach.Util
+import Reach.VerifyReport (EvmVersion)
 import Reach.Version
+import Reach.Warning (CodeSize)
 import Safe.Foldable (maximumMay)
 import System.Directory
 import System.FilePath
@@ -73,6 +75,7 @@ contractId = "ReachContract"
 data EthError
   = Err_SolTooManyArgs String String Int
   | Err_SolUnsupported String
+  | Err_SolTooLarge CodeSize
   deriving (Eq, ErrorMessageForJson, ErrorSuggestions, Generic)
 
 instance HasErrorCode EthError where
@@ -80,6 +83,7 @@ instance HasErrorCode EthError where
   errIndex = \case
     Err_SolTooManyArgs {} -> 0
     Err_SolUnsupported {} -> 1
+    Err_SolTooLarge {} -> 2
 
 instance Show EthError where
   show = \case
@@ -93,6 +97,11 @@ instance Show EthError where
         <> "."
     Err_SolUnsupported m ->
       "The ETH connector does not support " <> m <> "."
+    Err_SolTooLarge cs -> showTooLarge cs
+
+showTooLarge :: CodeSize -> String
+showTooLarge cs =
+  "This contract is too large to deploy on Ethereum: " <> show cs <> ". Make it smaller, or pass `--allow-oversized` if your network allows larger contracts."
 
 --- Solidity helpers
 
@@ -2378,10 +2387,11 @@ writeRevertTable solf fp rvs = do
         , "errors" .= errors
         ]
 
-compile_sol :: (AS.Value -> T.Text -> IO ()) -> Maybe FilePath -> ConnectorObject -> FilePath -> IO ConnectorInfo
-compile_sol note mabif cinfo solf =
+compile_sol :: SrcLoc -> (AS.Value -> T.Text -> IO ()) -> Maybe FilePath -> ConnectorObject -> FilePath -> IO ConnectorInfo
+compile_sol at note mabif cinfo solf =
   compile_sol_ SF_Program solf contractId >>= \case
-    Left x -> impossible x
+    Left (SE_Failed x) -> impossible x
+    Left (SE_TooLarge cs) -> expect_thrown at $ Err_SolTooLarge cs
     Right (CompiledSolRec {..}) -> do
       forM_ csrSettings $ \s -> note s csrCode
       forM_ mabif $ \abif -> atomicWriteFile TIO.writeFile abif csrAbi
@@ -2406,9 +2416,9 @@ ccJson x y z = do
   CompiledSolRec {..} <- except (compile_sol_extract True x y z)
   return $ t2s $ csrCode
 
-ccSol :: String -> FilePath -> CCApp String
-ccSol cn solf = do
-  r@(CompiledSolRec {..}) <- ExceptT (compile_sol_ SF_Companion solf cn)
+ccSol :: EvmVersion -> String -> FilePath -> CCApp String
+ccSol evm cn solf = do
+  r@(CompiledSolRec {..}) <- ExceptT (either (Left . showSolcError) Right <$> compile_sol_ (SF_Companion evm) solf cn)
   srcs <- except $ solSources solf r
   forM_ srcs $ \(f, h) -> do
     -- solc read the files itself, so make sure that these are the same.
@@ -2418,8 +2428,12 @@ ccSol cn solf = do
     liftIO $ recordInput IR_Companion f b
   -- Companion analysis (solc SMTChecker) for verify.json; a no-op unless the
   -- compile consumes a verification report.
-  liftIO $ solCheckRegisterSol solf cn
+  liftIO $ solCheckRegisterSol solf cn evm
   return $ T.unpack csrCode
+  where
+    showSolcError = \case
+      SE_Failed x -> x
+      SE_TooLarge cs -> showTooLarge cs
 
 ccPath :: String -> CCApp String
 ccPath fp = do
@@ -2440,8 +2454,34 @@ ccPath fp = do
         return r
     [x, cn]
       | takeExtension x == ".sol" ->
-        ccSol cn x
+        ccSol defaultEvmVersion cn x
     _ -> throwE $ "Invalid code path: " <> show fp
+
+-- | What `ContractCode` gives for ETH: a path, or Solidity that is to be
+-- compiled for the EVM that it names.
+data CompanionCode
+  = CC_Path String
+  | CC_Sol String EvmVersion
+
+instance AS.FromJSON CompanionCode where
+  parseJSON = \case
+    AS.String t -> return $ CC_Path $ T.unpack t
+    v -> flip (AS.withObject "path or object") v $ \o -> do
+      let extra = M.keys $ M.withoutKeys (kmToM o) $ S.fromList ["sol", "evmVersion"]
+      unless (null extra) $
+        fail $ "Unknown field: " <> intercalate ", " (map show extra)
+      evm <- o .:? "evmVersion" .!= defaultEvmVersion
+      unless (evm `elem` companionEvmVersions) $
+        fail $ "`evmVersion` is " <> show evm <> ", but it must be one of: " <> intercalate ", " (map T.unpack companionEvmVersions)
+      flip CC_Sol evm <$> o .: "sol"
+
+ccCode :: CompanionCode -> CCApp String
+ccCode = \case
+  CC_Path fp -> ccPath fp
+  CC_Sol fp evm ->
+    case splitOn ":" fp of
+      [x, cn] | takeExtension x == ".sol" -> ccSol evm cn x
+      _ -> throwE $ "`sol` must be of the form \"FILE.sol:CONTRACT\", but it is " <> show fp
 
 data ETHConnectorInfo = ETHConnectorInfo
   { eci_bytecode :: String
@@ -2535,12 +2575,12 @@ connect_eth = Connector {..}
     conName = conName'
     conCons = conCons'
     conReserved = flip S.member solReservedNames
-    conGen (ConGenConfig {..}) cl = do
+    conGen (ConGenConfig {..}) cl@(IGd (CLProg {..}) _) = do
       (cinfo, reverts, sol) <- solProg cl
       let o@(_, solf) = cgOutput (not dontWriteSol) "sol"
       mayOutput o $ flip LTIO.writeFile (render sol)
       let (abiw, abif) = cgOutput cgAbi "abi.json"
-      res <- compile_sol cgNoteSolc (if abiw then Just abif else Nothing) cinfo solf
+      res <- compile_sol clp_at cgNoteSolc (if abiw then Just abif else Nothing) cinfo solf
       let (errw, errf) = cgOutput cgAbi "errors.json"
       when errw $ writeRevertTable solf errf reverts
       -- In --sol product mode the solc standard-json debug dump is not one of
@@ -2551,7 +2591,7 @@ connect_eth = Connector {..}
         when e $ removeFile solcJson
       return res
     conCompileCode v = runExceptT $ do
-      (c :: String) <- ccPath =<< aesonParse' v
+      (c :: String) <- ccCode =<< aesonParse' v
       return $ toJSON c
     conContractNewOpts :: Maybe AS.Value -> Either String AS.Value
     conContractNewOpts mv = do

@@ -1,0 +1,10 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 4 theorems; No failures!
+Companion Solidity sol_companion_cancun_child.sol:Child: 2 proven, 0 violated, 0 unknown
+Artifacts: sol_companion_cancun.main.abi.json sol_companion_cancun.main.companion.Child.sol sol_companion_cancun.main.errors.json sol_companion_cancun.main.sol sol_companion_cancun.main.verify.json
+Assumption: contractNew new Contract at ./sol_companion_cancun.rsh:14:20:application: havoc: Contract
+Assumption: remote echo at ./sol_companion_cancun.rsh:15:56:application: havoc: UInt

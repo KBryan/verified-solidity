@@ -6,13 +6,18 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
-+ 2026/12/25: **Security:** on Ethereum, equal values of a `{!rsh} Data` type, such as a `{!rsh} Maybe`, could have different digests in a contract.
-  Whoever called the contract could cause it, with something in the fields of variants that are not in use.
-  `{!rsh} ==` could then be false for equal values, `{!rsh} !=` true, and a `{!rsh} Map` with such a key could miss an entry, although the verifier takes equal values to be equal.
-  A `{!rsh} Null` argument had the same problem.
-  Generated contracts now clear those fields before they hash, which costs some gas, and make the same digests as the frontend.
-  Programs that do not hash, compare or use as a key a value with a `{!rsh} Data` or a `{!rsh} Null` in it do not change.
-  Contracts that are already deployed keep the problem.
++ 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
+  See @{seclink("guide-verified-solidity-interop-evm")}.
+  solc's SMTChecker now analyzes each companion for the EVM that it is compiled for, which `smr_evmVersion` in `verify.json` records.
++ 2026/12/25: `--algo-strict` makes the compiler fail, with @{seclink("RA0003")}, if a program certainly will not work on Algorand, for example because an API's arguments are over the limit.
+  Without it, that is still only a warning.
++ 2026/12/25: `{!cmd} reach sol` refuses a contract that is too large to deploy on Ethereum, with @{seclink("RETH0002")}.
+  Before, it succeeded, with a warning that the program "succeeds without optimization".
+  `--allow-oversized` accepts such a contract, for a network that allows it.
+  `{!cmd} reach compile` still accepts it, and its warning, @{seclink("RW0009")}, now says what is wrong.
++ 2026/12/25: The warning that Solidity "succeeds without optimization" is given only if it does.
+  When every attempt fails, the error is the only message, and if the attempts fail for different reasons, it gives each.
+  An error such as "stack too deep" is shown, where it was hidden by one about invalid JSON.
 + 2026/12/25: `{!rsh} Map.size` and `{!rsh} Map.count` can be used in invariants under `{!cmd} reach sol` and in Verum.
   Before, they always failed with `add overflow`, so a program could not say that each operation writes one new entry.
   `{!rsh} Map.sum` still fails.
@@ -23,6 +28,13 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Nothing that was there changes, and neither do generated contracts.
   See @{seclink("guide-verified-solidity")}.
 + 2026/12/25: The compiler stops if a file has changed when it is used a second time in one run.
++ 2026/12/25: **Security:** on Ethereum, equal values of a `{!rsh} Data` type, such as a `{!rsh} Maybe`, could have different digests in a contract.
+  Whoever called the contract could cause it, with something in the fields of variants that are not in use.
+  `{!rsh} ==` could then be false for equal values, `{!rsh} !=` true, and a `{!rsh} Map` with such a key could miss an entry, although the verifier takes equal values to be equal.
+  A `{!rsh} Null` argument had the same problem.
+  Generated contracts now clear those fields before they hash, which costs some gas, and make the same digests as the frontend.
+  Programs that do not hash, compare or use as a key a value with a `{!rsh} Data` or a `{!rsh} Null` in it do not change.
+  Contracts that are already deployed keep the problem.
 
 ## 0.1.14: 2026/12
 

@@ -18,6 +18,27 @@ const n = v.net(amt);
 
 See `examples/verified-solidity-interop/` for the complete worked example, including a Foundry test that exercises the emitted contract together with its companion.
 
+## {#guide-verified-solidity-interop-evm} Companions that need a newer EVM
+
+The compiler uses one version of `solc`, 0.8.26, and compiles for the `paris` EVM, so that contracts also run on older networks.
+A companion that uses an opcode that came later, such as `mcopy` or `tload`, must name the EVM that it needs:
+
+```reach
+const VerifierCode = ContractCode({
+  ETH: { sol: 'Verifier.sol:Verifier', evmVersion: 'cancun' },
+});
+```
+
+`evmVersion` can be `'paris'`, which is the default, `'shanghai'` or `'cancun'`.
+It is used to compile the companion and to analyze it, and `smr_evmVersion` in the report records it.
+The contract that the compiler generates is still for `paris`.
+
+Deploy only to a network that has that EVM.
+The compiler cannot check this, and on an older network the companion's calls revert where they reach the missing opcode.
+
+A companion whose `pragma` requires a later `solc` than 0.8.26 cannot be used, and neither can one that needs a later EVM than `cancun`.
+If the code itself compiles with 0.8.26, relax the `pragma`.
+
 ## Three verification layers
 
 Be precise about what is verified by which engine; the layers are different and the report distinguishes them.
@@ -49,6 +70,7 @@ Every such boundary is enumerated in the verification report so nothing is silen
     "smr_contract": "Vault",
     "smr_artifact": "index.main.companion.Vault.sol",
     "smr_solcVersion": "0.8.26+...",
+    "smr_evmVersion": "paris",
     "smr_properties": [
       { "spr_target": "Assertion violation",
         "spr_status": "proven",
