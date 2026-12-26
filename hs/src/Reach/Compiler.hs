@@ -95,8 +95,10 @@ all_connectors =
 -- <root>.<app>.{sol,abi.json,errors.json,verify.json,sol.solc.json} plus companion copies
 -- <root>.<app>.companion.<Contract>.sol. Removes those whose <app> satisfies
 -- `forApp`, matching names exactly so unrelated files are never touched.
-removeSolArtifacts :: FilePath -> String -> (String -> Bool) -> IO ()
-removeSolArtifacts dir root forApp = do
+-- Without `--sol` it is only the report, so that no report of an earlier compile
+-- seems to be about this one.
+removeArtifacts :: Bool -> FilePath -> String -> (String -> Bool) -> IO ()
+removeArtifacts sol dir root forApp = do
   e <- doesDirectoryExist dir
   when e $ do
     fs <- listDirectory dir
@@ -107,7 +109,7 @@ removeSolArtifacts dir root forApp = do
       let (app, x) = break (== '.') rest
       guard $ not (null app) && forApp app
       kind <- stripPrefix "." x
-      return $ kind `elem` ["sol", "abi.json", "errors.json", "verify.json", "sol.solc.json"] || isCompanion kind
+      return $ kind == "verify.json" || (sol && (kind `elem` ["sol", "abi.json", "errors.json", "sol.solc.json"] || isCompanion kind))
     isCompanion k = fromMaybe False $ do
       c <- stripPrefix "companion." k
       cn <- reverse <$> stripPrefix (reverse ".sol") (reverse c)
@@ -139,12 +141,12 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           Just c -> return $ M.singleton (conName c) c
           Nothing ->
             solDie "reachc: --sol requires the ETH connector, but this application's `connectors` option excludes ETH"
-  -- `compile` already swept this source's --sol artifacts before
-  -- evaluation; sweep this app's again in case it is compiled outside the
-  -- requested tops (e.g. a child app reached via `new Contract`).
+  -- `compile` already swept this source's artifacts before evaluation; sweep
+  -- this app's again in case it is compiled outside the requested tops (e.g. a
+  -- child app reached via `new Contract`).
   let solArtDir = takeDirectory $ snd $ ccOutput' True "sol"
-  let clearSolArtifacts = removeSolArtifacts solArtDir (takeBaseName ccSource) (== outputFile)
-  when ccSolOnly clearSolArtifacts
+  let clearArtifacts = removeArtifacts ccSolOnly solArtDir (takeBaseName ccSource) (== outputFile)
+  when (ccSolOnly || not ccStopAfterEval) clearArtifacts
   case ccStopAfterEval of
     True -> return mempty
     False -> do
@@ -529,7 +531,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
       let guardSol m =
             case ccSolOnly of
               False -> m
-              True -> m `onException` clearSolArtifacts
+              True -> m `onException` clearArtifacts
       crs <- guardSol $ do
         crs <- forM dlo_connectors' $ \c -> do
           let n = conName c
@@ -581,11 +583,13 @@ compile (CompilerConfig {..}) = do
   let ccSourceRoot = takeBaseName ccSource
   let ccOutput' = wrapOutput (T.pack $ ccSourceRoot <> ".") ccOutput
   let compileProg = mkCompileProg $ CompilerConfig {ccOutput = ccOutput', ..}
-  -- Under --sol, remove every artifact a previous run left for the apps about
-  -- to be compiled before anything can fail, so an early failure (parse,
-  -- eval, a renamed export) never leaves stale output next to its source.
-  when ccSolOnly $
-    removeSolArtifacts
+  -- Remove every artifact that a previous run left for the apps about to be
+  -- compiled, or without --sol their reports, before anything can fail, so an
+  -- early failure (parse, eval, a renamed export) never leaves stale output next
+  -- to its source.
+  when (ccSolOnly || not (ccStopAfterEval || ccInstallPkgs)) $
+    removeArtifacts
+      ccSolOnly
       (takeDirectory $ snd $ ccOutput' True "sol")
       ccSourceRoot
       (\app -> maybe True (S.member app) ccTops)

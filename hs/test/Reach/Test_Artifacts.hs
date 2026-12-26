@@ -10,7 +10,7 @@ import Data.Aeson
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
-import Data.List (isInfixOf, isSuffixOf, sort)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Maybe
 import Reach.Inputs (sha256Hex)
 import Reach.Test_VerifySchema
@@ -112,6 +112,19 @@ code c = "ContractCode({ ETH: '" <> c <> "' })"
 
 index :: FilePath -> [String] -> IO ()
 index d = writeFile (d </> "index.rsh") . unlines . ("'reach 0.1';" :)
+
+simple :: FilePath -> [String] -> IO ()
+simple d body =
+  index d $
+    [ "export const main = Reach.App(() => {"
+    , "  setOptions({ connectors: [ETH] });"
+    , "  const A = Participant('A', { x: UInt });"
+    , "  init();"
+    , "  A.only(() => { const x = declassify(interact.x); });"
+    , "  A.publish(x);"
+    ]
+      <> body
+      <> ["  commit();", "  exit();", "});"]
 
 refusedNaming :: (ExitCode, String) -> [String] -> IO ()
 refusedNaming (ec, said) words_ = do
@@ -234,3 +247,43 @@ spec_artifacts = describe "what a compile leaves in the output folder" $ do
           r <- reportOf d a
           sources r `shouldBe` one
           copiesAreSources d r
+  describe "a report of an earlier compile" $ do
+    let fails =
+          [ ("it does not parse", \d -> appendFile (d </> "index.rsh") "(" >> return [])
+          , ("it does not have a type", \d -> simple d ["  const y = x + true;"] >> return [])
+          , ("a claim is false", \d -> simple d ["  assert(x == 0);"] >> return [])
+          , ("solc fails", \d -> standIn d "solc" $ \solc -> ["case \"$*\" in *--standard-json*) exit 7 ;; esac", "exec '" <> solc <> "' \"$@\""])
+          , ("the solver gives up", \d -> standIn d "z3" $ \z3 -> ["[ \"$1\" != --version ] || exec '" <> z3 <> "' --version", "while IFS= read -r l; do case \"$l\" in *check-sat*) echo '(echo \"unknown\")' ;; '(exit'*) printf '%s\\n' \"$l\"; break ;; *) printf '%s\\n' \"$l\" ;; esac; done | '" <> z3 <> "' \"$@\""])
+          ]
+    forM_ [["--sol"], ["--verify-report"]] $ \mode ->
+      forM_ fails $ \(what, breakIt) ->
+        it ("does not stay with " <> unwords mode <> " if " <> what) $
+          withDir $ \d -> do
+            simple d ["  assert(x > 5 || x < 9);"]
+            fst <$> reachc d [] (mode <> ["index.rsh"]) `shouldReturn` ExitSuccess
+            was <- reportOf d "main"
+            was .:. "vr_verified" `shouldBe` Bool True
+            vars <- breakIt d
+            (ec, _) <- reachc d vars (mode <> ["index.rsh"])
+            ec `shouldNotBe` ExitSuccess
+            fs <- out d
+            forM_ (filter (".verify.json" `isSuffixOf`) fs) $ \f -> do
+              r <- either fail return =<< eitherDecodeFileStrict (d </> "out" </> f)
+              r .:. "vr_verified" `shouldBe` Bool False
+            when (mode == ["--sol"]) $ nothingVerified d
+    it "does not stay if the next compile, that fails, is not asked for one" $
+      withDir $ \d -> do
+        simple d []
+        fst <$> reachc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
+        simple d ["  assert(x == 0);"]
+        fst <$> reachc d [] ["index.rsh"] `shouldReturn` ExitFailure 1
+        filter (".verify.json" `isSuffixOf`) <$> out d `shouldReturn` []
+    it "stays if nothing is compiled, and so do the files of others" $
+      withDir $ \d -> do
+        simple d []
+        fst <$> reachc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
+        writeFile (d </> "out" </> "other.main.verify.json") "{}"
+        fst <$> reachc d [] ["--stop-after-eval", "index.rsh"] `shouldReturn` ExitSuccess
+        filter (".verify.json" `isSuffixOf`) <$> out d `shouldReturn` ["index.main.verify.json", "other.main.verify.json"]
+        fst <$> reachc d [] ["index.rsh"] `shouldReturn` ExitSuccess
+        filter ("other" `isPrefixOf`) <$> out d `shouldReturn` ["other.main.verify.json"]
