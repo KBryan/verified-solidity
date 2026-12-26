@@ -1,7 +1,7 @@
 {
  "format": "verum-readiness-manifest/1",
  "compilerAfter": "0.1.15",
- "compilerAfterWhy": "Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D5).",
+ "compilerAfterWhy": "Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6).",
  "openFindings": [],
  "independentReview": "none",
  "hardforks": [
