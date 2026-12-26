@@ -8,7 +8,7 @@ import Data.Aeson
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as B
-import Data.List (nub, sort)
+import Data.List (delete, nub, sort)
 import Data.Maybe
 import Reach.Test_VerifySchema
 import System.Directory
@@ -31,6 +31,9 @@ data Run = Run
   , r_misses :: Int
   , r_solver :: Value
   , r_sol :: Bool
+  , r_queries :: Value
+  , -- | What settled the claims, without repeats
+    r_by :: [String]
   }
   deriving (Eq, Show)
 
@@ -87,6 +90,8 @@ run bin cache args src =
         , r_hits = from $ c .:. "hits"
         , r_misses = from $ c .:. "misses"
         , r_solver = v .:. "vr_solver"
+        , r_queries = v .:. "vr_queries"
+        , r_by = nub $ sort $ map (from . (.:. "by")) (from $ v .:. "vr_obligations" :: [Value])
         , ..
         }
   where
@@ -116,7 +121,9 @@ spec_smtCache = describe "the solver cache" $ do
       -- One entry for each distinct query
       n `shouldSatisfy` (\x -> x > 0 && x <= r_misses cold)
       warm <- run bin cache [] good
-      warm `shouldBe` cold {r_hits = r_hits cold + r_misses cold, r_misses = 0}
+      r_by cold `shouldContain` ["solver"]
+      -- What was asked is the same, and the report says who answered.
+      warm `shouldBe` cold {r_hits = r_hits cold + r_misses cold, r_misses = 0, r_by = sort $ "cache" : delete "solver" (delete "cache" $ r_by cold)}
       ver <- readProcess "z3" ["--version"] ""
       r_solver warm `shouldBe` object ["name" .= ("z3" :: String), "version" .= (words ver !! 2)]
   it "is neither read nor written with --no-smt-cache" $
@@ -131,6 +138,7 @@ spec_smtCache = describe "the solver cache" $ do
       saved <- entries cache
       again <- run bin cache ["--no-smt-cache"] good
       off again `shouldBe` (ExitSuccess, True, False, 0, 0)
+      r_by again `shouldNotContain` ["cache"]
       entries cache `shouldReturn` saved
   it "is trusted by default, so --no-smt-cache is what rejects a planted answer" $
     withSlowSolver $ \bin -> withSystemTempDirectory "cache" $ \tmp -> do
@@ -151,6 +159,7 @@ spec_smtCache = describe "the solver cache" $ do
       fooled <- run bin cache [] bad
       (r_exit fooled, r_verified fooled, r_sol fooled) `shouldBe` (ExitSuccess, True, True)
       r_hits fooled `shouldSatisfy` (> 0)
+      r_by fooled `shouldContain` ["cache"]
       safe <- run bin cache ["--no-smt-cache"] bad
       (r_exit safe, r_verified safe, r_sol safe) `shouldBe` (ExitFailure 1, False, False)
       (r_enabled safe, r_hits safe, r_misses safe) `shouldBe` (False, 0, 0)
