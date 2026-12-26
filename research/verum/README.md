@@ -10,6 +10,7 @@ This directory records which of them have evidence, and what the evidence is.
 | [capability-matrix.md](capability-matrix.md) | What works today, and how well is it tested? |
 | [compiler-correctness.md](compiler-correctness.md) | What does "verified" rest on, and what could make it wrong? |
 | [assurance/](assurance/README.md) | Does the contract do what the program says? How is that tested, and what would the tests miss? |
+| [formal/](formal/README.md) | Has the language a mathematical meaning, and what is proved about it? |
 | [lowering-review.md](lowering-review.md) | Was the step from Verum to Reach reviewed, and what was found? |
 | [design-decisions/](design-decisions/0001-structured-diagnostics.md) | Why is it built this way? |
 | [proposals/](proposals/README.md) | What might change? Nothing there is supported syntax |
