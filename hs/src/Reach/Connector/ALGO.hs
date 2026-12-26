@@ -105,9 +105,10 @@ type Notify = Bool -> NotifyF
 -- det are the details of the transition
 --
 -- These details are the LPEdge structure: they are the functions that are
--- called (the [a]) and the resources used (the b)
+-- called (the [(a, Integer)], with how many times, which is more than once in a
+-- loop) and the resources used (the b)
 --
-type LPEdge a b = ([a], b)
+type LPEdge a b = ([(a, Integer)], b)
 
 --
 -- For each x and y, there may be different edges between them, that's why we
@@ -125,7 +126,7 @@ longestPathBetween g f d getc = do
   a2d <- fixedPoint $ \_ (i :: M.Map String Integer) -> do
     flip mapM g $ \(tom :: (LPChildren String b)) -> do
       let ext :: String -> LPEdge String b -> Integer
-          ext to (cs, r) = getc r + chase to + sum (map chase cs)
+          ext to (cs, r) = getc r + chase to + sum (map (\(f', k) -> k * chase f') cs)
           chase :: String -> Integer
           chase to =
             case to == d of
@@ -209,11 +210,19 @@ budgetAnalyze g s e getc = do
           False -> fromcs c' b' l cs
       fromcs c b k = \case
         [] -> from c b k
-        x : xs ->
+        (x, n) : xs ->
           from c b x >>= \case
             r@(True, _, _) -> return r
-            (False, c', b') ->
-              fromcs c' b' k xs
+            (False, c', b')
+              | n <= 1 -> fromcs c' b' k xs
+              | otherwise -> do
+                -- Each time around changes the cost and the budget by the same
+                -- amounts, so if any is over budget, then the first or the
+                -- last is. We go through the last, from where the others end.
+                let after now start = now + (n - 2) * (now - start)
+                from (after c' c) (after b' b) x >>= \case
+                  r@(True, _, _) -> return r
+                  (False, c'', b'') -> fromcs c'' b'' k xs
   from 0 0 s
 
 -- This function's job is to take the control-flow graph for the whole program
@@ -298,7 +307,7 @@ gcCallsAsSet :: forall a b. (Ord a, Ord b) => LPChildren a b -> S.Set a
 gcCallsAsSet = gcEdgeCalls . mconcat . M.elems
 
 gcEdgeCalls :: forall a b. (Ord a) => (S.Set (LPEdge a b)) -> S.Set a
-gcEdgeCalls = mconcatMap (S.fromList . fst) . S.toList
+gcEdgeCalls = mconcatMap (S.fromList . map fst . fst) . S.toList
 
 subgraph :: forall a b. (Ord a) => LPGraph a b -> S.Set a -> IO (LPGraph a b)
 subgraph g ns = do
@@ -999,7 +1008,7 @@ buildCFG rlab ts = do
   (labr :: IORef String) <- newIORef $ lTop
   (k_r :: IORef Integer) <- newIORef $ 1
   (res_r :: IORef ResourceCost) <- newIORef $ mempty
-  (calls_r :: IORef [String]) <- newIORef $ mempty
+  (calls_r :: IORef [(String, Integer)]) <- newIORef $ mempty
   let modK = modifyIORef k_r
   let l2s = LT.unpack
   let recResource rs c = do
@@ -1022,7 +1031,9 @@ buildCFG rlab ts = do
         writeIORef labr t
         writeIORef res_r mempty
         writeIORef calls_r mempty
-  let call t = modifyIORef calls_r $ (:) (l2s t)
+  let call t = do
+        k <- readIORef k_r
+        modifyIORef calls_r $ (:) (l2s t, k)
   let jump t = recCost 1 >> jump_ (l2s t)
   let fswitch ls = recCost 1 >> (mapM_ jump_ $ map l2s ls)
   incBudget -- initial budget
@@ -2300,7 +2311,163 @@ check_concat_len totlen =
         <> " This is caused by a Reach data type being too large."
 
 cdigest :: [(DLType, App ())] -> App ()
-cdigest l = cconcatbs l >> op "sha256"
+cdigest l = cconcatbs (map go l) >> op "sha256"
+  where
+    go (t, m) = (t, m >> ccanonical t)
+
+-- | Whether a value of this type has bytes that do not belong to the value.
+hasPadding :: DLType -> App Bool
+hasPadding = \case
+  T_Data m -> do
+    szs <- mapM typeSizeOf $ M.elems m
+    case any (/= maximum szs) szs of
+      True -> return True
+      False -> anyM hasPadding $ M.elems m
+  T_Array _ 0 -> return False
+  T_Array t _ -> hasPadding t
+  T_Tuple ts -> anyM hasPadding ts
+  T_Object m -> anyM hasPadding $ M.elems m
+  T_Struct ts -> anyM hasPadding $ map snd ts
+  _ -> return False
+
+-- | Sets the padding of each `Data` in the value on the stack to zero, as the
+-- frontend does (`toNet` in ALGO_compiled.ts).
+--
+-- The padding of an argument is whatever the caller sends. If a digest or the
+-- key of a map covered that, then equal values could have different ones.
+--
+-- This does not branch, because the analysis of the budget follows every path,
+-- and there would be twice as many for each `Data`. Nor is it a subroutine,
+-- because the analysis counts a call in a loop only once.
+ccanonical :: DLType -> App ()
+ccanonical t =
+  whenM (hasPadding t) $
+    case t of
+      T_Data m -> do
+        let vts = M.elems m
+        szs <- mapM typeSizeOf vts
+        let maxsz = maximum szs
+        -- [ v ]
+        unless (all (== maxsz) szs) $ do
+          op "dup"
+          cGetTag
+          -- `checkArg` refuses an argument with a tag that does not exist, but
+          -- nothing checks what a remote call returns, and it can be stored.
+          -- This must not fail then, or whoever chose it could stop every later
+          -- step that hashes it. It is treated as the first variant here, but
+          -- it keeps its tag, so that its digest is not that of any value.
+          op "dup"
+          cint $ fromIntegral $ length szs
+          op "<"
+          op "*"
+          cint 8
+          op "*"
+          cp $ mconcat $ map (itob 8 . (1 +)) szs
+          op "swap"
+          op "extract_uint64"
+          -- [ v, used ]
+          cint 0
+          op "swap"
+          op "extract3"
+          padding $ 1 + maxsz
+          op "swap"
+          cint 0
+          op "swap"
+          -- [ zeros, 0, start of v ]
+          op "replace3"
+        forM_ (zip3 [0 :: Integer ..] vts szs) $ \(i, vt, sz) ->
+          whenM (hasPadding vt) $ do
+            -- [ v ]
+            op "dup"
+            cGetTag
+            cint i
+            op "=="
+            -- [ v, is_i ]
+            padding sz
+            code "dig" ["2"]
+            cextract 1 sz
+            code "dig" ["2"]
+            op "select"
+            -- [ v, is_i, payload if is_i (ow zeros, which any type can have) ]
+            ccanonical vt
+            code "dig" ["2"]
+            cint 1
+            code "uncover" ["2"]
+            op "replace3"
+            -- [ v, is_i, v' ]
+            op "swap"
+            op "select"
+      T_Array et 1 -> ccanonical et
+      T_Array et n -> do
+        sz <- typeSizeOf et
+        top_lab <- freshLabel "canonicalTop"
+        end_lab <- freshLabel "canonicalEnd"
+        padding 0
+        cint 0
+        code "b" [top_lab]
+        label top_lab
+        output $ TFor_top n
+        -- [ v, done, i ]
+        op "dup"
+        cint sz
+        op "*"
+        code "dig" ["3"]
+        op "swap"
+        cint sz
+        op "extract3"
+        -- [ v, done, i, elem ]
+        ccanonical et
+        code "uncover" ["2"]
+        op "swap"
+        op "concat"
+        op "swap"
+        -- [ v, done', i ]
+        cint 1
+        op "+"
+        op "dup"
+        cint n
+        op "<"
+        output $ TFor_bnz top_lab n end_lab
+        code "b" [end_lab]
+        label end_lab
+        -- [ v, done, n ]
+        op "pop"
+        op "swap"
+        op "pop"
+      T_Tuple ts -> goProduct ts
+      T_Object m -> goProduct $ M.elems m
+      T_Struct ts -> goProduct $ map snd ts
+      _ -> return ()
+  where
+    goProduct ts = do
+      parts <- forM ts $ \ft -> (,,) ft <$> typeSizeOf ft <*> hasPadding ft
+      -- [ v ]
+      op "dup"
+      case segments 0 parts of
+        [] -> impossible "canonical product"
+        x : xs -> do
+          goSegment x
+          forM_ xs $ \y -> do
+            -- [ v, done ]
+            code "dig" ["1"]
+            goSegment y
+            op "concat"
+      op "swap"
+      op "pop"
+    goSegment (start, sz, mt) = do
+      cextract start sz
+      mapM_ ccanonical mt
+    -- Neighbours without padding are copied together
+    segments :: Integer -> [(DLType, Integer, Bool)] -> [(Integer, Integer, Maybe DLType)]
+    segments start = \case
+      [] -> []
+      (ft, sz, True) : more -> (start, sz, Just ft) : segments (start + sz) more
+      ps@((_, _, False) : _) ->
+        case sum $ map (\(_, sz, _) -> sz) plain of
+          0 -> segments start more
+          len -> (start, len, Nothing) : segments (start + len) more
+        where
+          (plain, more) = span (\(_, _, p) -> not p) ps
 
 cextract :: Integer -> Integer -> App ()
 cextract _s 0 = do
@@ -2586,7 +2753,7 @@ cMapKey i a = do
   let isByte = i <= 255
   let rawLen = 1 + la
   let canBeRaw = isByte && rawLen <= algoMaxAppKeyLen
-  let ca = cp a >> ctobs t
+  let ca = cp a >> ctobs t >> ccanonical t
   let ctag = cp i >> (ctobs $ T_UInt UI_Word)
   case canBeRaw of
     True -> do
@@ -3831,12 +3998,135 @@ checkArgSize lab at msg = do
           <> show at
           <> "."
 
+-- | Refuses an argument that does not encode a value of its type, of which the
+-- frontend sends none (`toNet` in ALGO_compiled.ts): one of another length, or
+-- with a `Bool` that is not 0 or 1, or a `Data` of a variant that does not
+-- exist. The program and its proofs rely on there being no such values.
+--
+-- What is in the padding of a `Data` is not checked: see `ccanonical`.
+checkArg :: Integer -> DLType -> App ()
+checkArg i t =
+  -- The types without a size are not supported, which is reported elsewhere
+  forM_ (typeSizeOf_ t) $ \sz -> do
+    let arg = code "txna" ["ApplicationArgs", texty i]
+    arg
+    op "len"
+    cint sz
+    asserteq
+    when (hasInvalid t) $ do
+      arg
+      cassertValid t
+
+-- | Whether some bytes, of the right length, are not a value of this type.
+hasInvalid :: DLType -> Bool
+hasInvalid = \case
+  T_Bool -> True
+  T_Data {} -> True
+  T_Array t n -> n /= 0 && hasInvalid t
+  T_Tuple ts -> any hasInvalid ts
+  T_Object m -> any hasInvalid $ M.elems m
+  T_Struct ts -> any (hasInvalid . snd) ts
+  _ -> False
+
+-- | Takes bytes from the stack, and fails if they are not a value of the type.
+--
+-- This does not branch, because the analysis of the budget follows every path,
+-- and there would be twice as many for each `Data`.
+cassertValid :: DLType -> App ()
+cassertValid t = case t of
+  T_Bool -> do
+    op "btoi"
+    cint 2
+    op "<"
+    op "assert"
+  T_Array T_Bool n -> do
+    -- [ v ], where no byte may have a bit but the last
+    cBoolMask n
+    op "b&"
+    padding n
+    asserteq
+  T_Array et 1 -> cassertValid et
+  T_Array et n -> do
+    sz <- typeSizeOf et
+    top_lab <- freshLabel "validTop"
+    end_lab <- freshLabel "validEnd"
+    cint 0
+    code "b" [top_lab]
+    label top_lab
+    output $ TFor_top n
+    -- [ v, i ]
+    code "dig" ["1"]
+    code "dig" ["1"]
+    cint sz
+    op "*"
+    cint sz
+    op "extract3"
+    cassertValid et
+    cint 1
+    op "+"
+    op "dup"
+    cint n
+    op "<"
+    output $ TFor_bnz top_lab n end_lab
+    code "b" [end_lab]
+    label end_lab
+    op "pop"
+    op "pop"
+  T_Data m -> do
+    let vts = M.elems m
+    -- [ v ]
+    op "dup"
+    cGetTag
+    cint $ fromIntegral $ length vts
+    op "<"
+    op "assert"
+    forM_ (zip [0 :: Integer ..] vts) $ \(i, vt) ->
+      when (hasInvalid vt) $ do
+        sz <- typeSizeOf vt
+        -- If it is another variant, then this checks zeros, which are a value
+        -- of every type
+        padding sz
+        code "dig" ["1"]
+        cextract 1 sz
+        code "dig" ["2"]
+        cGetTag
+        cint i
+        op "=="
+        op "select"
+        cassertValid vt
+    op "pop"
+  T_Tuple ts -> goProduct ts
+  T_Object m -> goProduct $ M.elems m
+  T_Struct ts -> goProduct $ map snd ts
+  _ -> impossible "cassertValid: every value is valid"
+  where
+    goProduct ts = do
+      szs <- mapM typeSizeOf ts
+      let fields = filter (hasInvalid . fst) $ zip ts $ zip (scanl (+) 0 szs) szs
+      -- [ v ]
+      forM_ (labelLast fields) $ \((ft, (start, sz)), isLast) -> do
+        unless isLast $ op "dup"
+        cextract start sz
+        cassertValid ft
+
+-- | The byte 0xFE, `n` times
+cBoolMask :: Integer -> App ()
+cBoolMask n = case n <= 32 of
+  True -> cp $ BS.replicate (fromIntegral n) 0xFE
+  False -> do
+    cBoolMask $ (n + 1) `div` 2
+    op "dup"
+    op "concat"
+    when (odd n) $ cextract 0 n
+
 bindFromArgs :: [DLVarLet] -> App a -> App a
 bindFromArgs vs m = do
+  let checkArgs ts = mapM_ (uncurry checkArg) $ zip [1 ..] ts
   let goSingle (v, i) = sallocVarLet v (code "txna" ["ApplicationArgs", texty i] >> cfrombs (varLetType v))
   let goSingles singles k = foldl' (flip goSingle) k (zip singles [(1 :: Integer) ..])
   case splitArgs vs of
     (vs', Nothing) -> do
+      checkArgs $ map varLetType vs'
       goSingles vs' m
     (vs14, Just vsMore) -> do
       let tupleTy = T_Tuple $ map varLetType vsMore
@@ -3845,6 +4135,7 @@ bindFromArgs vs m = do
               v
               (code "txna" ["ApplicationArgs", texty (15 :: Integer)]
                  >> cTupleRef tupleTy i)
+      checkArgs $ map varLetType vs14 <> [tupleTy]
       goSingles vs14 (foldl' (flip goTuple) m (zip vsMore [(0 :: Integer) ..]))
 
 instance CompileLabel CLEX where

@@ -13,6 +13,7 @@ import qualified Data.ByteString.Lazy as BSL
 import Data.List (intercalate, intersperse, isInfixOf, isPrefixOf, isSuffixOf, sort)
 import qualified Data.Set as S
 import qualified Data.Text.Encoding as TE
+import Reach.Test_VerifySchema
 import Reach.Util
 import System.Directory
 import System.Exit
@@ -85,6 +86,7 @@ solOnlyArtifacts dir afp =
       let base = takeBaseName afp <> "."
       let fs' = sort $ filter (base `isPrefixOf`) fs
       let reports = filter (".verify.json" `isSuffixOf`) fs'
+      mapM_ (checkReportFile . (bd </>)) reports
       assumptions <- mconcat <$> mapM (reportAssumptions . (bd </>)) reports
       return $ bpack ("Artifacts: " <> intercalate " " fs' <> "\n") <> assumptions
 

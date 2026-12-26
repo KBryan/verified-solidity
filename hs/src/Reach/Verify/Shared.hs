@@ -1,9 +1,11 @@
 module Reach.Verify.Shared
   ( VerifySt (..)
   , VerifyOpts (..)
+  , settle
   )
 where
 
+import Control.Monad
 import Data.IORef
 import Reach.Connector
 import Reach.Counter
@@ -28,3 +30,15 @@ data VerifySt = VerifySt
   , vst_res_time :: Counter
   , vst_res_reps :: Counter
   }
+
+-- | Count a claim, and list it in the report. Nothing else may count one, so
+-- that none can be counted and not listed. The verdict comes from the
+-- counters: nothing here reads the list.
+settle :: VerifySt -> Obligation -> IO ()
+settle (VerifySt {..}) o = do
+  void $
+    incCounter $ case ob_status o of
+      CS_Proved -> vst_res_succ
+      CS_Failed -> vst_res_fail
+      CS_Undecided -> vst_res_time
+  forM_ (vo_report vst_vo) $ \r -> modifyIORef' r $ vraAddObligation 1 o
