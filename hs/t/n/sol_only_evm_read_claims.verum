@@ -1,6 +1,9 @@
 verum 0.1
 // Nothing is known of what `Contract.evmRead` gives. Each function makes one
 // claim that is false for some answer, so each of them must fail to verify.
+// The claims about two reads are false for one pair of answers only, and would
+// hold if equal reads agreed. `v == w` has many counterexamples, and which one
+// the solver finds depends on the platform.
 
 let identity = Contract.evmRead({
   address: 0x04, takes: [UInt], gives: UInt,
@@ -52,7 +55,7 @@ protocol main {
         on api A.twice(x) as k {
           let v = identity(x)
           let w = identity(x)
-          assert(v == w, "FALSE: two equal reads agree")
+          assert(v != 0 or w != 1, "FALSE: two equal reads agree")
           k(w)
           next n
         }
@@ -83,7 +86,7 @@ protocol main {
         on api A.twiceInBranch(x) as k {
           let v = if x > 5 { identity(x) } else { 0 }
           let w = if x > 5 { identity(x) } else { 0 }
-          assert(v == w, "FALSE: two equal reads agree, in branches")
+          assert(v != 0 or w != 1, "FALSE: two equal reads agree, in branches")
           k(v)
           next n
         }
