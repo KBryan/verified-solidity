@@ -5,7 +5,7 @@ name: Verum Lean
 
 on:
   pull_request:
-    paths: &paths
+    paths:
       - research/verum/formal/**
       # The programs that the fixtures are about.
       - examples/verum/02-calculator/index.verum
@@ -17,7 +17,16 @@ on:
       - DEPS
   push:
     branches: [main]
-    paths: *paths
+    paths:
+      - research/verum/formal/**
+      # The programs that the fixtures are about.
+      - examples/verum/02-calculator/index.verum
+      - examples/verum/04-inventory/index.verum
+      - examples/verum/12-agent-coordination/index.verum
+      - examples/verum/merchant-treasury/index.verum
+      - scripts/check-verum-lean.sh
+      - .github/workflows/verum-lean.yml
+      - DEPS
   workflow_dispatch:
 
 permissions:
