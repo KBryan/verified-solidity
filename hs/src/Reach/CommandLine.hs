@@ -42,6 +42,7 @@ data CompilerOpts = CompilerOpts
   , co_diagnostics :: Maybe FilePath
   , co_noSmtCache :: Bool
   , co_allowOversized :: Bool
+  , co_algoStrict :: Bool
   }
 
 newtype SupportToolArgs = SupportToolArgs {sta_so :: SupportOpts}
@@ -127,7 +128,10 @@ compiler =
                      <> help "Verify without reading or writing cached solver answers; overrides REACH_SMT_CACHE"))
            <*> (switch
                   (long "allow-oversized"
-                     <> help "With --sol, accept a contract that is over Ethereum's limits on the size of code")))
+                     <> help "With --sol, accept a contract that is over Ethereum's limits on the size of code"))
+           <*> (switch
+                  (long "algo-strict"
+                     <> help "Fail, instead of warning, if the program certainly will not work on Algorand")))
 
 getCompilerArgs :: String -> IO CompilerToolArgs
 getCompilerArgs versionCliDisp = do

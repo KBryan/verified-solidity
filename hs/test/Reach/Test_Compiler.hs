@@ -67,6 +67,11 @@ solOnlyArgs afp
   where
     b = takeBaseName afp
 
+-- Fixtures named algo_strict* must fail if they cannot work on Algorand.
+algoStrictArgs :: FilePath -> [String]
+algoStrictArgs afp =
+  ["--algo-strict" | "algo_strict" `isPrefixOf` takeBaseName afp]
+
 solOnlyArtifacts :: FilePath -> FilePath -> IO Output
 solOnlyArtifacts dir afp =
   case solOnlyArgs afp of
@@ -112,7 +117,7 @@ testCompileOut cwd afp = do
   (ec, outs, errs) <-
     withCurrentDirectory dir $ do
       rfp <- makeRelativeToCurrentDirectory cfp
-      readProcessWithExitCode "reachc" (["--disable-reporting"] <> solOnlyArgs afp <> [rfp]) ""
+      readProcessWithExitCode "reachc" (["--disable-reporting"] <> solOnlyArgs afp <> algoStrictArgs afp <> [rfp]) ""
   arts <- solOnlyArtifacts dir afp
   let out = bpack outs
   let err = bpack errs
