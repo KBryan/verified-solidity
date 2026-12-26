@@ -140,6 +140,7 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
 
 + `--no-smt-cache` --- Verifies without reading or writing cached solver answers, and overrides `REACH_SMT_CACHE`.
   Use it for a release build: the result then rests on the solver alone, not on who could write to the cache.
+  To verify a program again from the report of an earlier run, see @{seclink("guide-verified-solidity-reproduce")}.
 
 + The environment variable `{!cmd} REACH_DEBUG`, if set to any non-empty value, enables debug messages from the Reach compiler, which will appear in the console.
   This debug information includes: the estimated cost of the contract on Algorand.
