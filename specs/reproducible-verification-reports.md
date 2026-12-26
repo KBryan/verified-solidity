@@ -1,6 +1,6 @@
 # Feature: repeat a verification from its report
 
-Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is merged (#138). Ticket 2 is merged (#151). Ticket 3 is implemented, and waits for review.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is merged (#138). Ticket 2 is merged (#151). Ticket 3 is merged (#160). Ticket 4 is implemented, and waits for review.
 This is milestone 6 of [Verum compiler assurance](verum-compiler-assurance.md). It applies to `.rsh`, `.rmo` and `.verum` programs alike.
 
 ## Feature Description
@@ -148,6 +148,7 @@ It is run from the folder that the first run was started in; `--root DIR` names 
 - **An unknown build is stated.** `commit` is `null` for a compiler that is not a release. The comparison goes on, and the outcome says that only the version was compared.
 - The version of `solc` ends with the platform, such as `Darwin.appleclang`, which is not compared.
 - Not compared, because they may differ: `vr_cache`, `threads`, and whether `by` is `solver` or `cache`.
+- Another counterexample for the same failure is only noted, because which one a solver finds proves nothing. This was not in the approved text.
 
 ### 5. A schema
 
@@ -190,7 +191,7 @@ A Haskell test checks real reports against it, with a small checker for the few 
 7. `reproduced` is printed only after a complete second run.
 8. Existing fields keep their names and meaning, and `vr_assumptions` keeps its content.
 
-**Refusals**: the report is untrusted, because it may come from anyone. Each of these gives `not-compared` before the compiler starts: JSON that does not parse; no `vr_schemaVersion`, or an unknown major version; an absolute path or one with `..`; a digest that is not one; an option outside the known set; `sol: false`. Options go to the new process as separate arguments, never through a shell. A package that is not installed is not fetched.
+**Refusals**: the report is untrusted, because it may come from anyone. Each of these gives `not-compared` before the compiler starts: JSON that does not parse; no `vr_schemaVersion`, or an unknown major version; an absolute path, or one that leaves the root; a digest that is not one; an option outside the known set; `sol: false`. Options go to the new process as separate arguments, never through a shell. A package that is not installed is not fetched.
 
 **Failure behaviour**: if the second run crashes or is stopped, the outcome is `not-compared`, and the temporary folder is removed. The original report is never written to. If a digest cannot be made while compiling, the compile fails and writes no `verify.json`.
 
@@ -247,7 +248,7 @@ CI, a report repeated on another platform, and the documents.
 ### 7. Add the command
 - `Reproduce.hs`, the options, and `reach-sol`. Write the negative cases first.
 - Stop the compiler from leaving a `.solc.json` file next to a companion contract. It does so today, which would break invariant 6, and fail in a folder that is read-only.
-- A companion can be outside the program's folder, such as `../Vault.sol`, and the command refuses `..`. Decide whether to allow it below `--root`.
+- A companion can be outside the program's folder, such as `../Vault.sol`. Decided on 2026-12-26: it is accepted if it is below the root, also after following links, and anything beyond is refused.
 
 ### 8. CI and documents
 - Reproduce each playground program on a pull request.

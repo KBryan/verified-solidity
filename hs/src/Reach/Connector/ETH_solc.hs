@@ -346,7 +346,9 @@ try_compile_sol for solf cn (OP {..}) = do
     liftIO $
       runSolc ["--allow-paths", bp, "--standard-json"] $
         LB.toStrict $ encode spec
-  BS.writeFile (solf <> ".solc.json") stdout
+  -- A companion is among the program's sources, where nothing is written.
+  when (for == SF_Program) $
+    BS.writeFile (solf <> ".solc.json") stdout
   let show_output =
         case stdout == "" of
           True -> stderr

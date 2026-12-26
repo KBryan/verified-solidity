@@ -6,6 +6,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/26: `{!cmd} reachc --reproduce REPORT` verifies a program again from its `verify.json`, without the cache, and says whether the result is the same.
+  See @{seclink("guide-verified-solidity-reproduce")}.
++ 2026/12/26: The compiler no longer leaves a `.solc.json` file next to a companion contract, so it can be in a folder that is read-only.
 + 2026/12/26: **Security:** on Algorand, a contract makes sure that what a remote call returns is a value of its type.
   Before, the contract that it called could return a `{!rsh} Bool` that acted as `{!rsh} true` but was not equal to it, or a `{!rsh} Data` of a variant that does not exist.
   Now any `{!rsh} Bool` that is not 0 is `{!rsh} true`, also the `0x80` of Algorand's ABI, and the call fails if there is no such variant or if there are too few bytes.

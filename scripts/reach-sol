@@ -13,6 +13,8 @@
 # With --no-smt-cache, no cached solver answer is read or written.
 # With --allow-oversized, a contract that is too large for Ethereum is a warning
 # and not an error.
+# With --reproduce, `reachc` verifies a program again from its report; it takes
+# --root and -o, and exits with 0 (reproduced), 1 (different) or 2 (not compared).
 # Companion sources are analyzed with solc's SMTChecker; see the
 # --companion-check flag of reachc.
 #
@@ -23,8 +25,23 @@ set -eu
 
 usage() {
   echo "usage: reach-sol [-o OUTDIR] [--diagnostics FILE] [--no-smt-cache] [--allow-oversized] SRC.{rsh,rmo,verum} [EXPORTS...]" >&2
+  echo "       reach-sol --reproduce REPORT [--root DIR] [-o DIR]" >&2
   exit 1
 }
+
+for a in "$@"; do
+  case "$a" in
+    --) break ;;
+    --reproduce|--reproduce=*)
+      # It checks the tools itself, and 1 would say that the report is wrong.
+      command -v "${REACHC:-reachc}" >/dev/null 2>&1 || {
+        echo "not-compared: required tool not on PATH: ${REACHC:-reachc}" >&2
+        exit 2
+      }
+      exec "${REACHC:-reachc}" "$@"
+      ;;
+  esac
+done
 
 OUTDIR=""
 DIAGNOSTICS=""
