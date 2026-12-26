@@ -1,0 +1,18 @@
+verum 0.1
+
+// The quotient of `muldiv(x, 2, 2)` is not `x` if `x * 2` wraps.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone { f: (UInt) -> UInt }
+  Owner publishes () {
+    reduce () invariant balance() == 0 while true {
+      on api A.f(x) as k {
+        let q = muldiv(x, 2, 2)
+        assert(q == x, "the quotient is x")
+        k(q)
+        next ()
+      }
+    }
+  }
+}

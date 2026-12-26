@@ -1685,7 +1685,20 @@ smt_e at_dv mdv de = do
       when vo_verifyArithmetic $
         recordAssumption vraAddNetworkAssumption at "networkPayment" "network" $
           "the contract's balance of the network token, with the payment, is at most UInt.max"
-    doClaim at f ct ca' mmsg = do
+    doClaim at f ct_ ca' mmsg = do
+      -- An invariant is not in the contract, so nothing there checks its
+      -- `require`s and `enforce`s. They are proved with it, wherever the loop
+      -- is entered or continued, so it is sound to assume them where it is
+      -- assumed. (The honest mode still checks a `require` there, before the
+      -- rest of the invariant is known.)
+      let proveInv = \case
+            CT_Require -> CT_Assert
+            CT_Enforce -> CT_Assert
+            ct -> ct
+      ct <-
+        asks ctxt_inv_mode <&> \case
+          B_Prove _ -> proveInv ct_
+          _ -> ct_
       let check_m = verify1 at f (TClaim ct) ca' mmsg
       let assert_m = smtAssertCtxt ca'
       case ct of

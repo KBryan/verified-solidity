@@ -148,6 +148,7 @@ The habits that make most arithmetic verify:
   `amt - fee` always adds up to `amt`. Two separately rounded shares may not, and the program will not verify.
 + **Keep to `UInt` arithmetic.**
   `muldiv` is not a way around the bound: wide arithmetic is supported only on Algorand.
+  Without one, `muldiv` fails with `mul overflow` too.
 
 ## Loops and invariants
 
