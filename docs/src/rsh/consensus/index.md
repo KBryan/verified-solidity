@@ -730,6 +730,7 @@ The declaration may be anywhere, but the function may only be used in a consensu
   The constructor makes this call, and reverts if it fails or gives another answer, so the contract cannot be deployed on a chain where the address does something else.
   If the answer changes over time, leave it out: `{!rsh} [[arguments]]`.
   A `{!rsh} Digest` is written as its 32 bytes, with `{!rsh} Bytes.fromHex`.
+  So if `{!rsh} gives` is `{!rsh} Maybe(Digest)`, the answer is written with `{!rsh} Maybe(Bytes(32)).Some`, and not with `{!rsh} Maybe(Digest).Some`, which takes only a `{!rsh} Digest`.
   The example of a function that the program never uses is not run.
 
 A call that fails, for any reason, reverts the whole transaction.
