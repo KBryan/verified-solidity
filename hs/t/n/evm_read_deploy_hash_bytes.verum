@@ -1,0 +1,12 @@
+verum 0.1
+// The hash is only for a Digest.
+let r = Contract.evmRead({ address: 0x04, takes: [UInt], gives: Bytes(32), example: [[7], "blockhash(block.number - 1)"] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  Owner publishes () {
+    let _ = r(1)
+  }
+}

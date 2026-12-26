@@ -1,0 +1,105 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: the answer is the argument"
+  at ./sol_only_evm_read_deploy_claims.verum:26:7:application
+  at ./sol_only_evm_read_deploy_claims.verum:24:37:application call to [unknown function] (defined at: ./sol_only_evm_read_deploy_claims.verum:24:37:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/234 = protect<Tuple(UInt)>("A_asked".interact.in());
+  //    ^ could = [1 ]
+  //      from: ./sol_only_evm_read_deploy_claims.verum:1:23:application
+  const data_id/275 = <switch case binding for A_asked0_33([1 ] )>;
+  //    ^ could = [1 ]
+  //      from: ./sol_only_evm_read_deploy_claims.verum:21:27:switch
+  const v285 = evmRead[0x4](1 );
+  //    ^ could = 0
+  //      from: ./sol_only_evm_read_deploy_claims.verum:25:15:application
+
+  // Theorem Formalization
+
+  const p$/283 = data_id/275[0];
+  //    ^ would be 1
+  const .api24.rng/286 = emitLog(internal)(v285 );
+  //    ^ would be 0
+  const v291 = ((p$/283 == 1) ? ((.api24.rng/286 == 0) ? false : true) : true);
+  //    ^ would be false
+  assert(v291);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: the hash is not zero"
+  at ./sol_only_evm_read_deploy_claims.verum:38:7:application
+  at ./sol_only_evm_read_deploy_claims.verum:36:39:application call to [unknown function] (defined at: ./sol_only_evm_read_deploy_claims.verum:36:39:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/258 = protect<Tuple(UInt)>("A_notZero".interact.in());
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_deploy_claims.verum:1:23:application
+  const data_id/335 = <switch case binding for A_notZero0_33([0 ] )>;
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_deploy_claims.verum:21:27:switch
+  const v362 = evmRead[0x4](0 );
+  //    ^ could = Digest!val!0
+  //      from: ./sol_only_evm_read_deploy_claims.verum:37:15:application
+
+  // Theorem Formalization
+
+  const p$/360 = data_id/335[0];
+  //    ^ would be 0
+  const p$/363 = emitLog(internal)(v362 );
+  //    ^ would be Digest!val!0
+  const v369 = ((p$/360 == 0) ? ((p$/363 == (p$/363 digest_xor p$/363)) ? false : true) : true);
+  //    ^ would be false
+  assert(v369);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: the answer is small"
+  at ./sol_only_evm_read_deploy_claims.verum:32:7:application
+  at ./sol_only_evm_read_deploy_claims.verum:30:37:application call to [unknown function] (defined at: ./sol_only_evm_read_deploy_claims.verum:30:37:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/246 = protect<Tuple(UInt)>("A_small".interact.in());
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_deploy_claims.verum:1:23:application
+  const data_id/395 = <switch case binding for A_small0_33([0 ] )>;
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_deploy_claims.verum:21:27:switch
+  const v441 = evmRead[0x4](0 );
+  //    ^ could = 1000
+  //      from: ./sol_only_evm_read_deploy_claims.verum:31:17:application
+
+  // Theorem Formalization
+
+  const p$/439 = data_id/395[0];
+  //    ^ would be 0
+  const .api25.rng/442 = emitLog(internal)(v441 );
+  //    ^ would be 1000
+  const v447 = ((p$/439 == 0) ? ((.api25.rng/442 == 1000) ? false : true) : true);
+  //    ^ would be false
+  assert(v447);
+
+  Verifying when NO participants are honest
+Checked 51 theorems; 12 failures (and 9 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
+Artifacts: sol_only_evm_read_deploy_claims.main.verify.json
+Assumption: evmRead 0x4 at ./sol_only_evm_read_deploy_claims.verum:25:15:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read_deploy_claims.verum:37:15:application: havoc: Digest
+Assumption: evmRead 0x4 at ./sol_only_evm_read_deploy_claims.verum:31:17:application: havoc: UInt

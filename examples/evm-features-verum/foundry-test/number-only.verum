@@ -1,0 +1,24 @@
+verum 0.1
+// What NOT to do: the example of ../block-hash.verum without its answer. The
+// tests show that this can be deployed where every answer is zero.
+let blockHash = Contract.evmRead({
+  address: 0x0000F90827F1C53a10cb7A02335B175320002935, takes: [UInt], gives: Digest,
+  example: [["block.number - 1"]]
+})
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Anyone by anyone { hashOf: (UInt) -> Digest }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api Anyone.hashOf(number) as k {
+          k(blockHash(number))
+          next n
+        }
+      }
+  }
+}

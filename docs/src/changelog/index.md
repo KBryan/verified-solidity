@@ -6,6 +6,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/26: The example of a `{!rsh} Contract.evmRead` can use the time, or the number and hash of the block before, of the block in which the contract is deployed.
+  A contract that reads beacon roots or block hashes can then be deployed on any day, and not only until the system contract forgets the block in its example.
+  See @{seclink("evm-read-deploy")}.
 + 2026/12/26: **Security:** on Algorand, a contract makes sure that what a remote call returns is a value of its type.
   Before, the contract that it called could return a `{!rsh} Bool` that acted as `{!rsh} true` but was not equal to it, or a `{!rsh} Data` of a variant that does not exist.
   Now any `{!rsh} Bool` that is not 0 is `{!rsh} true`, also the `0x80` of Algorand's ABI, and the call fails if there is no such variant or if there are too few bytes.

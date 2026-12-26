@@ -726,7 +726,7 @@ The declaration may be anywhere, but the function may only be used in a consensu
 + `{!rsh} takes` is a list of the types of the arguments: `{!rsh} UInt`, `{!rsh} Digest`, `{!rsh} Bytes(n)` or `{!rsh} Array(Bytes(32), n)`.
   Their exact bytes are sent one after another, with no selector, length or padding.
 + `{!rsh} gives` is the type of the answer: `{!rsh} UInt`, `{!rsh} Digest`, `{!rsh} Bytes(n)` where `{!rsh} n` is a multiple of 32, or a `{!rsh} Maybe` of one of these.
-+ `{!rsh} example` is `{!rsh} [[arguments], answer]`, with values that are known when compiling.
++ `{!rsh} example` is `{!rsh} [[arguments], answer]`, with values that are known when compiling, or [of the block that deploys the contract](#evm-read-deploy).
   The constructor makes this call, and reverts if it fails or gives another answer, so the contract cannot be deployed on a chain where the address does something else.
   If the answer changes over time, leave it out: `{!rsh} [[arguments]]`.
   A `{!rsh} Digest` is written as its 32 bytes, with `{!rsh} Bytes.fromHex`.
@@ -748,8 +748,45 @@ Use `{!rsh} enforce` for what the program needs to be true of it.
 Each use is in `vr_assumptions` in the verification report, with `ba_kind` `evmRead`.
 That the address does what the program says is not proved: the example tests one case, on the chain where the contract is deployed.
 
-See `examples/evm-features-verum` for programs in Verum that pay out for a P-256 signature, use `CLZ` and `BLOBHASH`, and read beacon roots.
+See `examples/evm-features-verum` for programs in Verum that pay out for a P-256 signature, use `CLZ` and `BLOBHASH`, and read beacon roots and block hashes.
 See @{seclink("guide-verum-guarantees-evm")} for what is proved and what stays trusted.
+
+#### {#evm-read-deploy} Examples with the block that deploys
+
+```reach
+// EIP-4788: the root of a beacon block
+const beaconRoot = Contract.evmRead({
+  address: 0x000F3df6D732807Ef1319fB7B8bB8522d0Beac02,
+  takes: [UInt],
+  gives: Digest,
+  example: [['block.timestamp']],
+});
+// EIP-2935: the hash of a block
+const blockHash = Contract.evmRead({
+  address: 0x0000F90827F1C53a10cb7A02335B175320002935,
+  takes: [UInt],
+  gives: Digest,
+  example: [['block.number - 1'], 'blockhash(block.number - 1)'],
+});
+```
+
+Some system contracts forget old blocks, so an example that names a block can soon stop the contract from being deployed.
+Instead, an example can have these values of the block in which the contract is deployed, written as text, exactly like this:
+
++ `{!rsh} 'block.timestamp'` and `{!rsh} 'block.number - 1'`, as an argument of type `{!rsh} UInt`.
++ `{!rsh} 'blockhash(block.number - 1)'`, as the answer, if `{!rsh} gives` is `{!rsh} Digest`.
+
+An argument of type `{!rsh} Bytes(n)` is still the text itself.
+They work only in an example, and not in a step.
+
+Such an example is another case in each deployment.
+Give the answer if you can.
+**For block hashes you need it:** on a chain that has the code of EIP-2935 but does not store hashes in it, that code answers zero for every block, and an example without an answer does not notice.
+The contract of EIP-4788 refuses a time that it did not store.
+On chains other than Ethereum, `block.number` and `blockhash` can have another meaning.
+If `blockhash` also gives zero there, the example passes.
+
+The contract of EIP-2935 also answers zero for a block from before the chain had it, so refuse a zero in the step: `{!rsh} enforce(h != xor(h, h))`, because `{!rsh} xor(h, h)` is zero.
 
 #### {#evm-read-code} Reading with EVM code
 

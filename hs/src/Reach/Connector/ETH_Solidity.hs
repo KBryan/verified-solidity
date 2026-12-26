@@ -1962,6 +1962,11 @@ solEvmTarget er@(DLEvmRead {..}) ty = do
     litPieces = \case
       EL_UInt i -> [solNum i]
       EL_Bytes b -> map word $ chunks b
+      EL_Block b ->
+        case b of
+          EB_Timestamp -> [solBlockSecs]
+          EB_ParentNumber -> [solBlockTime <+> "- 1"]
+          EB_ParentHash -> ["blockhash(" <> solBlockTime <+> "- 1)"]
     chunks b = case B.splitAt (fromIntegral byteChunkSize) b of
       (x, "") -> [x]
       (x, y) -> x : chunks y

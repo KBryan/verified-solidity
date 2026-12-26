@@ -4987,12 +4987,12 @@ evalEvmRead cfg = do
       _ -> bad exampleForm
   unless (length ins == length dom) $
     bad $ "`takes` has " <> show (length dom) <> " types, but `example` has " <> show (length ins) <> " arguments"
-  der_example <- zipWithM (lit "an argument of `example`") dom ins
+  der_example <- zipWithM (lit True) dom ins
   der_expected <-
     case (isMaybe, out) of
       (False, Nothing) -> return Nothing
-      (False, Just o) -> Just <$> lit "the answer of `example`" val o
-      (True, Just (SLV_Data _ _ "Some" o)) -> Just <$> lit "the answer of `example`" val o
+      (False, Just o) -> Just <$> lit False val o
+      (True, Just (SLV_Data _ _ "Some" o)) -> Just <$> lit False val o
       -- An address without code also gives nothing.
       (True, _) -> bad "when `gives` is a Maybe, `example` must say which `Some` it gives; otherwise the contract could be deployed where there is nothing to read"
   return $ SLPrim_evmReadf DLEvmRead {..} dom $ if isMaybe then maybeT val else val
@@ -5064,8 +5064,13 @@ evalEvmRead cfg = do
       T_Bytes n -> n `mod` 32 == 0
       T_Array {} -> False
       _ -> True
-    lit what t v =
+    -- Text for a UInt or a Digest is a value of the block that deploys. Where
+    -- the type is Bytes(n) it is those bytes.
+    lit isArg t v =
       case (t, v) of
+        (T_UInt _, SLV_Bytes _ "block.timestamp") | isArg -> return $ EL_Block EB_Timestamp
+        (T_UInt _, SLV_Bytes _ "block.number - 1") | isArg -> return $ EL_Block EB_ParentNumber
+        (T_Digest, SLV_Bytes _ "blockhash(block.number - 1)") | not isArg -> return $ EL_Block EB_ParentHash
         (T_UInt _, SLV_Int _ _ i) | 0 <= i && i <= uint256_Max -> return $ EL_UInt i
         -- Only ETH has these reads.
         (T_UInt _, SLV_DLC DLC_UInt_max) -> return $ EL_UInt uint256_Max
@@ -5076,10 +5081,15 @@ evalEvmRead cfg = do
             , toInteger (length vs) == n
             , Just bs <- forM vs bytes32 ->
             return $ EL_Bytes $ B.concat bs
-        _ -> bad $ what <> " is not a " <> show t <> " that is known when compiling" <> hint t
-    hint = \case
-      T_Digest -> "; write a Digest as its 32 bytes, with Bytes.fromHex"
-      _ -> ""
+        _ -> bad $ (if isArg then "an argument" else "the answer") <> " of `example` is not a " <> show t <> " that is known when compiling" <> hint isArg t v
+    hint isArg t v =
+      case (t, v) of
+        (T_Digest, _) ->
+          "; write a Digest as its 32 bytes, with Bytes.fromHex"
+            <> if isArg then "" else ", or as \"blockhash(block.number - 1)\""
+        (T_UInt _, SLV_Bytes {})
+          | isArg -> "; the only text for it is \"block.timestamp\" and \"block.number - 1\""
+        _ -> ""
     elems = \case
       SLV_Tuple _ vs -> Just vs
       SLV_Array _ _ vs -> Just vs
