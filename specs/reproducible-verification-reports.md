@@ -1,6 +1,6 @@
 # Feature: repeat a verification from its report
 
-Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is implemented, and waits for review.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is merged (#138). Ticket 2 is implemented, and waits for review.
 This is milestone 6 of [Verum compiler assurance](verum-compiler-assurance.md). It applies to `.rsh`, `.rmo` and `.verum` programs alike.
 
 ## Feature Description

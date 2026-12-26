@@ -38,6 +38,11 @@ import Reach.StuckFunds
 -- The shape of these records is a public interface: CI pipelines consume the
 -- emitted verify.json, so field names must stay stable. Adding a field keeps
 -- the version; renaming, removing or changing the meaning of one does not.
+--
+-- docs/src/guide/verified-solidity/verify.schema.json describes each field, and
+-- the tests refuse a report with one that it lacks. A field that is added after
+-- the first release with version 1.0 must not be `required` there, because older
+-- reports of the same version do not have it.
 reportSchemaVersion :: T.Text
 reportSchemaVersion = "1.0"
 
