@@ -15,7 +15,7 @@ import Control.Monad
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
 import Data.IORef
-import Data.List (stripPrefix)
+import Data.List (nub, stripPrefix)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import qualified Data.Set as S
@@ -326,6 +326,8 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                 concatMap
                   (\smr -> map ((,) smr) $ solCheckFatalProps ccCompanionCheck ccSolOnly smr)
                   companions
+          collisions <- solCheckCollisions companions
+          let accepted = null fatals && null collisions
           -- `solc` is what the connector said about compiling the contract:
           -- the settings, and the creation code in hex.
           let writeReport ok solc =
@@ -352,7 +354,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                     case (ccSolOnly, solc) of
                       (True, Just (_, code)) -> do
                         let own = map (snd . ccOutput' True) ["sol", "abi.json", "errors.json"]
-                        let copies = [compFp smr | smr <- companions, isJust $ smr_artifact smr]
+                        let copies = nub [compFp smr | smr <- companions, isJust $ smr_artifact smr]
                         ou_files <- forM (own <> copies) $ \f ->
                           OutputFile (T.pack $ takeFileName f) . sha256Hex <$> BS.readFile f
                         ou_creationCode <-
@@ -368,7 +370,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           recordApp $
             AppResult
               { ar_app = outputFile
-              , ar_verified = ec == ExitSuccess && null fatals
+              , ar_verified = ec == ExitSuccess && accepted
               , ar_verifyArithmetic = dlo_verifyArithmetic
               , ar_proved = vra_succ
               , ar_failed = vra_fail
@@ -376,9 +378,10 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
               , ar_omittedRepeats = vra_reps
               }
           -- On failure the report (vr_verified: false) is the only artifact.
-          unless (ec == ExitSuccess && null fatals) $ writeReport False Nothing
+          unless (ec == ExitSuccess && accepted) $ writeReport False Nothing
           maybeDie ec
           unless (null fatals) $ solDie $ solCheckFatalMsg fatals
+          unless (null collisions) $ solDie $ solCheckCollisionMsg collisions
           -- This relies on the invariants, so it waits until they are proved.
           -- Nothing below reads its answer, except the reports.
           let sfs = stuckFunds p
@@ -389,8 +392,12 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
             emitWarning (Just at) $ W_StuckFunds sfs
           return $ \solc -> do
             when ccSolOnly $
-              forM_ (filter (isJust . smr_artifact) companions) $ \smr ->
-                copyFile (smr_srcAbs smr) (compFp smr)
+              forM_ (filter (isJust . smr_artifact) companions) $ \smr -> do
+                -- The proofs can have taken minutes, so make sure that this is
+                -- still what they are about, and write what was checked.
+                b <- BS.readFile $ smr_srcAbs smr
+                recordInput IR_Companion (smr_srcAbs smr) b
+                BS.writeFile (compFp smr) b
             writeReport True solc
       -- Once we know that we've passed the verification engine, we can
       -- remove variables that only occur in `assert` and `invariant`
@@ -604,6 +611,8 @@ compile (CompilerConfig {..}) = do
   -- program in the "DL" language. Creating a statement in that language is
   -- called "lifting".)
   evald <- evalBundle ccSolOnly all_connectors djp False
+  -- Companions that were named outside every app
+  solCheckShareModules
 
   -- This does a tiny bit more environment setup and it restricts the set of
   -- DApps that get compiled to the ones passed at the command-line. This is

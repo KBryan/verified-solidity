@@ -6,6 +6,13 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/26: `{!cmd} reach sol` refuses a program with two different companion contracts of the same name, such as `a/Vault.sol:Vault` and `b/Vault.sol:Vault`.
+  Before, one copy replaced the other in the output folder, and `verify.json` gave it as the source of both.
+  The contract itself was compiled from the right files.
++ 2026/12/26: A companion contract that changes while the compiler runs makes the compile fail.
+  Before, the copy in the output folder could differ from what was compiled and analyzed, and `verify.json` said that the program was verified.
++ 2026/12/26: `verify.json` lists the companion contracts of each app.
+  Before, those of an app that deploys another app were listed for the other one, and one that is named outside every app was listed only for the first.
 + 2026/12/26: Two new Verum examples: `examples/verum/14-pull-auction`, in which losing bidders collect their own money, and `examples/sale-verum`, with a `fork` and a library.
 + 2026/12/26: `examples/verified-bank`, `examples/verified-crowdfund` and `examples/verum/11-village-granary` prove what their maps add up to, or how many entries they have, instead of checking a part of it when they run.
 
