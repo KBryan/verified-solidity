@@ -15,6 +15,9 @@ SOLC_MACOS_SHA256=0ff016aef2396b12d1fc65429d8ea6cf53c2ee4b041bb8925644615ee1c30a
 Z3_LINUX_X64_SHA256=f036574d5e2029c9204fff3503cfe68ddf41fa6fdebb39beed99e1bf355b7fee
 Z3_MACOS_ARM64_SHA256=dff1bb8dc0544cd71ae91430f76013f9675bcefd9147be433b663490bf1a30d0
 Z3_MACOS_X64_SHA256=bdae89502a83f564e4b8da490e5f2596f1e6fa24196c98f5b8544b25c1775794
+# Runs the tests of the emitted contracts, in CI only. Its name does not start with
+# FOUNDRY_, because forge reads such variables as settings.
+FORGE_VERSION=1.11.0
 GOLANG_VERSION=1.18.4-alpine3.15
 GOLANG_IMAGE=golang:${GOLANG_VERSION}
 DEBIAN_VERSION=buster-slim
