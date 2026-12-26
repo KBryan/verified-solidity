@@ -1,9 +1,9 @@
 verum 0.1
 // Nothing is known of what `Contract.evmRead` gives. Each function makes one
 // claim that is false for some answer, so each of them must fail to verify.
-// The claims about two reads are false for one pair of answers only, and would
-// hold if equal reads agreed. `v == w` has many counterexamples, and which one
-// the solver finds depends on the platform.
+// Each is false for one argument and one answer only, and would hold if the
+// verifier assumed what its message says. A claim such as `v == x` has many
+// counterexamples, and which one the solver finds depends on the platform.
 
 let identity = Contract.evmRead({
   address: 0x04, takes: [UInt], gives: UInt,
@@ -27,7 +27,7 @@ protocol main {
     someIsOne: (Bytes(32)) -> UInt
     inBranch: (UInt) -> UInt
     twiceInBranch: (UInt) -> UInt
-    adds: (UInt) -> UInt
+    adds: () -> UInt
   }
 
   Owner publishes () {
@@ -36,26 +36,26 @@ protocol main {
       while true {
         on api A.asExample() as k {
           let v = identity(7)
-          assert(v == 7, "FALSE: the answer is the example's")
+          assert(v != 8, "FALSE: the answer is the example's")
           k(v)
           next n
         }
         on api A.sameAsArgument(x) as k {
           let v = identity(x)
-          assert(v == x, "FALSE: the answer is the argument")
+          assert(x != 1 or v != 0, "FALSE: the answer is the argument")
           k(v)
           next n
         }
         on api A.bounded(x) as k {
           let v = identity(x)
-          assert(v < 1000, "FALSE: the answer is small")
+          assert(x != 0 or v != 1000, "FALSE: the answer is small")
           k(v)
           next n
         }
         on api A.twice(x) as k {
           let v = identity(x)
           let w = identity(x)
-          assert(v != 0 or w != 1, "FALSE: two equal reads agree")
+          assert(x != 0 or v != 0 or w != 1, "FALSE: two equal reads agree")
           k(w)
           next n
         }
@@ -66,32 +66,32 @@ protocol main {
           next n
         }
         on api A.isNone(h) as k {
-          let v = p256(h)
-          assert(isNone(v), "FALSE: there is no answer")
+          let v = match p256(h) { Some(ok) => ok, None => 0 }
+          assert(v != 2, "FALSE: there is no answer")
           k(())
           next n
         }
         on api A.someIsOne(h) as k {
           let v = match p256(h) { Some(ok) => ok, None => 1 }
-          assert(v == 1, "FALSE: an answer is 1")
+          assert(v != 0, "FALSE: an answer is 1")
           k(v)
           next n
         }
         on api A.inBranch(x) as k {
           let v = if x > 5 { identity(x) } else { x }
-          assert(v == x, "FALSE: the answer is the argument, in a branch")
+          assert(x != 6 or v != 0, "FALSE: the answer is the argument, in a branch")
           k(v)
           next n
         }
         on api A.twiceInBranch(x) as k {
           let v = if x > 5 { identity(x) } else { 0 }
           let w = if x > 5 { identity(x) } else { 0 }
-          assert(v != 0 or w != 1, "FALSE: two equal reads agree, in branches")
+          assert(x != 6 or v != 0 or w != 1, "FALSE: two equal reads agree, in branches")
           k(v)
           next n
         }
-        on api A.adds(x) as k {
-          k(identity(x) + 1)
+        on api A.adds() as k {
+          k(identity(7) + 1)
           next n
         }
       }
