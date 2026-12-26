@@ -4,5 +4,5 @@ reachc: error[RE0044]: Invalid args. Expected 1 but got 2
 
   5|     A.only(() => {
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0044
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0044-re0044
 

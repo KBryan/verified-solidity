@@ -10,5 +10,5 @@ reachc: error[RC0000]: integer literal out of range for UInt256: 115792089237316
 
   13|   const y = UInt256(x) + UInt256(115_792_089_237_316_195_423_570_985_008_687_907_853_269_984_665_640_564_039_457_584_007_913_129_639_936);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RC0000
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rc0000-rc0000
 

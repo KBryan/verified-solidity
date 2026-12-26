@@ -4,5 +4,5 @@ reachc: error[RE0025]: currency is not a field of <SLV_Form>. Did you mean: ["ch
 
   12|       A.pay(5).currency(token);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0025
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0025-re0025
 

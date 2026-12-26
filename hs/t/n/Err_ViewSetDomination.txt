@@ -10,5 +10,5 @@ reachc: error[REP0001]: The value that the view `V.iV` is set to will never be o
 
   20|     V.iV.set(i);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#REP0001
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rep0001-rep0001
 

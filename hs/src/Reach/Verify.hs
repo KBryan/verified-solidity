@@ -7,6 +7,7 @@ where
 import Control.Monad
 import Data.IORef
 import GHC.Conc (numCapabilities)
+import Reach.AST.Base (verificationFailuresDocUrl)
 import Reach.AST.LL
 import Reach.Counter
 import Reach.Verify.Knowledge
@@ -70,5 +71,5 @@ verify vst_vo lp@(LLProg {llp_opts}) = do
         putStr $ " (and " ++ show rs ++ " omitted repeats)"
       putStrLn $ " :'("
       putStrLn $ ""
-      putStrLn $ "For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures"
+      putStrLn $ "For a guide to understanding verification failures, see: " <> verificationFailuresDocUrl
       return $ ExitFailure 1

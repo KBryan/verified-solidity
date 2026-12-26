@@ -10,5 +10,5 @@ reachc: error[REP0002]: The API `Writer_f` is called many times in the same cons
 
   14|     parallelReduce(0)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#REP0002
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rep0002-rep0002
 

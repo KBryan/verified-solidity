@@ -10,5 +10,5 @@ Trace:
   in [unknown function] from (./verum_match_lit_type.verum:5:17:function exp) at (./verum_match_lit_type.verum:8:55:application)
   in "f" from (./verum_match_lit_type.verum:4:19:function exp) at (./verum_match_lit_type.verum:14:12:application)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0088-re0088
 

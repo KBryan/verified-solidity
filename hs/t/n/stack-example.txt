@@ -10,5 +10,5 @@ Trace:
   in "g" from (./stack-example.rsh:7:20:function exp) at (./stack-example.rsh:8:21:application)
   in "f" from (./stack-example.rsh:8:17:function exp) at (./stack-example.rsh:9:16:application)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0088
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0088-re0088
 

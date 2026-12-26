@@ -4,8 +4,9 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Unreleased
+## Next release
 
++ 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
 + 2026/12/25: `verify.json` says what it is about: the digests of every file that the program was compiled from and of every file that was emitted, the options, and the version and settings of solc.
   The new fields are `vr_schemaVersion`, `vr_inputs`, `vr_options`, `vr_solc` and `vr_outputs`.
   Nothing that was there changes, and neither do generated contracts.

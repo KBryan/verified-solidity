@@ -4,5 +4,5 @@ reachc: error[RE0140]: Cannot reference c because it is the result of dynamic co
 
   25|     assert(c == a + b);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0140
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0140-re0140
 

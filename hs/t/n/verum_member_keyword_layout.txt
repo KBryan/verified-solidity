@@ -4,5 +4,5 @@ reachc: error[RE0025]: not is not a field of Array(UInt, 2). Did you mean: ["or"
 
   6| let a = r.not
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0025
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0025-re0025
 

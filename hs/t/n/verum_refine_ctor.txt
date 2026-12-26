@@ -4,5 +4,5 @@ reachc: error[RP0014]: write a refinement type as `{ x: T | condition }`
 
   3| let Big = Refine(UInt, fn(v) => v > 5)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
 

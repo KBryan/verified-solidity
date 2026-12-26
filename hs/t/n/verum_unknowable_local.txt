@@ -11,4 +11,4 @@ Verifying for generic connector
   Verifying when NO participants are honest
 Checked 6 theorems; 1 failures :'(
 
-For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

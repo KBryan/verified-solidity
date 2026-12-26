@@ -11,6 +11,7 @@ import Data.Aeson.Key as Aeson.Key
 import qualified Data.ByteString.Char8 as B
 import Data.ByteString.Internal (w2c)
 import qualified Data.ByteString.Lazy as LB
+import Data.Char (toLower)
 import qualified Data.List as List
 import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
@@ -125,9 +126,22 @@ getSrcLine :: Maybe Int -> [String] -> Maybe String
 getSrcLine rowNum fl =
   rowNum >>= (\r -> atMay fl $ r - 1)
 
+-- | A link to a section of this repository's page about errors, as GitHub shows
+-- it. The heading `## {#id} Title` has the anchor `id-title` there.
+-- `scripts/check-help-links.py` checks that the links lead to a section.
+errorsDocUrl :: String -> String
+errorsDocUrl anchor =
+  "https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#" <> anchor
+
 errorCodeDocUrl :: HasErrorCode a => a -> String
-errorCodeDocUrl e =
-  "https://docs.reach.sh/rsh/errors/#" <> errCode e
+errorCodeDocUrl e = errorsDocUrl $ c <> "-" <> c
+  where
+    c = map toLower $ errCode e
+
+verificationFailuresDocUrl :: String
+verificationFailuresDocUrl = errorsDocUrl $ s <> "-" <> s
+  where
+    s = "how-to-read-verification-failures"
 
 getErrorMessage :: (HasErrorCode a, Show a, Foldable t) => t [SLCtxtFrame] -> SrcLoc -> Bool -> a -> String
 getErrorMessage mCtx src isWarning ce = do

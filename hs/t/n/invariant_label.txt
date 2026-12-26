@@ -79,12 +79,12 @@ Verification failed:
 
 Checked 20 theorems; 4 failures :'(
 
-For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
 warning[RW0000]: Using a bare value as a time argument is now deprecated. Please use relativeTime, absoluteTime, relativeSecs, or absoluteSecs.
 
   ./invariant_label.rsh:20:13:application
 
   20|     .timeout(10, () => {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0000
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0000-rw0000
 
