@@ -7,15 +7,18 @@ import Data.List.Extra
 import qualified Data.Map.Strict as M
 import Data.Monoid
 import qualified Data.Set as S
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import qualified Data.Text.Encoding.Error as TE
 import Reach.AST.Base
 import Reach.AST.DLBase
 import Reach.AST.LL
-import Reach.Counter
 import Reach.Diagnostics
 import Reach.IORefRef
 import Reach.Texty
 import Reach.Util
 import Reach.Verify.Shared
+import Reach.VerifyReport
 import System.Directory
 import System.IO
 
@@ -156,10 +159,18 @@ query ctxt at f mmsg who whats = do
   let whatsl = S.toList whats
   computed <- learnComputed ctxt who
   mpaths <- mapM (query1 ctxt who) whatsl
-  let good = void $ incCounter $ vst_res_succ $ ctxt_vst ctxt
-  let bad = void $ incCounter $ vst_res_fail $ ctxt_vst ctxt
+  cwd <- getCurrentDirectory
+  let settled ob_status =
+        settle (ctxt_vst ctxt) $
+          Obligation
+            { ob_kind = "unknowable"
+            , ob_message = TE.decodeUtf8With TE.lenientDecode <$> mmsg
+            , ob_at = Just $ T.pack $ redactAbsStr cwd $ show at
+            , ob_mode = Nothing
+            , ob_by = SB_Knowledge
+            , ..
+            }
   let disp = do
-        cwd <- getCurrentDirectory
         putStrLn $ "Verification failed:"
         putStrLn $ "  of theorem " ++ "unknowable(" ++ show who ++ ", " ++ show (hcat $ punctuate " , " $ map pretty whatsl) ++ ")"
         putStrLn $ redactAbsStr cwd $ "  at " ++ show at
@@ -194,8 +205,8 @@ query ctxt at f mmsg who whats = do
           , dg_alternatives = []
           }
   case getAll $ mconcatMap (All . (maybe False (const True))) mpaths of
-    True -> bad >> disp >> recordDiagnostic leak
-    False -> good
+    True -> settled CS_Failed >> disp >> recordDiagnostic leak
+    False -> settled CS_Proved
 
 knows :: KCtxt -> Point -> S.Set Point -> IO ()
 knows ctxt from tos = do

@@ -23,6 +23,8 @@ import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import qualified Data.Sequence as Seq
 import qualified Data.Set as S
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import qualified Data.Text.Encoding.Error as TE
 import qualified Data.Text.Lazy.IO as LTIO
 import GHC.Generics (Generic)
 import Reach.AST.Base
@@ -195,6 +197,9 @@ data SMTCtxt = SMTCtxt
   , ctxt_typem :: SMTTypeMap
   , ctxt_smt_typem :: M.Map String DLType
   , ctxt_vst :: VerifySt
+  , -- | Whether the last answer of `ctxt_smt` came from the cache
+    ctxt_cached :: IORef Bool
+  , ctxt_connector :: T.Text
   , ctxt_modem :: Maybe VerifyMode
   , ctxt_path_constraint :: [SExpr]
   , ctxt_while_invariants :: [DLInvariant DLBlock]
@@ -235,9 +240,9 @@ data SharedChecks
   | SC_Record (IORef (Seq.Seq (String, Bool)))
   | SC_Replay (IORef (Maybe (Seq.Seq (String, Bool))))
 
--- | A failure of the dishonest mode: the claim, whether it timed out, and
--- its rendered message and report entry.
-type HeldFailure = (SExpr, Bool, RenderedFailure)
+-- | A failure of the dishonest mode: the claim, how it is listed, and its
+-- rendered message and report entry.
+type HeldFailure = (SExpr, Obligation, RenderedFailure)
 
 -- | A failure's message, the same as a JSON error, its report entry and its
 -- diagnostic.
@@ -964,6 +969,30 @@ checkUsing tk = do
   smt <- ctxt_smt <$> ask
   fromSExpr <$> (liftIO $ SMT.command smt $ List [Atom "reachCheckUsing", toSExpr $ isPossible tk])
 
+-- | The name of a mode in the report
+modeName :: T.Text -> VerifyMode -> T.Text
+modeName connector mode = connector <> ": " <> T.pack (show $ pretty mode)
+
+-- | How a claim is listed in the report.
+obligation :: SrcLoc -> TheoremKind -> Maybe B.ByteString -> ClaimStatus -> SettledBy -> App Obligation
+obligation at tk mmsg ob_status ob_by = do
+  cwd <- liftIO getCurrentDirectory
+  mode <- ctxt_mode
+  connector <- asks ctxt_connector
+  return $
+    Obligation
+      { ob_kind = T.pack $ show $ pretty tk
+      , ob_message = TE.decodeUtf8With TE.lenientDecode <$> mmsg
+      , ob_at = Just $ T.pack $ redactAbsStr cwd $ show at
+      , ob_mode = Just $ modeName connector mode
+      , ..
+      }
+
+settleApp :: Obligation -> App ()
+settleApp o = do
+  vst <- asks ctxt_vst
+  liftIO $ settle vst o
+
 verify1 :: SrcLoc -> [SLCtxtFrame] -> TheoremKind -> SExpr -> Maybe B.ByteString -> App ()
 verify1 at mf tk se mmsg = do
   pc <- ctxt_path_constraint <$> ask
@@ -987,7 +1016,7 @@ verify1 at mf tk se mmsg = do
               return False
       _ -> return False
   case proved of
-    True -> void $ (liftIO . incCounter . vst_res_succ) =<< (ctxt_vst <$> ask)
+    True -> settleApp =<< obligation at tk mmsg CS_Proved SB_WeakerMode
     False -> do
       r <- smtNewScope $ do
         flip forM_ smtAssert pc
@@ -1003,6 +1032,11 @@ verify1 at mf tk se mmsg = do
 
 verify1r :: SrcLoc -> [SLCtxtFrame] -> TheoremKind -> SExpr -> Maybe B.ByteString -> SResult -> App ()
 verify1r at mf tk se mmsg r = do
+  cached <- liftIO . readIORef =<< asks ctxt_cached
+  let listed st = obligation at tk mmsg st $ if cached then SB_Cache else SB_Solver
+  let good = settleApp =<< listed CS_Proved
+  let badn mm = bad_ mm False =<< listed CS_Failed
+  let bady mm = bad_ mm True =<< listed CS_Undecided
   case isPossible tk of
     True ->
       case r of
@@ -1015,28 +1049,24 @@ verify1r at mf tk se mmsg r = do
         (Unsat, _) -> good
         (Sat, mrd) -> badn mrd
   where
-    good = void $ (liftIO . incCounter . vst_res_succ) =<< (ctxt_vst <$> ask)
-    badn = bad_ False
-    bady = bad_ True
-    bad_ timeout mm =
+    bad_ mm timeout o =
       (ctxt_fail_buf <$> ask) >>= \case
         Just buf -> do
           mdv <- failVar
           m <- render_fail at mf tk mmsg mm mdv timeout
-          liftIO $ modifyIORef buf (Seq.|> (se, timeout, m))
-        Nothing -> show_ timeout mm
+          liftIO $ modifyIORef buf (Seq.|> (se, o, m))
+        Nothing -> do
+          mdv <- failVar
+          noteFailure se o $ render_fail at mf tk mmsg mm mdv timeout
     failVar =
       case se of
         Atom id' -> sv2dv id'
         _ -> return Nothing
-    show_ timeout mm = do
-      mdv <- failVar
-      noteFailure se timeout $ render_fail at mf tk mmsg mm mdv timeout
 
 -- | Count a failure of the claim `se`, and show it unless the same claim
 -- failed before.
-noteFailure :: SExpr -> Bool -> App RenderedFailure -> App ()
-noteFailure se timeout mkMsg = do
+noteFailure :: SExpr -> Obligation -> App RenderedFailure -> App ()
+noteFailure se o mkMsg = do
   dr <- ctxt_displayed <$> ask
   dspd <- liftIO $ readIORef dr
   case S.member se dspd of
@@ -1045,8 +1075,7 @@ noteFailure se timeout mkMsg = do
     False ->
       emit_fail =<< mkMsg
   liftIO $ modifyIORef dr $ S.insert se
-  let which = if timeout then vst_res_time else vst_res_fail
-  void $ (liftIO . incCounter . which) =<< (ctxt_vst <$> ask)
+  settleApp o
 
 isPossible :: TheoremKind -> Bool
 isPossible = \case
@@ -1532,7 +1561,7 @@ smt_e at_dv mdv de = do
       let mmsg = Just $ msg_ <> "network token pay amount"
       case amta of
         DLA_Literal (DLL_Int _ _ 0) -> mempty
-        _ -> forM_ mtok $ recordTokenPayment at
+        _ -> maybe (recordNetworkPayment at) (recordTokenPayment at) mtok
       doClaim at f CT_Require ca' mmsg
     DLE_Wait {} ->
       mempty
@@ -1559,6 +1588,7 @@ smt_e at_dv mdv de = do
         "havoc: " <> (T.pack $ show $ pretty rng_ty)
           <> maybe "" (\pd -> "; then assumed after a runtime check of its Refine postcondition: " <> T.pack pd) (dr_post dr)
       forM_ (dwb_tok_billed $ dr_bills dr) $ recordTokenPayment at
+      when (dwb_net_billed $ dr_bills dr) $ recordNetworkPayment at
       unbound at
     DLE_TokenNew at _ -> unbound at
     DLE_TokenBurn at _ _ -> unbound at
@@ -1626,12 +1656,13 @@ smt_e at_dv mdv de = do
               <> " is not certain"
     -- Observation only: record what the verification model takes from another
     -- contract, so verify.json can enumerate the trust boundary.
-    recordBoundary at kind callee assumed = do
+    recordBoundary = recordAssumption vraAddAssumption
+    recordAssumption add at kind callee assumed = do
       VerifyOpts {..} <- (vst_vo . ctxt_vst) <$> ask
       forM_ vo_report $ \vrr -> liftIO $ do
         cwd <- getCurrentDirectory
         modifyIORef vrr $
-          vraAddAssumption $
+          add $
             BoundaryAssumption
               { ba_at = T.pack $ redactAbsStr cwd $ show at
               , ba_kind = kind
@@ -1639,8 +1670,8 @@ smt_e at_dv mdv de = do
               , ba_assumed = T.pack $ redactAbsStr cwd $ T.unpack assumed
               }
     -- `doBalanceUpdate` in Reach.Eval.Core assumes this of every payment when
-    -- arithmetic is verified, except of a literal 0. It is not recorded for
-    -- the network token, whose supply bounds it.
+    -- arithmetic is verified, except of a literal 0. For the network token it
+    -- is listed apart, because its supply makes it true.
     recordTokenPayment at tok = do
       VerifyOpts {..} <- (vst_vo . ctxt_vst) <$> ask
       let name = case tok of
@@ -1649,6 +1680,11 @@ smt_e at_dv mdv de = do
       when vo_verifyArithmetic $
         recordBoundary at "tokenPayment" (T.pack name) $
           "the contract's balance of this token, with the payment, is at most UInt.max"
+    recordNetworkPayment at = do
+      VerifyOpts {..} <- (vst_vo . ctxt_vst) <$> ask
+      when vo_verifyArithmetic $
+        recordAssumption vraAddNetworkAssumption at "networkPayment" "network" $
+          "the contract's balance of the network token, with the payment, is at most UInt.max"
     doClaim at f ct ca' mmsg = do
       let check_m = verify1 at f (TClaim ct) ca' mmsg
       let assert_m = smtAssertCtxt ca'
@@ -2105,12 +2141,12 @@ smt_eb (DLinExportBlock at margs b) = ctxtNewScope $
       pathAddUnbound at (Just arg) (Just $ SMTModel O_ExportArg)
     void $ smt_block b
 
-_verify_smt :: Maybe Connector -> VerifySt -> Solver -> LLProg -> IO ()
-_verify_smt mc ctxt_vst smt lp = do
-  let mcs = case mc of
+_verify_smt :: Maybe Connector -> VerifySt -> IORef Bool -> Solver -> LLProg -> IO ()
+_verify_smt mc ctxt_vst ctxt_cached smt lp = do
+  let ctxt_connector = case mc of
         Nothing -> "generic connector"
         Just c -> conName c <> " connector"
-  putStrLn $ "Verifying for " <> T.unpack mcs
+  putStrLn $ "Verifying for " <> T.unpack ctxt_connector
   ctxt_displayed <- newIORef mempty
   ctxt_v_to_dv <- newIORef mempty
   ctxt_typem <- _smtDefineTypes smt (cts lp)
@@ -2183,7 +2219,7 @@ _verify_smt mc ctxt_vst smt lp = do
     let announce mode = liftIO $ do
           putStrLn $ "  Verifying when " <> show (pretty mode)
           forM_ (vo_report $ vst_vo ctxt_vst) $ \vrr ->
-            modifyIORef vrr $ vraAddMode $ mcs <> ": " <> (T.pack $ show $ pretty mode)
+            modifyIORef vrr $ vraAddMode $ modeName ctxt_connector mode
     let run mode sc mbuf =
           local (\e -> e {ctxt_modem = Just mode, ctxt_shared = sc, ctxt_fail_buf = mbuf}) $ do
             forM_ dex smt_eb
@@ -2200,7 +2236,7 @@ _verify_smt mc ctxt_vst smt lp = do
     run VM_Honest (SC_Replay replay) Nothing
     announce dishonest
     local (\e -> e {ctxt_modem = Just dishonest}) $
-      mapM_ (\(se, timeout, m) -> noteFailure se timeout $ return m) =<< liftIO (readIORef held)
+      mapM_ (\(se, o, m) -> noteFailure se o $ return m) =<< liftIO (readIORef held)
 
 hPutStrLn' :: Handle -> String -> IO ()
 hPutStrLn' h s = do
@@ -2278,8 +2314,9 @@ versionString = \case
   List [Atom ":version", Atom v] -> filter (/= '"') v
   r -> SMT.showsSExpr r ""
 
-newSolverSet :: VerifyOpts -> String -> [String] -> (String -> IO (IO (), Maybe Logger)) -> IO Solver
-newSolverSet (VerifyOpts {..}) p a mkl = do
+-- | Also sets the reference to whether the last answer came from the cache.
+newSolverSet :: VerifyOpts -> IORef Bool -> String -> [String] -> (String -> IO (IO (), Maybe Logger)) -> IO Solver
+newSolverSet (VerifyOpts {..}) cachedR p a mkl = do
   -- Each theorem is first tried in the incremental solver, which already
   -- holds the context. If that gives up, the whole context is sorted and
   -- hashed for the cache; on a miss the theorem is tried again in the
@@ -2311,8 +2348,15 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
   solverVersion <- tc $ List [Atom "get-info", Atom ":version"]
   let report f = forM_ vo_report $ \r -> modifyIORef r f
   report $ \acc -> acc {vra_solver = Just $ SolverInfo (T.pack p) $ T.pack $ versionString solverVersion}
-  let c = \case
+  -- A digest of all that the verifier declares, assumes and asks, in order. It
+  -- is taken here, before any retry, and leaves out the time limits, so that
+  -- it does not depend on how fast the computer is.
+  queriesR <- newIORef $ hashInitWith SHA256
+  let note s = modifyIORef' queriesR $ flip hashUpdate $ bpack $ SMT.showsSExpr s "\n"
+  let c s = note s >> ask1 s
+      ask1 = \case
         List [Atom "reachCheckUsing", iptks] -> do
+          writeIORef cachedR False
           let iptk :: Bool = fromSExpr iptks
           let after_ ac rs = do
                 let r =
@@ -2401,6 +2445,7 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
                   load >>= \case
                     Just x -> do
                       report $ \acc -> acc {vra_cacheHits = vra_cacheHits acc + 1}
+                      writeIORef cachedR True
                       after__ x
                     Nothing -> do
                       report $ \acc -> acc {vra_cacheMisses = vra_cacheMisses acc + 1}
@@ -2415,7 +2460,10 @@ newSolverSet (VerifyOpts {..}) p a mkl = do
         s -> do
           modifyIORef rib $ ribPush s
           tc s
-  let e = doClose tlc te
+  let e = do
+        h <- hashFinalize <$> readIORef queriesR
+        report $ \acc -> acc {vra_queries = Just $ show h}
+        doClose tlc te
   return $ Solver c e
 
 verify_smt :: VerifySt -> LLProg -> String -> [String] -> IO ExitCode
@@ -2435,11 +2483,12 @@ verify_smt vst lp prog args = do
           True -> do
             (close, logpl) <- newFileLogger logp
             return (close, Just logpl)
-  smt <- newSolverSet vo prog args mkLogger
+  cachedR <- newIORef False
+  smt <- newSolverSet vo cachedR prog args mkLogger
   --unlessM (SMT.produceUnsatCores smt) $
   --  impossible "Prover doesn't support possible?"
   SMT.loadString smt smtStdLib
-  let go mc = SMT.inNewScope smt $ _verify_smt mc vst smt ulp
+  let go mc = SMT.inNewScope smt $ _verify_smt mc vst cachedR smt ulp
   case vo_mvcs of
     Nothing -> go Nothing
     Just cs -> mapM_ (go . Just) cs
