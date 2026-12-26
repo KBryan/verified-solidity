@@ -1,12 +1,15 @@
 verum 0.1
-// Checks P-256 signatures, which passkeys and secure enclaves make, with the
-// precompile of EIP-7951. The pinned solc needs to know nothing about it.
+// Three things that Ethereum has and the pinned solc does not know: P-256
+// signatures, which passkeys and secure enclaves make, and the opcodes CLZ and
+// BLOBHASH. Copy the declaration that you need. The constructor runs each
+// example, so this contract can only be deployed where all three are there.
+
+// EIP-7951, a precompile.
 
 // P256VERIFY takes the hash, the signature (r, s) and the public key (x, y). It
 // gives 1 if the signature is valid, and nothing if it is not. The example is a
-// valid signature of "hello", made for this program. The constructor checks it,
-// so the contract cannot be deployed on a chain without the precompile, where
-// every signature would look invalid.
+// valid signature of "hello", made for this program. Without the precompile
+// every signature would look invalid, and this is what finds that out.
 let p256 = Contract.evmRead({
   address: 0x100,
   takes: [Bytes(32), UInt, UInt, UInt, UInt],
@@ -18,6 +21,29 @@ let p256 = Contract.evmRead({
     0x9255df40d4eaa960ea7f60463bff711b41936f62dd88cccbb16b989d8f1e7ff0,
     0xc4ad8e6a11c4dfb8b30efc32e50e1878857d7b1a5475bf5d5dc6af5372ea1ef0
   ], Maybe(UInt).Some(1)]
+})
+
+// EIP-7939, the opcode CLZ (0x1e): how many leading bits of a number are zero.
+//   6000 35    PUSH1 0, CALLDATALOAD   the argument
+//   1e         CLZ
+//   6000 52    PUSH1 0, MSTORE         the answer, in memory
+//   6020 6000 f3    PUSH1 32, PUSH1 0, RETURN
+let clz = Contract.evmRead({
+  code: "0x6000351e60005260206000f3",
+  takes: [UInt],
+  gives: UInt,
+  example: [[1], 255]
+})
+
+// EIP-4844, the opcode BLOBHASH (0x49): the hash of a blob of this transaction,
+// by its index, or 0 if there is no such blob. The bytes are those above, with
+// 49 for 1e. The deployment may have blobs or not, so the example says no
+// answer: it only checks that the opcode is there.
+let blobhash = Contract.evmRead({
+  code: "0x6000354960005260206000f3",
+  takes: [UInt],
+  gives: UInt,
+  example: [[0]]
 })
 
 // The verifier knows nothing of the answer, so `== 1` is not redundant.
@@ -37,6 +63,8 @@ protocol main {
     deposit: (UInt) -> UInt
     withdraw: (Address, UInt, UInt, UInt) -> UInt
     isValid: (Bytes(32), UInt, UInt, UInt, UInt) -> Bool
+    leadingZeros: (UInt) -> UInt
+    blob: (UInt) -> UInt
   }
 
   at Owner { let (keyX, keyY) = reveal((interact.x, interact.y)) }
@@ -66,6 +94,18 @@ protocol main {
         }
         on api Anyone.isValid(hash, r, s, x, y) as k {
           k(valid(hash, r, s, x, y))
+          next (held, count)
+        }
+        on api Anyone.leadingZeros(x) as k {
+          let zeros = clz(x)
+          // After this, and not before, the verifier knows it too.
+          enforce(zeros <= 256, "not a count of bits")
+          k(zeros)
+          next (held, count)
+        }
+        on api Anyone.blob(i) as k {
+          // Whoever sends the transaction chooses its blobs.
+          k(blobhash(i))
           next (held, count)
         }
       }

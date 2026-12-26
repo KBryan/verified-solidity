@@ -1,6 +1,6 @@
 # Feature: use EVM features that the pinned solc does not have
 
-Status on 2026-12-25: **approved**, with all five [decisions](#decisions). Tickets 1 and 2, the `address` and `code` forms, are implemented and wait for review. It changes the verifier, the Solidity backend and the code that contracts deploy, so each ticket still needs human review.
+Status on 2026-12-25: **approved**, with all five [decisions](#decisions). Tickets 1 and 2, the `address` and `code` forms, and ticket 3, the example, are implemented and wait for review. It changes the verifier, the Solidity backend and the code that contracts deploy, so each ticket still needs human review.
 
 ## Feature Description
 
@@ -345,6 +345,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 ### 7. Write the example in Verum, and test it on several hardforks
 
 - `examples/evm-features-verum/index.verum`: `CLZ`, `BLOBHASH`, P-256, and beacon roots, each with a comment that names its EIP and explains its bytes.
+  Changed when implementing: beacon roots are in `beacon-root.verum`. An `example` is fixed when compiling, and the contract of EIP-4788 forgets a timestamp after 8191 slots, so with it `index.verum` could be deployed for about 27 hours only.
 - `rejected-trusts-the-answer.verum`: claims a property of an answer without a `check`, and does not verify.
 - Foundry tests that compile for `paris` and switch the chain with `vm.setEvmVersion`. This was tried and works.
 - Repeat the attacks in [What was tried](#what-was-tried) against emitted contracts.
