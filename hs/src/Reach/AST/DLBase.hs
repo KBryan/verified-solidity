@@ -926,11 +926,21 @@ data DLRemote = DLRemote
   }
   deriving (Eq, Ord, Generic)
 
--- | A value in the example of a `Contract.evmRead`, known when compiling. A
--- `Digest` and an `Array(Bytes(32), m)` are written as their bytes.
+-- | A value in the example of a `Contract.evmRead`, known when compiling, or
+-- one of the block in which the contract is deployed. A `Digest` and an
+-- `Array(Bytes(32), m)` are written as their bytes.
 data DLEvmLit
   = EL_UInt Integer
   | EL_Bytes B.ByteString
+  | EL_Block DLEvmBlock
+  deriving (Eq, Ord, Generic)
+
+data DLEvmBlock
+  = EB_Timestamp
+  | -- | The number of the block before it
+    EB_ParentNumber
+  | -- | The hash of the block before it
+    EB_ParentHash
   deriving (Eq, Ord, Generic)
 
 -- | What a `Contract.evmRead` calls.

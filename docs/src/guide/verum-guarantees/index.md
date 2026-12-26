@@ -124,6 +124,7 @@ With [`Contract.evmRead`](##guide-verum-evm) a program reads from a precompile o
 - **Checked when the contract is deployed:** the example.
   The constructor runs it, and reverts if it fails or gives another answer than the one you wrote.
   It is one case, on one chain, on one day.
+  An example [that uses the block that deploys](##evm-read-deploy) is another case in each deployment, so the case that you tested is not the one that the constructor runs.
 - **Checked when the contract runs:** that the answer has the right size.
   A read that fails reverts the step, so nobody can choose a branch by giving too little gas.
   The exception is an address whose code hides that a call of its own ran out of gas; precompiles make no calls.

@@ -153,7 +153,7 @@ A type with a refinement is refused, because Reach would assume it.
 ### What the author still has to get right
 
 The proofs hold for any answer, so they do not say that the answer means what the author thinks.
-`example` tests one case at deployment. The documentation must say plainly that:
+`example` tests one case at deployment, and with a value of [the block that deploys](verum-evm-read-deploy-block.md) that is another case in each deployment. The documentation must say plainly that:
 
 - the bytes in `code`, and the choice of `address`, are trusted, and appear in `vr_assumptions`;
 - on another chain, an opcode may exist and mean something else, or an address may hold another contract;
@@ -235,6 +235,7 @@ Someone who did not write it must review `Verify/`, `Connector/` and `EvmCode.hs
 | `code` with `SLOAD`, `SSTORE`, `TLOAD`, `TSTORE`: this is the helper's storage, not the contract's | the same |
 | `code` with `GAS`, `BALANCE` or `SELFBALANCE`: the caller, or anyone who sends ETH to the helper or another account, could choose the answer. Added after the review of ticket 2, which did it with `GAS` and `SELFBALANCE`; `BALANCE` was added later, because `ADDRESS BALANCE` is `SELFBALANCE` | the same |
 | An `address` or `code` that is not known when compiling, or an address of 0 or over 160 bits | `RE0146` |
+| An `example` with a value that is not known when compiling, except [those of the block that deploys](verum-evm-read-deploy-block.md) | `RE0146` |
 | A type outside the [table](#types), or with a refinement, also behind an alias | `RE0146` |
 | No `example`, one of the wrong types, or one that expects `None` | `RE0146` |
 | `Maybe` without an expected answer in the example | `RE0146` |
@@ -345,7 +346,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 ### 7. Write the example in Verum, and test it on several hardforks
 
 - `examples/evm-features-verum/index.verum`: `CLZ`, `BLOBHASH`, P-256, and beacon roots, each with a comment that names its EIP and explains its bytes.
-  Changed when implementing: beacon roots are in `beacon-root.verum`. An `example` is fixed when compiling, and the contract of EIP-4788 forgets a timestamp after 8191 slots, so with it `index.verum` could be deployed for about 27 hours only.
+  Changed when implementing: beacon roots are in `beacon-root.verum`. An `example` is fixed when compiling, and the contract of EIP-4788 forgets a timestamp after 8191 slots, so with it `index.verum` could be deployed for about 27 hours only. Since [verum-evm-read-deploy-block.md](verum-evm-read-deploy-block.md) that reason is gone, and the program stays on its own.
 - `rejected-trusts-the-answer.verum`: claims a property of an answer without a `check`, and does not verify.
 - Foundry tests that compile for `paris` and switch the chain with `vm.setEvmVersion`. This was tried and works.
 - Repeat the attacks in [What was tried](#what-was-tried) against emitted contracts.
