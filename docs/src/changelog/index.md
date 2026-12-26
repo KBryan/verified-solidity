@@ -34,6 +34,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Such programs now get more budget, so their transactions have higher fees.
 + 2026/12/25: `--algo-strict` makes the compiler fail, with @{seclink("RA0003")}, if a program certainly will not work on Algorand, for example because an API's arguments are over the limit.
   Without it, that is still only a warning.
++ 2026/12/25: **Security:** on Algorand, a contract refuses arguments that do not encode a value of their type.
+  Before, whoever called it directly could send a `{!rsh} Bool` that acted as `{!rsh} true` but was not equal to it, or an argument that was too long, whose end became the start of the next one.
+  The frontend never sends these.
+  Another program that calls a contract must now send a `{!rsh} UInt` as 8 bytes, where fewer were accepted.
+  The checks add to the size and cost of every contract with arguments.
+  Contracts that are already deployed keep the problem.
 + 2026/12/25: `{!cmd} reach sol` refuses a contract that is too large to deploy on Ethereum, with @{seclink("RETH0002")}.
   Before, it succeeded, with a warning that the program "succeeds without optimization".
   `--allow-oversized` accepts such a contract, for a network that allows it.

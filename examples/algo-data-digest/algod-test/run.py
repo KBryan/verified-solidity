@@ -107,17 +107,30 @@ class Node:
         self.app = m[1]
         r = self.sh("goal app info --app-id " + self.app)
         self.addr = re.search(r"Application account:\s+(\w+)", r.stdout)[1]
-        self.call("_reachp_0", u(0), pay=100000)
+        # If a method needs more budget, then it calls a companion contract, so
+        # many times. The contract makes it when it is first called.
+        with open(os.path.join(BUILD, "index.main.mjs")) as h:
+            info = re.search(r"companionInfo: (null|\{[^}]*\})", h.read())[1]
+        self.companion = None
+        self.extra = {"Ops_" + k: int(v) for k, v in re.findall(r"_api_Ops_([a-z]+)\d+: (\d+)", info)}
+        if info == "null":
+            self.call("_reachp_0", u(0), pay=100000)
+        else:
+            self.extra["_reachp_0"] = 1
+            self.call("_reachp_0", u(0), pay=200000)
+            self.companion = next(i["application-index"] for t in self.txs for i in t.get("inner-txns", []))
 
     # What the contract returns, or None if it refuses
     def call(self, name, *args, pay=0, box=None):
         b64 = lambda b: "b64:" + base64.b64encode(b).decode()
-        app = "goal app call --app-id %s -f %s --note %d --fee 1000 %s %s -o a.tx" % (
+        app = "goal app call --app-id %s -f %s --note %d --fee %d %s %s %s -o a.tx" % (
             self.app,
             self.acct,
             next(self.notes),
+            1000 * (1 + self.extra.get(name, 0)),
             " ".join("--app-arg " + b64(a) for a in (self.sel[name], *args)),
             "--box " + b64(box) if box else "",
+            "--foreign-app %d" % self.companion if self.companion else "",
         )
         send = "goal clerk send -f %s -t %s -a %d -o p.tx" % (self.acct, self.addr, pay)
         r = self.sh(
@@ -129,12 +142,14 @@ class Node:
             self.why = r.stdout + r.stderr
             return None
         # `goal` names the two in either order
-        for txid in txids:
-            r = self.sh(
-                'curl -s -H "X-Algo-API-Token: $(cat $ALGORAND_DATA/algod.token)"'
-                " http://localhost:8080/v2/transactions/pending/" + txid
-            )
-            for log in map(base64.b64decode, json.loads(r.stdout).get("logs", [])):
+        r = self.sh(
+            "for t in %s; do "
+            'curl -s -H "X-Algo-API-Token: $(cat $ALGORAND_DATA/algod.token)"'
+            " http://localhost:8080/v2/transactions/pending/$t | tr -d '\\n'; echo; done" % " ".join(txids)
+        )
+        self.txs = [json.loads(line) for line in r.stdout.splitlines()]
+        for tx in self.txs:
+            for log in map(base64.b64decode, tx.get("logs", [])):
                 if log[:4] == bytes.fromhex("151f7c75"):
                     return log[4:]
         if name.startswith("_reachp"):
@@ -177,14 +192,16 @@ def main():
         for i, (n, v) in enumerate(ITEM.items()):
             for j in (False, True):
                 check("get(%s)" % n, node.call("Ops_get", v(j), box=b"\0" + v(False)), u(i + 1))
-        # There is no such variant. If this stopped the contract, then a caller
-        # could store such a value, and every step that hashes it would fail.
+        # A value of a variant that does not exist is refused when it arrives, so
+        # a caller cannot store one that a later step has to hash
         for tag in (3, 255):
             for j in (False, True):
                 bad = data(40, tag, b"", j)
-                check("digest(variant %d)" % tag, node.call("Ops_item", bad), sha(data(40, tag)))
-                for n, v in ITEM.items():
-                    check("variant %d == %s" % (tag, n), node.call("Ops_same", bad, v(j)), b"\0")
+                for name, args in (("Ops_item", [bad]), ("Ops_same", [bad, bad]), ("Ops_put", [bad, u(1)])):
+                    count += 1
+                    if node.call(name, *args) is not None:
+                        failed += 1
+                        print("FAIL %s takes variant %d" % (name, tag))
     finally:
         docker("rm", "-f", node.id)
     print("%d checks, %d failed" % (count, failed))

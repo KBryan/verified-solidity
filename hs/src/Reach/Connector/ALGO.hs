@@ -2347,11 +2347,11 @@ ccanonical t =
         unless (all (== maxsz) szs) $ do
           op "dup"
           cGetTag
-          -- Nothing checks the tag of an argument, so it can be one that does
-          -- not exist, and be stored. This must not fail then, or whoever sent
-          -- it could stop every later step that hashes it. It is treated as
-          -- the first variant here, but it keeps its tag, so that its digest is
-          -- not that of any value.
+          -- `checkArg` refuses an argument with a tag that does not exist, but
+          -- nothing checks what a remote call returns, and it can be stored.
+          -- This must not fail then, or whoever chose it could stop every later
+          -- step that hashes it. It is treated as the first variant here, but
+          -- it keeps its tag, so that its digest is not that of any value.
           op "dup"
           cint $ fromIntegral $ length szs
           op "<"
@@ -3993,12 +3993,135 @@ checkArgSize lab at msg = do
           <> show at
           <> "."
 
+-- | Refuses an argument that does not encode a value of its type, of which the
+-- frontend sends none (`toNet` in ALGO_compiled.ts): one of another length, or
+-- with a `Bool` that is not 0 or 1, or a `Data` of a variant that does not
+-- exist. The program and its proofs rely on there being no such values.
+--
+-- What is in the padding of a `Data` is not checked: see `ccanonical`.
+checkArg :: Integer -> DLType -> App ()
+checkArg i t =
+  -- The types without a size are not supported, which is reported elsewhere
+  forM_ (typeSizeOf_ t) $ \sz -> do
+    let arg = code "txna" ["ApplicationArgs", texty i]
+    arg
+    op "len"
+    cint sz
+    asserteq
+    when (hasInvalid t) $ do
+      arg
+      cassertValid t
+
+-- | Whether some bytes, of the right length, are not a value of this type.
+hasInvalid :: DLType -> Bool
+hasInvalid = \case
+  T_Bool -> True
+  T_Data {} -> True
+  T_Array t n -> n /= 0 && hasInvalid t
+  T_Tuple ts -> any hasInvalid ts
+  T_Object m -> any hasInvalid $ M.elems m
+  T_Struct ts -> any (hasInvalid . snd) ts
+  _ -> False
+
+-- | Takes bytes from the stack, and fails if they are not a value of the type.
+--
+-- This does not branch, because the analysis of the budget follows every path,
+-- and there would be twice as many for each `Data`.
+cassertValid :: DLType -> App ()
+cassertValid t = case t of
+  T_Bool -> do
+    op "btoi"
+    cint 2
+    op "<"
+    op "assert"
+  T_Array T_Bool n -> do
+    -- [ v ], where no byte may have a bit but the last
+    cBoolMask n
+    op "b&"
+    padding n
+    asserteq
+  T_Array et 1 -> cassertValid et
+  T_Array et n -> do
+    sz <- typeSizeOf et
+    top_lab <- freshLabel "validTop"
+    end_lab <- freshLabel "validEnd"
+    cint 0
+    code "b" [top_lab]
+    label top_lab
+    output $ TFor_top n
+    -- [ v, i ]
+    code "dig" ["1"]
+    code "dig" ["1"]
+    cint sz
+    op "*"
+    cint sz
+    op "extract3"
+    cassertValid et
+    cint 1
+    op "+"
+    op "dup"
+    cint n
+    op "<"
+    output $ TFor_bnz top_lab n end_lab
+    code "b" [end_lab]
+    label end_lab
+    op "pop"
+    op "pop"
+  T_Data m -> do
+    let vts = M.elems m
+    -- [ v ]
+    op "dup"
+    cGetTag
+    cint $ fromIntegral $ length vts
+    op "<"
+    op "assert"
+    forM_ (zip [0 :: Integer ..] vts) $ \(i, vt) ->
+      when (hasInvalid vt) $ do
+        sz <- typeSizeOf vt
+        -- If it is another variant, then this checks zeros, which are a value
+        -- of every type
+        padding sz
+        code "dig" ["1"]
+        cextract 1 sz
+        code "dig" ["2"]
+        cGetTag
+        cint i
+        op "=="
+        op "select"
+        cassertValid vt
+    op "pop"
+  T_Tuple ts -> goProduct ts
+  T_Object m -> goProduct $ M.elems m
+  T_Struct ts -> goProduct $ map snd ts
+  _ -> impossible "cassertValid: every value is valid"
+  where
+    goProduct ts = do
+      szs <- mapM typeSizeOf ts
+      let fields = filter (hasInvalid . fst) $ zip ts $ zip (scanl (+) 0 szs) szs
+      -- [ v ]
+      forM_ (labelLast fields) $ \((ft, (start, sz)), isLast) -> do
+        unless isLast $ op "dup"
+        cextract start sz
+        cassertValid ft
+
+-- | The byte 0xFE, `n` times
+cBoolMask :: Integer -> App ()
+cBoolMask n = case n <= 32 of
+  True -> cp $ BS.replicate (fromIntegral n) 0xFE
+  False -> do
+    cBoolMask $ (n + 1) `div` 2
+    op "dup"
+    op "concat"
+    when (odd n) $ cextract 0 n
+
 bindFromArgs :: [DLVarLet] -> App a -> App a
 bindFromArgs vs m = do
+  let checkArgs ts = mapM_ (uncurry checkArg) $ zip [1 ..] ts
   let goSingle (v, i) = sallocVarLet v (code "txna" ["ApplicationArgs", texty i] >> cfrombs (varLetType v))
   let goSingles singles k = foldl' (flip goSingle) k (zip singles [(1 :: Integer) ..])
   case splitArgs vs of
     (vs', Nothing) -> do
+      checkArgs $ map varLetType vs'
       goSingles vs' m
     (vs14, Just vsMore) -> do
       let tupleTy = T_Tuple $ map varLetType vsMore
@@ -4007,6 +4130,7 @@ bindFromArgs vs m = do
               v
               (code "txna" ["ApplicationArgs", texty (15 :: Integer)]
                  >> cTupleRef tupleTy i)
+      checkArgs $ map varLetType vs14 <> [tupleTy]
       goSingles vs14 (foldl' (flip goTuple) m (zip vsMore [(0 :: Integer) ..]))
 
 instance CompileLabel CLEX where
