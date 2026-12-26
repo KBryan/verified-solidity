@@ -1,21 +1,61 @@
 # {#guide-verified-solidity-examples} Verified Solidity examples
 
-The repository has about 250 examples, written for Reach's ordinary compile.
-Most of them do not compile under `reach sol`, because `reach sol` always proves arithmetic safety and they were not written with that in mind.
-The examples on this page do: each one verifies under `reach sol`, and CI checks it on every change.
-Each directory has an `index.rsh`, a `README.md` that says what is proved, which runtime guards were added and why, and what is not proved, and a `Makefile` whose default target runs `reach sol`.
+The examples on this page verify and compile to Solidity, and CI checks each one on every change.
+[The first list](##guide-verified-solidity-examples-verum) is in [Verum](##guide-verum), the language to use for a new contract.
+[The second](##guide-verified-solidity-examples-reach) is in Reach.
+
+The repository has about 250 more, written for Reach's ordinary compile.
+Most of those do not compile under `reach sol`, because `reach sol` always proves arithmetic safety and they were not written with that in mind.
 
 If you are new to `reach sol`, start with [Getting started with verified Solidity](##guide-verified-solidity-start).
 To write your own contract, read [the programming guide](##guide-verified-solidity-programming).
 
-## The examples
+## {#guide-verified-solidity-examples-verum} Examples in Verum
+
+### By what you want to write
+
+| To write | Start from |
+|---|---|
+| A contract with one or two steps | `examples/verum/01-hello`, `examples/escrow-verum` |
+| Functions that anyone can call, again and again | `examples/fee-splitter-verum`, `examples/verum/07-merchant-shop` |
+| Rules about who may act | `examples/verum/merchant-treasury`, `examples/verum/10-multisig-treasury` |
+| A balance for each account | `examples/verum/13-token-vault`, for an ERC-20 token |
+| Payments that one recipient cannot block | `examples/verum/14-pull-auction` |
+| A deadline, and what follows it | `examples/verum/08-escrow`, `examples/arbiter-escrow-verum` |
+| A race between two parties, and steps for the winner | `examples/sale-verum` |
+| A secret that is revealed later | `examples/verum/05-coin-toss`, `examples/rps-verum` |
+| States and decisions as data types | `examples/verum/04-inventory`, `examples/verum/12-agent-coordination` |
+| A count of entries that a proof relies on | `examples/verum/11-village-granary` |
+| Functions shared by several programs | `examples/sale-verum`, which imports `terms.verum` |
+| P-256 signatures, or opcodes that solc does not have | `examples/evm-features-verum` |
+
+### The playground
+
+`examples/verum` has fourteen small contracts, each adding one idea, and a merchant treasury.
+Each has a `rejected-*.verum` beside it: the same contract with a plausible mistake, which the compiler refuses.
+Its [README](@{REPO}/tree/main/examples/verum#readme) says what each one proves, and which limits its tests found.
+
+### Larger programs
+
++ `examples/escrow-verum`: the one-shot escrow from the getting-started guide; `examples/escrow-verum-algo` is the same program for Algorand.
++ `examples/arbiter-escrow-verum`: an arbiter releases, refunds or splits a payment, with a data type for the decision and a refinement type for the seller's share.
++ `examples/fee-splitter-verum`: forwards payments less a fee in basis points.
++ `examples/sale-verum`: a seller can withdraw an offer until a buyer pays, which is a `fork`; the buyer then keeps the item, asks for a discount or returns it before a deadline.
+  The arithmetic is in a Verum library with refinement types, and a Foundry test checks who is paid.
++ `examples/rps-verum`: rock, paper, scissors for a wager.
+  `examples/rps-1-setup-verum` to `examples/rps-5-loop-verum` are the steps of [the tutorial](##tut-verum).
++ `examples/evm-features-verum`: pays out for a P-256 signature, and reads `CLZ`, `BLOBHASH`, beacon roots and block hashes with `Contract.evmRead`.
+
+## {#guide-verified-solidity-examples-reach} Examples in Reach
+
+Each directory has an `index.rsh`, a `README.md` that says what is proved, which runtime guards were added and why, and what is not proved, and a `Makefile` whose default target runs `reach sol`.
 
 ### Getting started
 
 + `examples/verified-escrow`: the one-shot escrow from the getting-started guide.
   A buyer deposits a price, then releases it to the seller or takes a refund.
 + `examples/verified-escrow-deadline`: the same escrow with a deadline, after which anyone can return the deposit, and a Foundry test of who is paid.
-+ `examples/verified-bank`: a pool of ether with one balance per account, and a Foundry test of the accounts.
++ `examples/verified-bank`: a pool of ether with one balance per account, which are proved to add up to what it holds, and a Foundry test of the accounts.
 + `examples/verified-fee-splitter`: forwards payments less a fee in basis points.
 + `examples/verified-solidity`: a payable deposit that only the depositor can withdraw, with a Foundry deployment test.
 
@@ -49,7 +89,7 @@ Both use `Participant`s, so their ABIs have only generated function names; they 
 + `examples/verified-atomic-swap`: a maker deposits one token and names a taker, who swaps it for another token before a deadline; after the deadline anyone can return the maker's deposit.
 + `examples/verified-secured-loan`: a borrower posts collateral, the first lender to fund the loan receives repayment with interest, or the collateral if the borrower misses the deadline.
 + `examples/verified-crowdfund`: backers pledge toward a goal before a deadline; the creator receives the total if the goal is met, and otherwise every backer can be refunded.
-  A `Map.all` loop invariant bounds each pledge by the total raised, which is what proves a backer's running pledge cannot overflow.
+  The pledges are proved to add up to what the contract holds, so no pledge can overflow and every refund is covered.
 
 The swap and the loan trust the ERC-20 tokens they hold to move exactly the amount asked: fee-on-transfer and rebasing tokens break their accounting.
 Both have Foundry tests, with tokens that return nothing and tokens that call the sender and the recipient.
@@ -64,8 +104,9 @@ Both have Foundry tests, with tokens that return nothing and tokens that call th
 
 ### Runtime guards for facts the verifier cannot see
 
-Some facts hold in every run but cannot be stated to the verifier.
-The commonest here is a sum over a `Map`: ERC-20 balances always add up to the total supply, so a recipient's balance can never overflow, but these examples do not prove it.
+Some facts hold in every run but the verifier cannot use them.
+In `examples/verified-erc20`, balances always add up to the total supply, so a recipient's balance can never overflow.
+An invariant can state that sum, but it bounds one account at a time, and a transfer changes two.
 The examples state such facts as runtime guards:
 
 + `check` in an API's first function, when the caller can evaluate it before sending the transaction.
@@ -76,8 +117,15 @@ The verifier assumes these guards and proves everything else.
 Every guard is listed in its example's README, with the reason it is there.
 When you add one, make sure it can fail only when something the contract maintains is already wrong, or when the input is genuinely out of range, never on a valid call.
 
-`Map.sum()` does not help under `reach sol`: its own additions must be proved free of overflow, and they cannot be.
-A sum can be proved with an addition that stops at `UInt.max`, as @{seclink("vsp-map-invariants")} shows; these examples were written before that was known.
+### Sums and counts that are proved
+
+Look for an invariant before you add a guard for a fact about a `Map`.
+If each step changes one entry, a sum can be proved with an addition that stops at `UInt.max`, as @{seclink("vsp-map-invariants")} shows.
+`Map.sum()` cannot: its own additions must be proved free of overflow.
+
+`examples/verified-bank` and `examples/verified-crowdfund` had guards for this, and now have invariants.
+The proof says more than the guards did: a bank that forgets to debit a withdrawal is refused.
+`examples/verum/11-village-granary` does the same with a count, which is why it can divide by the number of members.
 
 ### Bounds at deployment
 
@@ -87,8 +135,10 @@ The registry checks `term <= UInt.max`, which is always true at runtime but lets
 
 ### Absolute deadlines
 
-`relativeTime` and `relativeSecs` do not verify under `reach sol` on their own: they add the delay to the time of the last consensus step, which the verifier cannot bound, so the addition cannot be proved free of overflow unless the program has already guarded the same sum.
-The game and DeFi examples instead compute each step's deadline in the previous consensus step, guard the addition with `enforce`, and pass the result to `absoluteTime`.
+`relativeTime(d)` and `relativeSecs(d)` add `d` to the time of the last consensus step, and `reach sol` must prove that this does not overflow.
+It can only near the start of a program, and only if `d` is a number in the program or has a bound, such as `check(d <= 1000)`.
+In a loop, or after a few steps, it cannot, because the verifier does not know enough about the time of the step before.
+The game and DeFi examples therefore compute each step's deadline in the previous consensus step, guard the addition with `enforce`, and pass the result to `absoluteTime`.
 
 ## Checking all of them
 

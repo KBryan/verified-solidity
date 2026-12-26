@@ -204,8 +204,9 @@ These are the ones Verum programs use most:
 | `interact.f` | `at` and `each` blocks | A value or function from the participant's frontend. |
 | `this` | Anywhere | The participant running the code, or the caller in a consensus block. |
 | `balance()` | Consensus blocks | The contract's balance. |
-| `thisConsensusTime()` | Consensus blocks | The time of this consensus step. |
-| `absoluteTime(t)` | `within` | A time limit at time `t`. |
+| `thisConsensusTime()`, `thisConsensusSecs()` | Consensus blocks | The time of this consensus step: the number of its block, or its timestamp in seconds. |
+| `absoluteTime(t)`, `absoluteSecs(t)` | `within` | A time limit at block `t`, or at timestamp `t`. |
+| `relativeTime(n)`, `relativeSecs(n)` | `within` | A time limit `n` blocks or seconds after the last step. This verifies only near the start of a program, and if `n` has a bound. Elsewhere, use `absoluteTime` with a deadline that you computed and checked, as in [the tutorial](##tut-verum-4). |
 | `closeTo(P, f)` | `within` | Ends the program: any participant of the program can publish, `P` receives the balance, and `f` runs. |
 | `makeCommitment(interact, x)` | `at` blocks | Returns a commitment to `x` and a random salt. Needs `..hasRandom` in the interface. |
 | `checkCommitment(c, salt, x)` | Consensus blocks | Checks that `salt` and `x` match the commitment `c`. |
@@ -215,10 +216,21 @@ These are the ones Verum programs use most:
 | `Array.map(xs, f)`, `Array.sum(xs)`, `Array.max(xs)`, `Array.iota(n)`, `Array.reduce(xs, z, f)` | Anywhere | Arrays; written `xs \|> Array.map(f)` in a pipeline. |
 | `xs.length`, `xs.includes(x)`, `xs.any(f)`, `xs.all(f)`, `xs.reduce(z, f)` | Anywhere | Array members. `reduce` folds: `xs.reduce(0, fn(acc, x) => acc + x)`. |
 | `is(v, T)` | Anywhere | `v`, checked to be a `T`. A refinement in `T` is proved. |
-| `fromSome(m, d)`, `isSome(m)` | Anywhere | The value in a `Maybe`, or `d`; whether it has one. |
+| `fromSome(m, d)`, `isSome(m)`, `isNone(m)` | Anywhere | The value in a `Maybe`, or `d`; whether it has one. |
+| `muldiv(a, b, c)` | Anywhere | `a * b / c`. On Ethereum the product must be proved to fit, as for `*`. |
+| `sqrt(n)`, `pow(a, b, k)` | Anywhere | The square root, rounded down; `a` to the power `b`, where `b` has at most `k` bits. |
 | `Map.new(V)`, `Map.new(K, V)` | Consensus blocks | A map to values of `V`, from addresses or from keys of `K`. |
+| `m[k]` | Consensus blocks | The entry for `k`, as a `Maybe`: `fromSome(m[k], 0)`. |
+| `Map.size(m)`, `Map.count(m, f)`, `Map.reduce(m, z, f)` | `invariant` | How many entries there are, how many `f` holds for, and a fold over them, such as [a sum](##vsp-map-invariants). They are not in the contract. |
 | `Set.new()`, `s.insert(x)`, `s.member(x)` | Consensus blocks | A set of addresses. |
 | `UInt.max` | Anywhere | The largest `UInt`. |
+
+Two more are in programs that CI compiles, but not in that file:
+
+| Form | Where | Meaning |
+|---|---|---|
+| `paying [0, [n, token]]`, `transfer [0, [n, token]] to who`, `balance(token)` | Clauses and consensus blocks | An amount of ether, here 0, and of an ERC-20 token. A step whose block sends a token and takes none in writes `paying [0, [0, token]]`. See `examples/verum/13-token-vault`. |
+| `Contract.evmRead({ ... })` | Declared at the top level, called in consensus blocks | A read from a precompile, a system contract or EVM code of your own, on Ethereum. See [the guide](##guide-verum-evm) and `examples/evm-features-verum`. |
 
 For the rest of the library, see the Reach reference: [computations](##ref-programs-compute), [arrays](##ref-programs-arrays), [local steps](##ref-programs-local) and [consensus steps](##ref-programs-consensus).
 Reach's step builders (`.publish`, `.pay`, `.only`, `.timeout` and the rest), `commit`, `exit`, `init`, `assume`, `fail` and `parallelReduce` are not available, since Verum writes them with its own syntax or refuses them; the guide's section [What Verum refuses, and why](##guide-verum) lists each one.
@@ -226,3 +238,5 @@ Reach's step builders (`.publish`, `.pay`, `.only`, `.timeout` and the rest), `c
 ### Known gaps
 
 + Reach has no `max` or `min` on two numbers; write `if a > b { a } else { b }`.
++ `Map.sum` can be called, but not proved; use [a sum that stops at `UInt.max`](##vsp-map-invariants).
++ A type that is imported cannot be used in a `participant`, `api`, `view` or `events` declaration; declare it again in that file.
