@@ -10,6 +10,7 @@ import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as B
 import Data.List (nub, sort)
 import Data.Maybe
+import Reach.Test_VerifySchema
 import System.Directory
 import System.Environment
 import System.Exit
@@ -76,6 +77,7 @@ run bin cache args src =
     doesPathExist (dot </> "smt-cache") `shouldReturn` False
     let base = out </> takeBaseName src <> ".main"
     v <- either fail return =<< eitherDecodeFileStrict (base <> ".verify.json")
+    checkReport v
     r_sol <- doesFileExist $ base <> ".sol"
     let c = v .:. "vr_cache"
     return $

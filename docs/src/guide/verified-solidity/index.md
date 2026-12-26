@@ -52,7 +52,7 @@ In that case there is no `verify.json` either.
 
 `verify.json` is a stable, machine-readable summary of what the verifier checked:
 
-+ `vr_verified` — whether every theorem was proven.
++ `vr_verified` — whether every theorem was proven, and no companion contract was refused.
 + `vr_verifyArithmetic` — whether arithmetic safety was among the proven theorems (always `true` under `--sol`).
 + `vr_theoremCount`, `vr_succeeded`, `vr_failed`, `vr_timedOut`, `vr_omittedRepeats` — theorem counts.
 + `vr_modes` — one entry per honesty mode checked (e.g. "ALL participants are honest", "NO participants are honest"), each with its failure count.
@@ -91,6 +91,12 @@ In that case there is no `verify.json` either.
 `creationCode` is what the compiler got from `solc` with `vr_solc.settings`.
 If you compile the Solidity with other settings, as Foundry does by default, you get other bytecode.
 The comments in the Solidity have the path of the program, so its digest changes with the directory you compile from; that of the creation code does not.
+
+[`verify.schema.json`](https://github.com/KBryan/verified-solidity/blob/main/docs/src/guide/verified-solidity/verify.schema.json) is a [JSON Schema](https://json-schema.org) that describes every field, for tools that read reports.
+The compiler's tests check the reports that they make against it.
+It allows fields that it does not describe, because a later compiler can add some, so ignore a field that you do not know.
+It does not describe reports made by 0.1.14 or older.
+A report that matches it has the right form, which does not mean that it is true.
 
 A digest shows which files a report is about.
 It does not show that the report is true: anyone can edit one, and only verifying again tells.

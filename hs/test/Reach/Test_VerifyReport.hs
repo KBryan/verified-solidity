@@ -9,15 +9,20 @@ import Reach.BuildInfo
 import Reach.CommandLine
 import Reach.Inputs
 import Reach.StuckFunds
+import Reach.Test_VerifySchema
 import Reach.VerifyReport
 import Reach.Version (versionStr)
 import System.Environment (withArgs)
 import Test.Hspec
 
+-- | Something of the form of a digest
+digest :: Char -> String
+digest = replicate 64
+
 identity :: RunIdentity
 identity =
   RunIdentity
-    { ri_inputs = [InputFile {if_path = "x.rsh", if_sha256 = "aa", if_role = IR_Source}]
+    { ri_inputs = [InputFile {if_path = "x.rsh", if_sha256 = digest 'a', if_role = IR_Source}]
     , ri_options =
         RunOptions
           { ro_source = Just "d/x.rsh"
@@ -31,7 +36,7 @@ identity =
           , ro_threads = 4
           }
     , ri_solc = Just $ SolcUse "0.8.26+commit.8a97fa7a" $ object ["viaIR" .= True]
-    , ri_outputs = Just $ Outputs [OutputFile "x.main.sol" "bb"] "cc"
+    , ri_outputs = Just $ Outputs [OutputFile "x.main.sol" (digest 'b')] (digest 'c')
     }
 
 -- The verify.json field names are a public interface consumed by CI
@@ -178,7 +183,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
             , "vr_inputs"
                 .= [ object
                        [ "path" .= ("x.rsh" :: String)
-                       , "sha256" .= ("aa" :: String)
+                       , "sha256" .= digest 'a'
                        , "role" .= ("source" :: String)
                        ]
                    ]
@@ -201,16 +206,18 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   ]
             , "vr_outputs"
                 .= object
-                  [ "files" .= [object ["file" .= ("x.main.sol" :: String), "sha256" .= ("bb" :: String)]]
-                  , "creationCode" .= object ["sha256" .= ("cc" :: String)]
+                  [ "files" .= [object ["file" .= ("x.main.sol" :: String), "sha256" .= digest 'b']]
+                  , "creationCode" .= object ["sha256" .= digest 'c']
                   ]
             ]
     toJSON vr `shouldBe` expected
+    checkReport $ toJSON vr
   it "says so when no solver ran and the cache was off" $ do
     let vr = mkVerifyReport identity "x.rsh" "main" False True [] emptyVerifyReportAccum
     vr_solver vr `shouldBe` Nothing
     -- Not analyzed, which is not the same as nothing found
     vr_stuckFunds vr `shouldBe` Nothing
+    checkReport $ toJSON vr
     toJSON (vr_cache vr) `shouldBe` object ["enabled" .= False, "hits" .= (0 :: Int), "misses" .= (0 :: Int)]
 
 spec_solCommandLine :: Spec
