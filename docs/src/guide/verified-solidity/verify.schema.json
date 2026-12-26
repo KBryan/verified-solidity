@@ -1,0 +1,557 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/guide/verified-solidity/verify.schema.json",
+  "title": "verify.json",
+  "description": "The verification report of reachc, version 1.0. It says what one run of the compiler did. It is not a proof certificate: anyone can edit it, and only verifying again shows that it is true. A later compiler can add fields without changing the version, so ignore a field that you do not know. Reports of 0.1.14 and older have no vr_schemaVersion, and this does not describe them.",
+  "type": "object",
+  "properties": {
+    "vr_schemaVersion": {
+      "description": "The version of this format. Adding a field keeps it; renaming or removing one, or changing what it means, does not.",
+      "type": "string",
+      "const": "1.0"
+    },
+    "vr_source": {
+      "description": "The program, as it was named to the compiler.",
+      "type": "string"
+    },
+    "vr_app": {
+      "description": "The export of the program that this report is about.",
+      "type": "string"
+    },
+    "vr_verified": {
+      "description": "Whether every theorem was proven, and no companion contract was refused. A timeout is not a proof.",
+      "type": "boolean"
+    },
+    "vr_verifyArithmetic": {
+      "description": "Whether the theorems include that arithmetic is safe. Always true with --sol.",
+      "type": "boolean"
+    },
+    "vr_theoremCount": {
+      "description": "The sum of vr_succeeded, vr_failed and vr_timedOut.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "vr_succeeded": {
+      "description": "Theorems that were proven.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "vr_failed": {
+      "description": "Theorems that were not proven, except those in vr_timedOut.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "vr_timedOut": {
+      "description": "Theorems that the solver left undecided.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "vr_omittedRepeats": {
+      "description": "Repeated failures that were counted but not described.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "vr_modes": {
+      "description": "One entry for each assumption about who is honest.",
+      "type": "array",
+      "items": {
+        "description": "A mode, and how many failures were found in it.",
+        "type": "object",
+        "properties": {
+          "vmr_mode": {
+            "description": "The connector and the mode, such as \"generic connector: NO participants are honest\".",
+            "type": "string"
+          },
+          "vmr_failures": {
+            "description": "How many failures vr_failures has for this mode.",
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "vmr_mode",
+          "vmr_failures"
+        ]
+      }
+    },
+    "vr_failures": {
+      "description": "One entry for each failure that was described.",
+      "type": "array",
+      "items": {
+        "description": "A theorem that was not proven.",
+        "type": "object",
+        "properties": {
+          "vf_mode": {
+            "description": "Who was assumed to be honest.",
+            "type": "string"
+          },
+          "vf_theorem": {
+            "description": "The kind of theorem, such as \"assert\" or \"while invariant before loop\". There can be new kinds.",
+            "type": "string"
+          },
+          "vf_msg": {
+            "description": "The message in the source, or null if there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vf_at": {
+            "description": "Where in the source, such as \"./index.rsh:14:9:application\".",
+            "type": "string"
+          },
+          "vf_timeout": {
+            "description": "Whether the solver left it undecided, so it is not known to be false.",
+            "type": "boolean"
+          },
+          "vf_witness": {
+            "description": "What the compiler printed, with the counterexample if there is one. This is for people, and its form can change.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vf_mode",
+          "vf_theorem",
+          "vf_msg",
+          "vf_at",
+          "vf_timeout",
+          "vf_witness"
+        ]
+      }
+    },
+    "vr_solidity": {
+      "description": "One entry for each companion contract.",
+      "type": "array",
+      "items": {
+        "description": "A companion contract, and what solc's SMTChecker said about it.",
+        "type": "object",
+        "properties": {
+          "smr_path": {
+            "description": "The file, as the program names it.",
+            "type": "string"
+          },
+          "smr_contract": {
+            "description": "The contract in the file. It is empty if the program does not name one.",
+            "type": "string"
+          },
+          "smr_solcVersion": {
+            "description": "The version of solc that analyzed it. It is empty for bytecode, which cannot be analyzed.",
+            "type": "string"
+          },
+          "smr_evmVersion": {
+            "description": "The EVM that it is compiled for, or null for bytecode.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "smr_artifact": {
+            "description": "The copy of the file in the output directory, or null if there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "smr_properties": {
+            "description": "What was checked.",
+            "type": "array",
+            "items": {
+              "description": "A property, and its result.",
+              "type": "object",
+              "properties": {
+                "spr_target": {
+                  "description": "What was checked, such as \"Assertion violation\".",
+                  "type": "string"
+                },
+                "spr_status": {
+                  "description": "Only \"proven\" is a proof. \"skipped\" and \"opaque-bytecode\" mean that nothing was analyzed.",
+                  "type": "string",
+                  "enum": [
+                    "proven",
+                    "violated",
+                    "unknown",
+                    "skipped",
+                    "opaque-bytecode"
+                  ]
+                },
+                "spr_at": {
+                  "description": "The place in the companion's source. It is empty if there is none.",
+                  "type": "string"
+                },
+                "spr_counterexample": {
+                  "description": "What solc said about a violation or an unknown result, or null.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "spr_target",
+                "spr_status",
+                "spr_at",
+                "spr_counterexample"
+              ]
+            }
+          }
+        },
+        "required": [
+          "smr_path",
+          "smr_contract",
+          "smr_solcVersion",
+          "smr_evmVersion",
+          "smr_artifact",
+          "smr_properties"
+        ]
+      }
+    },
+    "vr_assumptions": {
+      "description": "Places where the proofs rely on another contract.",
+      "type": "array",
+      "items": {
+        "description": "An assumption that was not proven.",
+        "type": "object",
+        "properties": {
+          "ba_at": {
+            "description": "Where in the source, such as \"./index.rsh:14:9:application\".",
+            "type": "string"
+          },
+          "ba_kind": {
+            "description": "What relies on it: \"remote\", \"contractNew\", \"contractFromAddress\" or \"tokenPayment\". There can be new kinds.",
+            "type": "string"
+          },
+          "ba_callee": {
+            "description": "What is called, or the name of the token.",
+            "type": "string"
+          },
+          "ba_assumed": {
+            "description": "What the verifier assumed. A value after \"havoc\" can be any of its type.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ba_at",
+          "ba_kind",
+          "ba_callee",
+          "ba_assumed"
+        ]
+      }
+    },
+    "vr_compiler": {
+      "description": "The compiler that made the report.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Always \"reachc\" today.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its version, such as \"0.1.14\".",
+          "type": "string"
+        },
+        "commit": {
+          "description": "The commit that it was built from, in full, or null if it is not a release.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "version",
+        "commit"
+      ]
+    },
+    "vr_solver": {
+      "description": "The SMT solver, as it describes itself, or null if none was started.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "name": {
+          "description": "Its name, such as \"z3\".",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its version.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ]
+    },
+    "vr_cache": {
+      "description": "How far the result rests on cached answers. Queries that were decided quickly count as neither hits nor misses.",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "description": "Whether the cache was used. It is not with --no-smt-cache.",
+          "type": "boolean"
+        },
+        "hits": {
+          "description": "Queries that were answered from the cache.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "misses": {
+          "description": "Queries that were not in the cache, so the solver had to answer them again.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "enabled",
+        "hits",
+        "misses"
+      ]
+    },
+    "vr_stuckFunds": {
+      "description": "Places where money can get stuck. This is not a proof: an empty list does not mean that there are none. It is null if the program did not verify.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "Money that can get stuck.",
+        "type": "object",
+        "properties": {
+          "sf_currency": {
+            "description": "\"network\", or the name of the token.",
+            "type": "string"
+          },
+          "sf_needs": {
+            "description": "The account without which nothing is paid out, or null if no step pays out.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sf_onlyPayer": {
+            "description": "Whether nobody else pays in.",
+            "type": "boolean"
+          },
+          "sf_at": {
+            "description": "Where the program waits.",
+            "type": "array",
+            "items": {
+              "description": "Where in the source, such as \"./index.rsh:14:9:application\".",
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "sf_currency",
+          "sf_needs",
+          "sf_onlyPayer",
+          "sf_at"
+        ]
+      }
+    },
+    "vr_inputs": {
+      "description": "Each file that the program was compiled from.",
+      "type": "array",
+      "items": {
+        "description": "A file.",
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "The path from the folder of the program. A package is named as in an import, with its commit.",
+            "type": "string"
+          },
+          "sha256": {
+            "description": "The digest of the bytes that the compiler used.",
+            "$ref": "#/$defs/sha256"
+          },
+          "role": {
+            "description": "\"source\" is the program itself. \"companion\" also covers what a companion contract imports.",
+            "type": "string",
+            "enum": [
+              "source",
+              "import",
+              "package",
+              "companion"
+            ]
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "role"
+        ]
+      }
+    },
+    "vr_options": {
+      "description": "The options that can change the result.",
+      "type": "object",
+      "properties": {
+        "source": {
+          "description": "The path to the program from the working directory, or null if it is outside it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sol": {
+          "description": "Whether --sol was used.",
+          "type": "boolean"
+        },
+        "exports": {
+          "description": "The exports that were named, or null if none was, which means all.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "description": "An export.",
+            "type": "string"
+          }
+        },
+        "verifyTimeout": {
+          "description": "The limit for a query, in milliseconds.",
+          "type": "integer"
+        },
+        "verifyFailOnce": {
+          "description": "Whether to stop at the first failure.",
+          "type": "boolean"
+        },
+        "companionCheck": {
+          "description": "What to do about a companion contract that is not proven.",
+          "type": "string",
+          "enum": [
+            "require",
+            "warn",
+            "off"
+          ]
+        },
+        "companionNoSolver": {
+          "description": "Whether the analysis of companion contracts was skipped.",
+          "type": "boolean"
+        },
+        "allowOversized": {
+          "description": "Whether a contract that is too large to deploy on Ethereum was allowed.",
+          "type": "boolean"
+        },
+        "threads": {
+          "description": "How many threads the verifier used.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "source",
+        "sol",
+        "exports",
+        "verifyTimeout",
+        "verifyFailOnce",
+        "companionCheck",
+        "companionNoSolver",
+        "allowOversized",
+        "threads"
+      ]
+    },
+    "vr_solc": {
+      "description": "How the contract was compiled, or null if it was not.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "version": {
+          "description": "The version of solc in full, with its commit and platform.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "The settings that worked, in the form that solc has for them. This does not describe them.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "version",
+        "settings"
+      ]
+    },
+    "vr_outputs": {
+      "description": "What was emitted, or null if the program did not verify or --sol was not used.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "files": {
+          "description": "Each other file in the output directory that belongs to this program.",
+          "type": "array",
+          "items": {
+            "description": "A file.",
+            "type": "object",
+            "properties": {
+              "file": {
+                "description": "Its name.",
+                "type": "string"
+              },
+              "sha256": {
+                "description": "The digest of its bytes.",
+                "$ref": "#/$defs/sha256"
+              }
+            },
+            "required": [
+              "file",
+              "sha256"
+            ]
+          }
+        },
+        "creationCode": {
+          "description": "The bytecode that solc made with the settings in vr_solc.",
+          "type": "object",
+          "properties": {
+            "sha256": {
+              "description": "The digest of its bytes, and not of their hexadecimal form.",
+              "$ref": "#/$defs/sha256"
+            }
+          },
+          "required": [
+            "sha256"
+          ]
+        }
+      },
+      "required": [
+        "files",
+        "creationCode"
+      ]
+    }
+  },
+  "required": [
+    "vr_schemaVersion",
+    "vr_source",
+    "vr_app",
+    "vr_verified",
+    "vr_verifyArithmetic",
+    "vr_theoremCount",
+    "vr_succeeded",
+    "vr_failed",
+    "vr_timedOut",
+    "vr_omittedRepeats",
+    "vr_modes",
+    "vr_failures",
+    "vr_solidity",
+    "vr_assumptions",
+    "vr_compiler",
+    "vr_solver",
+    "vr_cache",
+    "vr_stuckFunds",
+    "vr_inputs",
+    "vr_options",
+    "vr_solc",
+    "vr_outputs"
+  ],
+  "$defs": {
+    "sha256": {
+      "description": "A SHA-256 digest, in lowercase hexadecimal.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
