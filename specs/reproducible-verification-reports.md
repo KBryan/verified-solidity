@@ -1,6 +1,6 @@
 # Feature: repeat a verification from its report
 
-Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is under way.
+Status on 2026-12-25: **approved**, with the recommendations under [Decisions](#decisions). Ticket 1 is implemented, and waits for review.
 This is milestone 6 of [Verum compiler assurance](verum-compiler-assurance.md). It applies to `.rsh`, `.rmo` and `.verum` programs alike.
 
 ## Feature Description
@@ -70,9 +70,9 @@ All are additions. No field is renamed, removed or changed in meaning, so existi
 |---|---|
 | `vr_schemaVersion` | `"1.0"`. Adding a field keeps it; renaming, removing or changing one does not. Reports without it are older |
 | `vr_inputs` | Each file read: `path`, `sha256`, and `role`: `source`, `import`, `package` or `companion` |
-| `vr_options` | `source` (relative to the working directory, or `null` if outside it), `sol`, `verifyTimeout`, `verifyFailOnce`, `companionCheck`, `threads` |
+| `vr_options` | `source` (relative to the working directory, or `null` if outside it), `sol`, `exports`, `verifyTimeout`, `verifyFailOnce`, `companionCheck`, `companionNoSolver`, `threads` |
 | `vr_solc` | `version` in full, with its commit, and the `settings` that were used |
-| `vr_outputs` | `file` and `sha256` of the Solidity, ABI and error table, and the `sha256` of the creation code. `null` if the program did not verify |
+| `vr_outputs` | `file` and `sha256` of the Solidity, ABI, error table and copies of companions, and the `sha256` of the creation code. `null` if the program did not verify |
 | `vr_obligations` | The claims, as below |
 | `vr_queries` | `sha256` of what the solver was asked, as below |
 
@@ -143,6 +143,7 @@ It is run from the folder that the first run was started in; `--root DIR` names 
 - **`not-compared` is never success**, and never says that the report is wrong.
 - **A claim that was proved and is now undecided is `different`**, with a message that says the solver gave up, not that the claim is false.
 - **An unknown build is stated.** `commit` is `null` for a compiler that is not a release. The comparison goes on, and the outcome says that only the version was compared.
+- The version of `solc` ends with the platform, such as `Darwin.appleclang`, which is not compared.
 - Not compared, because they may differ: `vr_cache`, `threads`, and whether `by` is `solver` or `cache`.
 
 ### 5. A schema
@@ -242,6 +243,8 @@ CI, a report repeated on another platform, and the documents.
 
 ### 7. Add the command
 - `Reproduce.hs`, the options, and `reach-sol`. Write the negative cases first.
+- Stop the compiler from leaving a `.solc.json` file next to a companion contract. It does so today, which would break invariant 6, and fail in a folder that is read-only.
+- A companion can be outside the program's folder, such as `../Vault.sol`, and the command refuses `..`. Decide whether to allow it below `--root`.
 
 ### 8. CI and documents
 - Reproduce each playground program on a pull request.

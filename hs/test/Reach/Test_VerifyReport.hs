@@ -7,11 +7,31 @@ where
 import Data.Aeson (Value, object, toJSON, (.=))
 import Reach.BuildInfo
 import Reach.CommandLine
+import Reach.Inputs
 import Reach.StuckFunds
 import Reach.VerifyReport
 import Reach.Version (versionStr)
 import System.Environment (withArgs)
 import Test.Hspec
+
+identity :: RunIdentity
+identity =
+  RunIdentity
+    { ri_inputs = [InputFile {if_path = "x.rsh", if_sha256 = "aa", if_role = IR_Source}]
+    , ri_options =
+        RunOptions
+          { ro_source = Just "d/x.rsh"
+          , ro_sol = True
+          , ro_exports = Just ["main"]
+          , ro_verifyTimeout = 1000
+          , ro_verifyFailOnce = False
+          , ro_companionCheck = "require"
+          , ro_companionNoSolver = False
+          , ro_threads = 4
+          }
+    , ri_solc = Just $ SolcUse "0.8.26+commit.8a97fa7a" $ object ["viaIR" .= True]
+    , ri_outputs = Just $ Outputs [OutputFile "x.main.sol" "bb"] "cc"
+    }
 
 -- The verify.json field names are a public interface consumed by CI
 -- pipelines; this spec locks them.
@@ -67,11 +87,12 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   , stuckJson (const "x.rsh:9:3") $ StuckFunds (Just "gold") Nothing False [mempty]
                   ]
             }
-    let vr = mkVerifyReport "x.rsh" "main" False True [smr] acc'
+    let vr = mkVerifyReport identity "x.rsh" "main" False True [smr] acc'
     let expected :: Value
         expected =
           object
-            [ "vr_source" .= ("x.rsh" :: String)
+            [ "vr_schemaVersion" .= ("1.0" :: String)
+            , "vr_source" .= ("x.rsh" :: String)
             , "vr_app" .= ("main" :: String)
             , "vr_verified" .= False
             , "vr_verifyArithmetic" .= True
@@ -151,10 +172,38 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        , "sf_at" .= ["x.rsh:9:3" :: String]
                        ]
                    ]
+            , "vr_inputs"
+                .= [ object
+                       [ "path" .= ("x.rsh" :: String)
+                       , "sha256" .= ("aa" :: String)
+                       , "role" .= ("source" :: String)
+                       ]
+                   ]
+            , "vr_options"
+                .= object
+                  [ "source" .= ("d/x.rsh" :: String)
+                  , "sol" .= True
+                  , "exports" .= ["main" :: String]
+                  , "verifyTimeout" .= (1000 :: Int)
+                  , "verifyFailOnce" .= False
+                  , "companionCheck" .= ("require" :: String)
+                  , "companionNoSolver" .= False
+                  , "threads" .= (4 :: Int)
+                  ]
+            , "vr_solc"
+                .= object
+                  [ "version" .= ("0.8.26+commit.8a97fa7a" :: String)
+                  , "settings" .= object ["viaIR" .= True]
+                  ]
+            , "vr_outputs"
+                .= object
+                  [ "files" .= [object ["file" .= ("x.main.sol" :: String), "sha256" .= ("bb" :: String)]]
+                  , "creationCode" .= object ["sha256" .= ("cc" :: String)]
+                  ]
             ]
     toJSON vr `shouldBe` expected
   it "says so when no solver ran and the cache was off" $ do
-    let vr = mkVerifyReport "x.rsh" "main" False True [] emptyVerifyReportAccum
+    let vr = mkVerifyReport identity "x.rsh" "main" False True [] emptyVerifyReportAccum
     vr_solver vr `shouldBe` Nothing
     -- Not analyzed, which is not the same as nothing found
     vr_stuckFunds vr `shouldBe` Nothing
