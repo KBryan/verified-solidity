@@ -29,6 +29,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
   See @{seclink("guide-verified-solidity-interop-evm")}.
   solc's SMTChecker now analyzes each companion for the EVM that it is compiled for, which `smr_evmVersion` in `verify.json` records.
++ 2026/12/25: On Algorand, the compiler counts the cost of a subroutine in a loop for each time around, and not only once.
+  Before, a contract could get too little budget, for example when it adds `{!rsh} UInt256`s in a loop, and then refused every call to that API, without a warning when it was compiled.
+  Such programs now get more budget, so their transactions have higher fees.
 + 2026/12/25: `--algo-strict` makes the compiler fail, with @{seclink("RA0003")}, if a program certainly will not work on Algorand, for example because an API's arguments are over the limit.
   Without it, that is still only a warning.
 + 2026/12/25: `{!cmd} reach sol` refuses a contract that is too large to deploy on Ethereum, with @{seclink("RETH0002")}.
