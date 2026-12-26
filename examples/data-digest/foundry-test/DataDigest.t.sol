@@ -8,11 +8,11 @@ import "../src/index.main.sol";
 // does, and `junk` the same values with something else in those fields.
 //
 // The compiler numbers the types: T0 is Maybe(UInt), T2 Item, T8 Deep,
-// T12 the tuple of `plain`, T15 Rec, and T20 the constructor's argument.
+// T12 the tuple of `plain`, T16 Rec, and T21 the constructor's argument.
 contract DataDigestTest {
   uint256 constant E = uint256(keccak256(""));
   ReachContract c;
-  function setUp() public { T20 memory a; c = new ReachContract(a); }
+  function setUp() public { T21 memory a; c = new ReachContract(a); }
   // As the frontend's munge makes them: zero, but the digest of nothing.
   function clean(uint256 k) internal view returns (T2 memory r) {
     r._Seal = E;
@@ -35,9 +35,12 @@ contract DataDigestTest {
   function test_payload() public { T2 memory a = clean(1); a._Potion = 8; require(!c.Ops_same(a, clean(1)), "payload"); }
   function test_map() public { for (uint256 k = 0; k < 4; k++) c.Ops_put(clean(k), k + 1);
     for (uint256 k = 0; k < 4; k++) require(c.Ops_get(junk(k)) == k + 1, "map"); }
+  // A `Null` is a `bool`, so a caller has two ways to write the only key.
+  function test_map_nil() public { c.Ops_putNil(false, 5); require(c.Ops_getNil(false) == 5, "clean"); require(c.Ops_getNil(true) == 5, "junk");
+    c.Ops_putNil(true, 6); require(c.Ops_getNil(false) == 6, "one entry"); }
   function test_arr() public { T2[3] memory a = [clean(1), clean(2), clean(3)]; T2[3] memory b = [junk(1), junk(2), junk(3)];
     uint256 w = uint256(keccak256(abi.encode(a))); require(c.Ops_arr(a) == w, "clean"); require(c.Ops_arr(b) == w, "junk"); }
-  function test_rec() public { T15 memory a; a.n = 5; a.i = clean(1); T15 memory b; b.n = 5; b.i = junk(1); b.u = true;
+  function test_rec() public { T16 memory a; a.n = 5; a.i = clean(1); T16 memory b; b.n = 5; b.i = junk(1); b.u = true;
     uint256 w = uint256(keccak256(abi.encode(a, uint256(4)))); require(c.Ops_rec(a, 4) == w, "clean"); require(c.Ops_rec(b, 4) == w, "junk"); }
   function test_nil() public { uint256 w = uint256(keccak256(abi.encode(false))); require(c.Ops_nil(false) == w, "clean"); require(c.Ops_nil(true) == w, "junk"); }
   function test_plain() public { T12 memory a; a.elem0 = 3; a.elem1 = payable(address(2)); require(c.Ops_plain(a) == uint256(keccak256(abi.encode(a))), "plain"); }

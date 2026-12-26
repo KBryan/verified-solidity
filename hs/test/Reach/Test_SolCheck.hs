@@ -133,6 +133,7 @@ spec_solCheckResults = describe "solCheckResults" $ do
             { smr_path = "v.sol"
             , smr_contract = "V"
             , smr_solcVersion = ""
+            , smr_evmVersion = Just "paris"
             , smr_artifact = Nothing
             , smr_properties = ps
             , smr_srcAbs = "v.sol"
@@ -151,11 +152,12 @@ spec_solCheckLevels = describe "companion-check levels" $ do
     parseCompanionCheckLevel "off" `shouldBe` Just CCL_Off
     parseCompanionCheckLevel "strict" `shouldBe` Nothing
   it "builds a chc request with the pinned settings" $ do
-    let s = encode $ solCheckRequest 1234 "vault.sol"
+    let s = encode $ solCheckRequest (Just "cancun") 1234 "vault.sol"
     s `shouldSatisfy` subBS "\"engine\":\"chc\""
     s `shouldSatisfy` subBS "\"timeout\":1234"
     s `shouldSatisfy` subBS "\"showUnproved\":true"
     s `shouldSatisfy` subBS "vault.sol"
+    s `shouldSatisfy` subBS "\"evmVersion\":\"cancun\""
   it "treats violated as fatal only under --sol or require" $ do
     let mkP st =
           SolPropertyResult
@@ -169,6 +171,7 @@ spec_solCheckLevels = describe "companion-check levels" $ do
             { smr_path = "v.sol"
             , smr_contract = "V"
             , smr_solcVersion = ""
+            , smr_evmVersion = Just "paris"
             , smr_artifact = Nothing
             , smr_properties = [mkP "violated", mkP "proven", mkP "unknown", mkP "skipped"]
             , smr_srcAbs = "v.sol"

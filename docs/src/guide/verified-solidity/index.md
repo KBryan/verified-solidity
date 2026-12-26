@@ -44,6 +44,10 @@ A successful compile writes exactly four files into the output directory:
 
 A failing compile exits nonzero, prints the usual counterexample ("Violation Witness") output, still writes `verify.json` (with `"vr_verified": false`) so CI can inspect the failure, and leaves no `.sol` behind.
 
+A contract that is over Ethereum's limits on the size of code fails too, with @{seclink("RETH0002")}, because nobody could deploy it.
+In that case there is no `verify.json` either.
+`--allow-oversized` accepts it, for a network with a higher limit, and `vr_options` records that.
+
 ## The verification report
 
 `verify.json` is a stable, machine-readable summary of what the verifier checked:

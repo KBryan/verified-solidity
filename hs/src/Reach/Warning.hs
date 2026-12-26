@@ -1,5 +1,6 @@
 module Reach.Warning
   ( Warning (..)
+  , CodeSize (..)
   , Deprecation (..)
   , emitWarning
   )
@@ -39,6 +40,17 @@ data Deprecation
   | D_UntrustworthyMaps
   deriving (Eq)
 
+-- | The size of a contract's code that is over a limit, in bytes
+data CodeSize = CodeSize
+  { cs_what :: String
+  , cs_len :: Int
+  , cs_limit :: Int
+  }
+  deriving (Eq, Generic)
+
+instance Show CodeSize where
+  show (CodeSize {..}) = "its " <> cs_what <> " is " <> show cs_len <> " bytes, and the limit is " <> show cs_limit
+
 data Warning
   = W_Deprecated Deprecation
   | W_SolidityOptimizeFailure String
@@ -51,6 +63,7 @@ data Warning
     W_StuckFunds [StuckFunds]
   | -- | The tool, the version found if it says, and the one that is needed
     W_ToolVersion String (Maybe String) String
+  | W_SolidityTooLarge CodeSize
   deriving (Eq, Generic, ErrorMessageForJson)
 
 instance HasErrorCode Warning where
@@ -65,6 +78,7 @@ instance HasErrorCode Warning where
     W_NetworkSeconds {} -> 6
     W_StuckFunds {} -> 7
     W_ToolVersion {} -> 8
+    W_SolidityTooLarge {} -> 9
 
 instance ErrorSuggestions Warning where
   errorSuggestions w = case w of
@@ -107,6 +121,8 @@ instance Show Warning where
     W_StuckFunds sfs -> "Money can get stuck in this program:\n" <> showStuckFunds sfs <> "This is a warning, not a proof, and a program without it can have the same problem."
     W_ToolVersion t found pinned ->
       "This compiler is tested with " <> t <> " " <> pinned <> ", but the `" <> t <> "` on your PATH " <> maybe "does not say which version it is" ("is version " <>) found <> ". What it proves or emits can differ."
+    W_SolidityTooLarge cs ->
+      "This contract is too large to deploy on Ethereum: " <> show cs <> ". Only a network that allows larger contracts will accept it."
 
 -- | One line for each account. `getErrorMessage` cuts long messages short, so
 -- this leaves out what would not fit; the reports have it all.

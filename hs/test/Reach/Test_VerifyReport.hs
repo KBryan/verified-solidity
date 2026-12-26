@@ -27,6 +27,7 @@ identity =
           , ro_verifyFailOnce = False
           , ro_companionCheck = "require"
           , ro_companionNoSolver = False
+          , ro_allowOversized = False
           , ro_threads = 4
           }
     , ri_solc = Just $ SolcUse "0.8.26+commit.8a97fa7a" $ object ["viaIR" .= True]
@@ -64,6 +65,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
             { smr_path = "vault.sol"
             , smr_contract = "Vault"
             , smr_solcVersion = "0.8.26"
+            , smr_evmVersion = Just "paris"
             , smr_artifact = Just "x.main.companion.Vault.sol"
             , smr_properties =
                 [ SolPropertyResult
@@ -122,6 +124,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        [ "smr_path" .= ("vault.sol" :: String)
                        , "smr_contract" .= ("Vault" :: String)
                        , "smr_solcVersion" .= ("0.8.26" :: String)
+                       , "smr_evmVersion" .= ("paris" :: String)
                        , "smr_artifact" .= ("x.main.companion.Vault.sol" :: String)
                        , "smr_properties"
                            .= [ object
@@ -188,6 +191,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   , "verifyFailOnce" .= False
                   , "companionCheck" .= ("require" :: String)
                   , "companionNoSolver" .= False
+                  , "allowOversized" .= False
                   , "threads" .= (4 :: Int)
                   ]
             , "vr_solc"
@@ -224,6 +228,16 @@ spec_solCommandLine = describe "reachc --sol flag" $ do
     co_companionCheck (cta_co cta) `shouldBe` Nothing
     co_companionNoSolver (cta_co cta) `shouldBe` False
     co_noSmtCache (cta_co cta) `shouldBe` False
+  it "parses --allow-oversized" $ do
+    off <- withArgs ["--sol", "x.rsh"] $ getCompilerArgs "test"
+    co_allowOversized (cta_co off) `shouldBe` False
+    on <- withArgs ["--sol", "--allow-oversized", "x.rsh"] $ getCompilerArgs "test"
+    co_allowOversized (cta_co on) `shouldBe` True
+  it "parses --algo-strict" $ do
+    off <- withArgs ["x.rsh"] $ getCompilerArgs "test"
+    co_algoStrict (cta_co off) `shouldBe` False
+    on <- withArgs ["--algo-strict", "x.rsh"] $ getCompilerArgs "test"
+    co_algoStrict (cta_co on) `shouldBe` True
   it "parses --no-smt-cache" $ do
     cta <- withArgs ["--sol", "--no-smt-cache", "x.rsh"] $ getCompilerArgs "test"
     co_noSmtCache (cta_co cta) `shouldBe` True

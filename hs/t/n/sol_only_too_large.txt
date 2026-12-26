@@ -1,0 +1,24 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 153 theorems; No failures!
+warning[RW0007]: Money can get stuck in this program:
+ * Waiting at lines 11 and 13, it needs `D` to pay out its network tokens (nobody else pays in).
+This is a warning, not a proof, and a program without it can have the same problem.
+
+  ./sol_only_too_large.rsh:11:7:dot
+
+  11|     D.publish(x).pay(x);
+
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0007-rw0007
+
+reachc: error[RETH0002]: This contract is too large to deploy on Ethereum: its runtime code is 29253 bytes, and the limit is 24576. Make it smaller, or pass `--allow-oversized` if your network allows larger contracts.
+
+  ./sol_only_too_large.rsh:4:30:application
+
+  4| export const main = Reach.App(() => {
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#reth0002-reth0002
+

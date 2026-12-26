@@ -16,11 +16,14 @@ export const main = Reach.App(() => {
     plain: Fun([Tuple(UInt, Address)], Digest),
     put: Fun([Item, UInt], Null),
     get: Fun([Item], UInt),
+    putNil: Fun([Null, UInt], Null),
+    getNil: Fun([Null], UInt),
   });
   setOptions({ connectors: [ETH] });
   init();
   A.publish();
   const m = new Map(Item, UInt);
+  const mn = new Map(Null, UInt);
   const [n] = parallelReduce([0])
     .invariant(balance() == 0)
     .while(n < 1000)
@@ -32,7 +35,9 @@ export const main = Reach.App(() => {
     .api_(Ops.nil, (x) => [0, (k) => { k(digest(x)); return [0]; }])
     .api_(Ops.plain, (x) => [0, (k) => { k(digest(x)); return [0]; }])
     .api_(Ops.put, (x, y) => [0, (k) => { m[x] = y; k(null); return [0]; }])
-    .api_(Ops.get, (x) => [0, (k) => { k(fromMaybe(m[x], () => 0, (v) => v)); return [0]; }]);
+    .api_(Ops.get, (x) => [0, (k) => { k(fromMaybe(m[x], () => 0, (v) => v)); return [0]; }])
+    .api_(Ops.putNil, (x, y) => [0, (k) => { mn[x] = y; k(null); return [0]; }])
+    .api_(Ops.getNil, (x) => [0, (k) => { k(fromMaybe(mn[x], () => 0, (v) => v)); return [0]; }]);
   commit();
   exit();
 });

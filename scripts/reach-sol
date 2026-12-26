@@ -11,6 +11,8 @@
 # With --diagnostics, FILE receives a JSON description of the outcome and of
 # every error, whether or not the program verifies.
 # With --no-smt-cache, no cached solver answer is read or written.
+# With --allow-oversized, a contract that is too large for Ethereum is a warning
+# and not an error.
 # Companion sources are analyzed with solc's SMTChecker; see the
 # --companion-check flag of reachc.
 #
@@ -20,13 +22,14 @@
 set -eu
 
 usage() {
-  echo "usage: reach-sol [-o OUTDIR] [--diagnostics FILE] [--no-smt-cache] SRC.{rsh,rmo,verum} [EXPORTS...]" >&2
+  echo "usage: reach-sol [-o OUTDIR] [--diagnostics FILE] [--no-smt-cache] [--allow-oversized] SRC.{rsh,rmo,verum} [EXPORTS...]" >&2
   exit 1
 }
 
 OUTDIR=""
 DIAGNOSTICS=""
 NO_SMT_CACHE=""
+ALLOW_OVERSIZED=""
 while :; do
   case "${1:-}" in
     -h|--help) usage ;;
@@ -42,6 +45,10 @@ while :; do
       ;;
     --no-smt-cache)
       NO_SMT_CACHE=1
+      shift
+      ;;
+    --allow-oversized)
+      ALLOW_OVERSIZED=1
       shift
       ;;
     *) break ;;
@@ -78,7 +85,7 @@ if [ -z "$OUTDIR" ]; then
   OUTDIR="$(dirname "$SRC")/build"
 fi
 
-"$REACHC" --sol --disable-reporting ${DIAGNOSTICS:+--diagnostics "$DIAGNOSTICS"} ${NO_SMT_CACHE:+--no-smt-cache} -o "$OUTDIR" "$SRC" "$@"
+"$REACHC" --sol --disable-reporting ${DIAGNOSTICS:+--diagnostics "$DIAGNOSTICS"} ${NO_SMT_CACHE:+--no-smt-cache} ${ALLOW_OVERSIZED:+--allow-oversized} -o "$OUTDIR" "$SRC" "$@"
 
 # The artifact root is the source name without its extension (.rsh, .rmo, .verum).
 base="$(basename "$SRC")"
