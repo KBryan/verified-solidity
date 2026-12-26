@@ -119,7 +119,7 @@ scripts/check-goldens.py verumInterp
 
 ## Open questions
 
-1. Can a small core of Verum be given a formal semantics, and the lowering of that core be proved to preserve it?
+1. A small core of Verum has [a formal semantics](../formal/README.md). Can the lowering of that core be [proved to preserve it](../formal/open-obligations.md)?
 2. What must a report contain so that somebody else can repeat a verification and compare each claim?
 3. Can the interpreter check generated programs, and not only written ones?
 4. Under which assumptions about time and participants can it be proved that money is always paid out?
