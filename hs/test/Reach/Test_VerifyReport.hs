@@ -65,6 +65,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
             { smr_path = "vault.sol"
             , smr_contract = "Vault"
             , smr_solcVersion = "0.8.26"
+            , smr_evmVersion = Just "paris"
             , smr_artifact = Just "x.main.companion.Vault.sol"
             , smr_properties =
                 [ SolPropertyResult
@@ -123,6 +124,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        [ "smr_path" .= ("vault.sol" :: String)
                        , "smr_contract" .= ("Vault" :: String)
                        , "smr_solcVersion" .= ("0.8.26" :: String)
+                       , "smr_evmVersion" .= ("paris" :: String)
                        , "smr_artifact" .= ("x.main.companion.Vault.sol" :: String)
                        , "smr_properties"
                            .= [ object

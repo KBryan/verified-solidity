@@ -1,6 +1,8 @@
 module Reach.Connector.ETH_solc
   ( compile_sol_
   , SolcError (..)
+  , defaultEvmVersion
+  , companionEvmVersions
   , solcAllowOversized
   , SolcFor (..)
   , solSources
@@ -26,6 +28,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Reach.Tools
 import Reach.Util
+import Reach.VerifyReport (EvmVersion)
 import Reach.Warning
 import System.Exit
 import System.FilePath
@@ -201,8 +204,21 @@ policies =
 
 -- | What is compiled: the program's own contract, or a companion, which may
 -- import files that only solc knows of, so solc is asked for its sources.
-data SolcFor = SF_Program | SF_Companion
+data SolcFor
+  = SF_Program
+  | SF_Companion EvmVersion
   deriving (Eq)
+
+-- | The EVM that the program's own contract is compiled for, and a companion
+-- unless it names another. solc >=0.8.20 defaults to a later one, whose PUSH0
+-- opcode is rejected by pre-shanghai chains (and some alt-EVMs).
+defaultEvmVersion :: EvmVersion
+defaultEvmVersion = "paris"
+
+-- | Those that a companion can name: the default and what the pinned solc has
+-- after it. Extend this when solc is upgraded.
+companionEvmVersions :: [EvmVersion]
+companionEvmVersions = [defaultEvmVersion, "shanghai", "cancun"]
 
 -- | The files that a companion was compiled from, with the Keccak-256 of each.
 solSources :: FilePath -> CompiledSolRec -> E [(FilePath, String)]
@@ -220,6 +236,9 @@ solSources solf (CompiledSolRec {..}) =
 try_compile_sol :: SolcFor -> FilePath -> String -> OptimizationPolicy -> IO (E CompiledSolRec)
 try_compile_sol for solf cn (OP {..}) = do
   let theKey' = fromString $ T.unpack theKey
+  let evm = case for of
+        SF_Program -> defaultEvmVersion
+        SF_Companion v -> v
   let msteps =
         case opSpecialSeq of
           False -> []
@@ -274,9 +293,7 @@ try_compile_sol for solf cn (OP {..}) = do
               ]
           )
         , ("viaIR", tj opIR)
-        , -- solc >=0.8.20 defaults to shanghai, whose PUSH0 opcode is
-          -- rejected by pre-shanghai chains (and some alt-EVMs)
-          ("evmVersion", "paris")
+        , ("evmVersion", tj evm)
         , ( "debug"
           , object $
               [ ("revertStrings", "strip")
@@ -314,7 +331,7 @@ try_compile_sol for solf cn (OP {..}) = do
                                         , "evm.bytecode.object"
                                         , "evm.deployedBytecode.object"
                                         ]
-                                          <> ["metadata" | for == SF_Companion]
+                                          <> ["metadata" | for /= SF_Program]
                                         :: [String])
                                    )
                                  ]
