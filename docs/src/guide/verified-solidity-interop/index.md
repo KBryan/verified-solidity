@@ -39,6 +39,9 @@ The compiler cannot check this, and on an older network the companion's calls re
 A companion whose `pragma` requires a later `solc` than 0.8.26 cannot be used, and neither can one that needs a later EVM than `cancun`.
 If the code itself compiles with 0.8.26, relax the `pragma`.
 
+To read from a precompile or with an opcode that solc does not have, such as P-256 signatures or `CLZ`, you need no companion: use [`Contract.evmRead`](##guide-verum-evm), in `.rsh` and `.verum` programs alike.
+Unlike `remote`, it sends the bytes that a precompile expects, and it cannot change anything.
+
 ## Three verification layers
 
 Be precise about what is verified by which engine; the layers are different and the report distinguishes them.
@@ -89,6 +92,9 @@ Every such boundary is enumerated in the verification report so nothing is silen
     "ba_callee": "net",
     "ba_assumed": "havoc: UInt" } ]
 ```
+
+An entry whose `ba_kind` is `evmRead` is a read with `Contract.evmRead`.
+Its `ba_callee` is the address, or the SHA-256 digest of the code, and `ba_assumed` also names any opcode in it that the compiler does not know.
 
 An entry whose `ba_kind` is `tokenPayment` is an assumption about a token, and `ba_callee` is the program's name for it.
 The verifier assumes that the payment does not make the contract's balance of that token exceed `UInt.max`, so `total + amount` can verify without a check.

@@ -55,6 +55,8 @@ That test reads the text of the condition in the call itself: it does not see on
 | Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
 | Every `api` says who may call it | always | compiler check; whether it is the right account is yours to review |
 | Nobody else can call it | always | checked when it runs, and proved to be |
+| A read with `Contract.evmRead` changes nothing, and one that fails reverts the step | always | the EVM refuses it at run time |
+| What such a read answers is right | **not proved** | an example is run at deployment; see [below](##guide-verum-guarantees-evm) |
 | A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |
 | A participant cannot lock the others out | **only if you write** `within` | not checked; the compiler does not ask for a deadline |
 | Money can eventually be withdrawn | **not proved** | a [warning](##guide-verum-guarantees-stuck) finds some cases; test it |
@@ -101,6 +103,8 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   Whatever a token, a recipient of ether or another contract calls while a step runs, it cannot start another step.
   This is a check when the contract runs, and not a proof.
   See @{seclink("vsp-tokens")}.
+- **Precompiles, system contracts and EVM code.**
+  See [the next section](##guide-verum-guarantees-evm).
 - **Sums over a `Map`.**
   `Map.sum` cannot be proved, but [another form of the sum can](##vsp-map-invariants).
   It does not show whose account changed, or who was paid.
@@ -110,6 +114,31 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   The compiler, its verifier, Z3, `solc` and the target chain are trusted.
   The verifier [has been wrong](##guide-verum-guarantees-fixed).
   Proofs are about the program, and the translation to Solidity and TEAL is tested but not proved correct.
+
+## {#guide-verum-guarantees-evm} Reads with `Contract.evmRead`
+
+With [`Contract.evmRead`](##guide-verum-evm) a program reads from a precompile or a system contract, or runs EVM code of its own.
+
+- **Proved:** every claim of the program, whatever the read answers.
+  The verifier does not even assume that two equal reads agree.
+- **Checked when the contract is deployed:** the example.
+  The constructor runs it, and reverts if it fails or gives another answer than the one you wrote.
+  It is one case, on one chain, on one day.
+- **Checked when the contract runs:** that the answer has the right size.
+  A read that fails reverts the step, so nobody can choose a branch by giving too little gas.
+  The exception is an address whose code hides that a call of its own ran out of gas; precompiles make no calls.
+- **Trusted:** that the address, or your code, does what you think.
+  The verifier does not look at it.
+  Another chain can have something else at the same address, or another meaning for the same opcode.
+  If a chain removed a precompile later, a read with `gives: Maybe(T)` would answer `None`, and any other would revert.
+
+`vr_assumptions` lists every such read, with its address or the SHA-256 digest of its code.
+
+Anyone can call the code that a program brings, so the compiler refuses opcodes that could remove or change it.
+**If it reports an opcode that it does not know, that protection rests on you**: it cannot say what the opcode lets a stranger do, or whether it read the bytes after it correctly.
+
+Some answers are chosen by others.
+Whoever sends a transaction chooses its blobs, and so what `BLOBHASH` gives, and whoever builds the block influences `PREVRANDAO`.
 
 ## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/25
 

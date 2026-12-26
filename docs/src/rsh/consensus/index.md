@@ -748,7 +748,8 @@ Use `{!rsh} enforce` for what the program needs to be true of it.
 Each use is in `vr_assumptions` in the verification report, with `ba_kind` `evmRead`.
 That the address does what the program says is not proved: the example tests one case, on the chain where the contract is deployed.
 
-See `examples/evm-features-verum` for a program in Verum that pays out for a P-256 signature.
+See `examples/evm-features-verum` for programs in Verum that pay out for a P-256 signature, use `CLZ` and `BLOBHASH`, and read beacon roots.
+See @{seclink("guide-verum-guarantees-evm")} for what is proved and what stays trusted.
 
 #### {#evm-read-code} Reading with EVM code
 

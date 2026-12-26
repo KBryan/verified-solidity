@@ -31,14 +31,15 @@ For these, "funds cannot be over-withdrawn, created or stuck in an unaccounted s
 
 + **You have to write Verum or Reach.** The program is a sequence of steps; it is not a free-form Solidity contract, and existing `.sol` files cannot be imported as the main program.
 + **Cryptography is assumed, not proved.** `digest`, `sha256` and `keccak256` are uninterpreted functions to the verifier: it knows that equal inputs give equal outputs, and nothing else, so not that they resist collisions.
-  A call to another contract through `remote` or `Contract.rawCall` returns a value the verifier treats as arbitrary.
+  A call to another contract through `remote` or `Contract.rawCall`, or a read with `Contract.evmRead`, returns a value the verifier treats as arbitrary.
   Each such call is listed in `vr_assumptions` in `verify.json`; uses of the hash functions are not.
-  A signature check done by another contract is therefore a trust boundary, not a theorem.
+  A signature check done by another contract or a precompile is therefore a trust boundary, not a theorem.
 + **No `while` loops inside one transaction.** A `while` loop needs a publication on every iteration, so each iteration is its own transaction.
   A `map`, `reduce` or `forEach` over `Array.range(n)` compiles to a loop within one transaction when its body only computes values, makes claims such as `check`, writes to a `Map` or emits events.
   A body with other effects, such as a transfer or a remote call, is unrolled, so walks that make them must have a fixed depth.
 + **Maps are summarised only through loop invariants.** An invariant can state a property of every value in a `Map` but cannot relate two entries to each other.
 + **The output target is fixed.** The emitted code targets solc 0.8.26 with `evmVersion: paris`. Companion contracts that need a newer compiler are rejected; one that needs newer opcodes (for example `mcopy`) must [name its EVM version](##guide-verified-solidity-interop-evm).
+  Your own program can still read from newer precompiles and with newer opcodes, through [`Contract.evmRead`](##guide-verum-evm); opcodes that change state are refused.
 + **Liveness is not proved.** Verification shows funds are accounted for, not that a party who goes silent cannot lock them in. Use timeouts for that; see [Non-participation](##guide-timeout).
 + **Gas has not been benchmarked** against hand-written equivalents.
 
@@ -412,8 +413,8 @@ $ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount > 0' build/i
 `jq -e` exits nonzero when the expression is false or a field is missing.
 
 Review `vr_assumptions` as well.
-Each entry is a call whose result the verifier did not prove, or a payment of a token whose balances it assumed do not overflow.
-It marks where your trust in another contract begins.
+Each entry is a call or read whose result the verifier did not prove, or a payment of a token whose balances it assumed do not overflow.
+It marks where your trust in something outside the program begins.
 To make the pipeline fail on any unreviewed trust boundary, add `and (.vr_assumptions | length == 0)` to the expression.
 
 For a release build, also compile with `--no-smt-cache` and add `and (.vr_cache.enabled | not)`.

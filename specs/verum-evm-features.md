@@ -1,6 +1,6 @@
 # Feature: use EVM features that the pinned solc does not have
 
-Status on 2026-12-25: **approved**, with all five [decisions](#decisions). Tickets 1 and 2, the `address` and `code` forms, and ticket 3, the example, are implemented and wait for review. It changes the verifier, the Solidity backend and the code that contracts deploy, so each ticket still needs human review.
+Status on 2026-12-25: **approved**, with all five [decisions](#decisions). Tickets 1 and 2, the `address` and `code` forms, ticket 3, the example, and ticket 4, the guides, are implemented and wait for review. It changes the verifier, the Solidity backend and the code that contracts deploy, so each ticket still needs human review.
 
 ## Feature Description
 
@@ -356,6 +356,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 
 - The reference, the guides and the capability matrix listed above, and a changelog entry.
 - Correct the sentence in `verified-solidity-start` that such opcodes are rejected.
+  It had already been corrected for companions; what was missing is that the program itself can use them.
 - In `verum-guarantees`, say what is proved, what the example tests, and what stays trusted.
 - Say that a forged signature needs `enforce` or a `match`, because an honest caller cannot be promised that it passes.
 
