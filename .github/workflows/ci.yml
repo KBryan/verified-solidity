@@ -173,6 +173,9 @@ jobs:
             )
             echo "::endgroup::"
           done
+          cd examples/evm-features-verum
+          reachc --disable-reporting --sol index.verum
+          ./foundry-test/run.sh
 
       # Equal values must have equal digests on Algorand too. The test calls the
       # contract on a private node, in a container.

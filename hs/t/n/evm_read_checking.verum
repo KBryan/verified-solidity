@@ -1,0 +1,21 @@
+verum 0.1
+
+let r = Contract.evmRead({ address: 0x04, takes: [UInt], gives: UInt, example: [[7], 7] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone { f: (UInt) -> UInt }
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api A.f(x)
+          checking { check(r(x) == 7, "seven") }
+          as k {
+          k(x)
+          next n
+        }
+      }
+  }
+}

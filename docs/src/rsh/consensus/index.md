@@ -700,6 +700,52 @@ As with every remote call, the contract cannot be re-entered while the call is i
 In addition, `{!rsh} target` must not be one of those tokens, because calldata chosen at run time could otherwise approve another account to spend the contract's tokens later.
 The verification engine assumes nothing about `{!rsh} ok` and `{!rsh} returnData`, and records the call as an assumption in the verification report.
 
+### Contract.evmRead
+@{ref("rsh", "Contract.evmRead")}
+
+```reach
+const identity = Contract.evmRead({
+  address: 0x04,
+  takes: [UInt],
+  gives: UInt,
+  example: [[7], 7],
+});
+// ... and in a consensus step:
+const y = identity(x);
+```
+
+Declares a function that reads from a fixed address with the EVM's `STATICCALL`.
+It is for precompiles and system contracts, which take bytes and not the name of a function, such as the P-256 signature check at `{!rsh} 0x100`.
+The declaration may be anywhere, but the function may only be used in a consensus step, and only on Ethereum-like connectors.
+
++ `{!rsh} address` is a number that is known when compiling.
++ `{!rsh} takes` is a list of the types of the arguments: `{!rsh} UInt`, `{!rsh} Digest`, `{!rsh} Bytes(n)` or `{!rsh} Array(Bytes(32), n)`.
+  Their exact bytes are sent one after another, with no selector, length or padding.
++ `{!rsh} gives` is the type of the answer: `{!rsh} UInt`, `{!rsh} Digest`, `{!rsh} Bytes(n)` where `{!rsh} n` is a multiple of 32, or a `{!rsh} Maybe` of one of these.
++ `{!rsh} example` is `{!rsh} [[arguments], answer]`, with values that are known when compiling.
+  The constructor makes this call, and reverts if it fails or gives another answer, so the contract cannot be deployed on a chain where the address does something else.
+  If the answer changes over time, leave it out: `{!rsh} [[arguments]]`.
+  A `{!rsh} Digest` is written as its 32 bytes, with `{!rsh} Bytes.fromHex`.
+  The example of a function that the program never uses is not run.
+
+A call that fails, for any reason, reverts the whole transaction.
+So does an answer whose size is not that of the type, with one exception: if `{!rsh} gives` is a `{!rsh} Maybe`, an answer without any bytes is `{!rsh} None`.
+This is how P256VERIFY says that a signature is not valid.
+An address without code also gives no bytes, so with a `{!rsh} Maybe` the example must have an answer, which is a `{!rsh} Some`.
+
+Take care with an address whose code calls other contracts.
+If such a call runs out of gas, and the code hides that by answering with nothing or with some other value, the read does not fail.
+Whoever calls your program chooses how much gas there is, so they may be able to choose that answer.
+Precompiles make no calls, so this does not concern them.
+
+The code at the address cannot change anything, receive network tokens, or call the contract back.
+**The verification engine assumes nothing about the answer**, not even that two equal calls agree.
+Use `{!rsh} enforce` for what the program needs to be true of it.
+Each use is in `vr_assumptions` in the verification report, with `ba_kind` `evmRead`.
+That the address does what the program says is not proved: the example tests one case, on the chain where the contract is deployed.
+
+See `examples/evm-features-verum` for a program in Verum that pays out for a P-256 signature.
+
 
 ### Mappings: creation and modification
 

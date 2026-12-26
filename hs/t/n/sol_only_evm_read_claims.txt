@@ -1,0 +1,293 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_evm_read_claims.verum:94:16:application
+  at ./sol_only_evm_read_claims.verum:93:35:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:93:35:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const v745 = evmRead[0x4](7 );
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_evm_read_claims.verum:94:12:application
+
+  // Theorem Formalization
+
+  const v746 = emitLog(internal)(v745 );
+  //    ^ would be 18446744073709551615
+  const v748 = v746 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v748);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: the answer is the example's"
+  at ./sol_only_evm_read_claims.verum:39:7:application
+  at ./sol_only_evm_read_claims.verum:37:40:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:37:40:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const v945 = evmRead[0x4](7 );
+  //    ^ could = 8
+  //      from: ./sol_only_evm_read_claims.verum:38:19:application
+
+  // Theorem Formalization
+
+  const .api26.rng/946 = emitLog(internal)(v945 );
+  //    ^ would be 8
+  const v948 = ((.api26.rng/946 == 8) ? false : true);
+  //    ^ would be false
+  assert(v948);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: the answer is small"
+  at ./sol_only_evm_read_claims.verum:51:7:application
+  at ./sol_only_evm_read_claims.verum:49:39:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:49:39:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/626 = protect<Tuple(UInt)>("A_bounded".interact.in());
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_claims.verum:1:23:application
+  const data_id/1106 = <switch case binding for A_bounded0_42([0 ] )>;
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_claims.verum:34:27:switch
+  const v1146 = evmRead[0x4](0 );
+  //    ^ could = 1000
+  //      from: ./sol_only_evm_read_claims.verum:50:19:application
+
+  // Theorem Formalization
+
+  const p$/1144 = data_id/1106[0];
+  //    ^ would be 0
+  const .api28.rng/1147 = emitLog(internal)(v1146 );
+  //    ^ would be 1000
+  const v1152 = ((p$/1144 == 0) ? ((.api28.rng/1147 == 1000) ? false : true) : true);
+  //    ^ would be false
+  assert(v1152);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: the answer is the argument, in a branch"
+  at ./sol_only_evm_read_claims.verum:82:7:application
+  at ./sol_only_evm_read_claims.verum:80:40:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:80:40:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/686 = protect<Tuple(UInt)>("A_inBranch".interact.in());
+  //    ^ could = [6 ]
+  //      from: ./sol_only_evm_read_claims.verum:1:23:application
+  const data_id/1294 = <switch case binding for A_inBranch0_42([6 ] )>;
+  //    ^ could = [6 ]
+  //      from: ./sol_only_evm_read_claims.verum:34:27:switch
+  const .api33.rng/1352 = <function return>;
+  //    ^ could = 0
+  //      from: ./sol_only_evm_read_claims.verum:81:20:?:
+
+  // Theorem Formalization
+
+  const v1359 = ((data_id/1294[0] == 6) ? ((.api33.rng/1352 == 0) ? false : true) : true);
+  //    ^ would be false
+  assert(v1359);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: there is no answer"
+  at ./sol_only_evm_read_claims.verum:70:7:application
+  at ./sol_only_evm_read_claims.verum:68:38:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:68:38:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const p$/1560 = <function return>;
+  //    ^ could = 2
+  //      from: ./sol_only_evm_read_claims.verum:69:57:block app
+
+  // Theorem Formalization
+
+  const v1564 = ((p$/1560 == 2) ? false : true);
+  //    ^ would be false
+  assert(v1564);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: there is an answer"
+  at ./sol_only_evm_read_claims.verum:64:7:application
+  at ./sol_only_evm_read_claims.verum:62:38:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:62:38:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/650 = protect<Tuple(Bytes(32))>("A_isSome".interact.in());
+  //    ^ could = ["Bytes!val!0" ]
+  //      from: ./sol_only_evm_read_claims.verum:1:23:application
+  const data_id/1670 = <switch case binding for A_isSome0_42(["Bytes!val!0" ] )>;
+  //    ^ could = ["Bytes!val!0" ]
+  //      from: ./sol_only_evm_read_claims.verum:34:27:switch
+  const v1764 = evmRead[0x100]("Bytes!val!0" );
+  //    ^ could = None(null )
+  //      from: ./sol_only_evm_read_claims.verum:63:15:application
+
+  // Theorem Formalization
+
+  const m/1765 = emitLog(internal)(v1764 );
+  //    ^ would be None(null )
+  const v1767 = dataTag(m/1765) == 1;
+  //    ^ would be false
+  assert(v1767);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: the answer is the argument"
+  at ./sol_only_evm_read_claims.verum:45:7:application
+  at ./sol_only_evm_read_claims.verum:43:46:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:43:46:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/614 = protect<Tuple(UInt)>("A_sameAsArgument".interact.in());
+  //    ^ could = [1 ]
+  //      from: ./sol_only_evm_read_claims.verum:1:23:application
+  const data_id/1858 = <switch case binding for A_sameAsArgument0_42([1 ] )>;
+  //    ^ could = [1 ]
+  //      from: ./sol_only_evm_read_claims.verum:34:27:switch
+  const v1967 = evmRead[0x4](1 );
+  //    ^ could = 0
+  //      from: ./sol_only_evm_read_claims.verum:44:19:application
+
+  // Theorem Formalization
+
+  const p$/1965 = data_id/1858[0];
+  //    ^ would be 1
+  const .api27.rng/1968 = emitLog(internal)(v1967 );
+  //    ^ would be 0
+  const v1973 = ((p$/1965 == 1) ? ((.api27.rng/1968 == 0) ? false : true) : true);
+  //    ^ would be false
+  assert(v1973);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: an answer is 1"
+  at ./sol_only_evm_read_claims.verum:76:7:application
+  at ./sol_only_evm_read_claims.verum:74:41:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:74:41:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const .api32.rng/2174 = <function return>;
+  //    ^ could = 0
+  //      from: ./sol_only_evm_read_claims.verum:75:57:block app
+
+  // Theorem Formalization
+
+  const v2178 = ((.api32.rng/2174 == 0) ? false : true);
+  //    ^ would be false
+  assert(v2178);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: two equal reads agree"
+  at ./sol_only_evm_read_claims.verum:58:7:application
+  at ./sol_only_evm_read_claims.verum:55:37:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:55:37:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/638 = protect<Tuple(UInt)>("A_twice".interact.in());
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_claims.verum:1:23:application
+  const data_id/2234 = <switch case binding for A_twice0_42([0 ] )>;
+  //    ^ could = [0 ]
+  //      from: ./sol_only_evm_read_claims.verum:34:27:switch
+  const v2377 = evmRead[0x4](0 );
+  //    ^ could = 0
+  //      from: ./sol_only_evm_read_claims.verum:56:19:application
+  const v2379 = evmRead[0x4](0 );
+  //    ^ could = 1
+  //      from: ./sol_only_evm_read_claims.verum:57:19:application
+
+  // Theorem Formalization
+
+  const p$/2375 = data_id/2234[0];
+  //    ^ would be 0
+  const p$/2378 = emitLog(internal)(v2377 );
+  //    ^ would be 0
+  const .api29.rng/2380 = emitLog(internal)(v2379 );
+  //    ^ would be 1
+  const v2388 = (((p$/2375 == 0) ? ((p$/2378 == 0) ? false : true) : true) ? true : ((.api29.rng/2380 == 1) ? false : true));
+  //    ^ would be false
+  assert(v2388);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "FALSE: two equal reads agree, in branches"
+  at ./sol_only_evm_read_claims.verum:89:7:application
+  at ./sol_only_evm_read_claims.verum:86:45:application call to [unknown function] (defined at: ./sol_only_evm_read_claims.verum:86:45:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/698 = protect<Tuple(UInt)>("A_twiceInBranch".interact.in());
+  //    ^ could = [6 ]
+  //      from: ./sol_only_evm_read_claims.verum:1:23:application
+  const data_id/2422 = <switch case binding for A_twiceInBranch0_42([6 ] )>;
+  //    ^ could = [6 ]
+  //      from: ./sol_only_evm_read_claims.verum:34:27:switch
+  const .api34.rng/2588 = <function return>;
+  //    ^ could = 0
+  //      from: ./sol_only_evm_read_claims.verum:87:20:?:
+  const p$/2592 = <function return>;
+  //    ^ could = 1
+  //      from: ./sol_only_evm_read_claims.verum:88:20:?:
+
+  // Theorem Formalization
+
+  const v2602 = (((data_id/2422[0] == 6) ? ((.api34.rng/2588 == 0) ? false : true) : true) ? true : ((p$/2592 == 1) ? false : true));
+  //    ^ would be false
+  assert(v2602);
+
+  Verifying when NO participants are honest
+Checked 506 theorems; 110 failures (and 100 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
+Artifacts: sol_only_evm_read_claims.main.verify.json
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:94:12:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:38:19:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:50:19:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:81:30:application: havoc: UInt
+Assumption: evmRead 0x100 at ./sol_only_evm_read_claims.verum:69:36:application: havoc: Data({"None": Null, "Some": UInt})
+Assumption: evmRead 0x100 at ./sol_only_evm_read_claims.verum:63:15:application: havoc: Data({"None": Null, "Some": UInt})
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:44:19:application: havoc: UInt
+Assumption: evmRead 0x100 at ./sol_only_evm_read_claims.verum:75:36:application: havoc: Data({"None": Null, "Some": UInt})
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:56:19:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:57:19:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:87:30:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read_claims.verum:88:30:application: havoc: UInt

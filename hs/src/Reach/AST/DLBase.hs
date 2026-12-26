@@ -21,6 +21,7 @@ import qualified Data.Set as S
 import qualified Data.Text as T
 import GHC.Generics
 import GHC.Stack (HasCallStack)
+import Numeric (showHex)
 import Reach.AST.Base
 import Reach.Counter
 import Reach.Pretty
@@ -924,6 +925,29 @@ data DLRemote = DLRemote
   }
   deriving (Eq, Ord, Generic)
 
+-- | A value in the example of a `Contract.evmRead`, known when compiling. A
+-- `Digest` and an `Array(Bytes(32), m)` are written as their bytes.
+data DLEvmLit
+  = EL_UInt Integer
+  | EL_Bytes B.ByteString
+  deriving (Eq, Ord, Generic)
+
+-- | What `Contract.evmRead` declares, besides its types: where to read, and an
+-- example that the constructor runs, so that the contract cannot be deployed
+-- where the example does not work.
+data DLEvmRead = DLEvmRead
+  { der_at :: SrcLoc
+  , der_address :: Integer
+  , der_example :: [DLEvmLit]
+  , -- | What the example gives, if that is known.
+    der_expected :: Maybe DLEvmLit
+  }
+  deriving (Eq, Ord, Generic)
+
+-- | The address as the reports show it.
+evmReadAddress :: DLEvmRead -> String
+evmReadAddress (DLEvmRead {..}) = "0x" <> showHex der_address ""
+
 data DLExpr
   = DLE_Arg SrcLoc DLArg
   | DLE_LArg SrcLoc DLLargeArg
@@ -971,6 +995,9 @@ data DLExpr
   | -- Maybe try to generalize FromSome into a Match
     DLE_ContractNew SrcLoc DLContractNews DLRemote
   | DLE_ContractFromAddress SrcLoc DLArg
+  | -- | A `STATICCALL` with the exact bytes of the arguments. It gives a value of
+    -- the type, or reverts. Nothing is known of the value.
+    DLE_EvmRead SrcLoc [SLCtxtFrame] DLEvmRead DLType [DLArg]
   deriving (Eq, Ord, Generic)
 
 data LogKind
@@ -1133,6 +1160,9 @@ instance PrettySubst DLExpr where
     DLE_ContractFromAddress _ addr -> do
       addr' <- prettySubst addr
       return $ "ContractFromAddress" <> parens (render_das [addr'])
+    DLE_EvmRead _ _ er _ as -> do
+      as' <- render_dasM as
+      return $ "evmRead" <> brackets (pretty $ evmReadAddress er) <> parens as'
     DLE_ContractNew _ cns dr -> do
       cns' <- prettySubst cns
       dr' <- prettySubst dr
@@ -1230,6 +1260,7 @@ instance IsPure DLExpr where
     DLE_ObjectSet {} -> True
     DLE_TupleSet {} -> True
     DLE_ContractFromAddress {} -> False
+    DLE_EvmRead {} -> False
 
 instance IsLocal DLExpr where
   isLocal = \case
@@ -1269,6 +1300,7 @@ instance IsLocal DLExpr where
     DLE_ObjectSet {} -> True
     DLE_TupleSet {} -> True
     DLE_ContractFromAddress {} -> False
+    DLE_EvmRead {} -> False
 
 instance CanDupe DLExpr where
   canDupe = \case
@@ -1308,6 +1340,7 @@ instance CanDupe DLExpr where
     DLE_EmitLog {} -> False
     DLE_ContractNew {} -> False
     DLE_ContractFromAddress {} -> True
+    DLE_EvmRead {} -> False
 
 newtype DLAssignment
   = DLAssignment (M.Map DLVar DLArg)

@@ -1,0 +1,14 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 168 theorems; No failures!
+Artifacts: sol_only_evm_read.main.abi.json sol_only_evm_read.main.errors.json sol_only_evm_read.main.sol sol_only_evm_read.main.verify.json
+Assumption: evmRead 0x4 at ./sol_only_evm_read.verum:53:18:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read.verum:46:15:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read.verum:66:11:application: havoc: Digest
+Assumption: evmRead 0x4 at ./sol_only_evm_read.verum:22:70:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read.verum:61:15:application: havoc: UInt
+Assumption: evmRead 0x4 at ./sol_only_evm_read.verum:70:9:application: havoc: Bytes(128)
+Assumption: evmRead 0x100 at ./sol_only_evm_read.verum:42:28:application: havoc: Data({"None": Null, "Some": UInt})

@@ -177,6 +177,7 @@ instance CollectsTypes DLExpr where
     DLE_ObjectSet _ o _ v -> cts o <> cts v
     DLE_TupleSet _ t _ v -> cts t <> cts v
     DLE_ContractFromAddress _ a -> cts a
+    DLE_EvmRead _ _ _ t as -> cts t <> cts as
 
 instance CollectsTypes DLAssignment where
   cts (DLAssignment m) = cts m

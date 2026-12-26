@@ -1,0 +1,8 @@
+reachc: error[RE0146]: Invalid `Contract.evmRead`: when `gives` is a Maybe, `example` must say which `Some` it gives; otherwise the contract could be deployed where there is nothing to read.
+
+  ./evm_read_example_maybe.verum:3:27:application
+
+  3| let r = Contract.evmRead({ address: 0x04, takes: [UInt], gives: Maybe(UInt), example: [[7]] })
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0146-re0146
+

@@ -63,6 +63,7 @@ data AlgoError
   | Err_PayNewToken
   | Err_RawCallUnsupported
   | Err_ALGOUnsupported Int
+  | Err_EvmReadUnsupported
   deriving (Eq, ErrorMessageForJson, ErrorSuggestions, Generic)
 
 instance HasErrorCode AlgoError where
@@ -72,6 +73,7 @@ instance HasErrorCode AlgoError where
     Err_PayNewToken {} -> 1
     Err_RawCallUnsupported {} -> 2
     Err_ALGOUnsupported {} -> 3
+    Err_EvmReadUnsupported {} -> 4
 
 instance Show AlgoError where
   show = \case
@@ -83,6 +85,8 @@ instance Show AlgoError where
       "`Contract.rawCall` is not supported on Algorand, which has no raw calldata; use `remote` with `.ALGO({ rawCall: true })` instead"
     Err_ALGOUnsupported n ->
       "This program will not work on Algorand, for the " <> (if n == 1 then "reason" else show n <> " reasons") <> " in the warning above, and `--algo-strict` makes that an error."
+    Err_EvmReadUnsupported ->
+      "`Contract.evmRead` is not supported on Algorand, which has no EVM"
 
 type NotifyFm m = LT.Text -> m ()
 
@@ -3179,6 +3183,7 @@ instance Compile DLExpr where
         op "select"
         op "retsub"
       cfrombs t
+    DLE_EvmRead at _ _ _ _ -> expect_thrown at Err_EvmReadUnsupported
     DLE_ContractFromAddress _at _addr -> do
       cp $ mdaToMaybeLA T_Contract Nothing
     DLE_ContractNew _at cns dr -> do

@@ -1,0 +1,11 @@
+reachc: error[RE0031]: Invalid operation. `Contract.evmRead` cannot be used in context: local step, must be in consensus step. You must exit `only`, `each` or `case` first.
+
+  ./evm_read_local.verum:8:41:application
+
+  8|   at Owner { let x = reveal(r(1)) }
+
+Trace:
+  in [unknown function] from (./evm_read_local.verum:8:15:function exp) at (./evm_read_local.verum:8:11:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0031-re0031
+

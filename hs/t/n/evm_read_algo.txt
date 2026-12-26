@@ -1,0 +1,14 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 3 theorems; No failures!
+reachc: error[RA0004]: `Contract.evmRead` is not supported on Algorand, which has no EVM
+
+  ./evm_read_algo.verum:10:12:application
+
+  10|       let _ = r(1)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#ra0004-ra0004
+

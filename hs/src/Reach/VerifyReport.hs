@@ -136,8 +136,8 @@ instance ToJSON SolModuleReport where
       ]
 
 -- A place where the proofs rely on another contract. For the kinds remote,
--- contractNew and contractFromAddress, the verifier treats its behavior as
--- unconstrained (havoc). For tokenPayment, it assumes that a payment of a
+-- contractNew, contractFromAddress and evmRead, the verifier treats its
+-- behavior as unconstrained (havoc). For tokenPayment, it assumes that a payment of a
 -- non-network token does not overflow this contract's balance of it.
 data BoundaryAssumption = BoundaryAssumption
   { ba_at :: T.Text

@@ -28,6 +28,7 @@ Status on 2026-12-22.
 | Commitments and `unknowable` | Tested | levels 05 and 06, `hs/t/{y,n}/verum_unknowable_*`, [probes](evidence/smartbugs/README.md#a-gap-in-unknowable) |
 | Tokens other than the network token | Tested | level 13, on Ethereum, with five kinds of token. Tokens that take a fee or rebase are not supported |
 | Calls to other contracts | Thin | through Reach; no Verum program uses them |
+| Reading precompiles and system contracts, with `Contract.evmRead` | Tested | `evm_read_*` goldens, [`evm-features-verum`](../../examples/evm-features-verum/README.md). Opcodes that solc does not have are [planned](../../specs/verum-evm-features.md) |
 | `Array.reduce`, `xs.reduce` and other members named by a keyword | Tested | `hs/t/y/verum_reference`; after `.` a keyword is a member name |
 | Importing `.rsh` modules | Tested | `verum_helper`; Verum's refusals do not apply inside |
 

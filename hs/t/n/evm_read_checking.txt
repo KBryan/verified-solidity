@@ -1,0 +1,11 @@
+reachc: error[RE0031]: Invalid operation. `Contract.evmRead` cannot be used in context: local step, must be in consensus step. You must exit `only`, `each` or `case` first.
+
+  ./evm_read_checking.verum:14:48:application
+
+  14|           checking { check(r(x) == 7, "seven") }
+
+Trace:
+  in [unknown function] from (./evm_read_checking.verum:13:16:function exp) at (./evm_read_checking.verum:13:16:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0031-re0031
+

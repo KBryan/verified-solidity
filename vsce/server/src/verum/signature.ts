@@ -53,7 +53,7 @@ const TYPE_SIGNATURES: { [type: string]: string } = {
 };
 
 // Built-ins that take any number of arguments.
-const VARIADIC = new Set(['digest']);
+const VARIADIC = new Set(['digest', 'sha256']);
 
 // Source text on one line, without its comments.
 export function flat(src: string): string {

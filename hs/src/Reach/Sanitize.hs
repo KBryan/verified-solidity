@@ -128,6 +128,7 @@ instance Sanitize DLExpr where
     DLE_ObjectSet _ o k v -> DLE_ObjectSet sb (sani o) k (sani v)
     DLE_TupleSet _ t i v -> DLE_TupleSet sb (sani t) i (sani v)
     DLE_ContractFromAddress _ a -> DLE_ContractFromAddress sb (sani a)
+    DLE_EvmRead _ fs er t as -> DLE_EvmRead sb fs er t (sani as)
 
 instance Sanitize DLAssignment where
   sani (DLAssignment m) = DLAssignment $ sani m

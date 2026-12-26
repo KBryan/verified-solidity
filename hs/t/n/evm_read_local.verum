@@ -1,0 +1,10 @@
+verum 0.1
+
+let r = Contract.evmRead({ address: 0x04, takes: [UInt], gives: UInt, example: [[7], 7] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  at Owner { let x = reveal(r(1)) }
+  Owner publishes x { }
+}

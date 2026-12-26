@@ -1,0 +1,11 @@
+reachc: error[RE0031]: Invalid operation. `Contract.evmRead` cannot be used in context: export, must be in consensus step
+
+  ./evm_read_view.rsh:9:19:application
+
+  9|   V.f.set((x) => r(x));
+
+Trace:
+  in [unknown function] from (./evm_read_view.rsh:9:10:application) at (./evm_read_view.rsh:9:10:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0031-re0031
+

@@ -152,6 +152,9 @@
   "Contract.addressEq": {
     "CompletionItemKind": "Operator"
   },
+  "Contract.evmRead": {
+    "CompletionItemKind": "Method"
+  },
   "Contract.fromAddress": {
     "CompletionItemKind": "Method"
   },
