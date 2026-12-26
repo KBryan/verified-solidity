@@ -1,0 +1,8 @@
+reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` is empty.
+
+  ./evm_read_code_empty.verum:3:27:application
+
+  3| let r = Contract.evmRead({ code: "0x", takes: [UInt], gives: UInt, example: [[1], 255] })
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0146-re0146
+

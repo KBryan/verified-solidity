@@ -1,0 +1,8 @@
+reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has 24577 bytes, and a contract may have 24576.
+
+  ./evm_read_code_long.verum:4:27:application
+
+  4| let r = Contract.evmRead({ code: long, takes: [UInt], gives: UInt, example: [[1], 255] })
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0146-re0146
+

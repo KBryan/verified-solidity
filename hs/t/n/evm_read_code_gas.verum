@@ -1,0 +1,12 @@
+verum 0.1
+// Answers 1 with more than 50000 gas, and nothing with less
+let r = Contract.evmRead({ code: "0x61c3505a11600957005b600160005260206000f3", takes: [UInt], gives: Maybe(UInt), example: [[7], Maybe(UInt).Some(1)] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  Owner publishes () {
+      let _ = r(1)
+  }
+}

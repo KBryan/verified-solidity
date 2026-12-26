@@ -1,0 +1,13 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 55 theorems; No failures!
+Artifacts: sol_only_evm_read_code.main.abi.json sol_only_evm_read_code.main.errors.json sol_only_evm_read_code.main.sol sol_only_evm_read_code.main.verify.json
+Assumption: evmRead code sha256:3f6a0d3102592dac3d1b4a03fc382cfcf77134bc4fa9969beedb62d89814e1a8 at ./sol_only_evm_read_code.verum:44:7:application: havoc: Bytes(64)
+Assumption: evmRead code sha256:eb1d65424660724016bfcfdb00864e344531736d7e7925a6753c8d0897aa410d at ./sol_only_evm_read_code.verum:40:32:application: havoc: Data({"None": Null, "Some": UInt})
+Assumption: evmRead code sha256:eb1d65424660724016bfcfdb00864e344531736d7e7925a6753c8d0897aa410d at ./sol_only_evm_read_code.verum:40:125:application: havoc: UInt
+Assumption: evmRead code sha256:8a721b20fd13a0eb0ec493e795df02728150ee62c69fc95a0e3e467141f66367 at ./sol_only_evm_read_code.verum:48:9:application: havoc: UInt; the compiler does not know 0x4b at byte 0: someone who calls the code directly may be able to misuse this, and the check of the code after byte 0 is not certain
+Assumption: evmRead code sha256:9394d811db61b0fea00d7a708bf92f6ea14d45bc2addb025178c06337ee083c3 at ./sol_only_evm_read_code.verum:48:22:application: havoc: UInt; the compiler does not know 0x4b at byte 0, 0x0c at byte 1: someone who calls the code directly may be able to misuse this, and the check of the code after byte 0 is not certain
+Assumption: evmRead code sha256:eb1d65424660724016bfcfdb00864e344531736d7e7925a6753c8d0897aa410d at ./sol_only_evm_read_code.verum:33:14:application: havoc: UInt

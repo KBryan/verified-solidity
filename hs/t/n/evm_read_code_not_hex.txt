@@ -1,0 +1,8 @@
+reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` must be EVM code in hexadecimal that is known when compiling, such as "0x5f355f5260205ff3".
+
+  ./evm_read_code_not_hex.verum:3:27:application
+
+  3| let r = Contract.evmRead({ code: "0x60zz", takes: [UInt], gives: UInt, example: [[1], 255] })
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0146-re0146
+

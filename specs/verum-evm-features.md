@@ -1,6 +1,6 @@
 # Feature: use EVM features that the pinned solc does not have
 
-Status on 2026-12-25: **approved**, with all five [decisions](#decisions). Ticket 1, the `address` form, is implemented and waits for review; `code` is not. It changes the verifier, the Solidity backend and the code that contracts deploy, so each ticket still needs human review.
+Status on 2026-12-25: **approved**, with all five [decisions](#decisions). Tickets 1 and 2, the `address` and `code` forms, are implemented and wait for review. It changes the verifier, the Solidity backend and the code that contracts deploy, so each ticket still needs human review.
 
 ## Feature Description
 
@@ -233,6 +233,7 @@ Someone who did not write it must review `Verify/`, `Connector/` and `EvmCode.hs
 | `code` with `SELFDESTRUCT`, `CALLCODE`, `DELEGATECALL`: a stranger could remove the helper | `RE0146`, with the offset |
 | `code` with `CALL`, `STATICCALL`, `CREATE`, `CREATE2`, `LOG0` to `LOG4`: a helper only computes | the same |
 | `code` with `SLOAD`, `SSTORE`, `TLOAD`, `TSTORE`: this is the helper's storage, not the contract's | the same |
+| `code` with `GAS` or `SELFBALANCE`: the caller, or anyone who sends ETH to the helper, could choose the answer. Added after the review of ticket 2, which did both | the same |
 | An `address` or `code` that is not known when compiling, or an address of 0 or over 160 bits | `RE0146` |
 | A type outside the [table](#types), or with a refinement, also behind an alias | `RE0146` |
 | No `example`, one of the wrong types, or one that expects `None` | `RE0146` |

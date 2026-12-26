@@ -32,6 +32,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
   The call cannot change anything, and the verification engine assumes nothing about the answer.
   The constructor runs an example, so the contract cannot be deployed where there is nothing to read.
   Programs that do not use it give the same contracts as before.
+  With `{!rsh} code` in place of an address, it runs EVM code that the program brings, for opcodes that solc does not have, such as `CLZ`.
+  The compiler refuses code that a stranger could remove or change.
 
 ## 0.1.14: 2026/12
 

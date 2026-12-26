@@ -1827,6 +1827,12 @@ solEvmTarget er@(DLEvmRead {..}) ty = do
     Nothing -> do
       let name = "_reachEvm" <> pretty (M.size known)
       let msg m = solRequireMsgAt der_at [] $ "evmRead: the example " <> m
+      target <-
+        case der_target of
+          ET_Address a -> return $ solApply "address" [solApply "uint160" [pretty a]]
+          ET_Code c -> do
+            errNew <- solRequireMsgAt der_at [] "evmRead: this chain did not create the contract for the code"
+            return $ solApply "_reachEvmNew" [hex $ evmInitcode c, errNew]
       errFailed <- msg "failed on this chain"
       errSize <- msg "gave an answer of the wrong size on this chain"
       errAnswer <- msg "gave another answer on this chain"
@@ -1834,7 +1840,7 @@ solEvmTarget er@(DLEvmRead {..}) ty = do
       let try_ =
             solApply
               "_reachEvmTry"
-              [ solApply "address" [solApply "uint160" [pretty der_address]]
+              [ target
               , solPack $ concatMap litPieces der_example
               , pretty $ evmReadSize val
               , solBool isMaybe
@@ -1853,7 +1859,16 @@ solEvmTarget er@(DLEvmRead {..}) ty = do
     chunks b = case B.splitAt (fromIntegral byteChunkSize) b of
       (x, "") -> [x]
       (x, y) -> x : chunks y
-    word x = solApply ("bytes" <> pretty (B.length x)) ["hex" <> solString (concatMap (printf "%02x") $ B.unpack x)]
+    word x = solApply ("bytes" <> pretty (B.length x)) [hex x]
+    hex x = "hex" <> solString (concatMap (printf "%02x") $ B.unpack x)
+
+-- | Code that creates a contract with exactly this code, of 1 to 24,576 bytes:
+-- PUSH2 length, DUP1, PUSH1 12, PUSH1 0, CODECOPY, PUSH1 0, RETURN. There is no
+-- PUSH0, so it runs on every chain that the contract does.
+evmInitcode :: B.ByteString -> B.ByteString
+evmInitcode c = BS.pack [0x61, hi, lo, 0x80, 0x60, 12, 0x60, 0, 0x39, 0x60, 0, 0xf3] <> c
+  where
+    (hi, lo) = (fromIntegral $ B.length c `div` 256, fromIntegral $ B.length c `mod` 256)
 
 -- | The functions that `evmRead` needs, only for programs that use it: anything
 -- in `stdlib_reach.sol` is in every contract. An answer is used only if it has
@@ -1887,6 +1902,15 @@ solEvmReads m
         , "reachRequire(some && (answer.length == 0 || keccak256(output) == keccak256(answer)), errAnswer);"
         , "return target;"
         ]
+      <> if null [() | (DLEvmRead {der_target = ET_Code _}, _) <- M.keys m]
+        then []
+        else
+          solFunctionLike
+            (SFLFun False True "_reachEvmNew" $ Just "address target")
+            ["bytes memory initcode", "uint256 errNew"]
+            [ "assembly (\"memory-safe\")" <+> solBraces ["target := create(0, add(initcode, 32), mload(initcode))"]
+            , "reachRequire(target != address(0), errNew);"
+            ]
 
 solBytesSplit :: Integer -> (Integer -> a) -> (Integer -> Integer -> a) -> [a]
 solBytesSplit sz goSmall goBig =

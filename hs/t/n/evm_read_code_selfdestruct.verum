@@ -1,0 +1,12 @@
+verum 0.1
+// Answers 1, but anyone who sends it data could destroy it
+let r = Contract.evmRead({ code: "0x36600a57600160005260206000f35b33ff", takes: [UInt], gives: UInt, example: [[1], 255] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  Owner publishes () {
+      let _ = r(1)
+  }
+}

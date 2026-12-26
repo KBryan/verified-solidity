@@ -39,6 +39,7 @@ import Reach.Connector
 import Reach.Counter
 import Reach.Eval.Error
 import Reach.Eval.Types
+import Reach.EvmCode
 import Reach.JSUtil
 import Reach.Pandemic
 import Reach.Parser
@@ -4960,16 +4961,18 @@ doInteractiveCall sargs iat estf mode lab ct mkexpr = do
 -- it.
 evalEvmRead :: M.Map SLVar SLVal -> App SLPrimitive
 evalEvmRead cfg = do
-  let fields = ["address", "takes", "gives", "example"]
+  let fields = ["address", "code", "takes", "gives", "example"]
   forM_ (M.keys cfg) $ \k ->
     unless (k `elem` fields) $
       bad $ "it has no field `" <> k <> "`; its fields are " <> intercalate ", " fields
   let field k = maybe (bad $ "the field `" <> k <> "` is missing") return $ M.lookup k cfg
   der_at <- withAt id
-  der_address <-
-    field "address" >>= \case
-      SLV_Int _ _ i | 0 < i && i < 2 ^ (160 :: Integer) -> return i
-      _ -> bad "`address` must be a number that is known when compiling, from 1 to 2^160 - 1, such as 0x100"
+  der_target <-
+    case (M.lookup "address" cfg, M.lookup "code" cfg) of
+      (Just a, Nothing) -> ET_Address <$> address a
+      (Nothing, Just c) -> ET_Code <$> code c
+      (Just _, Just _) -> bad "it has both `address` and `code`, and needs one of them"
+      (Nothing, Nothing) -> bad "it needs `address` or `code`"
   dom <- mapM takesTy =<< list "`takes` must be a list of types, such as [UInt, Digest]" =<< field "takes"
   (isMaybe, val) <- givesTy =<< field "gives"
   ex <- list exampleForm =<< field "example"
@@ -4992,6 +4995,39 @@ evalEvmRead cfg = do
   where
     bad :: String -> App a
     bad = expect_ . Err_EvmRead
+    address = \case
+      SLV_Int _ _ i | 0 < i && i < 2 ^ (160 :: Integer) -> return i
+      _ -> bad "`address` must be a number that is known when compiling, from 1 to 2^160 - 1, such as 0x100"
+    code = \case
+      SLV_Bytes _ hs
+        | ("0x", ds) <- B.splitAt 2 hs
+          , Right c <- B16.decodeBase16Untyped ds ->
+          checkCode c
+      _ -> bad "`code` must be EVM code in hexadecimal that is known when compiling, such as \"0x5f355f5260205ff3\""
+    checkCode c
+      | B.null c = bad "`code` is empty"
+      -- EIP-3541 and EIP-170: no chain would create the contract.
+      | B.head c == 0xef = bad "`code` starts with 0xef, which cannot be deployed"
+      | B.length c > 24576 = bad $ "`code` has " <> show (B.length c) <> " bytes, and a contract may have 24576"
+      | otherwise =
+        case ec_refused rd of
+          [] -> return c
+          EvmRefused {..} : _ ->
+            bad $
+              "`code` has " <> er_name <> " at byte " <> show er_offset <> "; " <> why er_reason
+                <> case ec_unknown rd of
+                  (o, b) : _
+                    | o < er_offset ->
+                      ". The compiler does not know " <> showOpcode b <> " at byte " <> show o <> ", so this may be data of that opcode; it is refused all the same"
+                  _ -> ""
+      where
+        rd = readEvmCode c
+    why = \case
+      ER_Removes -> "anyone can call this code directly, and could then remove it"
+      ER_Acts -> "code for a read may only compute, and not call, create or log"
+      ER_Storage -> "that is the storage of this code, and not of your contract"
+      ER_Gas -> "whoever calls your program chooses the gas, and could then choose the answer"
+      ER_Balance -> "anyone can send ETH to this code, and could then change the answer"
     exampleForm = "`example` must be [[arguments], answer], or [[arguments]] if the answer changes"
     list m = \case
       SLV_Tuple _ vs -> return vs

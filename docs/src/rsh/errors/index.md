@@ -3120,6 +3120,10 @@ You can fix this error by giving the answer of the example:
   example: [[hash, r, s, x, y], Maybe(UInt).Some(1)],
 ```
 
+If the message names an opcode in `{!rsh} code`, the code could be changed by someone else, or does something that a read may not.
+Remove the opcode, also if it never runs.
+See @{seclink("evm-read-code")}.
+
 A type with a refinement is refused because the answer would be assumed to satisfy it.
 Use the type without the refinement, and `{!rsh} enforce` the condition on the answer.
 
