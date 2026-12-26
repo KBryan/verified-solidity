@@ -3,6 +3,7 @@ module Reach.VerifyReport
   , VerifyModeResult (..)
   , VerifyFailure (..)
   , SolPropertyResult (..)
+  , EvmVersion
   , SolModuleReport (..)
   , BoundaryAssumption (..)
   , SolverInfo (..)
@@ -39,6 +40,9 @@ import Reach.StuckFunds
 -- the version; renaming, removing or changing the meaning of one does not.
 reportSchemaVersion :: T.Text
 reportSchemaVersion = "1.0"
+
+-- The name that solc has for a version of the EVM, such as `paris`
+type EvmVersion = T.Text
 
 data VerifyFailure = VerifyFailure
   { vf_mode :: T.Text
@@ -100,6 +104,8 @@ data SolModuleReport = SolModuleReport
   { smr_path :: T.Text
   , smr_contract :: T.Text
   , smr_solcVersion :: T.Text
+  , -- Nothing (null) if it is bytecode, which can be for any
+    smr_evmVersion :: Maybe EvmVersion
   , smr_artifact :: Maybe T.Text
   , smr_properties :: [SolPropertyResult]
   , smr_srcAbs :: FilePath
@@ -112,6 +118,7 @@ instance ToJSON SolModuleReport where
       [ "smr_path" .= smr_path
       , "smr_contract" .= smr_contract
       , "smr_solcVersion" .= smr_solcVersion
+      , "smr_evmVersion" .= smr_evmVersion
       , "smr_artifact" .= smr_artifact
       , "smr_properties" .= smr_properties
       ]

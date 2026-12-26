@@ -6,10 +6,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
-+ 2026/12/25: Added `{!rsh} Contract.evmRead`, for Ethereum-like connectors, which reads from a precompile or system contract, such as the P-256 signature check, that the pinned solc need not know.
-  The call cannot change anything, and the verification engine assumes nothing about the answer.
-  The constructor runs an example, so the contract cannot be deployed where there is nothing to read.
-  Programs that do not use it give the same contracts as before.
++ 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
+  See @{seclink("guide-verified-solidity-interop-evm")}.
+  solc's SMTChecker now analyzes each companion for the EVM that it is compiled for, which `smr_evmVersion` in `verify.json` records.
 + 2026/12/25: `--algo-strict` makes the compiler fail, with @{seclink("RA0003")}, if a program certainly will not work on Algorand, for example because an API's arguments are over the limit.
   Without it, that is still only a warning.
 + 2026/12/25: `{!cmd} reach sol` refuses a contract that is too large to deploy on Ethereum, with @{seclink("RETH0002")}.
@@ -29,6 +28,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Nothing that was there changes, and neither do generated contracts.
   See @{seclink("guide-verified-solidity")}.
 + 2026/12/25: The compiler stops if a file has changed when it is used a second time in one run.
++ 2026/12/25: Added `{!rsh} Contract.evmRead`, for Ethereum-like connectors, which reads from a precompile or system contract, such as the P-256 signature check, that the pinned solc need not know.
+  The call cannot change anything, and the verification engine assumes nothing about the answer.
+  The constructor runs an example, so the contract cannot be deployed where there is nothing to read.
+  Programs that do not use it give the same contracts as before.
 
 ## 0.1.14: 2026/12
 

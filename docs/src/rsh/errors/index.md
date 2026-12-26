@@ -2982,6 +2982,15 @@ This error indicates that you are using a function, like `{!rsh} ContractCode`, 
 
 This error indicates that there was an error while parsing or compiling contract code for `{!rsh} ContractCode`.
 
+If the message says that an instruction is only available for a later VM, name the EVM version that the contract needs:
+
+```reach
+ContractCode({ ETH: { sol: 'Verifier.sol:Verifier', evmVersion: 'cancun' } })
+```
+
+If it says that the source file requires a different compiler version, relax the `pragma`, provided that the code compiles with the version of `solc` that the message names.
+See @{seclink("guide-verified-solidity-interop-evm")}.
+
 ## {#RE0138} RE0138
 
 This error indicates that there was an error while parsing a number in exponential notation.
