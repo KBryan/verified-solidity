@@ -15,13 +15,17 @@ where
 
 import Control.Monad
 import Control.Monad.Reader
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as B
 import qualified Data.Graph as G
 import Data.IORef
 import Data.List (isPrefixOf)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import GHC.IO.Encoding
+import GHC.IO.Exception (IOErrorType (InvalidArgument))
 import GHC.Stack (HasCallStack)
 import Generics.Deriving (Generic, conNameOf)
 import Language.JavaScript.Parser
@@ -29,6 +33,7 @@ import Language.JavaScript.Parser.AST hiding (showStripped)
 import Language.JavaScript.Parser.Lexer
 import Reach.AST.Base
 import Reach.EmbeddedFiles
+import Reach.Inputs
 import Reach.JSUtil
 import Reach.PackageImport
 import Reach.Rmo (RmoError (..), isRmoPath, lowerRmo)
@@ -37,6 +42,7 @@ import Reach.Util
 import Reach.Verum (VerumError (..), isVerumPath, lowerVerum)
 import System.Directory
 import System.FilePath
+import System.IO.Error
 import Text.Read (readMaybe)
 import Text.Show.Pretty (ppShow)
 
@@ -321,7 +327,19 @@ gatherDeps_file gctxt raw = do
           let e' = e {e_at = srcloc_src src}
           liftIO $ do
             setLocaleEncoding utf8
-            src_text <- readFile src_abs
+            src_bytes <- BS.readFile src_abs
+            pkg <- packageName <$> canonicalizePath e_dreachp <*> canonicalPath src_abs
+            case (pkg, gctxt) of
+              (Just n, _) -> recordPackageInput n src_abs src_bytes
+              (_, GatherTop) -> recordInput IR_Source src_abs src_bytes
+              (_, GatherNotTop) -> recordInput IR_Import src_abs src_bytes
+            src_text <-
+              case TE.decodeUtf8' src_bytes of
+                Right t -> return $ T.unpack t
+                Left _ ->
+                  ioError $
+                    flip ioeSetErrorString "not valid UTF-8" $
+                      mkIOError InvalidArgument "readFile" Nothing (Just src_abs)
             -- .rmo files are lowered to .rsh text with the same line numbers
             content <-
               case (isRmoPath src_abs, isVerumPath src_abs) of

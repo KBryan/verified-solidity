@@ -40,8 +40,8 @@ protocol main {
         on api Villager.takeRation()
           allowing isWaiting(this)
           checking {
-            // True whenever someone is waiting, but the verifier cannot count
-            // a Map, so the contract checks it.
+            // True whenever someone is waiting. The contract checks it here; an
+            // invariant about `waiting.count` could prove it instead.
             check(hungry > 0, "nobody is waiting")
           }
           as k {

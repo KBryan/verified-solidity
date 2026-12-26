@@ -7,12 +7,18 @@ module Reach.VerifyReport
   , BoundaryAssumption (..)
   , SolverInfo (..)
   , CacheUse (..)
+  , RunOptions (..)
+  , SolcUse (..)
+  , OutputFile (..)
+  , Outputs (..)
+  , RunIdentity (..)
   , VerifyReportAccum (..)
   , emptyVerifyReportAccum
   , vraAddMode
   , vraAddFailure
   , vraAddAssumption
   , stuckJson
+  , reportSchemaVersion
   , mkVerifyReport
   , writeVerifyReport
   )
@@ -24,11 +30,15 @@ import qualified Data.ByteString.Lazy as BL
 import qualified Data.Text as T
 import Reach.AST.Base (SrcLoc)
 import Reach.BuildInfo
+import Reach.Inputs
 import Reach.OutputUtil
 import Reach.StuckFunds
 
 -- The shape of these records is a public interface: CI pipelines consume the
--- emitted verify.json, so field names must stay stable.
+-- emitted verify.json, so field names must stay stable. Adding a field keeps
+-- the version; renaming, removing or changing the meaning of one does not.
+reportSchemaVersion :: T.Text
+reportSchemaVersion = "1.0"
 
 data VerifyFailure = VerifyFailure
   { vf_mode :: T.Text
@@ -161,6 +171,88 @@ instance ToJSON CacheUse where
       , "misses" .= cu_misses
       ]
 
+-- What the compiler was asked to do, as far as it can change the result.
+data RunOptions = RunOptions
+  { -- Relative to the working directory, because comments in the Solidity have
+    -- this path; Nothing (null) if the program is outside it
+    ro_source :: Maybe FilePath
+  , ro_sol :: Bool
+  , -- Nothing (null) if none was named, which means all
+    ro_exports :: Maybe [String]
+  , ro_verifyTimeout :: Integer
+  , ro_verifyFailOnce :: Bool
+  , ro_companionCheck :: T.Text
+  , ro_companionNoSolver :: Bool
+  , ro_threads :: Int
+  }
+  deriving (Eq, Show)
+
+instance ToJSON RunOptions where
+  toJSON (RunOptions {..}) =
+    object
+      [ "source" .= ro_source
+      , "sol" .= ro_sol
+      , "exports" .= ro_exports
+      , "verifyTimeout" .= ro_verifyTimeout
+      , "verifyFailOnce" .= ro_verifyFailOnce
+      , "companionCheck" .= ro_companionCheck
+      , "companionNoSolver" .= ro_companionNoSolver
+      , "threads" .= ro_threads
+      ]
+
+-- How the program's own contract was compiled. The settings are those that
+-- worked, because the compiler tries others if solc refuses the first.
+data SolcUse = SolcUse
+  { su_version :: T.Text
+  , su_settings :: Value
+  }
+  deriving (Eq, Show)
+
+instance ToJSON SolcUse where
+  toJSON (SolcUse {..}) =
+    object
+      [ "version" .= su_version
+      , "settings" .= su_settings
+      ]
+
+data OutputFile = OutputFile
+  { of_file :: T.Text
+  , of_sha256 :: String
+  }
+  deriving (Eq, Show)
+
+instance ToJSON OutputFile where
+  toJSON (OutputFile {..}) =
+    object
+      [ "file" .= of_file
+      , "sha256" .= of_sha256
+      ]
+
+data Outputs = Outputs
+  { ou_files :: [OutputFile]
+  , -- Of the bytes, not of their hexadecimal form
+    ou_creationCode :: String
+  }
+  deriving (Eq, Show)
+
+instance ToJSON Outputs where
+  toJSON (Outputs {..}) =
+    object
+      [ "files" .= ou_files
+      , "creationCode" .= object ["sha256" .= ou_creationCode]
+      ]
+
+-- Which files, with which options, gave which result.
+data RunIdentity = RunIdentity
+  { ri_inputs :: [InputFile]
+  , ri_options :: RunOptions
+  , -- Nothing (null) if the program did not verify, so nothing was compiled
+    ri_solc :: Maybe SolcUse
+  , -- Nothing (null) if nothing was emitted, or without --sol
+    ri_outputs :: Maybe Outputs
+  }
+  deriving (Eq, Show)
+
 -- Places where money can get stuck, found by a heuristic: neither an entry nor
 -- the lack of one is a proof, and vr_verified does not depend on it.
 stuckJson :: (SrcLoc -> T.Text) -> StuckFunds -> Value
@@ -234,13 +326,15 @@ data VerifyReport = VerifyReport
   , vr_cache :: CacheUse
   , -- Nothing (null) if the program was not verified, so not analyzed
     vr_stuckFunds :: Maybe [Value]
+  , vr_identity :: RunIdentity
   }
   deriving (Eq, Show)
 
 instance ToJSON VerifyReport where
   toJSON (VerifyReport {..}) =
     object
-      [ "vr_source" .= vr_source
+      [ "vr_schemaVersion" .= reportSchemaVersion
+      , "vr_source" .= vr_source
       , "vr_app" .= vr_app
       , "vr_verified" .= vr_verified
       , "vr_verifyArithmetic" .= vr_verifyArithmetic
@@ -257,10 +351,16 @@ instance ToJSON VerifyReport where
       , "vr_solver" .= vr_solver
       , "vr_cache" .= vr_cache
       , "vr_stuckFunds" .= vr_stuckFunds
+      , "vr_inputs" .= ri_inputs
+      , "vr_options" .= ri_options
+      , "vr_solc" .= ri_solc
+      , "vr_outputs" .= ri_outputs
       ]
+    where
+      RunIdentity {..} = vr_identity
 
-mkVerifyReport :: T.Text -> T.Text -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
-mkVerifyReport vr_source vr_app vr_verified vr_verifyArithmetic vr_solidity (VerifyReportAccum {..}) =
+mkVerifyReport :: RunIdentity -> T.Text -> T.Text -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
+mkVerifyReport vr_identity vr_source vr_app vr_verified vr_verifyArithmetic vr_solidity (VerifyReportAccum {..}) =
   VerifyReport
     { vr_theoremCount = vra_succ + vra_fail + vra_time
     , vr_succeeded = vra_succ

@@ -82,6 +82,9 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   The verifier assumes that a payment never makes the recorded balance exceed `UInt.max`.
   This is true of ether, of which there is far less.
   For a token it relies on the token, and `vr_assumptions` in `verify.json` lists each such payment.
+- **The number of entries in a `Map`.**
+  The verifier assumes that `size` and `count` are at most `UInt.max`.
+  Every entry takes a write in a transaction, and `UInt.max` is at least 2^64 - 1, so no `Map` gets that large.
 - **What an approval was for.**
   A proof that two owners agreed says nothing about whether they saw the same payment.
   Let a call that approves something say what it approves, and number the proposals, so that a late approval cannot be used for the next one.

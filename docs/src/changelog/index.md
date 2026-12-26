@@ -13,7 +13,16 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Generated contracts now clear those fields before they hash, which costs some gas, and make the same digests as the frontend.
   Programs that do not hash, compare or use as a key a value with a `{!rsh} Data` or a `{!rsh} Null` in it do not change.
   Contracts that are already deployed keep the problem.
++ 2026/12/25: `{!rsh} Map.size` and `{!rsh} Map.count` can be used in invariants under `{!cmd} reach sol` and in Verum.
+  Before, they always failed with `add overflow`, so a program could not say that each operation writes one new entry.
+  `{!rsh} Map.sum` still fails.
+  See @{seclink("vsp-map-invariants")}.
 + 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
++ 2026/12/25: `verify.json` says what it is about: the digests of every file that the program was compiled from and of every file that was emitted, the options, and the version and settings of solc.
+  The new fields are `vr_schemaVersion`, `vr_inputs`, `vr_options`, `vr_solc` and `vr_outputs`.
+  Nothing that was there changes, and neither do generated contracts.
+  See @{seclink("guide-verified-solidity")}.
++ 2026/12/25: The compiler stops if a file has changed when it is used a second time in one run.
 
 ## 0.1.14: 2026/12
 

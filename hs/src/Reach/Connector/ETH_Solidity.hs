@@ -8,7 +8,7 @@ import Control.Monad
 import Control.Monad.Extra
 import Control.Monad.Reader
 import Control.Monad.Trans.Except
-import Crypto.Hash (Digest, SHA1, SHA256, hash)
+import Crypto.Hash (Digest, Keccak_256, SHA1, SHA256, hash)
 import Data.Aeson as Aeson
 import qualified Data.Aeson as AS
 import Data.Aeson.Encode.Pretty
@@ -38,6 +38,7 @@ import Reach.Connector.ETH_solc
 import Reach.Counter
 import Reach.Diagnostics (sourceJson)
 import Reach.EmbeddedFiles
+import Reach.Inputs
 import Reach.InterferenceGraph
 import Reach.OutputUtil
 import Reach.Texty
@@ -2377,11 +2378,12 @@ writeRevertTable solf fp rvs = do
         , "errors" .= errors
         ]
 
-compile_sol :: Maybe FilePath -> ConnectorObject -> FilePath -> IO ConnectorInfo
-compile_sol mabif cinfo solf =
-  compile_sol_ solf contractId >>= \case
+compile_sol :: (AS.Value -> T.Text -> IO ()) -> Maybe FilePath -> ConnectorObject -> FilePath -> IO ConnectorInfo
+compile_sol note mabif cinfo solf =
+  compile_sol_ SF_Program solf contractId >>= \case
     Left x -> impossible x
     Right (CompiledSolRec {..}) -> do
+      forM_ csrSettings $ \s -> note s csrCode
       forM_ mabif $ \abif -> atomicWriteFile TIO.writeFile abif csrAbi
       return $
         Aeson.Object $
@@ -2406,7 +2408,14 @@ ccJson x y z = do
 
 ccSol :: String -> FilePath -> CCApp String
 ccSol cn solf = do
-  CompiledSolRec {..} <- ExceptT (compile_sol_ solf cn)
+  r@(CompiledSolRec {..}) <- ExceptT (compile_sol_ SF_Companion solf cn)
+  srcs <- except $ solSources solf r
+  forM_ srcs $ \(f, h) -> do
+    -- solc read the files itself, so make sure that these are the same.
+    b <- ccRead f
+    unless (h == "0x" <> show (hash b :: Digest Keccak_256)) $
+      throwE $ f <> " changed while it was being compiled"
+    liftIO $ recordInput IR_Companion f b
   -- Companion analysis (solc SMTChecker) for verify.json; a no-op unless the
   -- compile consumes a verification report.
   liftIO $ solCheckRegisterSol solf cn
@@ -2417,12 +2426,16 @@ ccPath fp = do
   case splitOn ":" fp of
     [x]
       | takeExtension x == ".bin" -> do
-        r <- ccBin <$> ccRead x
+        b <- ccRead x
+        let r = ccBin b
+        liftIO $ recordInput IR_Companion x b
         liftIO $ solCheckRegisterOpaque x Nothing
         return r
     [x, y, cn]
       | takeExtension x == ".json" -> do
-        r <- ccJson y cn =<< ccRead x
+        b <- ccRead x
+        r <- ccJson y cn b
+        liftIO $ recordInput IR_Companion x b
         liftIO $ solCheckRegisterOpaque x $ Just cn
         return r
     [x, cn]
@@ -2527,7 +2540,7 @@ connect_eth = Connector {..}
       let o@(_, solf) = cgOutput (not dontWriteSol) "sol"
       mayOutput o $ flip LTIO.writeFile (render sol)
       let (abiw, abif) = cgOutput cgAbi "abi.json"
-      res <- compile_sol (if abiw then Just abif else Nothing) cinfo solf
+      res <- compile_sol cgNoteSolc (if abiw then Just abif else Nothing) cinfo solf
       let (errw, errf) = cgOutput cgAbi "errors.json"
       when errw $ writeRevertTable solf errf reverts
       -- In --sol product mode the solc standard-json debug dump is not one of
