@@ -121,8 +121,11 @@ jobs:
           path: ${{ runner.temp }}/proposed-goldens/
           if-no-files-found: ignore
 
-  examples:
-    name: Verified-Solidity and Verum examples
+  # The examples, as jobs that need only the compiler, so that they run at the
+  # same time. Each takes a few minutes. A new check goes in the job that it
+  # fits, and a new job in the `needs` of `verified-solidity` below.
+  solidity-examples:
+    name: Verified-Solidity examples
     needs: build
     runs-on: ubuntu-22.04
     timeout-minutes: 45
@@ -132,7 +135,24 @@ jobs:
       - name: Get the compiler
         id: compiler
         uses: ./.github/actions/compiler
-      - uses: foundry-rs/foundry-toolchain@v1
+      # Once, this hung for ten minutes after it had installed everything. So
+      # it has a time limit, and a second try, which must succeed. No test
+      # forks a chain, so there is nothing for its cache to keep.
+      - &foundry
+        name: Install Foundry
+        id: foundry
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          cache: false
+      - &foundry-again
+        name: Install Foundry (second try)
+        if: ${{ steps.foundry.outcome != 'success' }}
+        timeout-minutes: 3
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          cache: false
 
       - name: Compile and deploy verified-Solidity examples
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
@@ -177,6 +197,24 @@ jobs:
           reachc --disable-reporting --sol index.verum
           ./foundry-test/run.sh
 
+      # The curated examples in docs/src/guide/verified-solidity-examples:
+      # each must verify under --sol and its .sol must build with solc.
+      - name: Verify curated verified-Solidity examples
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: scripts/check-verified-examples.sh
+
+  algorand-values:
+    name: Algorand contracts on a node (digests, arguments)
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - name: Get the compiler
+        id: compiler
+        uses: ./.github/actions/compiler
+
       # Equal values must have equal digests on Algorand too. The test calls the
       # contract on a private node, in a container.
       - name: Test an Algorand contract on a node
@@ -188,11 +226,28 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
-      # The curated examples in docs/src/guide/verified-solidity-examples:
-      # each must verify under --sol and its .sol must build with solc.
-      - name: Verify curated verified-Solidity examples
+      # Arguments that are not valid for their type must be refused. The test
+      # calls the contract on a private Algorand node, in a container.
+      - name: Test the arguments of an Algorand contract on a node
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
-        run: scripts/check-verified-examples.sh
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/algo-check-args
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          ./algod-test/run.py
+
+  algorand-calls:
+    name: Algorand contracts on a node (budget, remote calls)
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - name: Get the compiler
+        id: compiler
+        uses: ./.github/actions/compiler
 
       # The budget that the compiler finds must be enough. The test calls the
       # contract on a private Algorand node, in a container.
@@ -202,25 +257,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-loop-budget
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
-          ./algod-test/run.py
-
-      # examples/verum: each program verifies, each rejected variant is
-      # refused for the reason it names, and the contracts pass their tests.
-      - name: Check the Verum playground
-        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
-        env:
-          FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
-        run: scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
-
-      # Arguments that are not valid for their type must be refused. The test
-      # calls the contract on a private Algorand node, in a container.
-      - name: Test the arguments of an Algorand contract on a node
-        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/goal"
-          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
-          cd examples/algo-check-args
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
@@ -234,6 +270,28 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
+  verum-playground:
+    name: Verum playground
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - name: Get the compiler
+        id: compiler
+        uses: ./.github/actions/compiler
+      - *foundry
+      - *foundry-again
+
+      # examples/verum: each program verifies, each rejected variant is
+      # refused for the reason it names, and the contracts pass their tests.
+      - name: Check the Verum playground
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        env:
+          FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
+        run: scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
+
       # Remove each guard in turn: the verifier or a test must notice, or
       # examples/verum/foundry-test/guards.json must say why nothing does.
       - name: Check that every playground guard matters
@@ -241,6 +299,20 @@ jobs:
         env:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
+
+  verum-semantics:
+    name: Verum semantics, corrections and attacks
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - name: Get the compiler
+        id: compiler
+        uses: ./.github/actions/compiler
+      - *foundry
+      - *foundry-again
 
       # The same calls on each Verum program, as a reference interpreter reads
       # it, and on its contract: a fixed seed, and the recorded cases. The
@@ -322,16 +394,24 @@ jobs:
   verified-solidity:
     name: Build + verified-Solidity tests
     if: ${{ always() }}
-    needs: [build, haskell-tests, examples, pq-verifier]
+    needs:
+      - build
+      - haskell-tests
+      - solidity-examples
+      - algorand-values
+      - algorand-calls
+      - verum-playground
+      - verum-semantics
+      - pq-verifier
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
       - name: Require every job above to have passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "build, haskell-tests, examples, pq-verifier: $RESULTS"
-          test "$RESULTS" = "success success success success"
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS"
 
   format:
     name: Haskell formatting (ormolu)
