@@ -165,7 +165,7 @@ The block before a deadline, the deadline and the block after; amounts of 0 and 
 | Milestone | Why it is separate |
 |---|---|
 | 5. Regression suite of verifier corrections | Independent of this work. Done since: [regression matrix](../research/verum/assurance/regression-matrix.md) |
-| 6. Reproducing a verification report | Changes the compiler and a public format: needs its own spec, and human review |
+| 6. Reproducing a verification report | Changes the compiler and a public format. [Approved](reproducible-verification-reports.md), and under way |
 | 8. Formal semantics, and Lean | The interpreter is its starting point. Lean is not installed here |
 | 9. `verum` command, and evaluation of agents | A user-facing interface; paid model runs need permission |
 | 10. TLA+ | TLC is not installed here |
