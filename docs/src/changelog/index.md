@@ -11,6 +11,11 @@ Entries dated 2026 and later are changes made in this independent continuation o
   `{!rsh} Map.sum` still fails.
   See @{seclink("vsp-map-invariants")}.
 + 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
++ 2026/12/25: `verify.json` says what it is about: the digests of every file that the program was compiled from and of every file that was emitted, the options, and the version and settings of solc.
+  The new fields are `vr_schemaVersion`, `vr_inputs`, `vr_options`, `vr_solc` and `vr_outputs`.
+  Nothing that was there changes, and neither do generated contracts.
+  See @{seclink("guide-verified-solidity")}.
++ 2026/12/25: The compiler stops if a file has changed when it is used a second time in one run.
 
 ## 0.1.14: 2026/12
 
