@@ -304,9 +304,9 @@ setOptions({ connectors: [ETH] });
 
 ## {#RA0003} RA0003
 
-This error indicates that the program will not work on Algorand, for the reasons listed.
+This error indicates that the program will not work on Algorand, for the reasons that the warning before it lists.
 Each one is a feature that Algorand does not have, or a limit that a step of the program always exceeds, such as 2,048 bytes of arguments or 1,024 bytes of logs.
-You only get it with `--algo-strict`; without that option, it is the warning @{seclink("RW0002")}.
+You only get it with `--algo-strict`; without that option, there is only the warning, @{seclink("RW0002")}.
 
 You can fix this error by changing the program so that it stays within the limits, or by compiling it only for Ethereum-like connectors:
 
