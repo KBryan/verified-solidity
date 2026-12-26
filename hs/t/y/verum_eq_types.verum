@@ -1,24 +1,24 @@
 verum 0.1
-// `==` and `!=` compare values of the same type, of any type.
+// `==` and `!=` compare values of the same type. Those of a data type
+// can only be compared if the compiler knows them: n/Err_Verum_DataEquality.
 type State = Idle | Busy { n: UInt }
 
-fn same(a: Maybe(UInt), b: Maybe(UInt)) -> Bool = a == b
+fn same(a: UInt, b: UInt) -> Bool = a == b
 
 protocol main {
   setOptions({ connectors: [ETH] })
-  participant A { x: UInt, b: Bool, s: Bytes(4), m: Maybe(UInt) }
+  participant A { x: UInt, b: Bool, s: Bytes(4) }
   at A {
     let x = reveal(interact.x)
     let b = reveal(interact.b)
     let s = reveal(interact.s)
-    let m = reveal(interact.m)
   }
-  A publishes (x, b, s, m) {
+  A publishes (x, b, s) {
     assert(x == x)
     assert((x != 0) == (x > 0))
     assert(b == b and (b != true) == (not b))
     assert(s == s)
-    assert(same(m, m))
+    assert(same(x, x))
     assert(Idle == Idle)
     assert(Busy { n: x } == Busy { n: x })
     assert(Idle != Busy { n: x })

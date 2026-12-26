@@ -3064,6 +3064,34 @@ You can fix this error by using another name:
 const Point = Object({ xPosition: UInt });
 ```
 
+## {#RE0146} RE0146
+
+This error indicates that a Verum program compares two values of a data type, or two values that contain one, such as a record with a `{!rsh} Maybe` in it.
+It is also reported if a function of the library makes the comparison, as `eq` and `includes` do.
+
+The generated Solidity compares digests of the two values, and these also cover the payloads of constructors that are not in use.
+Whoever calls the contract chooses what is in them, so it could find two equal values different.
+
+For example, the code below erroneously compares two items:
+
+```verum
+type Item = | Empty | Potion { doses: UInt }
+
+fn isEmpty(item: Item) -> Bool = item == Empty
+```
+
+You can fix this error by using `match`, which looks only at the constructor and its own payload:
+
+```verum
+fn isEmpty(item: Item) -> Bool = match item {
+  Empty => true,
+  Potion { doses } => false
+}
+```
+
+Comparisons that the compiler can decide, as in `assert(f(1) == Empty)` outside of a protocol, are allowed.
+Reach programs are not checked for this.
+
 ## {#RETH0000} RETH0000
 
 This error indicates that a View or API uses more arguments than are supported on the ETH connector.

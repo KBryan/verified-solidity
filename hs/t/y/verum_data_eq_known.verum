@@ -1,0 +1,25 @@
+verum 0.1
+// What the compiler can decide, or compares payload by payload, is allowed.
+type C = | Empty | Potion { doses: UInt }
+fn sip(c: C) -> C = match c {
+  Empty => Empty,
+  Potion { doses } => if doses > 1 { Potion { doses: doses - 1 } } else { Empty }
+}
+assert(sip(Potion { doses: 1 }) == Empty)
+assert(sip(Potion { doses: 3 }) == Potion { doses: 2 })
+assert(Empty != Potion { doses: 0 })
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone { f: ({ x: UInt, y: Bool }, { x: UInt, y: Bool }) -> Bool }
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.f(a, b) as answer {
+          answer(a == b and Potion { doses: a.x } == Potion { doses: b.x })
+          next ()
+        }
+      }
+  }
+}

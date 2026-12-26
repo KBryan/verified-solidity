@@ -6,6 +6,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: **Security:** Verum programs can no longer compare values of a data type with `==` or `!=` in a contract; use `match`.
+  The generated Solidity also compared payloads that are not in use, so whoever called the contract could make two equal values different.
+  The error is @{seclink("RE0146")}.
+  Reach programs are not changed, and still have this problem.
 + 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
 
 ## 0.1.14: 2026/12

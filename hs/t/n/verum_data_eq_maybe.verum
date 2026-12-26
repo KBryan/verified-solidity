@@ -1,0 +1,18 @@
+verum 0.1
+// `Maybe` is a data type.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone { f: (Maybe(UInt), Maybe(UInt)) -> Bool }
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.f(a, b) as answer {
+          answer(a == b)
+          next ()
+        }
+      }
+  }
+}

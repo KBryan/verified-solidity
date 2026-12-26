@@ -81,7 +81,7 @@ The operators, from the loosest binding to the tightest:
 | `or` | |
 | `and` | |
 | `not` | |
-| `==`, `!=`, `<`, `<=`, `>`, `>=` | Do not chain. `==` and `!=` need both sides to have the same type. |
+| `==`, `!=`, `<`, `<=`, `>`, `>=` | Do not chain. `==` and `!=` need both sides to have the same type, and [no data type in it](##RE0146) unless the compiler knows both values. |
 | `+`, `-` | Checked for overflow and underflow. |
 | `*`, `/`, `%` | Checked for overflow and division by zero. `/` truncates. |
 

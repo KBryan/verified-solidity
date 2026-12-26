@@ -1,0 +1,18 @@
+verum 0.1
+// `!=` is `==`, negated.
+type C = | Empty | Potion { doses: UInt }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone { f: (C, C) -> Bool }
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.f(a, b) as answer {
+          answer(a != b)
+          next ()
+        }
+      }
+  }
+}

@@ -175,6 +175,7 @@ data EvalError
   | Err_BytesDyn_Slice_Size
   | Err_ThisViewSecs_NotInView
   | Err_InvalidFieldName String
+  | Err_Verum_DataEquality
   deriving (Eq, Generic)
 
 instance HasErrorCode EvalError where
@@ -331,6 +332,7 @@ instance HasErrorCode EvalError where
     Err_BytesDyn_Slice_Size {} -> 143
     Err_ThisViewSecs_NotInView {} -> 144
     Err_InvalidFieldName {} -> 145
+    Err_Verum_DataEquality {} -> 146
 
 --- FIXME I think most of these things should be in Pretty
 
@@ -813,5 +815,7 @@ instance Show EvalError where
       "`thisViewSecs` may only be used in the body of a view function, where it is the time of the block in which the view is read."
     Err_InvalidFieldName n ->
       "Invalid name: " <> show n <> ". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`."
+    Err_Verum_DataEquality ->
+      "Verum does not compare values of a data type, or that contain one, such as a `Maybe`: the contract could find equal values different. Use `match`."
     where
       displayPrim = drop (length ("SLPrim_" :: String)) . conNameOf

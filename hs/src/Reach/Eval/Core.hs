@@ -44,6 +44,7 @@ import Reach.Pandemic
 import Reach.Parser
 import Reach.Texty (pretty)
 import Reach.Util
+import Reach.Verum (isVerumPath)
 import Reach.Warning
 import Safe (atMay, maximumMay, readMay)
 import System.Directory
@@ -2319,12 +2320,25 @@ evalPolyEq lvl x y =
         _ ->
           case typeEqb lty rty of
             False -> retBool False
-            True -> hashAndCmp (lvl, l) (lvl, r)
+            True -> do
+              when (typeHasData lty) refuseInVerum
+              hashAndCmp (lvl, l) (lvl, r)
   where
     andMapEq ls rs = do
       xs <- zipWithM (\l r -> snd <$> evalPolyEq lvl l r) ls rs
       foldrM evalAnd (SLV_Bool sb True) xs
     -- Logical and for SL bool values
+    -- The digest of a Data instance on Ethereum covers the payloads of all of
+    -- its variants, and a caller chooses what is in those that are not used. So
+    -- equal instances can have different digests (#141). Reach programs keep
+    -- this; a Verum program may not depend on it, also not through a library.
+    refuseInVerum :: App ()
+    refuseInVerum = do
+      at <- withAt id
+      fs <- asks e_stack
+      let callSites = [c | SLC_CloApp c _ _ <- fs]
+      when (any (maybe False isVerumPath . srcloc_file) $ at : callSites) $
+        expect_ Err_Verum_DataEquality
     hashAndCmp :: SLSVal -> SLSVal -> App SLSVal
     hashAndCmp l r = do
       l' <- getHash l

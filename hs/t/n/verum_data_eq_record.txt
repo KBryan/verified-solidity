@@ -1,0 +1,28 @@
+warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
+
+  ./verum_data_eq_record.verum:7:17:application
+
+  7|   api Ops by anyone { f: ({ c: (C, UInt), n: UInt }, { c: (C, UInt), n: UInt }) -> Bool }
+
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
+
+warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
+
+  ./verum_data_eq_record.verum:7:17:application
+
+  7|   api Ops by anyone { f: ({ c: (C, UInt), n: UInt }, { c: (C, UInt), n: UInt }) -> Bool }
+
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
+
+reachc: error[RE0146]: Verum does not compare values of a data type, or that contain one, such as a `Maybe`: the contract could find equal values different. Use `match`.
+
+  ./verum_data_eq_record.verum:13:25:application
+
+  13|           answer(a == b)
+
+Trace:
+  in [unknown function] from (./verum_data_eq_record.verum:13:19:function exp) at (./verum_data_eq_record.verum:13:47:application)
+  in [unknown function] from (./verum_data_eq_record.verum:12:43:function exp) at (./verum_data_eq_record.verum:12:43:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0146-re0146
+

@@ -93,6 +93,16 @@ maybeT t = T_Data $ M.fromList $ [("None", T_Null), ("Some", t)]
 eitherT :: DLType -> DLType -> DLType
 eitherT lt rt = T_Data $ M.fromList $ [("Left", lt), ("Right", rt)]
 
+-- | Whether a value of this type is, or contains, a @Data@ instance.
+typeHasData :: DLType -> Bool
+typeHasData = \case
+  T_Data _ -> True
+  T_Array t _ -> typeHasData t
+  T_Tuple ts -> any typeHasData ts
+  T_Object m -> any typeHasData m
+  T_Struct ts -> any (typeHasData . snd) ts
+  _ -> False
+
 dataTypeMap :: DLType -> M.Map SLVar DLType
 dataTypeMap = \case
   T_Data m -> m

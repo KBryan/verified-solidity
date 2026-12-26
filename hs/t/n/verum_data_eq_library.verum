@@ -1,0 +1,18 @@
+verum 0.1
+// A library function that compares.
+type C = | Empty | Potion { doses: UInt }
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone { f: (C, C) -> Bool }
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.f(a, b) as answer {
+          answer(eq(a, b))
+          next ()
+        }
+      }
+  }
+}

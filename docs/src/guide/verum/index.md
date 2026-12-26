@@ -81,7 +81,8 @@ Comments start with `//`.
 - `if c { a } else { b }` is an expression.
 - `x |> f(a)` is `f(x, a)`: the piped value is the first argument, which matches Reach's collection-first library (`xs |> Array.map(f)`).
 - The operators are `or`, `and` and `not`; the comparisons `==`, `!=`, `<`, `<=`, `>` and `>=`, which do not chain; `+` and `-`; and `*`, `/` and `%`.
-- `==` and `!=` compare two values of the same type, of any type.
+- `==` and `!=` compare two values of the same type.
+  Values of a data type, or that contain one, such as a `Maybe`, can only be compared while the program compiles: use `match` instead, or see @{seclink("RE0146")}.
   Values of different types are a type error, not unequal: `b == 0` for a `Bool` is refused, as is a `Bytes(4)` compared with `"ab"` (a `Bytes(2)`).
   Compare a `UInt256` with `UInt256(n)`, not a plain number.
   Types themselves (`typeOf(x) == UInt`) cannot be compared.
