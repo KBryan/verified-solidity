@@ -2733,6 +2733,11 @@ evalPrimOp sp sargs = do
           liftIO $ modifyIORef vr $ M.insert dv r
         _ -> return ()
       let da = DLA_Var dv
+      -- These claims never fail: the verifier assumes that every variable is in
+      -- the range of its type, and `da` is one. The real checks are made above,
+      -- before the variable of the result exists (`productFits`). On Algorand,
+      -- `muldiv` has no such check of its quotient, but `divw` aborts if the
+      -- quotient overflows.
       let chkMul t = do
             ca <- doCmp (PLE t) [da, lim_maxUInt_a]
             dopClaim ca "mul overflow"
@@ -2743,9 +2748,11 @@ evalPrimOp sp sargs = do
       return $ (lvl, SLV_DLVar dv)
 
 -- | Whether every connector of the program computes the product of `muldiv`
--- without a limit on its size. Algorand does; Ethereum does not.
+-- without a limit on its size. Algorand does; Ethereum does not. This names
+-- the connectors that do, so that one it does not know is taken not to, and
+-- the product is claimed to fit.
 hasWideProduct :: App Bool
-hasWideProduct = M.notMember "ETH" <$> readDlo dlo_connectors
+hasWideProduct = all (== "ALGO") . M.keys <$> readDlo dlo_connectors
 
 liftPrimOp :: DLType -> PrimOp -> [DLArg] -> App DLArg
 liftPrimOp t p as = do
