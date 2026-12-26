@@ -177,12 +177,14 @@ def main():
         for i, (n, v) in enumerate(ITEM.items()):
             for j in (False, True):
                 check("get(%s)" % n, node.call("Ops_get", v(j), box=b"\0" + v(False)), u(i + 1))
-        # There is no such variant
-        got = node.call("Ops_item", data(40, 3))
-        count += 1
-        if got is not None:
-            failed += 1
-            print("FAIL a variant that does not exist is accepted")
+        # There is no such variant. If this stopped the contract, then a caller
+        # could store such a value, and every step that hashes it would fail.
+        for tag in (3, 255):
+            for j in (False, True):
+                bad = data(40, tag, b"", j)
+                check("digest(variant %d)" % tag, node.call("Ops_item", bad), sha(data(40, tag)))
+                for n, v in ITEM.items():
+                    check("variant %d == %s" % (tag, n), node.call("Ops_same", bad, v(j)), b"\0")
     finally:
         docker("rm", "-f", node.id)
     print("%d checks, %d failed" % (count, failed))

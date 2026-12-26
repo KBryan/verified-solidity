@@ -2336,11 +2336,19 @@ ccanonical t =
         unless (all (== maxsz) szs) $ do
           op "dup"
           cGetTag
+          -- Nothing checks the tag of an argument, so it can be one that does
+          -- not exist, and be stored. This must not fail then, or whoever sent
+          -- it could stop every later step that hashes it. It is treated as
+          -- the first variant here, but it keeps its tag, so that its digest is
+          -- not that of any value.
+          op "dup"
+          cint $ fromIntegral $ length szs
+          op "<"
+          op "*"
           cint 8
           op "*"
           cp $ mconcat $ map (itob 8 . (1 +)) szs
           op "swap"
-          -- This fails if there is no such variant
           op "extract_uint64"
           -- [ v, used ]
           cint 0
