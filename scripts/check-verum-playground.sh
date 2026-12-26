@@ -8,7 +8,8 @@
 # 2. Each rejected-*.verum must be refused, its first diagnostic must have the
 #    category its `// expect:` line names, and no Solidity may be emitted.
 # 3. The emitted contracts must pass examples/verum/foundry-test (skipped,
-#    with a notice, when forge is not installed).
+#    with a notice, when forge is not installed): as Foundry compiles them, and
+#    with the bytecode whose digest is in the report.
 #
 # Artifacts and diagnostics are left in OUTDIR if one is given. Programs
 # compile in parallel, 6 at a time (JOBS overrides this).
@@ -109,4 +110,14 @@ optimizer = true
 fs_permissions = [{ access = "read", path = "./out" }]
 EOF
 cd "$W"
+forge test
+set --
+for d in "$ROOT"/examples/verum/*/index.verum; do
+  d=$(basename "${d%/index.verum}")
+  set -- "$@" "$d=$OUT/$d/index/index.main.sol"
+done
+"$ROOT/scripts/emitted_bytecode.py" "$W" "$@" \
+  "merchant-treasury-corrected=$OUT/merchant-treasury/corrected/corrected.main.sol" \
+  "caller-rules=$OUT/foundry-test/caller-rules/caller-rules.main.sol" \
+  "operations=$OUT/foundry-test/operations/operations.main.sol"
 forge test

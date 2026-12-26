@@ -22,6 +22,8 @@ import sys
 import tempfile
 import traceback
 
+import emitted_bytecode
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERUM = os.path.join(ROOT, "examples", "verum")
 CASES = os.path.join(ROOT, "research", "verum", "evidence", "differential", "cases")
@@ -183,14 +185,23 @@ def forge(work, batch):
         f.write(TOML % shutil.which("solc"))
     shutil.copy(os.path.join(VERUM, "foundry-test", "replay", "Replay.sol"), os.path.join(work, "test"))
     for p, traces in batch:
-        shutil.copy(p.sol, os.path.join(work, "src", p.contract + ".sol"))
+        # `forge` needs a contract of this name. The bytecode of the emitted one,
+        # as its report has it, takes its place below.
+        with open(os.path.join(work, "src", p.contract + ".sol"), "w") as f:
+            f.write("pragma solidity ^0.8.26;\ncontract ReachContract { constructor() { revert(); } }\n")
         with open(os.path.join(work, "calls", p.contract + ".jsonl"), "w") as f:
             f.writelines(json.dumps(calls(p, t)) + "\n" for t in traces)
         with open(os.path.join(work, "test", p.contract + ".t.sol"), "w") as f:
             f.write('pragma solidity ^0.8.26;\nimport "./Replay.sol";\ncontract Replay_%s is Replay {\n'
                     '    function name() internal pure override returns (string memory) { return "%s"; }\n}\n'
                     % (p.contract, p.contract))
-    r = run(["forge", "test"], "forge", cwd=work)
+    r = run(["forge", "build"], "forge", cwd=work)
+    if r.returncode == 0:
+        try:
+            emitted_bytecode.put_all(work, {p.contract: p.sol for p, _ in batch})
+        except (emitted_bytecode.Mismatch, OSError, KeyError, ValueError, subprocess.SubprocessError) as e:
+            raise Stop(INFRASTRUCTURE, "no bytecode as in the report: %s" % e)
+        r = run(["forge", "test"], "forge", cwd=work)
     if r.returncode != 0:
         text = r.stdout + r.stderr
         fails = "\n".join(ln for ln in text.splitlines() if ln.startswith("[FAIL"))
@@ -424,7 +435,7 @@ def environment():
         "changedFiles": bool(version(git + ["status", "--porcelain"])),
         "reachc": version([os.environ["REACHC"], "--version"]), "z3": version(["z3", "--version"]),
         "solc": version(["solc", "--version"]), "forge": version(["forge", "--version"]),
-        "evmVersion": "paris", "solidityOptimizer": "via_ir, 200 runs",
+        "evmVersion": "paris", "solidityOptimizer": "as in the report of each contract",
     }
 
 
