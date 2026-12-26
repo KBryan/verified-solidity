@@ -12,13 +12,17 @@ where
 
 import Control.Exception (onException)
 import Control.Monad
+import qualified Data.ByteString as BS
+import qualified Data.ByteString.Base16 as B16
 import Data.IORef
 import Data.List (stripPrefix)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import qualified Data.Set as S
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Lazy.IO as LTIO
+import GHC.Conc (numCapabilities)
 import Reach.APICut
 import Reach.AST.Base
 import Reach.AST.DL
@@ -31,12 +35,14 @@ import Reach.Connector
 import Reach.Connector.ALGO
 import Reach.Connector.ETH_SolCheck
 import Reach.Connector.ETH_Solidity
+import Reach.Connector.ETH_solc (solcAllowOversized)
 import Reach.Diagnostics
 import Reach.EPP
 import Reach.EditorInfo
 import Reach.EraseLogic
 import Reach.Eval
 import Reach.FloatAPI
+import Reach.Inputs
 import Reach.InterferenceGraph
 import Reach.Linearize
 import Reach.OutputUtil
@@ -72,6 +78,8 @@ data CompilerConfig = CompilerConfig
   , ccVerifyReport :: Bool
   , ccCompanionCheck :: CompanionCheckLevel
   , ccCompanionNoSolver :: Bool
+  , ccAllowOversized :: Bool
+  , ccAlgoStrict :: Bool
   }
 
 all_connectors :: Connectors
@@ -286,7 +294,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           putStrLn "!!! Verification Disabled.  !!!"
           putStrLn "!!! Assertions NOT checked. !!!"
           putStrLn "!!! This is not safe.       !!!"
-          return $ return ()
+          return $ const $ return ()
         True -> do
           -- Before the proofs, which can take minutes
           requireTool T_Z3
@@ -318,12 +326,44 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                 concatMap
                   (\smr -> map ((,) smr) $ solCheckFatalProps ccCompanionCheck ccSolOnly smr)
                   companions
-          let writeReport ok =
+          -- `solc` is what the connector said about compiling the contract:
+          -- the settings, and the creation code in hex.
+          let writeReport ok solc =
                 when wantReport $ do
                   acc <- readIORef acc_r
+                  ri_inputs <- takeInputs ccSource
+                  ro_source <- sourceFromHere ccSource
+                  let ri_options =
+                        RunOptions
+                          { ro_sol = ccSolOnly
+                          , ro_exports = S.toAscList <$> ccTops
+                          , ro_verifyTimeout = ccVerifyTimeout
+                          , ro_verifyFailOnce = ccVerifyFirstFailQuit
+                          , ro_companionCheck = T.pack $ showCompanionCheckLevel ccCompanionCheck
+                          , ro_companionNoSolver = ccCompanionNoSolver
+                          , ro_allowOversized = ccAllowOversized
+                          , ro_threads = numCapabilities
+                          , ..
+                          }
+                  ri_solc <- forM solc $ \(su_settings, _) -> do
+                    su_version <- solCheckSolcVersion
+                    return $ SolcUse {..}
+                  ri_outputs <-
+                    case (ccSolOnly, solc) of
+                      (True, Just (_, code)) -> do
+                        let own = map (snd . ccOutput' True) ["sol", "abi.json", "errors.json"]
+                        let copies = [compFp smr | smr <- companions, isJust $ smr_artifact smr]
+                        ou_files <- forM (own <> copies) $ \f ->
+                          OutputFile (T.pack $ takeFileName f) . sha256Hex <$> BS.readFile f
+                        ou_creationCode <-
+                          case B16.decodeBase16Untyped $ TE.encodeUtf8 code of
+                            Right b -> return $ sha256Hex b
+                            Left m -> solDie $ "reachc: solc returned creation code that is not hexadecimal: " <> T.unpack m
+                        return $ Just $ Outputs {..}
+                      _ -> return Nothing
                   let (_, vrf) = ccOutput' True "verify.json"
                   writeVerifyReport vrf $
-                    mkVerifyReport (T.pack ccSource) (T.pack outputFile) ok dlo_verifyArithmetic companions acc
+                    mkVerifyReport (RunIdentity {..}) (T.pack ccSource) (T.pack outputFile) ok dlo_verifyArithmetic companions acc
           VerifyReportAccum {..} <- readIORef acc_r
           recordApp $
             AppResult
@@ -336,7 +376,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
               , ar_omittedRepeats = vra_reps
               }
           -- On failure the report (vr_verified: false) is the only artifact.
-          unless (ec == ExitSuccess && null fatals) $ writeReport False
+          unless (ec == ExitSuccess && null fatals) $ writeReport False Nothing
           maybeDie ec
           unless (null fatals) $ solDie $ solCheckFatalMsg fatals
           -- This relies on the invariants, so it waits until they are proved.
@@ -347,11 +387,11 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
             a {vra_stuckFunds = Just $ map (stuckJson $ T.pack . redactAbsStr cwd . show) sfs}
           forM_ (listToMaybe $ concatMap sf_at sfs) $ \at ->
             emitWarning (Just at) $ W_StuckFunds sfs
-          return $ do
+          return $ \solc -> do
             when ccSolOnly $
               forM_ (filter (isJust . smr_artifact) companions) $ \smr ->
                 copyFile (smr_srcAbs smr) (compFp smr)
-            writeReport True
+            writeReport True solc
       -- Once we know that we've passed the verification engine, we can
       -- remove variables that only occur in `assert` and `invariant`
       -- statements. The only hard part of this is noticing that some loop
@@ -473,6 +513,9 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
       -- This only looks at the "C" piece
       let cgOutput = ccOutput'
       let cgAbi = ccSolOnly
+      let cgAlgoStrict = ccAlgoStrict
+      solc_r <- newIORef Nothing
+      let cgNoteSolc settings code = writeIORef solc_r $ Just (settings, code)
       let cgCfg = ConGenConfig {..}
       -- Under --sol a failure anywhere in code generation (solc errors, the
       -- bytecode size limit, ...) must not leave a partial artifact set.
@@ -485,7 +528,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           let n = conName c
           loud $ "running connector " <> show n
           conGen c cgCfg $ plp_cpp p
-        finishArtifacts
+        finishArtifacts =<< readIORef solc_r
         return crs
       -- Those connector info things will be given to the JS code to get
       -- included in the actual backend.
@@ -521,6 +564,9 @@ compile (CompilerConfig {..}) = do
       , scc_timeout = ccVerifyTimeout
       , scc_noSolver = ccCompanionNoSolver
       }
+  -- What `--sol` emits is to be deployed. Otherwise the contract can be for a
+  -- local network, which can allow any size.
+  solcAllowOversized $ ccAllowOversized || not ccSolOnly
   -- Verum promises that verification cannot be switched off.
   when (isVerumPath ccSource && not ccShouldVerify) $
     solDie "reachc: a Verum program is always verified; it cannot be compiled with verification disabled"
@@ -572,6 +618,15 @@ compile (CompilerConfig {..}) = do
   -- `compileProg` is embedded into `compileDApp`, and will be called on
   -- the resulting DLProg.
   mapM_ compileDApp $ S.toAscList $ fromMaybe avail ccTops
+
+-- | The path to the program from the working directory, if it is below it.
+sourceFromHere :: FilePath -> IO (Maybe FilePath)
+sourceFromHere fp = do
+  here <- getCurrentDirectory
+  p <- pathFrom here <$> makeAbsolute fp
+  return $ case splitDirectories p of
+    ".." : _ -> Nothing
+    _ -> Just p
 
 -- | Refuse to go on, for a reason that is not a coded error.
 solDie :: String -> IO a

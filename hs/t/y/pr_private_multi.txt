@@ -10,5 +10,5 @@ warning[RW0006]: This program uses network seconds, which are unreliable on most
 
   
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0006
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0006-rw0006
 

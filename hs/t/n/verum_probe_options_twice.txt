@@ -25,12 +25,12 @@ Verification failed:
   Verifying when NO participants are honest
 Checked 5 theorems; 2 failures (and 1 omitted repeats) :'(
 
-For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
 warning[RW0000]: The `untrustworthyMaps` option is deprecated. All maps are now trustworthy.
 
   ./verum_probe_options_twice.verum:5:32:property binding
 
   5|   setOptions({ untrustworthyMaps: true })
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0000
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0000-rw0000
 

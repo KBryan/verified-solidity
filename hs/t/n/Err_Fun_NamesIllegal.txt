@@ -4,5 +4,5 @@ reachc: error[RE0045]: Invalid function expression. Anonymous functions must not
 
   7|   x.map(function m(i){ return i + 1; });
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0045
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0045-re0045
 

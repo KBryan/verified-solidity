@@ -27,7 +27,7 @@ This checks 48 theorems and writes `build/index.main.sol`, `build/index.main.abi
 ## Runtime guards
 
 + The deadline is `thisConsensusTime() + window`. Block numbers are nowhere near 2^256, but the verifier does not know that, and when the Creator is dishonest it does not assume a published `window` fits in a `UInt` either. An `enforce` rejects the deployment if the sum would overflow.
-+ A refund `enforce`s that the pledge is at most what is left. The pledges always sum to what is left, so this never fails, but that is a fact about the sum of a `Map`. Under `reach sol`, an invariant using `Map.sum()` or `Map.size()` cannot be proved, because the fold's own additions are checked for overflow. So the sum is not stated, and this one comparison is checked at runtime instead.
++ A refund `enforce`s that the pledge is at most what is left. The pledges always sum to what is left, so this never fails, but that is a fact about the sum of a `Map`. Under `reach sol`, an invariant using `Map.sum()` cannot be proved, because the fold's own additions are checked for overflow. So the sum is not stated, and this one comparison is checked at runtime instead.
 
 Because the sum is not part of the proof, the verifier does not show that each backer gets back exactly what they pledged. It shows that no refund pays out more than the contract holds and that the program can only exit with a zero balance.
 

@@ -4,5 +4,5 @@ reachc: error[RE0145]: Invalid name: "g() external; function h". The name of a f
 
   8|   const r = remote(c, { f: Fun([], Null) }, { f: 'g() external; function h' });
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0145
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0145-re0145
 

@@ -14,11 +14,13 @@
 module Reach.Connector.ETH_SolCheck
   ( CompanionCheckLevel (..)
   , parseCompanionCheckLevel
+  , showCompanionCheckLevel
   , SolCheckCfg (..)
   , solCheckSetCfg
   , solCheckRegisterSol
   , solCheckRegisterOpaque
   , solCheckTakeModules
+  , solCheckSolcVersion
   , solCheckSummary
   , solCheckFatalProps
   , solCheckFatalMsg
@@ -59,6 +61,12 @@ parseCompanionCheckLevel = \case
   "off" -> Just CCL_Off
   _ -> Nothing
 
+showCompanionCheckLevel :: CompanionCheckLevel -> String
+showCompanionCheckLevel = \case
+  CCL_Require -> "require"
+  CCL_Warn -> "warn"
+  CCL_Off -> "off"
+
 data SolCheckCfg = SolCheckCfg
   { scc_enabled :: Bool
   , scc_timeout :: Integer
@@ -73,7 +81,7 @@ solCheckCfgR :: IORef SolCheckCfg
 solCheckCfgR = unsafePerformIO $ newIORef defaultSolCheckCfg
 
 {-# NOINLINE solCheckRegR #-}
-solCheckRegR :: IORef (M.Map (FilePath, String) SolModuleReport)
+solCheckRegR :: IORef (M.Map (FilePath, String, Maybe EvmVersion) SolModuleReport)
 solCheckRegR = unsafePerformIO $ newIORef mempty
 
 {-# NOINLINE solCheckProbeR #-}
@@ -113,8 +121,8 @@ instance FromJSON SolcDiags where
 -- The standard-json request for an SMTChecker-only run: no code generation is
 -- requested, only model-checker diagnostics. The source key is the path as
 -- written so diagnostic locations stay relative and reproducible.
-solCheckRequest :: Integer -> FilePath -> Value
-solCheckRequest tmo solf =
+solCheckRequest :: Maybe EvmVersion -> Integer -> FilePath -> Value
+solCheckRequest mevm tmo solf =
   object
     [ ("language", "Solidity")
     , ( "sources"
@@ -125,21 +133,22 @@ solCheckRequest tmo solf =
           ]
       )
     , ( "settings"
-      , object
-          [ ( "modelChecker"
-            , object
-                [ ("engine", "chc")
-                , ("targets", toJSONList (["assert", "overflow", "underflow", "divByZero"] :: [String]))
-                , ("timeout", toJSON tmo)
-                , ("invariants", toJSONList (["contract"] :: [String]))
-                , ("showUnproved", toJSON True)
-                , ("showProvedSafe", toJSON True)
-                ]
-            )
-          , ( "outputSelection"
-            , object [("*", object [("*", toJSONList (["abi"] :: [String]))])]
-            )
-          ]
+      , object $
+          ["evmVersion" .= evm | Just evm <- [mevm]]
+            <> [ ( "modelChecker"
+                 , object
+                     [ ("engine", "chc")
+                     , ("targets", toJSONList (["assert", "overflow", "underflow", "divByZero"] :: [String]))
+                     , ("timeout", toJSON tmo)
+                     , ("invariants", toJSONList (["contract"] :: [String]))
+                     , ("showUnproved", toJSON True)
+                     , ("showProvedSafe", toJSON True)
+                     ]
+                 )
+               , ( "outputSelection"
+                 , object [("*", object [("*", toJSONList (["abi"] :: [String]))])]
+                 )
+               ]
       )
     ]
 
@@ -214,12 +223,12 @@ diagAt fm =
     (_, rest) ->
       T.dropWhileEnd (== ':') $ T.takeWhile (/= '\n') $ T.drop 4 rest
 
-solCheckRunOn :: Integer -> FilePath -> IO (Either String [SolcDiag])
-solCheckRunOn tmo solf = do
+solCheckRunOn :: Maybe EvmVersion -> Integer -> FilePath -> IO (Either String [SolcDiag])
+solCheckRunOn mevm tmo solf = do
   let bp = takeDirectory solf
   (ec, stdout, stderr) <-
     runSolc ["--allow-paths", bp, "--standard-json"] $
-      LB.toStrict $ encode $ solCheckRequest tmo solf
+      LB.toStrict $ encode $ solCheckRequest mevm tmo solf
   case (ec, eitherDecodeStrict stdout) of
     (ExitFailure c, _) ->
       return $
@@ -257,7 +266,7 @@ solCheckProbe noSolver =
                   , "  function f(uint x) public pure { assert(x != 42); }"
                   , "}"
                   ]
-              solCheckRunOn 10000 f >>= \case
+              solCheckRunOn Nothing 10000 f >>= \case
                 Left _ -> return False
                 Right ds ->
                   return $ any ((== "violated") . spr_status) $ solCheckClassify ds
@@ -278,12 +287,13 @@ solCheckSolcVersion =
       writeIORef solCheckVersionR $ Just v
       return v
 
-mkModule :: FilePath -> String -> FilePath -> [SolPropertyResult] -> T.Text -> SolModuleReport
-mkModule solf cn ka props ver =
+mkModule :: FilePath -> String -> Maybe EvmVersion -> FilePath -> [SolPropertyResult] -> T.Text -> SolModuleReport
+mkModule solf cn mevm ka props ver =
   SolModuleReport
     { smr_path = s2t solf
     , smr_contract = s2t cn
     , smr_solcVersion = ver
+    , smr_evmVersion = mevm
     , smr_artifact = Nothing
     , smr_properties = props
     , smr_srcAbs = ka
@@ -292,14 +302,14 @@ mkModule solf cn ka props ver =
 -- Record a companion `.sol` source and analyze it. Called (via the ETH
 -- connector's ContractCode resolution) with the current directory set to the
 -- referencing source file's directory, so `solf` resolves as written.
-solCheckRegisterSol :: FilePath -> String -> IO ()
-solCheckRegisterSol solf cn = do
+solCheckRegisterSol :: FilePath -> String -> EvmVersion -> IO ()
+solCheckRegisterSol solf cn evm = do
   SolCheckCfg {..} <- readIORef solCheckCfgR
   case scc_enabled of
     False -> return ()
     True -> do
       ka <- canonicalizePath solf
-      let k = (ka, cn)
+      let k = (ka, cn, Just evm)
       reg <- readIORef solCheckRegR
       case M.member k reg of
         True -> return ()
@@ -311,11 +321,11 @@ solCheckRegisterSol solf cn = do
               False ->
                 return [SolPropertyResult "companion analysis" "skipped" "" Nothing]
               True ->
-                solCheckRunOn scc_timeout solf >>= \case
+                solCheckRunOn (Just evm) scc_timeout solf >>= \case
                   Left err ->
                     return [SolPropertyResult "companion analysis" "unknown" "" (Just $ s2t err)]
                   Right ds -> return $ solCheckResults ds
-          modifyIORef solCheckRegR $ M.insert k $ mkModule solf cn ka props ver
+          modifyIORef solCheckRegR $ M.insert k $ mkModule solf cn (Just evm) ka props ver
 
 -- Record a pre-compiled (.bin / .json) companion: we cannot analyze bytecode.
 solCheckRegisterOpaque :: FilePath -> Maybe String -> IO ()
@@ -326,9 +336,9 @@ solCheckRegisterOpaque fp mcn = do
     True -> do
       ka <- canonicalizePath fp
       let cn = fromMaybe "" mcn
-      let k = (ka, cn)
+      let k = (ka, cn, Nothing)
       let props = [SolPropertyResult "companion analysis" "opaque-bytecode" "" Nothing]
-      modifyIORef solCheckRegR $ M.insertWith (\_new old -> old) k $ mkModule fp cn ka props ""
+      modifyIORef solCheckRegR $ M.insertWith (\_new old -> old) k $ mkModule fp cn Nothing ka props ""
 
 -- Drain the registry (one app's worth of ContractCode resolutions).
 solCheckTakeModules :: IO [SolModuleReport]

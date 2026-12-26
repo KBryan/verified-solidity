@@ -10,7 +10,7 @@ warning[RW0000]: `deploy` is now deprecated. Use `init`.
 
   10|   deploy();
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0000
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0000-rw0000
 
 warning[RW0004]: There are no publications in the application.
 
@@ -18,5 +18,5 @@ warning[RW0004]: There are no publications in the application.
 
   3| export const main = Reach.App(() => {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0004
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0004-rw0004
 

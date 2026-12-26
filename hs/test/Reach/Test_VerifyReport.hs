@@ -7,11 +7,32 @@ where
 import Data.Aeson (Value, object, toJSON, (.=))
 import Reach.BuildInfo
 import Reach.CommandLine
+import Reach.Inputs
 import Reach.StuckFunds
 import Reach.VerifyReport
 import Reach.Version (versionStr)
 import System.Environment (withArgs)
 import Test.Hspec
+
+identity :: RunIdentity
+identity =
+  RunIdentity
+    { ri_inputs = [InputFile {if_path = "x.rsh", if_sha256 = "aa", if_role = IR_Source}]
+    , ri_options =
+        RunOptions
+          { ro_source = Just "d/x.rsh"
+          , ro_sol = True
+          , ro_exports = Just ["main"]
+          , ro_verifyTimeout = 1000
+          , ro_verifyFailOnce = False
+          , ro_companionCheck = "require"
+          , ro_companionNoSolver = False
+          , ro_allowOversized = False
+          , ro_threads = 4
+          }
+    , ri_solc = Just $ SolcUse "0.8.26+commit.8a97fa7a" $ object ["viaIR" .= True]
+    , ri_outputs = Just $ Outputs [OutputFile "x.main.sol" "bb"] "cc"
+    }
 
 -- The verify.json field names are a public interface consumed by CI
 -- pipelines; this spec locks them.
@@ -44,6 +65,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
             { smr_path = "vault.sol"
             , smr_contract = "Vault"
             , smr_solcVersion = "0.8.26"
+            , smr_evmVersion = Just "paris"
             , smr_artifact = Just "x.main.companion.Vault.sol"
             , smr_properties =
                 [ SolPropertyResult
@@ -67,11 +89,12 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   , stuckJson (const "x.rsh:9:3") $ StuckFunds (Just "gold") Nothing False [mempty]
                   ]
             }
-    let vr = mkVerifyReport "x.rsh" "main" False True [smr] acc'
+    let vr = mkVerifyReport identity "x.rsh" "main" False True [smr] acc'
     let expected :: Value
         expected =
           object
-            [ "vr_source" .= ("x.rsh" :: String)
+            [ "vr_schemaVersion" .= ("1.0" :: String)
+            , "vr_source" .= ("x.rsh" :: String)
             , "vr_app" .= ("main" :: String)
             , "vr_verified" .= False
             , "vr_verifyArithmetic" .= True
@@ -101,6 +124,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        [ "smr_path" .= ("vault.sol" :: String)
                        , "smr_contract" .= ("Vault" :: String)
                        , "smr_solcVersion" .= ("0.8.26" :: String)
+                       , "smr_evmVersion" .= ("paris" :: String)
                        , "smr_artifact" .= ("x.main.companion.Vault.sol" :: String)
                        , "smr_properties"
                            .= [ object
@@ -151,10 +175,39 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        , "sf_at" .= ["x.rsh:9:3" :: String]
                        ]
                    ]
+            , "vr_inputs"
+                .= [ object
+                       [ "path" .= ("x.rsh" :: String)
+                       , "sha256" .= ("aa" :: String)
+                       , "role" .= ("source" :: String)
+                       ]
+                   ]
+            , "vr_options"
+                .= object
+                  [ "source" .= ("d/x.rsh" :: String)
+                  , "sol" .= True
+                  , "exports" .= ["main" :: String]
+                  , "verifyTimeout" .= (1000 :: Int)
+                  , "verifyFailOnce" .= False
+                  , "companionCheck" .= ("require" :: String)
+                  , "companionNoSolver" .= False
+                  , "allowOversized" .= False
+                  , "threads" .= (4 :: Int)
+                  ]
+            , "vr_solc"
+                .= object
+                  [ "version" .= ("0.8.26+commit.8a97fa7a" :: String)
+                  , "settings" .= object ["viaIR" .= True]
+                  ]
+            , "vr_outputs"
+                .= object
+                  [ "files" .= [object ["file" .= ("x.main.sol" :: String), "sha256" .= ("bb" :: String)]]
+                  , "creationCode" .= object ["sha256" .= ("cc" :: String)]
+                  ]
             ]
     toJSON vr `shouldBe` expected
   it "says so when no solver ran and the cache was off" $ do
-    let vr = mkVerifyReport "x.rsh" "main" False True [] emptyVerifyReportAccum
+    let vr = mkVerifyReport identity "x.rsh" "main" False True [] emptyVerifyReportAccum
     vr_solver vr `shouldBe` Nothing
     -- Not analyzed, which is not the same as nothing found
     vr_stuckFunds vr `shouldBe` Nothing
@@ -175,6 +228,16 @@ spec_solCommandLine = describe "reachc --sol flag" $ do
     co_companionCheck (cta_co cta) `shouldBe` Nothing
     co_companionNoSolver (cta_co cta) `shouldBe` False
     co_noSmtCache (cta_co cta) `shouldBe` False
+  it "parses --allow-oversized" $ do
+    off <- withArgs ["--sol", "x.rsh"] $ getCompilerArgs "test"
+    co_allowOversized (cta_co off) `shouldBe` False
+    on <- withArgs ["--sol", "--allow-oversized", "x.rsh"] $ getCompilerArgs "test"
+    co_allowOversized (cta_co on) `shouldBe` True
+  it "parses --algo-strict" $ do
+    off <- withArgs ["x.rsh"] $ getCompilerArgs "test"
+    co_algoStrict (cta_co off) `shouldBe` False
+    on <- withArgs ["--algo-strict", "x.rsh"] $ getCompilerArgs "test"
+    co_algoStrict (cta_co on) `shouldBe` True
   it "parses --no-smt-cache" $ do
     cta <- withArgs ["--sol", "--no-smt-cache", "x.rsh"] $ getCompilerArgs "test"
     co_noSmtCache (cta_co cta) `shouldBe` True

@@ -8,5 +8,5 @@ Trace:
   in "sqrtApprox" from (reach standard library:205:34:function exp) at (./Err_Prim_InvalidArg_Dynamic.rsh:9:26:application)
   in [unknown function] from (./Err_Prim_InvalidArg_Dynamic.rsh:8:17:function exp) at (./Err_Prim_InvalidArg_Dynamic.rsh:8:13:application)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0054
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0054-re0054
 

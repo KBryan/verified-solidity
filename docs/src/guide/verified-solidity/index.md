@@ -44,6 +44,10 @@ A successful compile writes exactly four files into the output directory:
 
 A failing compile exits nonzero, prints the usual counterexample ("Violation Witness") output, still writes `verify.json` (with `"vr_verified": false`) so CI can inspect the failure, and leaves no `.sol` behind.
 
+A contract that is over Ethereum's limits on the size of code fails too, with @{seclink("RETH0002")}, because nobody could deploy it.
+In that case there is no `verify.json` either.
+`--allow-oversized` accepts it, for a network with a higher limit, and `vr_options` records that.
+
 ## The verification report
 
 `verify.json` is a stable, machine-readable summary of what the verifier checked:
@@ -69,6 +73,27 @@ A failing compile exits nonzero, prints the usual counterexample ("Violation Wit
   It is not a proof, and `vr_verified` does not depend on it.
   It is `[]` if the compiler found none, which does not mean that there are none, and `null` if the program did not verify.
   Each entry has `sf_currency` (`"network"`, or the token's name), `sf_needs` (the account without which nothing is paid out, or `null` if no step pays out), `sf_onlyPayer` (whether nobody else pays in) and `sf_at` (where the program waits).
++ `vr_schemaVersion` — the version of this format, now `"1.0"`.
+  A new field does not change it; renaming or removing a field, or changing what one means, does.
+  Reports without it were made by 0.1.14 or older, and do not have the fields below.
++ `vr_inputs` — each file that the program was compiled from, with its `path`, its `sha256` and its `role`: `source`, `import`, `package` or `companion`.
+  A path starts at the program's folder, and a package is named by its commit.
+  A file that a companion contract imports is listed too.
++ `vr_options` — the options that can change the result, such as `verifyTimeout`, in milliseconds.
+  `source` is the path to the program from the working directory, or `null` if the program is outside it.
+  `exports` is `null` if none was named, which means all.
++ `vr_solc` — the `version` of `solc` that compiled the contract, and the `settings` that worked.
+  If `solc` cannot compile a contract with the first settings, the compiler tries others.
+  It is `null` if the program did not verify.
++ `vr_outputs` — `files`, with the `sha256` of each other file in the output directory, and the `sha256` of the `creationCode`.
+  It is `null` if the program did not verify, or was compiled without `--sol`.
+
+`creationCode` is what the compiler got from `solc` with `vr_solc.settings`.
+If you compile the Solidity with other settings, as Foundry does by default, you get other bytecode.
+The comments in the Solidity have the path of the program, so its digest changes with the directory you compile from; that of the creation code does not.
+
+A digest shows which files a report is about.
+It does not show that the report is true: anyone can edit one, and only verifying again tells.
 
 The first compile of a program fills the cache and the next one uses it, so `vr_cache` can differ between two reports about the same source.
 Do not compare reports byte for byte.

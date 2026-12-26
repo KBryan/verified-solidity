@@ -4,6 +4,31 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
+  See @{seclink("guide-verified-solidity-interop-evm")}.
+  solc's SMTChecker now analyzes each companion for the EVM that it is compiled for, which `smr_evmVersion` in `verify.json` records.
++ 2026/12/25: `--algo-strict` makes the compiler fail, with @{seclink("RA0003")}, if a program certainly will not work on Algorand, for example because an API's arguments are over the limit.
+  Without it, that is still only a warning.
++ 2026/12/25: `{!cmd} reach sol` refuses a contract that is too large to deploy on Ethereum, with @{seclink("RETH0002")}.
+  Before, it succeeded, with a warning that the program "succeeds without optimization".
+  `--allow-oversized` accepts such a contract, for a network that allows it.
+  `{!cmd} reach compile` still accepts it, and its warning, @{seclink("RW0009")}, now says what is wrong.
++ 2026/12/25: The warning that Solidity "succeeds without optimization" is given only if it does.
+  When every attempt fails, the error is the only message, and if the attempts fail for different reasons, it gives each.
+  An error such as "stack too deep" is shown, where it was hidden by one about invalid JSON.
++ 2026/12/25: `{!rsh} Map.size` and `{!rsh} Map.count` can be used in invariants under `{!cmd} reach sol` and in Verum.
+  Before, they always failed with `add overflow`, so a program could not say that each operation writes one new entry.
+  `{!rsh} Map.sum` still fails.
+  See @{seclink("vsp-map-invariants")}.
++ 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
++ 2026/12/25: `verify.json` says what it is about: the digests of every file that the program was compiled from and of every file that was emitted, the options, and the version and settings of solc.
+  The new fields are `vr_schemaVersion`, `vr_inputs`, `vr_options`, `vr_solc` and `vr_outputs`.
+  Nothing that was there changes, and neither do generated contracts.
+  See @{seclink("guide-verified-solidity")}.
++ 2026/12/25: The compiler stops if a file has changed when it is used a second time in one run.
+
 ## 0.1.14: 2026/12
 
 This is the first version that this independent continuation of Reach releases, and it has everything since 0.1.13.

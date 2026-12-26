@@ -4,5 +4,5 @@ reachc: error[RE0032]: Invalid Reach l-value syntax: JSMemberDot
 
   6|     obj0.x = 1;
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0032
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0032-re0032
 

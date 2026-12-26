@@ -19,7 +19,7 @@ When you try to compile this program, you will get the following error:
 
 ```
 load: /hs/t/n/stack-example.txt
-md5: 5d56c6a6b2a609bd949a3062eb9c2dd1
+md5: e84bbe0312426cbb87d38029145fc337
 ```
 
 The first block (lines 1-4) provides the category (`error` in this case, but could be `warning`), a code (`RE0088`), and an explanation (`These types are mismatched`).
@@ -65,7 +65,7 @@ When you compile this program, Reach detects the problem and produces a lot of o
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 2-2
 ```
 
@@ -74,7 +74,7 @@ This program does not have a violation of knowledge assertions, so there is no m
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 3-3
 ```
 
@@ -86,7 +86,7 @@ If you want to check with the actual connectors you will use, then you can use t
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 4-4
 ```
 
@@ -100,7 +100,7 @@ You will get extra errors in this mode if you include an `{!rsh} assume`, but fo
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 5-9
 ```
 
@@ -116,7 +116,7 @@ In this case, the error says that at the end of the program ("application exit")
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 11-11
 ```
 
@@ -127,7 +127,7 @@ Reach can synthesize example inputs to provide evidence that the violation is po
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 13-13
 ```
 
@@ -138,7 +138,7 @@ You should rarely read too much into this number, unless the problem is about ar
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 15-17
 ```
 
@@ -159,7 +159,7 @@ This variable is free, because Alice can choose anything she wants for the wager
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 18-23
 ```
 
@@ -171,7 +171,7 @@ This information is in your program in the definition of `getHand`, but we can't
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 25
 ```
 
@@ -182,7 +182,7 @@ This section looks like the witness section, except that the phrase `could` is g
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 27-28
 ```
 
@@ -191,7 +191,7 @@ It also reports the definition of the variable, so we can remind ourselves of th
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 29-30
 ```
 
@@ -201,7 +201,7 @@ Since the program doesn't give this variable a name, Reach can't show a name and
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 31-33
 ```
 
@@ -228,7 +228,7 @@ Basically, we've been shown that there would be 1 atomic network unit left in th
 
 ```
 load: /examples/rps-4-attack/index-bad.txt
-md5: df1782f4e0e219811c199d6d6edc4851
+md5: 74f5f9e7622fc12950a5d4c1028967a8
 range: 35-38
 ```
 
@@ -297,6 +297,18 @@ This error indicates that a program targeting the Algorand connector uses `{!rsh
 Algorand has no raw calldata, so a raw call cannot be compiled for it.
 
 You can fix this error by calling the application through a remote object with `{!rsh} REMOTE_FUN.ALGO` and `{!rsh} rawCall: true`, or by compiling the program only for Ethereum-like connectors:
+
+```reach
+setOptions({ connectors: [ETH] });
+```
+
+## {#RA0003} RA0003
+
+This error indicates that the program will not work on Algorand, for the reasons that the warning before it lists.
+Each one is a feature that Algorand does not have, or a limit that a step of the program always exceeds, such as 2,048 bytes of arguments or 1,024 bytes of logs.
+You only get it with `--algo-strict`; without that option, there is only the warning, @{seclink("RW0002")}.
+
+You can fix this error by changing the program so that it stays within the limits, or by compiling it only for Ethereum-like connectors:
 
 ```reach
 setOptions({ connectors: [ETH] });
@@ -2959,6 +2971,15 @@ This error indicates that you are using a function, like `{!rsh} ContractCode`, 
 
 This error indicates that there was an error while parsing or compiling contract code for `{!rsh} ContractCode`.
 
+If the message says that an instruction is only available for a later VM, name the EVM version that the contract needs:
+
+```reach
+ContractCode({ ETH: { sol: 'Verifier.sol:Verifier', evmVersion: 'cancun' } })
+```
+
+If it says that the source file requires a different compiler version, relax the `pragma`, provided that the code compiles with the version of `solc` that the message names.
+See @{seclink("guide-verified-solidity-interop-evm")}.
+
 ## {#RE0138} RE0138
 
 This error indicates that there was an error while parsing a number in exponential notation.
@@ -3064,9 +3085,31 @@ You can fix this error by using another name:
 const Point = Object({ xPosition: UInt });
 ```
 
-## {#RETH0001} RETH0001
+## {#RETH0000} RETH0000
 
 This error indicates that a View or API uses more arguments than are supported on the ETH connector.
+
+## {#RETH0001} RETH0001
+
+This error indicates that your program uses something that the ETH connector does not support, which the message names.
+You can fix this error by removing it, or by not compiling for ETH, if another connector supports it.
+
+## {#RETH0002} RETH0002
+
+This error indicates that a contract is too large to deploy on Ethereum.
+The limits are 24,576 bytes for the code of a contract ([EIP-170](https://eips.ethereum.org/EIPS/eip-170)) and 49,152 bytes for the code that creates it ([EIP-3860](https://eips.ethereum.org/EIPS/eip-3860)).
+The message gives the smallest size that the compiler reached with any of its settings for `solc`.
+
+`{!cmd} reach sol` stops with this error; `{!cmd} reach compile` gives the warning @{seclink("RW0009")} instead.
+
+You can fix this error by making the program smaller:
+
++ Remove `{!rsh} View`s that nothing on chain reads, and `{!rsh} Events` that nobody watches.
++ Give functions that do almost the same one `{!rsh} API` with an argument that says which: each one gets its own copy of the code that it runs.
++ Replace steps that are repeated with `{!rsh} Array.forEach` or `{!rsh} Array.iota` by a loop: each repetition gets its own copy as well.
++ Move a large computation to a contract of its own, and call it with `{!rsh} remote`.
+
+If you deploy to a network that allows larger contracts, pass `--allow-oversized`.
 
 ## {#REP0000} REP0000
 
@@ -3543,6 +3586,7 @@ be reported to Solidity.
 
 This warning indicates that your program either uses a feature that is not yet supported on Algorand
 or surpasses Algorand's limit on resources.
+The compiler still succeeds; pass `--algo-strict` to make this the error @{seclink("RA0003")}.
 
 ## {#RW0003} RW0003
 
@@ -3676,6 +3720,12 @@ Another z3 may fail to prove something that is true, or have bugs that this vers
 Another solc can produce different bytecode, or refuse the program.
 
 You can fix this warning by installing the version it names; @{seclink("guide-verified-solidity-start")} says how.
+
+## {#RW0009} RW0009
+
+This warning indicates that a contract is too large to deploy on Ethereum, as @{seclink("RETH0002")} describes.
+Only a network that allows larger contracts will accept it, such as a local one that is told to.
+The compiler tries several settings for `solc`, and uses the one that gives the smallest contract.
 
 ## {#RV0000} RV0000
 

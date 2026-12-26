@@ -4,5 +4,5 @@ reachc: error[RE0115]: Time argument must be statically determined as either tim
 
   13|   wait(x ? relativeTime(10) : relativeSecs(10));
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0115
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0115-re0115
 

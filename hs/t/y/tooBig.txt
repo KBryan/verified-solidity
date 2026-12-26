@@ -12,9 +12,6 @@ This is a warning, not a proof, and a program without it can have the same probl
 
   9|     D.publish(x).pay(x);
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0007-rw0007
 
-WARNING: The Solidity compiler, run with optimization, fails on this program, but succeeds without optimization. This indicates a problem with Solidity that Reach is not working around; typically, because it is not possible to do so. You could report this error to Solidity (or Reach). If you do so, this is the message from Solidity:
-The runtime code exceeds the maximum limit; it is 48789, but the limit is 24576
-WARNING: The Solidity compiler, run with optimization, fails on this program, but succeeds without optimization. This indicates a problem with Solidity that Reach is not working around; typically, because it is not possible to do so. You could report this error to Solidity (or Reach). If you do so, this is the message from Solidity:
-The runtime code exceeds the maximum limit; it is 36654, but the limit is 24576
+WARNING: This contract is too large to deploy on Ethereum: its runtime code is 36654 bytes, and the limit is 24576. Only a network that allows larger contracts will accept it.

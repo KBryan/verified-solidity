@@ -238,6 +238,21 @@ If the cap can only rise, the same invariant verifies.
 Compilers built before 2026/12/19 accepted the false invariant above.
 If you used one on a program with such an invariant, compile the program again.
 
+**The number of entries.**
+`m.size()` counts the entries of a `Map`, and `m.count((v) => ...)` those with a property.
+Use one when each accepted call must write one new entry, as when an order or a signature may be used only once:
+
+```reach
+const ops = parallelReduce(0)
+  .invariant(balance() == 0)
+  .invariant(used.size() == ops, "one entry for each operation")
+```
+
+A program that forgets to write to `used`, or that accepts the same key twice, no longer verifies.
+The verifier takes a count to be [at most `UInt.max`](##guide-verum-guarantees-outside), so `size` and `count` need no proof that they do not overflow.
+Your own arithmetic still does, such as `ops + 1`, or an addition in the function that you give to `count`.
+Releases up to 0.1.14 refuse these invariants under `reach sol`, with `add overflow`.
+
 **`Map.sum` does not verify, but a sum can be proved.**
 Under `reach sol`, an invariant such as `saved.sum() == total` fails with `add overflow`, even when it is true: the verifier cannot show that the additions inside `sum` do not overflow.
 Use an addition that stops at `UInt.max` instead, and keep the total below that:

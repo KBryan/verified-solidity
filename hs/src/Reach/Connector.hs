@@ -41,6 +41,10 @@ type ConnectorInfo = Value
 data ConGenConfig = ConGenConfig
   { cgOutput :: Outputer
   , cgAbi :: Bool
+  , -- | Fail if the program certainly will not work on Algorand
+    cgAlgoStrict :: Bool
+  , -- | Told the settings of solc that worked, and the creation code in hex
+    cgNoteSolc :: Value -> T.Text -> IO ()
   }
 
 data Connector = Connector

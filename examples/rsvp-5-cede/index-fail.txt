@@ -12,18 +12,18 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const howMany/739 = <loop variable>;
+  const howMany/735 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1651 = <map reduction>;
+  const v1647 = <map reduction>;
   //    ^ could = 1
-  //      from: reach standard library:170:21:application
+  //      from: ./index-fail.rsh:35:28:application
 
   // Theorem Formalization
 
-  const v1659 = v1651 == (howMany/739 - 1);
+  const v1655 = v1647 == (howMany/735 - 1);
   //    ^ would be false
-  assert(v1659);
+  assert(v1655);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -36,18 +36,18 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const howMany/739 = <loop variable>;
+  const howMany/735 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1097 = <map reduction>;
+  const v1093 = <map reduction>;
   //    ^ could = 1
-  //      from: reach standard library:170:21:application
+  //      from: ./index-fail.rsh:35:28:application
 
   // Theorem Formalization
 
-  const v1105 = v1097 == (howMany/739 - 1);
+  const v1101 = v1093 == (howMany/735 - 1);
   //    ^ would be false
-  assert(v1105);
+  assert(v1101);
 
 Verification failed:
   when NO participants are honest
@@ -59,19 +59,19 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const howMany/739 = <loop variable>;
+  const howMany/735 = <loop variable>;
   //    ^ could = 1
   //      from: ./index-fail.rsh:34:19:while
-  const v1264 = <map reduction>;
+  const v1260 = <map reduction>;
   //    ^ could = 1
-  //      from: reach standard library:170:21:application
+  //      from: ./index-fail.rsh:35:28:application
 
   // Theorem Formalization
 
-  const v1272 = v1264 == (howMany/739 - 1);
+  const v1268 = v1260 == (howMany/735 - 1);
   //    ^ would be false
-  assert(v1272);
+  assert(v1268);
 
 Checked 58 theorems; 3 failures :'(
 
-For a guide to understanding verification failures, see: https://docs.reach.sh/rsh/errors/#how-to-read-verification-failures
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

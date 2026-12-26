@@ -53,8 +53,10 @@ filterOutLines prefix bs0 = bs'
 -- in build/. sol_companion* fixtures reference a fixture-adjacent companion
 -- .sol file; the *skip* variants force the solver-unavailable path (with the
 -- level lowered to warn) so their goldens don't depend on the host's libz3.
+-- sol_only_oversized* fixtures are allowed to be too large to deploy.
 solOnlyArgs :: FilePath -> [String]
 solOnlyArgs afp
+  | "sol_only_oversized" `isPrefixOf` b = ["--sol", "--allow-oversized"]
   | "sol_only" `isPrefixOf` b = ["--sol"]
   | "sol_companion" `isPrefixOf` b =
     ["--sol"]
@@ -64,6 +66,11 @@ solOnlyArgs afp
   | otherwise = []
   where
     b = takeBaseName afp
+
+-- Fixtures named algo_strict* must fail if they cannot work on Algorand.
+algoStrictArgs :: FilePath -> [String]
+algoStrictArgs afp =
+  ["--algo-strict" | "algo_strict" `isPrefixOf` takeBaseName afp]
 
 solOnlyArtifacts :: FilePath -> FilePath -> IO Output
 solOnlyArtifacts dir afp =
@@ -110,7 +117,7 @@ testCompileOut cwd afp = do
   (ec, outs, errs) <-
     withCurrentDirectory dir $ do
       rfp <- makeRelativeToCurrentDirectory cfp
-      readProcessWithExitCode "reachc" (["--disable-reporting"] <> solOnlyArgs afp <> [rfp]) ""
+      readProcessWithExitCode "reachc" (["--disable-reporting"] <> solOnlyArgs afp <> algoStrictArgs afp <> [rfp]) ""
   arts <- solOnlyArtifacts dir afp
   let out = bpack outs
   let err = bpack errs

@@ -12,7 +12,7 @@ This is a warning, not a proof, and a program without it can have the same probl
 
   83|     Contractor.publish(evidence, progress);
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0007-rw0007
 
 WARNING: Compiler instructed to emit for Algorand, but we can statically determine that this program will not work on Algorand, because:
  * Step 0 uses 1176 bytes of logs, but the limit is 1024. Step 0 starts at ./pr179.rsh:61:11:dot.

@@ -35,12 +35,13 @@ It verifies single-level HSS signatures for every LM-OTS type (W1, W2, W4, W8) a
 
 ```sh
 REACH_DOCKER=0 ../../reach sol verifier.rsh
-REACH_DOCKER=0 ../../reach sol index.rsh
+REACH_DOCKER=0 ../../reach sol index.rsh main
+REACH_DOCKER=0 ../../reach sol --allow-oversized index.rsh inspect
 ```
 
 `lms.rsh` holds the LMS code and types that both use, and `encoding.rsh` the operations and their EIP-712 encoding.
 `index.rsh` exports two builds of the account: `main`, to deploy, and `inspect`, which adds the views of its maps.
-The `inspect` build is over the size limit, so Reach warns that it compiles it without optimization.
+The `inspect` build is over the size limit, so it needs `--allow-oversized`, and only a test network can run it.
 Verifying the account records the raw call of `Execute` as an assumption in `build/index.main.verify.json`.
 
 The contract rejects bad requests with `enforce`, not `check`.

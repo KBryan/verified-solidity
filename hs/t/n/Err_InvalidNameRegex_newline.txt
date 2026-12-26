@@ -5,5 +5,5 @@ B evil`
 
   4|   const A = Participant(Bytes.fromHex('0x410a42206576696c'), {});
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0017
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0017-re0017
 
