@@ -36,9 +36,20 @@ theSchema = unsafePerformIO $ either fail return =<< eitherDecodeFileStrict sche
 
 -- | Fails, with each reason, unless this is a report as the schema has it.
 checkReport :: Value -> IO ()
-checkReport r = case violations theSchema r of
+checkReport r = case violations theSchema r <> wrongCounts r of
   [] -> return ()
   ps -> fail $ unlines $ "verify.json does not match " <> schemaFile <> ":" : ps
+
+-- | Every claim that is counted must be listed, with how it ended.
+wrongCounts :: Value -> [String]
+wrongCounts r =
+  [ "/vr_obligations: " <> show n <> " are " <> st <> ", but " <> k <> " is " <> show (lookup k $ fields r)
+  | (st, k) <- [("proved", "vr_succeeded"), ("failed", "vr_failed"), ("undecided", "vr_timedOut")]
+  , let n = sum [c | o <- maybe [] (map fields . items) $ lookup "vr_obligations" r', lookup "status" o == Just (toJSON st), Just (Success c) <- [fromJSON <$> lookup "count" o]] :: Integer
+  , lookup k r' /= Just (toJSON n)
+  ]
+  where
+    r' = fields r
 
 checkReportFile :: FilePath -> IO ()
 checkReportFile f = checkReport =<< either fail return =<< eitherDecodeFileStrict f
@@ -220,6 +231,10 @@ spec_verifySchema = describe "the schema of verify.json" $ do
     refuses (set "vr_inputs" Null) "/vr_inputs: is not of type"
     refuses (inside ["vr_solidity", "0", "smr_properties", "0", "spr_status"] $ const "ok") "/spr_status: is not one of"
     refuses (const $ toJSON [r]) "/: is not of type"
+  it "notices a claim that is counted and not listed" $ do
+    r <- companionReport ["--sol"] ["  assert(y >= 0);"]
+    checkReport (set "vr_succeeded" (toJSON (1000 :: Int)) r) `shouldThrow` anyIOException
+    checkReport (set "vr_obligations" (toJSON ([] :: [Value])) r) `shouldThrow` anyIOException
   it "matches the report of a program that fails, and of one without --sol" $ do
     bad <- companionReport ["--sol"] ["  assert(y == x);"]
     lookup "vr_verified" (fields bad) `shouldBe` Just (Bool False)

@@ -82,9 +82,34 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                 ]
             , smr_srcAbs = "/abs/vault.sol"
             }
+    let ob st by =
+          Obligation
+            { ob_kind = "assert"
+            , ob_message = Just "x is small"
+            , ob_at = Just "./x.rsh:14:9:application"
+            , ob_mode = Just "generic connector: ALL participants are honest"
+            , ob_status = st
+            , ob_by = by
+            }
+    let dropped = Obligation "assert" Nothing Nothing Nothing CS_Proved SB_Simplification
+    let na = BoundaryAssumption "./x.rsh:16:5:application" "networkPayment" "network" "no overflow"
+    -- Applied from the last to the first
+    let accObs =
+          foldr
+            ($)
+            acc
+            [ vraAddObligation 2 dropped
+            , vraAddObligation 1 $ ob CS_Proved SB_WeakerMode
+            , vraAddObligation 1 $ ob CS_Failed SB_Solver
+            , vraAddObligation 1 $ ob CS_Proved SB_WeakerMode
+            , vraAddObligation 1 $ ob CS_Proved SB_Cache
+            , vraAddNetworkAssumption na
+            , vraAddNetworkAssumption na
+            ]
     let acc' =
-          acc
+          accObs
             { vra_solver = Just $ SolverInfo {si_name = "z3", si_version = "4.12.5"}
+            , vra_queries = Just $ digest 'd'
             , vra_cacheEnabled = True
             , vra_cacheHits = 3
             , vra_cacheMisses = 1
@@ -95,6 +120,17 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   ]
             }
     let vr = mkVerifyReport identity "x.rsh" "main" False True [smr] acc'
+    let claim :: String -> String -> Int -> Value
+        claim st by n =
+          object
+            [ "kind" .= ("assert" :: String)
+            , "message" .= ("x is small" :: String)
+            , "at" .= ("./x.rsh:14:9:application" :: String)
+            , "mode" .= ("generic connector: ALL participants are honest" :: String)
+            , "status" .= st
+            , "by" .= by
+            , "count" .= n
+            ]
     let expected :: Value
         expected =
           object
@@ -149,6 +185,30 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        , "ba_assumed" .= ("havoc: UInt" :: String)
                        ]
                    ]
+            , "vr_networkAssumptions"
+                .= [ object
+                       [ "ba_at" .= ("./x.rsh:16:5:application" :: String)
+                       , "ba_kind" .= ("networkPayment" :: String)
+                       , "ba_callee" .= ("network" :: String)
+                       , "ba_assumed" .= ("no overflow" :: String)
+                       ]
+                   ]
+            , "vr_obligations"
+                .= [ claim "proved" "cache" 1
+                   , -- the first of these came before the failure
+                     claim "proved" "weaker-mode" 2
+                   , claim "failed" "solver" 1
+                   , object
+                       [ "kind" .= ("assert" :: String)
+                       , "message" .= (Nothing :: Maybe String)
+                       , "at" .= (Nothing :: Maybe String)
+                       , "mode" .= (Nothing :: Maybe String)
+                       , "status" .= ("proved" :: String)
+                       , "by" .= ("simplification" :: String)
+                       , "count" .= (2 :: Int)
+                       ]
+                   ]
+            , "vr_queries" .= object ["sha256" .= digest 'd']
             , "vr_compiler"
                 .= object
                   [ "name" .= ("reachc" :: String)

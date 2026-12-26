@@ -54,7 +54,18 @@ verify vst_vo lp@(LLProg {llp_opts}) = do
   fs <- readCounter vst_res_fail
   ts <- readCounter vst_res_time
   rs <- readCounter vst_res_reps
-  forM_ (vo_report vst_vo) $ \r ->
+  -- The optimizer only counts the claims that it finds to be true.
+  let simplified =
+        Obligation
+          { ob_kind = "assert"
+          , ob_message = Nothing
+          , ob_at = Nothing
+          , ob_mode = Nothing
+          , ob_status = CS_Proved
+          , ob_by = SB_Simplification
+          }
+  forM_ (vo_report vst_vo) $ \r -> do
+    when (das > 0) $ modifyIORef r $ vraAddObligation das simplified
     modifyIORef r $ \a ->
       a {vra_succ = ss, vra_fail = fs, vra_time = ts, vra_reps = rs}
   putStr $ "Checked " ++ (show $ ss + fs) ++ " theorems"
