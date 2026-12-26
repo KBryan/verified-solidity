@@ -5,7 +5,7 @@ import Control.Monad
 import Data.Aeson
 import Data.ByteString.Lazy.Char8 (pack, unpack)
 import Data.Either.Extra
-import Data.List.Extra (replace)
+import Data.List.Extra (isPrefixOf, replace)
 import Data.Maybe
 import qualified Data.Set as S
 import qualified Data.Text as T
@@ -17,6 +17,7 @@ import Reach.Compiler
 import Reach.Connector.ETH_SolCheck
 import Reach.Diagnostics
 import Reach.Report
+import Reach.Reproduce
 import Reach.Version
 import Safe
 import System.Directory
@@ -71,6 +72,10 @@ main = do
             print x
             exitWith $ ExitFailure 1
     exitSuccess
+  -- It takes other options, and exits with other codes, than a compile.
+  let isReproduce a = a == "--reproduce" || "--reproduce=" `isPrefixOf` a
+  when (any isReproduce $ takeWhile (/= "--") rawArgs) $
+    reproduceMain versionCliDisp
   args@CompilerToolArgs {..} <- getCompilerArgs versionCliDisp
   let CompilerOpts {..} = cta_co
   let ccSource = co_source

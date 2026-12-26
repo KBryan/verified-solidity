@@ -112,7 +112,7 @@ It does not describe reports made by 0.1.14 or older.
 A report that matches it has the right form, which does not mean that it is true.
 
 A digest shows which files a report is about.
-It does not show that the report is true: anyone can edit one, and only verifying again tells.
+It does not show that the report is true: anyone can edit one, and only [verifying again](##guide-verified-solidity-reproduce) tells.
 
 The first compile of a program fills the cache and the next one uses it, so `vr_cache` can differ between two reports about the same source.
 Do not compare reports byte for byte.
@@ -122,6 +122,47 @@ A minimal CI gate looks like:
 ```cmd
 $ python3 -c "import json; d = json.load(open('build/index.main.verify.json')); assert d['vr_verified'] and d['vr_verifyArithmetic'] and d['vr_theoremCount'] > 0"
 ```
+
+## {#guide-verified-solidity-reproduce} Verifying again from a report
+
+`reachc --reproduce` reads a report, verifies the program again, and says whether the result is the same:
+
+```cmd
+$ reachc --reproduce build/index.main.verify.json
+reproduced: verified, 49 claims
+```
+
+Run it from the folder that the program was compiled from, or name that folder with `--root DIR`.
+`scripts/reach-sol --reproduce` does the same.
+`-o DIR` also writes the outcome to `reproduction.json` in that folder.
+
+It first compares the digests of the files and the versions of `reachc`, `z3` and `solc` with those in the report.
+Then it runs the same `reachc` in a temporary folder, with the options in the report and without the cache, and compares the two reports.
+
+| Exit | Outcome | Meaning |
+|---|---|---|
+| 0 | `reproduced` | The result is the same |
+| 1 | `different` | It ran, and each difference is named |
+| 2 | `not-compared` | It could not tell: for example, a file has changed, a tool has another version, or the report is too old |
+
++ **`reproduced` does not mean verified.**
+  The report of a program that fails can be reproduced too, so read the rest of the line: `reproduced: not verified, 47 claims (3 failed)`.
++ `not-compared` says nothing about the report.
++ If a claim was `proved` and is now `undecided`, the solver gave up, for example on a slower computer.
+  That is `different`, and it does not say that the claim is false.
++ Which counterexample the solver found, how far the cache was used and the number of threads can differ.
++ It compares with the digests in the report, and does not look at the Solidity next to it.
+  To know that a file is the one that the report is about, compare its SHA-256 with the one in `vr_outputs`.
++ Only files below the root are read.
+  If a program uses a companion contract in another folder, such as `../Vault.sol`, compile it from a folder that has both.
++ Nothing is written to the program's folder, and nothing is downloaded.
+  Packages have to be installed already.
++ If the program was compiled from outside its folder, name that folder with `--root`.
+  The Solidity has the path in it, so that file and `errors.json` are not compared then, and the outcome says so.
+
+A result that others can reproduce is still not a proof that a small independent program could check.
+It relies on the compiler, Z3 and `solc`, and a mistake in one of them is reproduced as well.
+The report can come from anyone, but it compiles the program that you have, which is as safe as compiling it in any other way.
 
 A cached answer is trusted, so anyone who can write to the cache can make a false claim pass.
 For a release, verify without it, and have the gate require that:
