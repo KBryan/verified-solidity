@@ -30,17 +30,23 @@ export const main = Reach.App(() => {
   const savedBy = (who) => fromSome(saved[who], 0);
   Bank.savedBy.set(savedBy);
 
+  // `Map.sum` cannot be proved, because its additions might overflow. This one
+  // stops at UInt.max instead, so below that it is the exact sum. It is only
+  // for the proof, and is not in the contract.
+  const addUp = (a, b) =>
+    b <= UInt.max && a <= UInt.max - b ? a + b : UInt.max;
+
   const [ total ] =
     parallelReduce([ 0 ])
       .define(() => { Bank.total.set(total); })
       .invariant(balance() == total, "balance is the total saved")
+      .invariant(saved.reduce(0, addUp) == total, "the accounts add up")
+      .invariant(total < UInt.max, "the sum is exact")
       .while(true)
       .api_(Saver.deposit, (amt) => {
         check(amt > 0, "empty deposit");
+        check(amt < UInt.max - total, "the bank is full");
         return [ amt, (k) => {
-          // An account never exceeds what the bank holds, but the verifier
-          // cannot sum a Map to see that.
-          enforce(savedBy(this) <= UInt.max - amt, "account overflow");
           const now = savedBy(this) + amt;
           saved[this] = now;
           Log.Deposited(this, amt);
@@ -51,8 +57,6 @@ export const main = Reach.App(() => {
       .api_(Saver.withdraw, (amt) => {
         check(amt <= savedBy(this), "more than you saved");
         return [ (k) => {
-          // The same fact again: the accounts sum to `total`.
-          enforce(amt <= total, "more than the bank holds");
           const now = savedBy(this) - amt;
           saved[this] = now;
           transfer(amt).to(this);

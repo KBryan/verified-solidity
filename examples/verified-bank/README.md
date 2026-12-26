@@ -17,20 +17,25 @@ REACH_DOCKER=0 ../../reach sol index.rsh
 ## What is proved
 
 + The contract's balance always equals `total`.
++ The accounts add up to `total`, so a withdrawal that is not debited does not verify.
 + Every withdrawal is covered by the contract's balance.
 + No arithmetic overflows or underflows, so a withdrawal never exceeds the caller's account.
 
 ## Runtime guards
 
-The accounts always sum to `total`, but `Map.sum` cannot be proved under `reach sol`, and this example does not use the form that can ([level 13](../verum/13-token-vault/index.verum) of the Verum playground does).
-Two `enforce`s state what follows from it, and never fail:
+| API | Guard | Why |
+|---|---|---|
+| `deposit` | the amount is above 0 | an empty deposit is a mistake |
+| `deposit` | the new total stays below `UInt.max` | the proof of the sum needs it; there is far less ether than that |
+| `withdraw` | the caller's account has the amount | without it, anyone could take the money of others |
 
-| API | Guard |
-|---|---|
-| `deposit` | the caller's new account balance fits in a `UInt` |
-| `withdraw` | the withdrawal is at most `total` |
+`Map.sum` cannot be proved under `reach sol`, because its additions might overflow.
+So the invariant adds up with a function that stops at `UInt.max`, and another invariant keeps the total below that.
+Neither is in the contract.
+An earlier version had two `enforce`s in their place, which stated less and cost gas.
+[Level 13](../verum/13-token-vault/index.verum) of the Verum playground does the same for an ERC-20 token.
 
 ## What is not proved
 
-+ **That the accounts sum to `total`.** If `withdraw` forgot to debit the caller's account, the program would still verify, and one saver could empty the bank. `foundry-test/` checks the accounts.
++ **Whose account changes, and who is paid.** The sum is the same whoever is credited. If `withdraw` paid the Deployer, the program would still verify. `foundry-test/` checks this.
 + **That a saver can be paid.** A saver whose account is a contract that refuses ether cannot withdraw, and blocks only themselves. `foundry-test/` checks this, and that a saver who calls back while being paid gains nothing.

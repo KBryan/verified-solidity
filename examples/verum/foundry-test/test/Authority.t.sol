@@ -368,6 +368,34 @@ contract VaultAuthority is Authority, VaultHost {
     }
 }
 
+contract PullAuctionAuthority is Authority {
+    string constant raw = "_reachp_2((uint256,(uint8,bool,bool,(uint256))))";
+
+    function all(uint256 n, uint256 bid, uint256 close) internal {
+        row("14-pull-auction", "Bidder_bid(uint256)", abi.encode(n), n, bid);
+        row("14-pull-auction", "Anyone_close()", "", 0, close);
+        // Whoever is owed nothing collects nothing.
+        row("14-pull-auction", "Anyone_collect()", "", 0, ANYONE);
+        row("14-pull-auction", "_reachp_2((uint256,(uint8,bool,bool,(uint256))))", abi.encode(0, 0, false, false, 0), 0, close);
+        row("14-pull-auction", raw, abi.encode(0, 1, false, false, 0), 0, ANYONE);
+        row("14-pull-auction", raw, abi.encode(0, 2, false, false, n), n, bid);
+    }
+
+    function table() internal override {
+        begin("14-pull-auction", 0, abi.encode(0, 5, block.number + 10));
+        all(6, ANYONE, NOBODY);
+        all(5, NOBODY, NOBODY);
+        go(alice, 6, "Bidder_bid(uint256)", abi.encode(6));
+        all(6, NOBODY, NOBODY);
+        all(7, ANYONE, NOBODY);
+        vm.roll(block.number + 10);
+        // Unlike in level 09, anyone can close.
+        all(7, NOBODY, ANYONE);
+        go(carol, 0, "Anyone_close()", "");
+        all(7, NOBODY, NOBODY);
+    }
+}
+
 contract TreasuryAuthority is Authority {
     function all(uint256 n, uint256 spend) internal {
         row("merchant-treasury", "Customer_pay(uint256)", abi.encode(n), n, ANYONE);

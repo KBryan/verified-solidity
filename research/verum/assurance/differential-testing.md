@@ -52,7 +52,8 @@ For a disagreement, calls are removed from the sequence while it still shows the
 
 ## Coverage on 2026-12-25
 
-All 16 programs agree: the 13 levels, the merchant treasury, and the two programs written for tests.
+All 16 programs agree: the 13 levels that there were, the merchant treasury, and the two programs written for tests.
+On 2026-12-26, with level 14 and an invariant about a count in level 11, all 17 agree with seed 1.
 
 | Run | Sequences | Calls after deployment | Accepted | Refused | Transfers |
 |---|---|---|---|---|---|

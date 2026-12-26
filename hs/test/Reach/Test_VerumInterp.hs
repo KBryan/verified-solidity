@@ -11,6 +11,7 @@ where
 import Control.Monad
 import qualified Data.Aeson.Types as A
 import Data.List (isInfixOf, isPrefixOf)
+import qualified Data.Text as T
 import System.Directory
 import System.FilePath
 import Test.Hspec
@@ -224,6 +225,23 @@ spec_verumInterp = describe "Verum's reference interpreter" $ do
     play auction [to "Bidder_bid" 2 11 [VUInt 11], to "Bidder_bid" 3 12 [VUInt 12], (to "Seller@25" 1 0 []) {c_time = 1005}]
       `shouldBe` ["() 0->1", "() 11->2", "() 12->1"]
 
+  it "knows the time of a call, and counts the entries of a `Map`" $ do
+    -- The deadline is an `enforce`, and not a time limit.
+    auction <- level "14-pull-auction" (to "Seller@17" 1 0 [VUInt 10, VUInt 1005])
+    let at t c = c {c_time = t}
+        close = to "Anyone_close" 4 0 []
+        bid who n = to "Bidder_bid" who n [VUInt n]
+    play auction [bid 2 11, bid 3 12, at 1004 close, at 1005 (bid 2 13), at 1005 close, at 1005 (to "Anyone_collect" 2 0 []), at 1005 (to "Anyone_collect" 1 0 [])]
+      `shouldBe` ["()", "()", "refused: enforce: too early to close", "refused: enforce: too late to bid", "()", "11 11->2", "12 12->1"]
+    -- If a ration is not crossed out, the invariant about the count is false.
+    src <- readFile "../examples/verum/11-village-granary/index.verum"
+    let find s = do
+          p <- load ethereum "t.verum" s
+          return $ take 1 [c_fun c | t <- traces ethereum 1 50 16 p, (c, Stopped (FalseClaim _ _)) <- t_steps t]
+        again = T.unpack $ T.replace (T.pack "waiting[this] = false") (T.pack "waiting[this] = true") (T.pack src)
+    find src `shouldBe` Right []
+    find again `shouldBe` Right ["Villager_takeRation"]
+
   it "takes tokens only as far as the caller allows it" $ do
     vault <- level "13-token-vault" (to "Deployer@19" 1 0 [VToken theToken])
     let deposit n k = (to "Saver_deposit" 2 0 [VUInt n]) {c_tokens = k}
@@ -279,6 +297,6 @@ spec_verumInterp = describe "Verum's reference interpreter" $ do
     let no e m = value "" e 9 `says` ("not supported by the interpreter, line 14: " <> m)
     "[n, 1].length" `no` "arrays"
     "Array.sum(array(UInt, [n]))" `no` "`Array.sum`"
-    "thisConsensusTime()" `no` "`thisConsensusTime`"
+    "thisConsensusSecs()" `no` "`thisConsensusSecs`"
     "m.size()" `no` "`m.size`"
     "Map.sum(m)" `no` "`Map.sum`"

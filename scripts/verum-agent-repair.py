@@ -63,9 +63,10 @@ TASKS = {
     "08-escrow": ('    checking { check(deadline <= UInt.max, "the deadline is a block number") }\n', ""),
     "09-auction": ('\n    checking { check(deadline <= UInt.max, "the deadline is a block number") } {', " {"),
     "10-multisig-treasury": ('              enforce(this != by, "a different owner approves")\n', ""),
-    "11-village-granary": ('            check(hungry > 0, "nobody is waiting")\n', ""),
+    "11-village-granary": ('      invariant Map.count(waiting, fn(w) => w) == hungry, "hungry is how many are waiting"\n', ""),
     "12-agent-coordination": ('          checking { check(ready(phase), "both workers must accept first") }\n', ""),
     "13-token-vault": ("          saved[this] = left\n", ""),
+    "14-pull-auction": ("          credit[leader] = owed(leader) + held\n", ""),
     "merchant-treasury": ('          checking { check(amount <= treasury, "not enough in the treasury") }\n', ""),
 }
 
