@@ -14,6 +14,7 @@ import qualified Data.Set as S
 import qualified Data.Text as T
 import Numeric (showHex)
 import Reach.BuildInfo
+import Reach.Test_VerifySchema
 import Reach.Tools
 import Reach.Version (solcVersionStr)
 import System.Directory
@@ -57,6 +58,7 @@ compileIn tmp env args src = do
   d <- either fail return =<< eitherDecodeFileStrict doc
   fs <- sort <$> listDirectory out
   vs <- mapM (decodeFileStrict . (out </>)) fs
+  forM_ (filter (".verify.json" `isSuffixOf`) fs) $ checkReportFile . (out </>)
   return (ec, err, d, zip fs vs)
 
 (.:.) :: Value -> String -> Value

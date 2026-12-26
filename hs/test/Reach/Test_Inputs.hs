@@ -17,6 +17,7 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Numeric (readHex)
 import Reach.Inputs
+import Reach.Test_VerifySchema
 import System.Directory
 import System.Exit
 import System.FilePath
@@ -46,6 +47,7 @@ run dir args = do
   let f = dir </> "out" </> "index.main.verify.json"
   there <- doesFileExist f
   r <- if there then either fail (return . Just) =<< eitherDecodeFileStrict f else return Nothing
+  forM_ r checkReport
   return (ec, o <> e, r)
 
 verified :: FilePath -> [String] -> IO Value
