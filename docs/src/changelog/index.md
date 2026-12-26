@@ -6,6 +6,13 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: **Security:** on Ethereum, equal values of a `{!rsh} Data` type, such as a `{!rsh} Maybe`, could have different digests in a contract.
+  Whoever called the contract could cause it, with something in the fields of variants that are not in use.
+  `{!rsh} ==` could then be false for equal values, `{!rsh} !=` true, and a `{!rsh} Map` with such a key could miss an entry, although the verifier takes equal values to be equal.
+  A `{!rsh} Null` argument had the same problem, also as the key of a `{!rsh} Map`.
+  Generated contracts now clear those fields before they hash, which costs some gas, and make the same digests as the frontend.
+  Programs that do not hash, compare or use as a key a value with a `{!rsh} Data` or a `{!rsh} Null` in it do not change.
+  Contracts that are already deployed keep the problem.
 + 2026/12/25: `verify.json` has a published JSON Schema, `verify.schema.json`, which describes every field.
   See @{seclink("guide-verified-solidity")}.
 + 2026/12/25: `{!rsh} new Contract(code)` works without options, as documented.
