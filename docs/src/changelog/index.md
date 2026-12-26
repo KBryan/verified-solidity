@@ -6,7 +6,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/26: The editor knows `muldiv`, `sqrt`, `pow`, `isNone`, `thisConsensusSecs`, `absoluteSecs`, `relativeTime` and `relativeSecs` in `.verum` files, and @{seclink("guide-verum-reference")} lists them.
 + 2026/12/26: Two new Verum examples: `examples/verum/14-pull-auction`, in which losing bidders collect their own money, and `examples/sale-verum`, with a `fork` and a library.
+  @{seclink("guide-verified-solidity-examples")} lists the Verum examples by what you want to write.
 + 2026/12/26: `examples/verified-bank`, `examples/verified-crowdfund` and `examples/verum/11-village-granary` prove what their maps add up to, or how many entries they have, instead of checking a part of it when they run.
 
 ## 0.1.15: 2026/12

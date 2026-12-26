@@ -17,6 +17,7 @@ The following guides are available:
 + @{seclink("guide-diagnostics")}
 + @{seclink("guide-verified-solidity-programming")}
 + @{seclink("guide-verified-solidity")}
++ @{seclink("guide-verified-solidity-interop")}
 + @{seclink("guide-verified-solidity-examples")}
 + @{seclink("guide-lifecycle")}
 + @{seclink("guide-rpc")}
