@@ -4675,21 +4675,7 @@ evalPrim p sargs =
             SLV_ContractCode _ cc -> return cc
             ow -> expect_t ow $ Err_Expected "ContractCode or Reach.App"
       cns <- readDlo dlo_connectors
-      (cc, con_x_opts) <-
-        case args of
-          [x@(SLV_Prim (SLPrim_App_Delay {}))] -> do
-            compileProg <- asks e_compileProg
-            co <- compileProg x
-
-            let forEachConn f = forWithKeyM cns $ \cn c ->
-                  either impossible return $ f c $ M.lookup cn co
-            co' <- forEachConn conCompileConnectorInfo
-            opts <- forEachConn conContractNewOpts
-            return (co', opts)
-          [x] -> (,mempty) <$> expectContractCode x
-          [x, y] -> do
-            x' <- expectContractCode x
-            y' <- mustBeObject y
+      let withOpts x y' = do
             opts <- forWithKeyM cns $ \cn c -> do
               let cnv = t2s cn
               let ctx = LC_RefFrom lab
@@ -4704,7 +4690,25 @@ evalPrim p sargs =
                 either (expect_ . Err_ContractCode cn) return $
                   conContractNewOpts c mopts
               return opts'
-            return (x', opts)
+            return (x, opts)
+      (cc, con_x_opts) <-
+        case args of
+          [x@(SLV_Prim (SLPrim_App_Delay {}))] -> do
+            compileProg <- asks e_compileProg
+            co <- compileProg x
+
+            let forEachConn f = forWithKeyM cns $ \cn c ->
+                  either impossible return $ f c $ M.lookup cn co
+            co' <- forEachConn conCompileConnectorInfo
+            opts <- forEachConn conContractNewOpts
+            return (co', opts)
+          [x] -> do
+            x' <- expectContractCode x
+            withOpts x' mempty
+          [x, y] -> do
+            x' <- expectContractCode x
+            y' <- mustBeObject y
+            withOpts x' y'
           _ -> illegal_args
       let cc' = M.mapKeys t2s cc
       dcns <- forWithKeyM cns $ \cn _ -> do

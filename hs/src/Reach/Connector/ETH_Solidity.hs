@@ -21,7 +21,7 @@ import Data.IORef
 import Data.List (intercalate, intersperse)
 import Data.List.Extra (splitOn)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isNothing)
 import qualified Data.Set as S
 import Data.String (IsString)
 import qualified Data.Text as T
@@ -408,6 +408,7 @@ data SolCtxt = SolCtxt
   , ctxt_typed :: IORef (M.Map Int Docs)
   , ctxt_typef :: IORef (M.Map Int Docs)
   , ctxt_typeidx :: Counter
+  , ctxt_canon :: IORef (M.Map (CanonFun, DLType) Docs)
   , ctxt_varidx :: Counter
   , ctxt_ints :: IORef (M.Map String Docs)
   , ctxt_outputs :: IORef (M.Map String Docs)
@@ -921,13 +922,117 @@ solLargeArg' usesStorage dv la =
 solLargeArg :: Bool -> DLVar -> DLLargeArg -> App Docs
 solLargeArg usesStorage dv la = flip (solLargeArg' usesStorage) la =<< solF dv
 
+-- The digest of values, which must only depend on the values.
+--
+-- A `Data` is a struct with a field for each variant, and a `Null` is a `bool`.
+-- What arrives in a call may have anything in the fields of variants that are
+-- not in use, and in a `Null`. If a digest covered that, then equal values
+-- could have different digests, and whoever makes the call would choose. So
+-- these are first set to what the frontend puts there (`munge` in
+-- ETH_like_compiled.ts): the digests that it makes have to be the same.
+solDigest :: [(DLType, Doc)] -> App Doc
+solDigest tas = solHash <$> mapM (uncurry solCanon) tas
+
+data CanonFun
+  = -- | The same value, in the one form that is digested.
+    CF_Canon
+  | -- | What is in a field that is not in use.
+    CF_Unused
+  deriving (Eq, Ord)
+
+-- | Whether equal values can differ in what a digest covers.
+hasUnused :: DLType -> Bool
+hasUnused t = case t of
+  T_Data _ -> True
+  _ | isUnitBool t -> True
+  _ -> any (hasUnused . snd) $ solFields t
+
+-- | Types without information, which Solidity does not have, are a `bool`.
+isUnitBool :: DLType -> Bool
+isUnitBool = \case
+  T_Null -> True
+  T_Array _ 0 -> True
+  T_Tuple [] -> True
+  T_Object m -> M.null m
+  T_Struct [] -> True
+  _ -> False
+
+-- | The accessors of the parts of a value; one for all elements of an array.
+solFields :: DLType -> [(Doc, DLType)]
+solFields = \case
+  T_Array t _ -> [("[i]", t)]
+  T_Tuple ts -> zipWith (\i t -> (".elem" <> pretty i, t)) [0 :: Int ..] ts
+  T_Object m -> map (first $ ("." <>) . objPrefix . pretty) $ M.toAscList m
+  T_Data m -> map (first $ ("." <>) . objPrefix . pretty) $ M.toAscList m
+  T_Struct ts -> map (first $ ("." <>) . pretty) ts
+  _ -> []
+
+solCanon :: DLType -> Doc -> App Doc
+solCanon t x
+  | not (hasUnused t) = return x
+  | isUnitBool t = return "false"
+  | otherwise = do
+    f <- solCanonFun CF_Canon t
+    return $ solApply f [x]
+
+-- | What the frontend puts in a field that is not in use, or `Nothing` if it is
+-- zero, as all of a new struct is.
+solUnused :: DLType -> App (Maybe Doc)
+solUnused = \case
+  T_Digest -> return $ Just "uint256(keccak256(\"\"))"
+  t
+    | hasDigest t -> do
+      f <- solCanonFun CF_Unused t
+      return $ Just $ solApply f []
+    | otherwise -> return Nothing
+  where
+    hasDigest t = t == T_Digest || (not (isUnitBool t) && any (hasDigest . snd) (solFields t))
+
+-- | Defines the function if it is not there yet, and gives its name.
+solCanonFun :: CanonFun -> DLType -> App Doc
+solCanonFun cf t = do
+  tn <- solType t
+  i <- solTypeI t
+  let name = reachPre <> (case cf of CF_Canon -> "canonical"; CF_Unused -> "unused") <> pretty i
+  let key = (cf, t)
+  known <- M.member key <$> readCtxtIO ctxt_canon
+  unless known $ do
+    let set (f, rhs) = solSet ("y" <> f) rhs
+    let canon (f, ft) = (,) f <$> solCanon ft ("x" <> f)
+    let unused (f, ft) = fmap ((,) f) <$> solUnused ft
+    let forEach = case t of
+          T_Array _ sz -> \b -> ["for" <+> parens ("uint256 i = 0" <> semi <+> "i <" <+> pretty sz <> semi <+> "i++") <+> solBraces b]
+          _ -> id
+    body <- case (cf, t) of
+      (CF_Canon, T_Data m) -> do
+        let go (k, ft) (f, _) = do
+              c <- solEq "x.which" (solVariant tn k)
+              -- A new struct has `false` there already.
+              used <- if isUnitBool ft then return [] else (: []) . set <$> canon (f, ft)
+              other <- maybe [] ((: []) . set) <$> unused (f, ft)
+              return $ case (used, other) of
+                ([], []) -> []
+                (_, []) -> [solWhen c used]
+                _ -> solIf_ c used other
+        vs <- concat <$> zipWithM go (M.toAscList m) (solFields t)
+        return $ set (".which", "x.which") : vs
+      (CF_Canon, _) -> forEach . map set <$> mapM canon (solFields t)
+      (CF_Unused, _) -> forEach . map set . catMaybes <$> mapM unused (solFields t)
+    let args = case cf of
+          CF_Canon -> [solDecl "x" $ tn <> " memory"]
+          CF_Unused -> []
+    let ret = "internal pure returns" <+> parens (solDecl "y" $ tn <> " memory")
+    modifyCtxtIO ctxt_canon $ M.insert key ["function" <+> solApply name args <+> ret <+> solBraces body]
+  return name
+
 mapRefArg :: DLArg -> App Doc
 mapRefArg a = do
   let kt = argTypeOf a
   a' <- solF a
   case M.lookup kt baseTypes of
-    Just _ -> return $ a'
-    Nothing -> return $ solHash [a']
+    -- A `Null` is a `bool`, which the caller chooses.
+    Just _ -> solCanon kt a'
+    Nothing -> solDigest [(kt, a')]
 
 solExpr :: Doc -> DLExpr -> App Doc
 solExpr sp = \case
@@ -1004,7 +1109,8 @@ solExpr sp = \case
   DLE_Interact {} -> impossible "consensus interact"
   DLE_Digest _ args -> do
     args' <- mapM solF args
-    return $ (solHash $ args') <> sp
+    h <- solDigest $ zip (map argTypeOf args) args'
+    return $ h <> sp
   DLE_Claim at fs ct a mmsg -> spa check
     where
       check = case ct of
@@ -2360,6 +2466,7 @@ solProg p = do
   ctxt_typem <- newIORef baseTypes
   ctxt_typef <- newIORef mempty
   ctxt_typed <- newIORef mempty
+  ctxt_canon <- newIORef mempty
   ctxt_view_json <- newIORef mempty
   ctxt_receive <- newIORef R_Nothing
   ctxt_calls <- newIORef C_Nothing
@@ -2393,10 +2500,11 @@ solProg p = do
   let getm ctxt_f = (concat . map snd . M.toAscList) <$> (readIORef ctxt_f)
   typedsp <- getm ctxt_typed
   typefsp <- getm ctxt_typef
+  canonsp <- getm ctxt_canon
   intsp <- getm ctxt_ints
   outputsp <- getm ctxt_outputs
   evmReads <- readIORef ctxt_evmReads
-  let ctcbody = state_defn <> solEvmReads evmReads <> typefsp <> outputsp <> lock <> p'
+  let ctcbody = state_defn <> solEvmReads evmReads <> typefsp <> canonsp <> outputsp <> lock <> p'
   let ctcp = ["contract" <+> pretty contractId <+> "is Stdlib" <+> solBraces ctcbody]
   view_json <- readIORef ctxt_view_json
   let cinfo =
