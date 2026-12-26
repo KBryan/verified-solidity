@@ -109,15 +109,22 @@ via_ir = true
 optimizer = true
 fs_permissions = [{ access = "read", path = "./out" }]
 EOF
-cd "$W"
-forge test
+(cd "$W" && forge test)
+
+# In a folder without the contracts, so that no test can use another bytecode
+E="$OUT/foundry-emitted"
+rm -rf "$E"
+mkdir -p "$E/src"
+cp -R foundry-test/test "$E/test"
+sed 's#"./out"#"./"#' "$W/foundry.toml" >"$E/foundry.toml"
 set --
 for d in "$ROOT"/examples/verum/*/index.verum; do
   d=$(basename "${d%/index.verum}")
   set -- "$@" "$d=$OUT/$d/index/index.main.sol"
 done
-"$ROOT/scripts/emitted_bytecode.py" "$W" "$@" \
+"$ROOT/scripts/emitted_bytecode.py" "$E" "$@" \
   "merchant-treasury-corrected=$OUT/merchant-treasury/corrected/corrected.main.sol" \
   "caller-rules=$OUT/foundry-test/caller-rules/caller-rules.main.sol" \
   "operations=$OUT/foundry-test/operations/operations.main.sol"
+cd "$E"
 forge test

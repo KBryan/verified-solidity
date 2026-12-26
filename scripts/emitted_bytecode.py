@@ -6,20 +6,28 @@ usage: scripts/emitted_bytecode.py WORK NAME=FILE.sol...
 `forge` compiles an emitted contract with settings of its own, so its bytecode
 is not the one whose digest is in verify.json. This compiles FILE.sol with the
 settings in the report next to it, makes sure that the creation code has the
-digest in `vr_outputs`, and puts it in WORK/out/NAME.sol/ReachContract.json,
-where `vm.getCode("NAME.sol:ReachContract")` finds it. Run `forge build` in WORK
-first, and `forge test` after it.
+digest in `vr_outputs`, and writes it to WORK/NAME.emitted.json. In the tests in
+WORK/test, which must be a copy, `NAME.sol:ReachContract` becomes the name of
+that file. Run `forge test` in WORK after it, with leave to read "./".
+
+WORK must have no contract in src/. Then a test can find no other bytecode, and
+fails if this one is missing. (Foundry 1.11 compiles again what was changed in
+out/, so to put the bytecode there would test Foundry's own.)
 
 Needs `solc`, in the version that the report names.
 """
 
 import concurrent.futures
 import functools
+import glob
 import hashlib
 import json
 import os
 import subprocess
 import sys
+
+# How the tests name a contract
+LOOKUP = '.sol:ReachContract"'
 
 
 class Mismatch(Exception):
@@ -70,15 +78,23 @@ def emitted(sol):
 
 
 def put(work, name, sol):
-    path = os.path.join(work, "out", name + ".sol", "ReachContract.json")
-    artifact = json.loads(read(path))
-    artifact["bytecode"]["object"] = "0x" + emitted(sol)["evm"]["bytecode"]["object"]
-    with open(path, "w") as f:
-        json.dump(artifact, f)
+    contract = emitted(sol)
+    with open(os.path.join(work, name + ".emitted.json"), "w") as f:
+        json.dump({"abi": contract["abi"], "bytecode": {"object": "0x" + contract["evm"]["bytecode"]["object"]}}, f)
 
 
 def put_all(work, sols):
     """For {name: file}. Compiles a few at a time."""
+    if glob.glob(os.path.join(work, "src", "**", "*.sol"), recursive=True):
+        raise Mismatch("there are contracts in %s/src, which the tests could use instead" % work)
+    changed = 0
+    for path in glob.glob(os.path.join(work, "test", "**", "*.sol"), recursive=True):
+        source = read(path).decode("utf-8")
+        changed += source.count(LOOKUP)
+        with open(path, "w") as f:
+            f.write(source.replace(LOOKUP, '.emitted.json"'))
+    if not changed:
+        raise Mismatch("no test in %s/test looks up a contract" % work)
     with concurrent.futures.ThreadPoolExecutor(min(6, os.cpu_count() or 2)) as pool:
         list(pool.map(lambda x: put(work, *x), sols.items()))
 

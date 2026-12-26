@@ -61,7 +61,7 @@ out = "out"
 evm_version = "paris"
 via_ir = true
 optimizer = true
-fs_permissions = [{ access = "read", path = "./out" }]
+fs_permissions = [{ access = "read", path = "./" }]
 """
 
 
@@ -313,14 +313,9 @@ def collect_tests(c, sol, tmp):
         name = "index.main"
         shutil.copytree(os.path.join(ROOT, os.path.dirname(c["program"]), "foundry-test"), os.path.join(w, "test"),
                         ignore=lambda _, fs: [f for f in fs if not f.endswith(".sol")])
-    with open(os.path.join(w, "src", name + ".sol"), "w") as f:
-        f.write("pragma solidity ^0.8.26;\ncontract ReachContract { constructor() { revert(); } }\n")
     with open(os.path.join(w, "foundry.toml"), "w") as f:
         f.write(TOML)
-    b = run(["forge", "build"], cwd=w)
-    if b.returncode != 0:
-        raise NotChecked("forge build: " + (b.stdout + b.stderr)[-800:])
-    emitted_bytecode.put(w, name, sol)
+    emitted_bytecode.put_all(w, {name: sol})
     r = run(["forge", "test", "--json", "--match-contract", i["contracts"]], cwd=w)
     try:
         suites = json.loads(r.stdout[r.stdout.index("{"):])

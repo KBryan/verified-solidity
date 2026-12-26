@@ -103,8 +103,11 @@ The changes are in `hs/src/Reach/Connector/`, `Compiler.hs` and `Eval.hs`, which
 
 One gap was in the tests.
 Foundry compiled the emitted Solidity with other settings than the compiler, so **no test ran the bytecode whose digest is in the report**.
-`scripts/emitted_bytecode.py` now puts exactly that bytecode in its place, in the playground, the differential check and the assessment.
-All tests pass on it too.
+`scripts/emitted_bytecode.py` now gives the tests exactly that bytecode, in the playground, the differential check and the assessment.
+All tests pass on it too, with Foundry 1.10.1 and 1.11.0.
+The first version of the script put the bytecode into Foundry's `out/`.
+Foundry 1.11.0 noticed the change and compiled its own again, so the playground passed in CI without testing the right bytecode; the other two checks failed, which is how it was found.
+The tests now run in a folder without the contracts, where a missing or different file makes them fail.
 
 ### Not reproduced
 
