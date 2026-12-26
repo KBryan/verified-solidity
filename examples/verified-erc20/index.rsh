@@ -101,8 +101,9 @@ export const main = Reach.App(() => {
       .define(() => {
         const transfer_ = (from_, to, amount) => {
           balances[from_] = balanceOf(from_) - amount;
-          // Balances always sum to totalSupply, so this cannot fail, but
-          // the verifier cannot sum the entries of a Map to see that.
+          // Balances always sum to totalSupply, so this cannot fail. An
+          // invariant can state the sum, as in examples/verified-bank, but it
+          // bounds one account at a time, and a transfer needs a bound on two.
           enforce(balanceOf(to) <= UInt.max - amount, "balance overflow");
           balances[to]    = balanceOf(to) + amount;
           E.Transfer(from_, to, amount);

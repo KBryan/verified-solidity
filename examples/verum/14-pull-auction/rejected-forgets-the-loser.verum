@@ -1,0 +1,56 @@
+verum 0.1
+// expect: invariant_not_preserved
+// A higher bid replaces the last one, but nobody records that it is owed to the
+// bidder who made it. The money stays in the contract for good.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { reserve: UInt, deadline: UInt }
+  api Bidder by anyone { bid: (UInt) -> () }
+  api Anyone by anyone {
+    close: () -> ()
+    collect: () -> UInt
+  }
+  view Auction { owed: (Address) -> UInt }
+
+  at Seller { let (reserve, deadline) = reveal((interact.reserve, interact.deadline)) }
+  Seller publishes (reserve, deadline) {
+    let credit = Map.new(UInt)
+    fn owed(who: Address) -> UInt = fromSome(credit[who], 0)
+    Auction.owed = owed
+
+    fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+
+    reduce (leader = Seller, highest = reserve, held = 0, debts = 0, open = true)
+      invariant debts < UInt.max and held < UInt.max - debts, "the sum is exact"
+      invariant balance() == held + debts, "the contract holds the highest bid and what it owes"
+      invariant Map.reduce(credit, 0, addUp) == debts, "what is owed adds up"
+      while true {
+        on api Bidder.bid(amount)
+          checking {
+            check(amount > highest, "bid more than the highest bid")
+            check(amount < UInt.max - (held + debts), "the bid is too large")
+          }
+          paying amount
+          as k {
+          enforce(thisConsensusTime() < deadline, "too late to bid")
+          k(())
+          next (this, amount, amount, debts + held, true)
+        }
+        on api Anyone.close()
+          checking { check(open, "the auction is closed") }
+          as k {
+          enforce(thisConsensusTime() >= deadline, "too early to close")
+          credit[Seller] = owed(Seller) + held
+          k(())
+          next (leader, highest, 0, debts + held, false)
+        }
+        on api Anyone.collect() as k {
+          let mine = owed(this)
+          delete credit[this]
+          transfer mine to this
+          k(mine)
+          next (leader, highest, held, debts - mine, open)
+        }
+      }
+  }
+}

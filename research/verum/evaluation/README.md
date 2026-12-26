@@ -2,7 +2,8 @@
 
 Recorded on 2026-12-22, with `reachc` built from `767b097`, Z3 4.12.5, solc 0.8.26 and forge 1.10.1 on macOS (arm64).
 It covers the first twelve levels and the merchant treasury in [`examples/verum`](../../../examples/verum/README.md).
-[Level 13](#level-13) was added on 2026-12-25, and is described separately; the figures elsewhere do not include it.
+[Level 13](#level-13) was added on 2026-12-25 and [level 14](#level-14) on 2026-12-26. They are described separately; the figures elsewhere do not include them.
+On 2026-12-26 level 11 got an invariant in place of a guard, so the figures for it are those of the program before that.
 
 Four questions, each answered separately for each contract:
 
@@ -156,6 +157,30 @@ The token vault came later, with the same checks except repairs by an agent.
 
 While it was written, the verifier was found to [accept false claims](../compiler-correctness.md), among them a vault that anyone can empty.
 That was fixed first, and `rejected-withdraw-all.verum` is that vault.
+
+## Level 14
+
+The pull auction is level 09 without findings F4 and F5, with the same checks except repairs by an agent.
+
+- **Language**: it states its [requirements](requirements.md#14-pull-auction).
+- **Verification**: 548 theorems. Its two rejected variants are refused for the right reason.
+  The verifier notices when one of its five guards is removed, and tests notice the others.
+  Of five other mistakes in [`guards.json`](../../../examples/verum/foundry-test/guards.json), it notices the two that change the sum of what is owed.
+  **It accepts the other three, which owe or pay the wrong account**, and tests catch them.
+- **Runtime**: it agrees with a hand-written auction, and with the [reference interpreter](../assurance/reference-interpreter.md), on random calls.
+  The interpreter learned `thisConsensusTime()` and `Map.count` for this level and level 11.
+- **Limits**: the contract never ends, so what nobody collects stays there.
+
+| | Generated | Hand-written | Ratio |
+|---|---|---|---|
+| Size, bytes | 5,702 | 825 | 6.9 |
+| Deployment gas | 1,568,673 | 287,524 | 5.5 |
+| First bid | 138,002 | 82,108 | 1.7 |
+| Higher bid | 143,602 | 67,808 | 2.1 |
+| Closing | 113,948 | 67,872 | 1.7 |
+| Collecting | 83,481 | 33,367 | 2.5 |
+
+With the same compiler, level 09 takes 108,510 for the first bid and 81,010 for a higher one: recording a debt costs more than paying it at once.
 
 ## Reproducing it
 

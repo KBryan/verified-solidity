@@ -1,0 +1,71 @@
+verum 0.1
+// A seller offers an item. Either the seller withdraws the offer or a buyer
+// pays, whichever happens first: that race is a `fork`. A buyer who paid then
+// has until a deadline to keep the item, ask for a discount, or return it.
+
+import "terms.verum" (BPS, MAX_PRICE, partOf)
+
+type Verdict =
+  | Keep
+  | Discount { bps: UInt }    // basis points off the price
+  | Return
+
+// What the seller gets. The first arm that matches wins, so a small discount
+// is given in full, and any other is cut to half the price.
+fn sellerShare(v: Verdict, price: { p: UInt | p <= MAX_PRICE }) -> { r: UInt | r <= price } =
+  match v {
+    Keep => price
+    Discount { bps } if bps <= BPS / 2 => price - partOf(price, bps)
+    Discount { bps: _ } => price - partOf(price, BPS / 2)
+    Return => 0
+  }
+
+assert(sellerShare(Keep, 200) == 200)
+assert(sellerShare(Discount { bps: 250 }, 200) == 195)
+assert(sellerShare(Discount { bps: 9000 }, 200) == 100)
+assert(sellerShare(Return, 200) == 0)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller {
+    price: UInt
+    buyBy: UInt      // block numbers
+    judgeBy: UInt
+    withdraw: () -> Bool
+  }
+  participant Buyer {
+    accept: (UInt, UInt) -> ()
+    judge: (UInt) -> Verdict
+  }
+  events Sale { withdrawn(), bought(Address), settled(UInt, UInt) }
+
+  at Seller {
+    let (price, buyBy, judgeBy) = reveal((interact.price, interact.buyBy, interact.judgeBy))
+  }
+  Seller publishes (price, buyBy, judgeBy)
+    checking {
+      check(price <= MAX_PRICE, "the price is too large")
+      check(buyBy <= UInt.max and judgeBy <= UInt.max, "deadlines are block numbers")
+      check(buyBy < judgeBy, "time to judge")
+    }
+
+  fork {
+    on Seller { let gone = reveal(interact.withdraw()) } publishes () when gone {
+      Sale.withdrawn()
+    }
+    // The Buyer's first step. Whoever takes it is the Buyer from then on.
+    on Buyer { interact.accept(price, judgeBy) } publishes () paying price {
+      Sale.bought(this)
+    } then {
+      at Buyer { let verdict = reveal(interact.judge(price)) }
+      Buyer publishes verdict
+        within absoluteTime(judgeBy) else closeTo(Seller, fn() => ()) {
+        let share = sellerShare(verdict, price)
+        transfer share to Seller
+        transfer price - share to Buyer
+        Sale.settled(share, price - share)
+      }
+    }
+    within absoluteTime(buyBy) else closeTo(Seller, fn() => ())
+  }
+}

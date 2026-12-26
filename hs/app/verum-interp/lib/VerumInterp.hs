@@ -151,6 +151,8 @@ data World = World
   , -- | code that a participant runs before its next step, the last one first.
     -- It only chooses what to publish: the contract does not know of it.
     w_local :: [(String, Env, Block)]
+  , -- | the number of the block of this call. Nothing: there is no call yet.
+    w_now :: Maybe Integer
   }
 
 -- | A refusal or a failure discards the world, so that nothing changes.
@@ -310,6 +312,8 @@ apply env f@(Expr p k) vs = case (k, vs) of
   (EName "reveal", [v]) -> return v
   (EName "balance", []) -> VUInt <$> held Nothing
   (EName "balance", [VToken t]) -> VUInt <$> held (Just t)
+  (EName "thisConsensusTime", []) ->
+    gets w_now >>= maybe (stop $ Broken p "a time before any call") (return . VUInt)
   (EName "makeEnum", [VUInt n]) ->
     return $ VTuple (VFun (isBelow n) : map VUInt [x | n > 0, x <- [0 .. n - 1]])
   (EName "makeCommitment", [VRec i, x]) | Just (VFun random) <- M.lookup "random" i -> do
@@ -327,6 +331,13 @@ apply env f@(Expr p k) vs = case (k, vs) of
   (EDot (Expr _ (EName "Map")) "reduce", [VMap n, z, VFun g]) -> do
     es <- gets $ M.findWithDefault M.empty n . w_maps
     foldM (\acc v -> g [acc, v]) z (M.elems es)
+  (EDot (Expr _ (EName "Map")) "count", [VMap n, VFun g]) -> do
+    es <- gets $ M.findWithDefault M.empty n . w_maps
+    has <- forM (M.elems es) $ \v ->
+      g [v] >>= \case
+        VBool b -> return b
+        x -> stop $ Broken p ("a count of " <> show x)
+    return $ VUInt (fromIntegral (length (filter id has)))
   _ | builtin -> stop $ Unsupported p ("this use of a built-in function, on " <> show vs)
   _ ->
     expr env f >>= \case
@@ -349,7 +360,7 @@ apply env f@(Expr p k) vs = case (k, vs) of
 functions :: S.Set String
 functions =
   S.fromList
-    ["assert", "check", "enforce", "reveal", "balance", "isSome", "isNone", "fromSome", "makeEnum", "makeCommitment", "checkCommitment"]
+    ["assert", "check", "enforce", "reveal", "balance", "thisConsensusTime", "isSome", "isNone", "fromSome", "makeEnum", "makeCommitment", "checkCommitment"]
 
 held :: Currency -> Run Integer
 held c = gets $ M.findWithDefault 0 c . w_balances
@@ -990,7 +1001,7 @@ seenE (Expr p k) = case k of
   EPipe x f -> seenE x <> callee f
   where
     callee = \case
-      Expr _ (EDot (Expr _ (EName "Map")) "reduce") -> mempty
+      Expr _ (EDot (Expr _ (EName "Map")) f) | f `elem` ["reduce", "count"] -> mempty
       -- An event, or what a frontend gives: `decl` binds these.
       Expr q (EDot (Expr _ (EName x)) f) -> uses q (x <> "." <> f)
       Expr q (EDot _ f) -> refuse q ("the method `" <> f <> "`")
@@ -1064,7 +1075,7 @@ elsewhere :: Live -> Integer
 elsewhere l = allMoney - M.findWithDefault 0 Nothing (heldBy l)
 
 nowhere :: World
-nowhere = World M.empty [] M.empty Nothing M.empty [] []
+nowhere = World M.empty [] M.empty Nothing M.empty [] [] Nothing
 
 -- | The program before anything happens. The first call deploys it.
 begin :: Program -> Live
@@ -1113,7 +1124,7 @@ call l c = do
         pay owed
         w <- s_then s env
         return (w, [(cur, n) | (cur, n) <- owed, n > 0])
-  ((wt, res_owed), w) <- runStateT run (l_world l) {w_paid = [], w_answer = Nothing, w_events = []}
+  ((wt, res_owed), w) <- runStateT run (l_world l) {w_paid = [], w_answer = Nothing, w_events = [], w_now = Just (c_time c)}
   res_answer <- case s_part s of
     _ | isJust (w_answer w) -> return $ fromMaybe VUnit (w_answer w)
     Nothing | c_fun c `elem` map f_name (p_funs (l_program l)) -> Left $ Broken (Pos 0 0) (c_fun c <> " gave no answer")

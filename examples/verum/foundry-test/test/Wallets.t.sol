@@ -91,4 +91,6 @@ contract GranaryWallets is Wallets, GranaryScenario {}
 
 contract CoordinationWallets is Wallets, CoordinationScenario {}
 
+contract PullAuctionWallets is Wallets, PullAuctionScenario {}
+
 contract TreasuryWallets is Wallets, TreasuryScenario {}

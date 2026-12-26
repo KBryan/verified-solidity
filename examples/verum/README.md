@@ -1,6 +1,6 @@
 # Verum playground
 
-Thirteen small contracts, each adding one idea, and a merchant treasury that is used to test the write, reject, repair cycle with AI agents.
+Fourteen small contracts, each adding one idea, and a merchant treasury that is used to test the write, reject, repair cycle with AI agents.
 Each directory has:
 
 - `index.verum`, a complete program that verifies;
@@ -85,9 +85,10 @@ cast call ADDRESS 'Hello_greeting()(bytes12)' --rpc-url https://sepolia.base.org
 | [08-escrow](08-escrow/index.verum) | The buyer pays the seller before a deadline, or recovers the deposit | choosing a payee, `closeTo` | the deposit always leaves the contract when it ends | `rejected-stuck-funds`: ends without a refund (`funds_left_in_contract`) | payment, refusal and the deadline |
 | [09-auction](09-auction/index.verum) | The highest bid wins; losing bids are returned at once | a `reduce` with a time limit | the contract holds exactly the highest bid | `rejected-keeps-losing-bid`: no refund (`invariant_not_preserved`) | the highest bid wins; a known limit, below |
 | [10-multisig-treasury](10-multisig-treasury/index.verum) | One owner proposes a numbered payment and another approves it by number, payee and amount | `Maybe` state, `enforce`, `assert` for authorisation | two different owners agreed to every payment, and to its payee and amount | `rejected-one-owner`: approving one's own proposal (`assertion`) | one owner is not enough |
-| [11-village-granary](11-village-granary/index.verum) | Members share what is there equally | a `Map` keyed by account, sharing | the granary holds exactly what is recorded | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
+| [11-village-granary](11-village-granary/index.verum) | Members share what is there equally | a `Map` keyed by account, and a count of its entries | the granary holds exactly what is recorded; `hungry` counts who is waiting, so nothing is divided by 0 | `rejected-no-members`: divides by a count that may be 0 (`division_by_zero`) | one ration for each member |
 | [12-agent-coordination](12-agent-coordination/index.verum) | Propose, accept, ready, execute, in the shape of ERC-8001 | a state machine as a data type | nobody is paid unless both workers accepted | `rejected-early-execute`: runs before acceptance (`invariant_not_preserved`) | the full path, cancelling, and expiry |
 | [13-token-vault](13-token-vault/index.verum) | Keeps an ERC-20 token for anyone, who can withdraw what they put in | a token, and the sum of a `Map` | the accounts add up to what the vault holds | `rejected-no-debit`: a withdrawal is not debited; `rejected-withdraw-all`: anyone can take everything; `rejected-no-cap`: the sum might not be exact (all `invariant_not_preserved`) | everyone gets back what they put in, in any order; five kinds of token |
+| [14-pull-auction](14-pull-auction/index.verum) | Level 09 again, but losing bids are recorded and collected, and anyone can close | pull payments, `delete`, a time checked with `enforce` | the contract holds the highest bid and what it owes, and what it owes adds up | `rejected-forgets-the-loser`: a losing bid is not recorded; `rejected-collects-twice`: what is collected stays owed (both `invariant_not_preserved`) | everyone gets their losing bids in any order; an absent seller, or one or a bidder who refuses money, blocks nobody else |
 
 Level 12 follows the shape of ERC-8001 only.
 It does not implement that standard's interface or signatures, and makes no claim of conformance.
@@ -98,7 +99,8 @@ In level 13 the verifier proves that the accounts add up to what the vault holds
 So it refuses a vault that forgets to debit a withdrawal, which would let one account take everything.
 But the sum is the same whoever is credited, and the vault holds the same whoever is paid.
 **The verifier accepts a vault that pays withdrawals to the deployer, or credits deposits to the deployer.**
-The behavioural tests catch both, and `foundry-test/guards.json` lists these and seven other mistakes with what notices each.
+Level 14 has the same proof and the same limit: it accepts an auction that owes a losing bid to the wrong bidder.
+The behavioural tests catch all of these, and `foundry-test/guards.json` lists these and the other mistakes with what notices each.
 
 `Map.sum` cannot be proved, so the program adds up with a function that stops at `UInt.max`, and keeps the total below that.
 [The guide](../../docs/src/guide/verified-solidity-programming/index.md) explains why both are needed.
@@ -109,10 +111,8 @@ In level 09, a leading bidder can be a contract that refuses its refund.
 The next bid must return that money, so it fails, and the bidder wins at a low price.
 The verifier accepts this program, because it proves who holds the money and not that every step can happen.
 `test_known_limit_a_leader_that_refuses_refunds_blocks_bids` demonstrates it.
-For real use, let losing bidders withdraw their own money instead.
-
-In level 11, no invariant relates `hungry` to the entries of the `Map`, so the contract checks `hungry > 0` when it runs.
-The invariant `waiting.count(fn(w) => w) == hungry` would prove it instead.
+Level 14 is the same auction without this limit: losing bidders collect their own money.
+It costs more gas for each bid, and one more call for each loser.
 
 These are teaching examples, and each of the following is accepted by the verifier and shown by a test whose name starts with `test_known_limit`:
 
@@ -127,6 +127,7 @@ These are teaching examples, and each of the following is accepted by the verifi
   They are equal, up to rounding, unless someone joins or donates in between.
 - **Level 13: a token that takes a fee, or that rebases, is not supported.**
   The vault then holds less than its accounts say, and whoever withdraws last is short.
+- **Level 14: what nobody collects stays in the contract**, which never ends.
 - **Level 13: tokens sent to the vault without a deposit belong to nobody.**
   They stay there.
 

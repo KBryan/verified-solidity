@@ -435,3 +435,37 @@ contract RefVault {
         return balanceOf[msg.sender];
     }
 }
+
+contract RefPullAuction {
+    address immutable seller = msg.sender;
+    uint256 immutable deadline;
+    mapping(address => uint256) public owed;
+    address leader;
+    uint256 highest;
+    uint256 held;
+    bool closed;
+
+    constructor(uint256 reserve, uint256 deadline_) payable {
+        require(msg.value == 0, "nothing to pay");
+        (highest, deadline) = (reserve, deadline_);
+    }
+
+    function bid(uint256 amount) external payable {
+        require(!closed && block.number < deadline, "closed");
+        require(amount > highest && msg.value == amount, "bid more than the highest bid");
+        owed[leader] += held;
+        (leader, highest, held) = (msg.sender, amount, amount);
+    }
+
+    function close() external {
+        require(!closed && block.number >= deadline, "not yet, or closed");
+        closed = true;
+        owed[seller] += held;
+    }
+
+    function collect() external returns (uint256 mine) {
+        mine = owed[msg.sender];
+        owed[msg.sender] = 0;
+        payable(msg.sender).transfer(mine);
+    }
+}

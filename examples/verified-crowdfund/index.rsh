@@ -48,18 +48,26 @@ export const main = Reach.App(() => {
   const pledges = new Map(UInt);
   Campaign.pledged.set((who) => fromSome(pledges[who], 0));
 
+  // The sum of the pledges, for the proof only. `Map.sum` cannot be proved,
+  // because its additions might overflow; this one stops at UInt.max instead,
+  // so below that it is exact.
+  const addUp = (a, b) =>
+    b <= UInt.max && a <= UInt.max - b ? a + b : UInt.max;
+
   // Phase 1: collect pledges until the deadline.
   const [ open, raised ] =
     parallelReduce([ true, 0 ])
       .define(() => { Campaign.raised.set(raised); })
       .invariant(balance() == raised, "balance is the amount raised")
-      .invariant(pledges.all((p) => p <= raised), "no pledge exceeds the total")
+      .invariant(pledges.reduce(0, addUp) == raised, "the pledges add up")
+      .invariant(raised < UInt.max, "the sum is exact")
       .while(open)
       .api_(Backer.contribute, (amt) => {
         check(amt > 0, "empty pledge");
+        check(amt < UInt.max - raised, "the campaign is full");
         return [ amt, (k) => {
-          // No overflow: `raised` is the contract's balance, and each pledge
-          // is at most `raised` (the second invariant).
+          // No overflow: the pledges add up to `raised`, so each is at most
+          // that.
           const pledged = fromSome(pledges[this], 0) + amt;
           pledges[this] = pledged;
           k(pledged);
@@ -84,14 +92,13 @@ export const main = Reach.App(() => {
     parallelReduce([ raised ])
       .define(() => { Campaign.raised.set(left); })
       .invariant(balance() == left, "balance covers the refunds")
+      .invariant(pledges.reduce(0, addUp) == left, "the pledges are what is left")
+      .invariant(left < UInt.max, "the sum is exact")
       .while(left > 0)
       .api_(Backer.refund, (who) => {
         check(isSome(pledges[who]), "nothing to refund");
         return [ (k) => {
           const owed = fromSome(pledges[who], 0);
-          // The pledges sum to `left`, so one pledge never exceeds it, but
-          // the verifier cannot prove facts about a Map's sum under --sol.
-          enforce(owed <= left, "pledge exceeds funds");
           delete pledges[who];
           transfer(owed).to(who);
           k(owed);

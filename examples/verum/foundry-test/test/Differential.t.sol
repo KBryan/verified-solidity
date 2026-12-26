@@ -742,6 +742,68 @@ contract VaultDifferential is Differential, VaultHost {
     }
 }
 
+contract PullAuctionDifferential is Differential {
+    uint256 highest;
+
+    function functions() internal pure override returns (string[] memory) {
+        return list("bid", "close", "collect", "collect something");
+    }
+
+    function start(uint256 r) internal override returns (bool) {
+        highest = pick(r, 6, 20);
+        uint256 d = block.number + pick(r, 7, 20);
+        return open(
+            "14-pull-auction",
+            0,
+            abi.encode(0, highest, d),
+            abi.encodePacked(type(RefPullAuction).creationCode, abi.encode(highest, d))
+        );
+    }
+
+    function act(uint256 r) internal override {
+        wait(r);
+        address who = someone(r);
+        uint256 k = pick(r, 6, 8);
+        if (k > 3) {
+            uint256 n = amount(r, highest);
+            if (
+                both(
+                    "bid",
+                    who,
+                    payment(r, n),
+                    abi.encodeWithSignature("Bidder_bid(uint256)", n),
+                    abi.encodeCall(RefPullAuction.bid, (n)),
+                    false
+                )
+            ) highest = n;
+        } else if (k > 0) {
+            uint256 before = app.balance;
+            bool ok = both(
+                "collect",
+                who,
+                payment(r, 0),
+                abi.encodeWithSignature("Anyone_collect()"),
+                abi.encodeCall(RefPullAuction.collect, ()),
+                true
+            );
+            if (ok && app.balance < before) accepted["collect something"]++;
+        } else {
+            both(
+                "close",
+                who,
+                payment(r, 0),
+                abi.encodeWithSignature("Anyone_close()"),
+                abi.encodeCall(RefPullAuction.close, ()),
+                false
+            );
+        }
+        for (uint256 i = 0; i < 4; i++) {
+            (bool ok, bytes memory owed) = app.call(abi.encodeWithSignature("Auction_owed(address)", watched[i]));
+            require(ok && word(owed) == RefPullAuction(ref).owed(watched[i]), "someone is owed a different amount");
+        }
+    }
+}
+
 contract TreasuryDifferential is Differential {
     function functions() internal pure override returns (string[] memory) {
         return list("pay", "spend");

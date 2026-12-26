@@ -315,3 +315,22 @@ abstract contract VaultScenario is Scenario, VaultHost {
         require(token.balanceOf(app) == 50, "bob's tokens");
     }
 }
+
+abstract contract PullAuctionScenario is Scenario {
+    function play() internal override {
+        uint256 d = block.number + 10;
+        begin(
+            "14-pull-auction",
+            0,
+            abi.encode(0, 5, d),
+            abi.encodePacked(type(RefPullAuction).creationCode, abi.encode(5, d))
+        );
+        bytes memory collect = abi.encodeWithSignature("Anyone_collect()");
+        step(alice, 6, abi.encodeWithSignature("Bidder_bid(uint256)", 6), abi.encodeCall(RefPullAuction.bid, (6)), 6);
+        step(bob, 9, abi.encodeWithSignature("Bidder_bid(uint256)", 9), abi.encodeCall(RefPullAuction.bid, (9)), 15);
+        step(alice, 0, collect, abi.encodeCall(RefPullAuction.collect, ()), 9);
+        vm.roll(d);
+        step(carol, 0, abi.encodeWithSignature("Anyone_close()"), abi.encodeCall(RefPullAuction.close, ()), 9);
+        step(host, 0, collect, abi.encodeCall(RefPullAuction.collect, ()), 0);
+    }
+}
