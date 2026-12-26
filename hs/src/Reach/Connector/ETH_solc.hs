@@ -14,8 +14,9 @@ import Data.Aeson.Encode.Pretty
 import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as LB
+import Data.List (intercalate, nub, stripPrefix)
 import qualified Data.Map.Strict as M
-import Data.Maybe
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.String
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
@@ -109,17 +110,26 @@ data SolOutputFull
 
 instance FromJSON SolOutputFull where
   parseJSON = withObject "SolOutputFull" $ \o -> do
-    xm <- o .:? "contracts"
-    case xm of
-      Just sofContracts -> return $ SolOutputFull {..}
-      Nothing -> do
-        y <- o .: "errors"
-        return $ SolOutputFail y
+    -- An error in generating the code, such as "stack too deep", comes with
+    -- contracts that have an ABI and no code, so look for errors first.
+    severe <- filterM isSevere =<< o .:? "errors" .!= []
+    case severe of
+      _ : _ -> SolOutputFail <$> mapM parseJSON severe
+      [] ->
+        o .:? "contracts" >>= \case
+          Just sofContracts -> return $ SolOutputFull {..}
+          Nothing -> SolOutputFail <$> o .: "errors"
+    where
+      isSevere = withObject "SolOutputFull error" $ \e ->
+        (== Just ("error" :: T.Text)) <$> e .:? "severity"
 
 theKey :: T.Text
 theKey = "theReachKey"
 
 type E x = Either String x
+
+failedWith :: String
+failedWith = "It failed to compile with the message:\n"
 
 compile_sol_parse :: Bool -> BS.ByteString -> E CompiledSolRecsM
 compile_sol_parse isCmdLine stdout =
@@ -139,7 +149,7 @@ compile_sol_parse isCmdLine stdout =
             Just (CompiledSolRecs xs) -> Right xs
   where
     bad m = Left $ "It produced invalid JSON output, which failed to decode with the message:\n" <> m
-    baddies es = Left $ "It failed to compile with the message:\n" <> concatMap f es
+    baddies es = Left $ failedWith <> concatMap f es
       where
         f (SolOutputErrMsg t) = T.unpack t
 
@@ -342,18 +352,33 @@ checkLen = \case
       clen = hexLen csrCode
       tooBig what len lim = Left $ "The " <> what <> " exceeds the maximum limit; it is " <> show len <> ", but the limit is " <> show lim
 
+-- | Tries each policy until one works. Only then is it true that the others
+-- failed where this one did not, so only then is there a warning about them.
 compile_sol_ :: SolcFor -> FilePath -> String -> IO (E CompiledSolRec)
-compile_sol_ for solf cn = try Nothing policies
+compile_sol_ for solf cn = try [] policies
   where
-    try merr = \case
-      [] -> return $ Left $ "The Solidity compiler failed with the message:\n" <> (fromMaybe (impossible "compile_sol_") merr)
+    try fails = \case
+      [] -> return $ Left $ "The Solidity compiler failed with the message:\n" <> showFails (reverse fails)
       opt : more -> do
-        case merr of
-          Nothing -> return ()
-          Just e -> emitWarning Nothing $ W_SolidityOptimizeFailure e
         let f = case more of
               [] -> id
               _ -> checkLen
         (f <$> try_compile_sol for solf cn opt) >>= \case
-          Right x -> return $ Right x
-          Left bado -> try (Just bado) more
+          Right x -> do
+            forM_ (reverse fails) $ emitWarning Nothing . W_SolidityOptimizeFailure . snd
+            return $ Right x
+          Left bado -> try ((opt, bado) : fails) more
+    -- Usually every policy fails for the same reason. If not, the last reason
+    -- can hide the one that matters: a contract that is too large may also
+    -- have too many variables to compile without the IR. Each then gets one
+    -- short line, because `getErrorMessage` cuts what follows 512 characters.
+    showFails fails =
+      case nub $ map snd fails of
+        [e] -> e
+        _ -> intercalate "\n" $ map (\(opt, e) -> " * " <> showPolicy opt <> ": " <> summary e) fails
+    summary e =
+      let l = fromMaybe e $ listToMaybe $ lines $ fromMaybe e $ stripPrefix failedWith e
+       in if length l > 90 then take 90 l <> "..." else l
+    showPolicy (OP {..}) =
+      (if opEnabled then "With optimization" else "Without optimization")
+        <> (if opIR then ", through the IR" else "")

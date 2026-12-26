@@ -1,0 +1,11 @@
+reachc: error[RE0137]: Failed to compile or parse contract code for "ETH": The Solidity compiler failed with the message:
+ * With optimization, through the IR: YulException: Cannot swap Variable expr_10 with Variable expr_11: too deep in the stack by...
+ * With optimization: CompilerError: Stack too deep. Try compiling with `--via-ir` (cli) or the equivalent `viaI...
+ * Without optimization, through the IR: YulException: Cannot swap Variable expr_10 with Variable expr_11: too deep in the stack by...
+
+  ./sol_companion_reasons.rsh:8:33:application
+
+  8|   const childCode = ContractCode({ ETH: 'sol_companion_reasons_child.sol:Child' });
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0137-re0137
+

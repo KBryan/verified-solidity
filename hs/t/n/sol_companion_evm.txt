@@ -1,0 +1,16 @@
+reachc: error[RE0137]: Failed to compile or parse contract code for "ETH": The Solidity compiler failed with the message:
+It failed to compile with the message:
+TypeError: The "mcopy" instruction is only available for Cancun-compatible VMs (you are currently compiling for "paris").
+ --> theReachKey:7:16:
+  |
+7 |     assembly { mcopy(0, 32, 32) }
+  |                ^^^^^
+
+
+
+  ./sol_companion_evm.rsh:8:33:application
+
+  8|   const childCode = ContractCode({ ETH: 'sol_companion_evm_child.sol:Child' });
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0137-re0137
+
