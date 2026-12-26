@@ -4,7 +4,24 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.15: 2026/12
+
+This version corrects contracts that did not do what was proved, when somebody sent or returned bytes that the frontend never makes.
+**Contracts that are already deployed keep these problems.**
+Compile and deploy again:
+
++ on Ethereum, a program that hashes a value with a `{!rsh} Data` or a `{!rsh} Null` in it, such as a `{!rsh} Maybe`, compares it with `{!rsh} ==`, or uses it as the key of a `{!rsh} Map`;
++ on Algorand, a program that does the same with a `{!rsh} Data`, that takes arguments, or that calls other contracts.
+
+Each is described below, under **Security**.
+
+Before you change to this version:
+
++ On Algorand, contracts can get larger, and their transactions can have higher fees.
+  Another program that calls such a contract without the frontend must send arguments that are encoded exactly as their types.
++ `{!cmd} reach sol` refuses a contract that is too large for Ethereum, which it accepted before.
+
+The changes are:
 
 + 2026/12/26: `{!cmd} reachc --reproduce REPORT` verifies a program again from its `verify.json`, without the cache, and says whether the result is the same.
   See @{seclink("guide-verified-solidity-reproduce")}.
