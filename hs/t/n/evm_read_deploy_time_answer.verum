@@ -1,0 +1,12 @@
+verum 0.1
+// The time is only for an argument.
+let r = Contract.evmRead({ address: 0x04, takes: [UInt], gives: UInt, example: [[7], "block.timestamp"] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  Owner publishes () {
+    let _ = r(1)
+  }
+}

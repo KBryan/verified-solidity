@@ -4,17 +4,17 @@ verum 0.1
 
 // EIP-4788, a system contract. It takes the timestamp of a block, and gives the
 // root of the beacon block that is the parent of that block. It fails
-// for a time without a block, or one of over 8191 slots ago, about 27 hours, and
-// then so does the step.
+// for a time without a block, or one that it has forgotten, and then so
+// does the step. It can forget a block after 8191 slots, about 27 hours.
 //
-// PUT THE TIMESTAMP OF A RECENT BLOCK HERE BEFORE YOU DEPLOY. The example is
-// fixed when compiling, so once the system contract has forgotten it, this one
-// can no longer be deployed. One that is deployed already goes on working.
+// The example uses the time of the block in which this contract is deployed, so
+// that it can be deployed on any day. The root of that block is always there,
+// because each block stores it before its first transaction.
 let beaconRoot = Contract.evmRead({
   address: 0x000F3df6D732807Ef1319fB7B8bB8522d0Beac02,
   takes: [UInt],
   gives: Digest,
-  example: [[1798156799]]
+  example: [["block.timestamp"]]
 })
 
 protocol main {

@@ -14,8 +14,8 @@ contract BeaconTest is Base {
     address constant SYSTEM = 0xffffFFFfFFffffffffffffffFfFFFfffFFFfFFfE;
     bytes constant CODE =
         hex"3373fffffffffffffffffffffffffffffffffffffffe14604d57602036146024575f5ffd5b5f35801560495762001fff810690815414603c575f5ffd5b62001fff01545f5260205ff35b5f5ffd5b62001fff42064281555f359062001fff015500";
-    // As in the program
-    uint256 constant EXAMPLE = 1798156799;
+    // The time of the first block here
+    uint256 constant FIRST = 1798156799;
     uint256 constant SLOT = 12;
 
     function setUp() public {
@@ -40,12 +40,12 @@ contract BeaconTest is Base {
     }
 
     function testGivesTheRootOrStops() public {
-        startBlock(EXAMPLE, "a");
+        startBlock(FIRST, "a");
         IBeacon b = IBeacon(this.create(code_(), 0));
-        startBlock(EXAMPLE + SLOT, "b");
-        require(b.Anyone_rootAt(EXAMPLE) == uint256(bytes32("a")), "a");
-        require(b.Anyone_rootAt(EXAMPLE + SLOT) == uint256(bytes32("b")), "b");
-        uint256[4] memory none = [0, EXAMPLE + 1, EXAMPLE + 2 * SLOT, type(uint256).max];
+        startBlock(FIRST + SLOT, "b");
+        require(b.Anyone_rootAt(FIRST) == uint256(bytes32("a")), "a");
+        require(b.Anyone_rootAt(FIRST + SLOT) == uint256(bytes32("b")), "b");
+        uint256[4] memory none = [0, FIRST + 1, FIRST + 2 * SLOT, type(uint256).max];
         for (uint256 i = 0; i < 4; i++) {
             (bool ok,) = address(b).call(abi.encodeCall(b.Anyone_rootAt, (none[i])));
             require(!ok, "a root for a time without a block");
@@ -53,8 +53,8 @@ contract BeaconTest is Base {
     }
 
     function testDeploysOnlyWhereTheContractIs() public {
-        require(!deploysNow(), "before the block of the example");
-        startBlock(EXAMPLE, "a");
+        require(!deploysNow(), "no root for this block");
+        startBlock(FIRST, "a");
         string[3] memory with = ["cancun", "prague", "osaka"];
         for (uint256 i = 0; i < 3; i++) {
             vm.setEvmVersion(with[i]);
@@ -68,15 +68,19 @@ contract BeaconTest is Base {
         }
     }
 
-    /// What the program warns of: the example is forgotten after 8191 slots.
-    /// A contract from before that goes on working.
-    function testTheExampleIsForgotten() public {
-        startBlock(EXAMPLE, "a");
+    /// The system contract forgets a block after 8191 slots. The same code can be
+    /// deployed after that, and a contract from before goes on working.
+    function testDeploysOnAnyDay() public {
+        startBlock(FIRST, "a");
         IBeacon b = IBeacon(this.create(code_(), 0));
-        startBlock(EXAMPLE + 8190 * SLOT, "last");
-        require(deploysNow(), "still known");
-        startBlock(EXAMPLE + 8191 * SLOT, "next");
-        require(!deploysNow(), "forgotten");
-        require(b.Anyone_rootAt(EXAMPLE + 8191 * SLOT) == uint256(bytes32("next")), "the old one stopped");
+        startBlock(FIRST + 8191 * SLOT, "next");
+        require(deploysNow(), "when the first block is forgotten");
+        (bool ok,) = address(b).call(abi.encodeCall(b.Anyone_rootAt, (FIRST)));
+        require(!ok, "the first block is not forgotten");
+        require(b.Anyone_rootAt(FIRST + 8191 * SLOT) == uint256(bytes32("next")), "the old one stopped");
+        startBlock(FIRST + 365 days, "a year later");
+        require(deploysNow(), "after a year");
+        vm.warp(FIRST + 366 days);
+        require(!deploysNow(), "a block whose root was not stored");
     }
 }

@@ -1,0 +1,44 @@
+verum 0.1
+// Nothing is known of an answer, also when the example uses the block that
+// deploys. Each claim is false for one argument and one answer only.
+let time = Contract.evmRead({ address: 0x04, takes: [UInt], gives: UInt, example: [["block.timestamp"]] })
+let number = Contract.evmRead({ address: 0x04, takes: [UInt], gives: UInt, example: [["block.number - 1"]] })
+let hash = Contract.evmRead({
+  address: 0x04, takes: [UInt], gives: Digest,
+  example: [["block.number - 1"], "blockhash(block.number - 1)"]
+})
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    asked: (UInt) -> UInt
+    small: (UInt) -> UInt
+    notZero: (UInt) -> Bool
+  }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api A.asked(x) as k {
+          let v = time(x)
+          assert(x != 1 or v != 0, "FALSE: the answer is the argument")
+          k(v)
+          next n
+        }
+        on api A.small(x) as k {
+          let v = number(x)
+          assert(x != 0 or v != 1000, "FALSE: the answer is small")
+          k(v)
+          next n
+        }
+        on api A.notZero(x) as k {
+          let v = hash(x)
+          assert(x != 0 or v != xor(v, v), "FALSE: the hash is not zero")
+          k(true)
+          next n
+        }
+      }
+  }
+}
