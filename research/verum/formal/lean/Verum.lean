@@ -1,3 +1,2 @@
-import Verum.Proofs.Determinism
-import Verum.Proofs.TypeSafety
+import Verum.Compiler.Correctness
 import Verum.Proofs.TypeChecker
