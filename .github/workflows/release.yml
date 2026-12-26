@@ -17,6 +17,7 @@ on:
     paths:
       - .github/workflows/release.yml
       - scripts/release/**
+      - scripts/check-reproduce.sh
 
 # Only the last job can write, and it runs nothing that was built here.
 permissions:
@@ -221,7 +222,8 @@ jobs:
       - name: Check the installer
         run: scripts/release/check-installer.sh dist "$(git rev-parse HEAD)"
 
-      - name: Install it
+      - &install
+        name: Install it
         run: |
           REACHC_BASE_URL="file://$PWD/dist" sh dist/install.sh --prefix "$RUNNER_TEMP/reachc"
           d="$(echo "$RUNNER_TEMP"/reachc/share/reachc/*)"
@@ -246,7 +248,14 @@ jobs:
           test "$(command -v reachc)" = "$RELEASED/bin/reachc"
           test "$(command -v z3)" = "$RELEASED/solvers/z3"
           test "$(command -v solc)" = "$RELEASED/solvers/solc"
-          scripts/check-verum-playground.sh
+          scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
+
+      # For the job below, which repeats them on the other platform
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: reports-${{ matrix.os }}
+          path: ${{ runner.temp }}/verum/**/*.verify.json
+          if-no-files-found: error
 
       - name: Verify curated verified-Solidity examples
         run: scripts/check-verified-examples.sh
@@ -263,6 +272,39 @@ jobs:
           mv tests "$RUNNER_TEMP/tests"
           cp "$RELEASED/bin/reachc" "$RUNNER_TEMP/tests/"
           scripts/check-goldens.py --bin "$RUNNER_TEMP/tests"
+
+  # Somebody who gets a report may have another platform than who made it. This
+  # is here and not in ci.yml, because only a release is built for both.
+  reproduce:
+    name: Reproduce the reports of ${{ matrix.from }} on ${{ matrix.os }}
+    needs: check
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            from: macos-15
+          - os: macos-15
+            from: ubuntu-22.04
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: release
+          path: dist
+      - *install
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: reports-${{ matrix.from }}
+          path: ${{ runner.temp }}/reports
+      - name: Verify the playground again from the reports
+        env:
+          JOBS: '3'
+        run: |
+          test "$(command -v reachc)" = "$RELEASED/bin/reachc"
+          scripts/check-reproduce.sh "$RUNNER_TEMP/reports"
 
   clean-system:
     name: Install on ${{ matrix.image }}
@@ -289,7 +331,7 @@ jobs:
 
   draft:
     name: Make the draft
-    needs: [plan, check, clean-system]
+    needs: [plan, check, reproduce, clean-system]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
