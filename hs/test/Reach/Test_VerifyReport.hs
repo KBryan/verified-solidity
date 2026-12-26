@@ -231,6 +231,11 @@ spec_solCommandLine = describe "reachc --sol flag" $ do
     co_allowOversized (cta_co off) `shouldBe` False
     on <- withArgs ["--sol", "--allow-oversized", "x.rsh"] $ getCompilerArgs "test"
     co_allowOversized (cta_co on) `shouldBe` True
+  it "parses --algo-strict" $ do
+    off <- withArgs ["x.rsh"] $ getCompilerArgs "test"
+    co_algoStrict (cta_co off) `shouldBe` False
+    on <- withArgs ["--algo-strict", "x.rsh"] $ getCompilerArgs "test"
+    co_algoStrict (cta_co on) `shouldBe` True
   it "parses --no-smt-cache" $ do
     cta <- withArgs ["--sol", "--no-smt-cache", "x.rsh"] $ getCompilerArgs "test"
     co_noSmtCache (cta_co cta) `shouldBe` True

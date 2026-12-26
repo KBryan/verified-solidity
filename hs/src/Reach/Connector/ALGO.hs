@@ -62,6 +62,7 @@ data AlgoError
   = Err_TransferNewToken
   | Err_PayNewToken
   | Err_RawCallUnsupported
+  | Err_ALGOUnsupported [String]
   deriving (Eq, ErrorMessageForJson, ErrorSuggestions, Generic)
 
 instance HasErrorCode AlgoError where
@@ -70,6 +71,7 @@ instance HasErrorCode AlgoError where
     Err_TransferNewToken {} -> 0
     Err_PayNewToken {} -> 1
     Err_RawCallUnsupported {} -> 2
+    Err_ALGOUnsupported {} -> 3
 
 instance Show AlgoError where
   show = \case
@@ -79,6 +81,8 @@ instance Show AlgoError where
       "Token cannot be paid within the same consensus step it was shared with the contract on Algorand"
     Err_RawCallUnsupported ->
       "`Contract.rawCall` is not supported on Algorand, which has no raw calldata; use `remote` with `.ALGO({ rawCall: true })` instead"
+    Err_ALGOUnsupported rs ->
+      "This program will not work on Algorand, because:\n" <> intercalate "\n" (map (" * " <>) rs)
 
 type NotifyFm m = LT.Text -> m ()
 
@@ -4050,8 +4054,8 @@ cp_shell x = do
   -- Library functions
   libDefns
 
-compile_algo :: (HasFunVars a, HasStateMap a, HasCounter a, HasALGOExitMode a, Compile a) => Outputer -> IGd a -> IO ConnectorInfo
-compile_algo disp x = do
+compile_algo :: (HasFunVars a, HasStateMap a, HasCounter a, HasALGOExitMode a, Compile a) => Bool -> SrcLoc -> Outputer -> IGd a -> IO ConnectorInfo
+compile_algo strict at disp x = do
   -- This is the final result
   eRes <- newIORef mempty
   totalLenR <- newIORef (0 :: Integer)
@@ -4199,6 +4203,8 @@ compile_algo disp x = do
           M.insert lab $
             aarray $ S.toAscList $ S.map (AS.String . LT.toStrict) ss
   wss W_ALGOConservative "warnings" gWarnings
+  when (strict && not (null gFailures)) $
+    expect_thrown at $ Err_ALGOUnsupported $ map LT.unpack $ S.toAscList gFailures
   wss W_ALGOUnsupported "unsupported" gFailures
   abi <- readIORef eABI
   let apiEntry lab f = (lab, aarray $ map (AS.String . s2t) $ M.keys $ M.filter f abi)
@@ -4327,7 +4333,7 @@ connect_algo = Connector {..}
   where
     conName = conName'
     conCons = conCons'
-    conGen (ConGenConfig {..}) clp = compile_algo cgOutput clp
+    conGen (ConGenConfig {..}) clp@(IGd (CLProg {..}) _) = compile_algo cgAlgoStrict clp_at cgOutput clp
     conReserved = const False
     conCompileCode v = runExceptT $ do
       ALGOCodeIn {..} <- aesonParse' v

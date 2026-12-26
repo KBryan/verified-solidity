@@ -91,6 +91,7 @@ main = do
             exitWith $ ExitFailure 1
   let ccCompanionNoSolver = co_companionNoSolver
   let ccAllowOversized = co_allowOversized
+  let ccAlgoStrict = co_algoStrict
   let ccShouldVerify = not cte_REACH_ACCURSED_UNUTTERABLE_DISABLE_VERIFICATION_AND_LOSE_ALL_YOUR_MONEY_AND_YOUR_USERS_MONEY
   ccDotReachDir <- makeAbsolute $ fromMaybe (takeDirectory co_source </> ".reach") co_mdirDotReach
   -- REACH_SMT_CACHE lets programs and checkouts share one solver cache.

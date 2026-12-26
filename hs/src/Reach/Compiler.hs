@@ -79,6 +79,7 @@ data CompilerConfig = CompilerConfig
   , ccCompanionCheck :: CompanionCheckLevel
   , ccCompanionNoSolver :: Bool
   , ccAllowOversized :: Bool
+  , ccAlgoStrict :: Bool
   }
 
 all_connectors :: Connectors
@@ -512,6 +513,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
       -- This only looks at the "C" piece
       let cgOutput = ccOutput'
       let cgAbi = ccSolOnly
+      let cgAlgoStrict = ccAlgoStrict
       solc_r <- newIORef Nothing
       let cgNoteSolc settings code = writeIORef solc_r $ Just (settings, code)
       let cgCfg = ConGenConfig {..}
