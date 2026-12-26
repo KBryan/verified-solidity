@@ -2336,11 +2336,11 @@ ccanonical t =
         unless (all (== maxsz) szs) $ do
           op "dup"
           cGetTag
-          -- Nothing checks the tag of an argument, so it can be one that does
-          -- not exist, and be stored. This must not fail then, or whoever sent
-          -- it could stop every later step that hashes it. It is treated as
-          -- the first variant here, but it keeps its tag, so that its digest is
-          -- not that of any value.
+          -- `checkArg` refuses an argument with a tag that does not exist, but
+          -- nothing checks what a remote call returns, and it can be stored.
+          -- This must not fail then, or whoever chose it could stop every later
+          -- step that hashes it. It is treated as the first variant here, but
+          -- it keeps its tag, so that its digest is not that of any value.
           op "dup"
           cint $ fromIntegral $ length szs
           op "<"
@@ -3987,7 +3987,7 @@ checkArgSize lab at msg = do
 -- with a `Bool` that is not 0 or 1, or a `Data` of a variant that does not
 -- exist. The program and its proofs rely on there being no such values.
 --
--- What is in the padding of a `Data` is not checked.
+-- What is in the padding of a `Data` is not checked: see `ccanonical`.
 checkArg :: Integer -> DLType -> App ()
 checkArg i t =
   -- The types without a size are not supported, which is reported elsewhere
