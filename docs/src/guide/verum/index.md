@@ -394,6 +394,68 @@ Seller publishes price {
   A refinement type in a field is refused, since Reach would assume it rather than prove it.
   Outside a declaration, `view` and `events` are ordinary names.
 
+## {#guide-verum-evm} Parts of Ethereum that solc does not have
+
+The emitted Solidity is for solc 0.8.26 and `paris`, which know nothing of later precompiles and opcodes.
+`Contract.evmRead` lets a program read with them all the same.
+Declare what to read before the protocol, by its address if it is a precompile or a system contract:
+
+```verum
+// P256VERIFY (EIP-7951): the hash, the signature (r, s) and the public key (x, y)
+let p256 = Contract.evmRead({
+  address: 0x100,
+  takes: [Bytes(32), UInt, UInt, UInt, UInt],
+  gives: Maybe(UInt),
+  example: [[
+    Bytes.fromHex("0x2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"),
+    0x4b5170c4e83f681423767325b6b3848d77233a841e9db4034f835b570f332949,
+    0x1d2dfcdfe4e25342eacbd77d58123544cbcf8f4a7b9c9440f04a925e694093b0,
+    0x9255df40d4eaa960ea7f60463bff711b41936f62dd88cccbb16b989d8f1e7ff0,
+    0xc4ad8e6a11c4dfb8b30efc32e50e1878857d7b1a5475bf5d5dc6af5372ea1ef0
+  ], Maybe(UInt).Some(1)]
+})
+```
+
+For an opcode, bring a few bytes of EVM code:
+
+```verum
+// CLZ (EIP-7939): the number of leading zero bits
+let clz = Contract.evmRead({
+  code: "0x6000351e60005260206000f3",
+  takes: [UInt],
+  gives: UInt,
+  example: [[1], 255]
+})
+```
+
+Then use it as a function, in a step:
+
+```verum
+let zeros = clz(x)
+enforce(zeros <= 256, "not a count of bits")
+```
+
+- **The verifier knows nothing about the answer**, so state what you need.
+  Use `enforce`, or a `match` that handles every answer.
+  `check` does not verify here, because it promises that an honest caller passes, and nobody can promise that about an answer.
+  In the same way, a caller cannot be promised that a signature is valid.
+- **A read changes nothing.**
+  If it fails, for example because there is too little gas, the whole step reverts.
+  Only with `gives: Maybe(T)` can there be no answer, `None`, which is how P256VERIFY says that a signature is not valid.
+- **The constructor runs the example.**
+  Where the feature is missing, the contract cannot be deployed.
+  So choose an example that would fail there.
+- **An example is fixed when you compile.**
+  The contracts for beacon roots (EIP-4788) and block hashes (EIP-2935) forget old blocks, so a contract that reads them can only be deployed while they still know the block of its example.
+  For beacon roots that is about 27 hours.
+- **It only reads.**
+  Opcodes that write, send ether or create contracts are refused, and so are `GAS`, `BALANCE` and `SELFBALANCE`, with which others could choose the answer.
+  An opcode that the compiler does not know is allowed, so you can try one from an experimental version of Ethereum; `vr_assumptions` in `verify.json` names it, because checking it is then up to you.
+- **It works in a step on Ethereum only**, and not in `at`, `checking` or a view.
+
+`examples/evm-features-verum` has tested declarations to copy, for P-256 signatures, `CLZ`, `BLOBHASH` and beacon roots.
+[Reading with EVM code](##evm-read-code) lists what is refused, and [What Verum guarantees](##guide-verum-guarantees-evm) says what stays trusted.
+
 ## What Verum refuses, and why
 
 Each of these is error `RP0014`, raised before evaluation or verification:
