@@ -10,6 +10,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
   The call cannot change anything, and the verification engine assumes nothing about the answer.
   The constructor runs an example, so the contract cannot be deployed where there is nothing to read.
   Programs that do not use it give the same contracts as before.
++ 2026/12/25: `--algo-strict` makes the compiler fail, with @{seclink("RA0003")}, if a program certainly will not work on Algorand, for example because an API's arguments are over the limit.
+  Without it, that is still only a warning.
 + 2026/12/25: `{!cmd} reach sol` refuses a contract that is too large to deploy on Ethereum, with @{seclink("RETH0002")}.
   Before, it succeeded, with a warning that the program "succeeds without optimization".
   `--allow-oversized` accepts such a contract, for a network that allows it.

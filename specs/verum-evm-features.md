@@ -181,7 +181,7 @@ Use these files to implement the feature:
 - `hs/src/Reach/{AnalyzeVars,CollectCounts,CollectTypes,EPP,Freshen,Optimize,Pandemic,Sanitize,StuckFunds,Subst}.hs`, `hs/src/Reach/AST/DL.hs`, `hs/src/Reach/Backend/JS.hs`, `hs/src/Reach/Simulator/Core.hs`: one case each, next to `DLE_Remote`. In `EPP.hs` it needs `recordOutputVar`, as `DLE_Remote` does.
 - `hs/src/Reach/Verify/SMT.hs` (line 1556): the answer is `unbound`, and `recordBoundary` reports it. `hs/src/Reach/Verify/Knowledge.hs`: as `DLE_Remote`.
 - `hs/src/Reach/Connector/ETH_Solidity.hs`: `solHashBytes` packs the arguments; `solSilentCall` locks the views; `solRequireMsg` numbers the errors; `state_defn` in `solProg` is where the `immutable`s go.
-- `hs/src/Reach/Connector/ALGO.hs`: refuse it, as `Err_RawCallUnsupported` does: new error `RA0003`.
+- `hs/src/Reach/Connector/ALGO.hs`: refuse it, as `Err_RawCallUnsupported` does: new error `RA0004`.
 - `hs/src/Reach/Connector/ETH_solc.hs`: read only. The `paris` pin stays.
 - `hs/src/Reach/VerifyReport.hs`: the comment on `BoundaryAssumption` lists the kinds.
 - `hs/src/Reach/Verum/`, `hs/grammar/`: no change expected. `Contract.rawCall` already passes through the lowering.
@@ -238,7 +238,7 @@ Someone who did not write it must review `Verify/`, `Connector/` and `EvmCode.hs
 | No `example`, one of the wrong types, or one that expects `None` | `RE0146` |
 | `Maybe` without an expected answer in the example | `RE0146` |
 | A read outside a consensus step, such as in `at P`, a view, or `checking`, which the caller also runs | the existing error for the mode |
-| A program for Algorand | `RA0003` |
+| A program for Algorand | `RA0004` |
 
 When it runs, a contract refuses the cases in [Rules for an answer](#rules-for-an-answer), each with its own number in `errors.json`.
 
@@ -324,7 +324,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 - Encode arguments with the function that `solHashBytes` uses.
 - Store the target in an `immutable`, whose initial value is a call that runs the example. This needs no change to the constructor.
 - Call `solSilentCall`, so that the code at the address cannot read this contract's views in the middle of a step.
-- Refuse the program in `ALGO.hs` with `RA0003`, with documentation and a golden.
+- Refuse the program in `ALGO.hs` with `RA0004`, with documentation and a golden.
 
 ### 5. Add `EvmCode.hs` and its tests
 
