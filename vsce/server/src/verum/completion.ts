@@ -146,6 +146,7 @@ export const BUILTINS: Builtin[] = [
   { name: 'makeEnum', kind: 'function', where: 'any', detail: 'makeEnum(n)', doc: 'A predicate and `n` distinct values: `let (isHand, ROCK, PAPER, SCISSORS) = makeEnum(3)`.' },
   { name: 'digest', kind: 'function', where: 'any', detail: 'digest(a, b)', doc: 'A hash of its arguments, of type `Digest`.' },
   { name: 'sha256', kind: 'function', where: 'any', detail: 'sha256(a, b)', doc: 'The SHA-256 hash of the bytes of its arguments, one after another, of type `Bytes(32)`.' },
+  { name: 'xor', kind: 'function', where: 'any', detail: 'xor(a, b)', doc: 'The bits that differ between two values of type `UInt`, `UInt256`, `Bool` or `Digest`, or of the same `Bytes(n)`.' },
   { name: 'getAddress', kind: 'function', where: 'any', detail: 'getAddress()', doc: 'The contract\'s address. Only after the first publication.' },
   { name: 'getChainId', kind: 'function', where: 'any', detail: 'getChainId()', doc: 'The chain ID of the network, a `UInt`. Only on Ethereum-like connectors, and after the first publication.' },
   { name: 'array', kind: 'function', where: 'any', detail: 'array(T, [a, b])', doc: 'An array of values of type `T`.' },

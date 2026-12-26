@@ -1,0 +1,32 @@
+verum 0.1
+// Every value of the block of the deployment that an example can use, at an
+// address whose code the tests choose.
+
+let time = Contract.evmRead({ address: 0xc0de, takes: [UInt], gives: UInt, example: [["block.timestamp"]] })
+let number = Contract.evmRead({ address: 0xc0de, takes: [UInt], gives: UInt, example: [["block.number - 1"]] })
+let both = Contract.evmRead({
+  address: 0xc0de, takes: [Bytes(48), UInt, UInt], gives: Bytes(128),
+  example: [["123456789012345678901234567890123456789012345678", "block.timestamp", "block.number - 1"]]
+})
+// Here it is text, as it is in any Bytes(15).
+let text = Contract.evmRead({ address: 0xbeef, takes: [Bytes(15)], gives: UInt, example: [["block.timestamp"], 1] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone { all: () -> UInt }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api A.all() as k {
+          let _ = number(2)
+          let _ = both("123456789012345678901234567890123456789012345678", 3, 4)
+          let _ = text("abcdefghijklmno")
+          k(time(1))
+          next n
+        }
+      }
+  }
+}

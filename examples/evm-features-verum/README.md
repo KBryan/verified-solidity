@@ -9,6 +9,7 @@ Each is declared with `Contract.evmRead`, and you can copy the declarations.
 | `CLZ`, [EIP-7939](https://eips.ethereum.org/EIPS/eip-7939) | opcode | `index.verum` | `osaka` |
 | `BLOBHASH`, [EIP-4844](https://eips.ethereum.org/EIPS/eip-4844) | opcode | `index.verum` | `cancun` |
 | Beacon block roots, [EIP-4788](https://eips.ethereum.org/EIPS/eip-4788) | system contract | `beacon-root.verum` | `cancun` |
+| Block hashes, [EIP-2935](https://eips.ethereum.org/EIPS/eip-2935) | system contract | `block-hash.verum` | `prague` |
 
 `index.verum` is a vault that pays out for a P-256 signature, the kind that passkeys and secure enclaves make.
 It also has a function for each of the two opcodes.
@@ -29,14 +30,17 @@ REACH_DOCKER=0 ../../reach sol index.verum
 The vault holds one key, and nobody can change it. Whoever loses it loses what is in the vault.
 This is an example, and nobody has audited it.
 
-## Beacon roots: change the example before you deploy
+## Beacon roots and block hashes: an example for any day
 
-The constructor runs the example, and the example is fixed when compiling.
-The contract of EIP-4788 forgets a block after 8191 slots, about 27 hours.
-So put the timestamp of a recent block in `beacon-root.verum`, compile it, and deploy it within that time.
-Later the deployment reverts, but a contract that is already deployed goes on working.
-The block hashes of [EIP-2935](https://eips.ethereum.org/EIPS/eip-2935) have the same limit, after 8191 blocks.
-This is why beacon roots are not in `index.verum`.
+The constructor runs the example, and these two system contracts can forget a block after 8191 slots or blocks, about 27 hours.
+So their examples do not name a block, but use the one in which the contract is deployed: `"block.timestamp"` and `"block.number - 1"`.
+The same code can be deployed on any day.
+
+The example for block hashes also has an answer, `"blockhash(block.number - 1)"`.
+Without it, the contract could be deployed on a chain that has the code of EIP-2935 but does not store hashes in it, where every answer is zero.
+`foundry-test/number-only.verum` shows this.
+The same code answers zero for blocks from before the chain had EIP-2935, so `block-hash.verum` also refuses a hash of zero in each step.
+EIP-4788 keeps the time with each root and refuses a time that it did not store, so it needs no answer.
 
 ## The tests
 
@@ -44,5 +48,6 @@ This is why beacon roots are not in `index.verum`.
 That one reads an address where the tests put code that writes storage, sends ETH, calls back, gives answers of the wrong size, or uses all the gas.
 `Code.t.sol` tests two programs that bring EVM code of their own, for `CLZ` (`clz.verum`) and `BLOBHASH` (`blobhash.verum`), and lets strangers call that code directly.
 `Beacon.t.sol` puts the real code of EIP-4788 at its address, and makes the call that each block makes to it.
+`Deploy.t.sol` does the same for EIP-2935, and with `deploy.verum` it looks at the bytes that such examples send.
 `p256-vectors.txt` has the [test vectors of EIP-7951](https://github.com/ethereum/EIPs/blob/master/assets/eip-7951/test-vectors.json), which come from Project Wycheproof, without the repeated ones: the input of each, and `01` if it is valid.
 They compile for `paris`, and run on the hardfork that each test chooses, so they need a Foundry that knows `osaka`.

@@ -1,0 +1,39 @@
+verum 0.1
+// Reads the hash of one of the last 8191 blocks. The opcode BLOCKHASH, which
+// solc has, knows only the last 256.
+
+// EIP-2935, a system contract. It takes the number of a block, and gives the
+// hash of that block. It fails for the current block, a later one, or one from
+// over 8191 blocks ago, and then so does the step. For a block whose hash was
+// never stored, such as one from before the chain had EIP-2935, it gives zero.
+//
+// The example uses the block in which this contract is deployed, so that it can
+// be deployed on any day. It must have the answer: on a chain where the code of
+// the system contract is present, but which does not store hashes in it, every
+// answer is zero. So the constructor compares it with BLOCKHASH.
+let blockHash = Contract.evmRead({
+  address: 0x0000F90827F1C53a10cb7A02335B175320002935,
+  takes: [UInt],
+  gives: Digest,
+  example: [["block.number - 1"], "blockhash(block.number - 1)"]
+})
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Anyone by anyone { hashOf: (UInt) -> Digest }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api Anyone.hashOf(number) as k {
+          let hash = blockHash(number)
+          // xor(hash, hash) is zero
+          enforce(hash != xor(hash, hash), "the hash of this block was not stored")
+          k(hash)
+          next n
+        }
+      }
+  }
+}
