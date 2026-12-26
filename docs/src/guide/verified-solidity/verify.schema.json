@@ -237,6 +237,123 @@
         ]
       }
     },
+    "vr_networkAssumptions": {
+      "description": "Payments of the network token, such as ether. The verifier assumes that none makes the contract's balance exceed UInt.max, which the supply of the token makes true. They are apart from vr_assumptions because they need no review.",
+      "type": "array",
+      "items": {
+        "description": "An assumption that was not proven, in the form of those in vr_assumptions.",
+        "type": "object",
+        "properties": {
+          "ba_at": {
+            "description": "Where in the source, such as \"./index.rsh:14:9:application\".",
+            "type": "string"
+          },
+          "ba_kind": {
+            "description": "\"networkPayment\". There can be new kinds.",
+            "type": "string"
+          },
+          "ba_callee": {
+            "description": "\"network\".",
+            "type": "string"
+          },
+          "ba_assumed": {
+            "description": "What the verifier assumed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ba_at",
+          "ba_kind",
+          "ba_callee",
+          "ba_assumed"
+        ]
+      }
+    },
+    "vr_obligations": {
+      "description": "Every claim that was counted, in the order in which they were first settled. The counts of those that are proved, failed and undecided add up to vr_succeeded, vr_failed and vr_timedOut.",
+      "type": "array",
+      "items": {
+        "description": "A claim. Claims that agree in everything here are one entry.",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "The kind of claim, such as \"assert\", \"while invariant before loop\" or \"unknowable\". There can be new kinds.",
+            "type": "string"
+          },
+          "message": {
+            "description": "The message in the source, or null if there is none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "description": "Where in the source, or null if the compiler did not keep the place.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mode": {
+            "description": "The connector and who was assumed to be honest, as in vr_modes, or null if that does not matter to the claim.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "description": "Only \"proved\" is a proof. \"undecided\" means that the solver gave up, so the claim is not known to be false.",
+            "type": "string",
+            "enum": [
+              "proved",
+              "failed",
+              "undecided"
+            ]
+          },
+          "by": {
+            "description": "What settled it, or gave up on it. \"solver\" is the SMT solver in this run, and \"cache\" is an answer that it gave before. \"weaker-mode\" means that it was proved with nobody honest, so it also holds with everybody honest. \"knowledge\" is the verifier's own search of who can learn what. \"simplification\" means that the compiler found it to be true, and asked no solver.",
+            "type": "string",
+            "enum": [
+              "solver",
+              "cache",
+              "weaker-mode",
+              "knowledge",
+              "simplification"
+            ]
+          },
+          "count": {
+            "description": "How many claims this entry is for. An unrolled loop can make thousands.",
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "at",
+          "mode",
+          "status",
+          "by",
+          "count"
+        ]
+      }
+    },
+    "vr_queries": {
+      "description": "What the solver was asked, or null if none was started. If the digest is the same, the solver was given the same declarations, assumptions and questions, in the same order. That does not say that they are right.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "sha256": {
+          "description": "The digest of all that was given to the solver, without the time limits and what was asked again after it gave up.",
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "required": [
+        "sha256"
+      ]
+    },
     "vr_compiler": {
       "description": "The compiler that made the report.",
       "type": "object",
@@ -538,6 +655,9 @@
     "vr_failures",
     "vr_solidity",
     "vr_assumptions",
+    "vr_networkAssumptions",
+    "vr_obligations",
+    "vr_queries",
     "vr_compiler",
     "vr_solver",
     "vr_cache",

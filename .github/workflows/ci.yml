@@ -191,6 +191,17 @@ jobs:
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verified-examples.sh
 
+      # The budget that the compiler finds must be enough. The test calls the
+      # contract on a private Algorand node, in a container.
+      - name: Test the budget of an Algorand contract on a node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/algo-loop-budget
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          ./algod-test/run.py
+
       # examples/verum: each program verifies, each rejected variant is
       # refused for the reason it names, and the contracts pass their tests.
       - name: Check the Verum playground

@@ -101,9 +101,10 @@ type Notify = Bool -> NotifyF
 -- det are the details of the transition
 --
 -- These details are the LPEdge structure: they are the functions that are
--- called (the [a]) and the resources used (the b)
+-- called (the [(a, Integer)], with how many times, which is more than once in a
+-- loop) and the resources used (the b)
 --
-type LPEdge a b = ([a], b)
+type LPEdge a b = ([(a, Integer)], b)
 
 --
 -- For each x and y, there may be different edges between them, that's why we
@@ -121,7 +122,7 @@ longestPathBetween g f d getc = do
   a2d <- fixedPoint $ \_ (i :: M.Map String Integer) -> do
     flip mapM g $ \(tom :: (LPChildren String b)) -> do
       let ext :: String -> LPEdge String b -> Integer
-          ext to (cs, r) = getc r + chase to + sum (map chase cs)
+          ext to (cs, r) = getc r + chase to + sum (map (\(f', k) -> k * chase f') cs)
           chase :: String -> Integer
           chase to =
             case to == d of
@@ -205,11 +206,19 @@ budgetAnalyze g s e getc = do
           False -> fromcs c' b' l cs
       fromcs c b k = \case
         [] -> from c b k
-        x : xs ->
+        (x, n) : xs ->
           from c b x >>= \case
             r@(True, _, _) -> return r
-            (False, c', b') ->
-              fromcs c' b' k xs
+            (False, c', b')
+              | n <= 1 -> fromcs c' b' k xs
+              | otherwise -> do
+                -- Each time around changes the cost and the budget by the same
+                -- amounts, so if any is over budget, then the first or the
+                -- last is. We go through the last, from where the others end.
+                let after now start = now + (n - 2) * (now - start)
+                from (after c' c) (after b' b) x >>= \case
+                  r@(True, _, _) -> return r
+                  (False, c'', b'') -> fromcs c'' b'' k xs
   from 0 0 s
 
 -- This function's job is to take the control-flow graph for the whole program
@@ -294,7 +303,7 @@ gcCallsAsSet :: forall a b. (Ord a, Ord b) => LPChildren a b -> S.Set a
 gcCallsAsSet = gcEdgeCalls . mconcat . M.elems
 
 gcEdgeCalls :: forall a b. (Ord a) => (S.Set (LPEdge a b)) -> S.Set a
-gcEdgeCalls = mconcatMap (S.fromList . fst) . S.toList
+gcEdgeCalls = mconcatMap (S.fromList . map fst . fst) . S.toList
 
 subgraph :: forall a b. (Ord a) => LPGraph a b -> S.Set a -> IO (LPGraph a b)
 subgraph g ns = do
@@ -995,7 +1004,7 @@ buildCFG rlab ts = do
   (labr :: IORef String) <- newIORef $ lTop
   (k_r :: IORef Integer) <- newIORef $ 1
   (res_r :: IORef ResourceCost) <- newIORef $ mempty
-  (calls_r :: IORef [String]) <- newIORef $ mempty
+  (calls_r :: IORef [(String, Integer)]) <- newIORef $ mempty
   let modK = modifyIORef k_r
   let l2s = LT.unpack
   let recResource rs c = do
@@ -1018,7 +1027,9 @@ buildCFG rlab ts = do
         writeIORef labr t
         writeIORef res_r mempty
         writeIORef calls_r mempty
-  let call t = modifyIORef calls_r $ (:) (l2s t)
+  let call t = do
+        k <- readIORef k_r
+        modifyIORef calls_r $ (:) (l2s t, k)
   let jump t = recCost 1 >> jump_ (l2s t)
   let fswitch ls = recCost 1 >> (mapM_ jump_ $ map l2s ls)
   incBudget -- initial budget

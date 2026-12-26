@@ -1,0 +1,85 @@
+# Checks the formal semantics of Verum: the proofs, their axioms, the tests, and
+# recorded results of the reference interpreter (scripts/check-verum-lean.sh).
+# It builds no compiler, and the compiler's own workflow does not need Lean.
+name: Verum Lean
+
+on:
+  pull_request:
+    paths:
+      - research/verum/formal/**
+      # The programs that the fixtures are about.
+      - examples/verum/02-calculator/index.verum
+      - examples/verum/04-inventory/index.verum
+      - examples/verum/12-agent-coordination/index.verum
+      - examples/verum/merchant-treasury/index.verum
+      - scripts/check-verum-lean.sh
+      - .github/workflows/verum-lean.yml
+      - DEPS
+  push:
+    branches: [main]
+    paths:
+      - research/verum/formal/**
+      # The programs that the fixtures are about.
+      - examples/verum/02-calculator/index.verum
+      - examples/verum/04-inventory/index.verum
+      - examples/verum/12-agent-coordination/index.verum
+      - examples/verum/merchant-treasury/index.verum
+      - scripts/check-verum-lean.sh
+      - .github/workflows/verum-lean.yml
+      - DEPS
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verum-lean-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Proofs, tests and fixtures
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install elan
+        run: |
+          . ./DEPS
+          curl -fsSL --retry 5 --retry-all-errors -o elan.tar.gz \
+            "https://github.com/leanprover/elan/releases/download/v${ELAN_VERSION}/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ELAN_LINUX_SHA256}  elan.tar.gz" | sha256sum -c -
+          tar xzf elan.tar.gz elan-init
+          ./elan-init -y --no-modify-path --default-toolchain none
+          rm elan.tar.gz elan-init
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Lean and the build
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.elan/toolchains
+            research/verum/formal/lean/.lake
+          key: verum-lean-${{ runner.os }}-${{ hashFiles('research/verum/formal/lean/lean-toolchain') }}-${{ hashFiles('research/verum/formal/lean/**/*.lean', 'research/verum/formal/lean/lake-manifest.json') }}
+          restore-keys: |
+            verum-lean-${{ runner.os }}-${{ hashFiles('research/verum/formal/lean/lean-toolchain') }}-
+
+      - name: Install the pinned Lean
+        working-directory: research/verum/formal/lean
+        run: lake --version
+
+      - name: Check
+        run: |
+          set -o pipefail
+          scripts/check-verum-lean.sh --independent 2>&1 | tee check.log
+
+      - name: Report
+        if: always()
+        run: |
+          {
+            echo '### Formal semantics of Verum'
+            echo '```'
+            cat check.log 2>/dev/null || echo 'The check did not run.'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

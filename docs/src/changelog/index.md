@@ -6,6 +6,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: `verify.json` lists every claim, also those that were proven, with what settled each, in the new field `vr_obligations`.
+  `vr_queries` has a digest of everything that the solver was asked, and `vr_networkAssumptions` lists payments of the network token, which are assumed not to overflow the balance.
+  What is proven does not change.
+  See @{seclink("guide-verified-solidity")}.
 + 2026/12/25: **Security:** on Ethereum, equal values of a `{!rsh} Data` type, such as a `{!rsh} Maybe`, could have different digests in a contract.
   Whoever called the contract could cause it, with something in the fields of variants that are not in use.
   `{!rsh} ==` could then be false for equal values, `{!rsh} !=` true, and a `{!rsh} Map` with such a key could miss an entry, although the verifier takes equal values to be equal.
@@ -25,6 +29,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
   See @{seclink("guide-verified-solidity-interop-evm")}.
   solc's SMTChecker now analyzes each companion for the EVM that it is compiled for, which `smr_evmVersion` in `verify.json` records.
++ 2026/12/25: On Algorand, the compiler counts the cost of a subroutine in a loop for each time around, and not only once.
+  Before, a contract could get too little budget, for example when it adds `{!rsh} UInt256`s in a loop, and then refused every call to that API, without a warning when it was compiled.
+  Such programs now get more budget, so their transactions have higher fees.
 + 2026/12/25: `--algo-strict` makes the compiler fail, with @{seclink("RA0003")}, if a program certainly will not work on Algorand, for example because an API's arguments are over the limit.
   Without it, that is still only a warning.
 + 2026/12/25: **Security:** on Algorand, a contract refuses arguments that do not encode a value of their type.
