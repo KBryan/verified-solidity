@@ -6,6 +6,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: `{!rsh} Map.size` and `{!rsh} Map.count` can be used in invariants under `{!cmd} reach sol` and in Verum.
+  Before, they always failed with `add overflow`, so a program could not say that each operation writes one new entry.
+  `{!rsh} Map.sum` still fails.
+  See @{seclink("vsp-map-invariants")}.
 + 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
 
 ## 0.1.14: 2026/12

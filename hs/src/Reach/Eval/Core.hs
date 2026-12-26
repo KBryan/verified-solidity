@@ -1695,6 +1695,10 @@ evalAsEnvM sv@(lvl, obj) = case obj of
           , ("reduceWithKey", delayCall $ SLPrim_Map_reduce True)
           ]
             <> foldableObjectEnv
+            -- These replace those of `foldableObjectEnv`
+            <> [ ("count", delayCall $ SLPrim_Foldable_count True)
+               , ("size", delayCall $ SLPrim_Foldable_count False)
+               ]
   SLV_Prim SLPrim_Bytes ->
     return $
       Just $
@@ -1726,7 +1730,11 @@ evalAsEnvM sv@(lvl, obj) = case obj of
     foldableObjectEnv :: [(SLVar, App SLSVal)]
     foldableObjectEnv = map (\m -> (m, delayStdlib $ "Foldable_" <> m <> "1")) foldableMethods
     foldableValueEnv :: [(SLVar, App SLSVal)]
-    foldableValueEnv = map (\m -> (m, retStdLib $ "Foldable_" <> m)) foldableMethods
+    foldableValueEnv =
+      map (\m -> (m, retStdLib $ "Foldable_" <> m)) foldableMethods
+        <> [ ("count", retV $ public $ SLV_Prim $ SLPrim_Foldable_count True)
+           , ("size", retV $ public $ SLV_Prim $ SLPrim_Foldable_count False)
+           ]
     tupleValueEnv :: SLVal -> SLObjEnv
     tupleValueEnv tupSlv =
       M.fromList
@@ -4092,6 +4100,31 @@ evalPrim p sargs =
       mri <- ctxt_alloc
       saveLift $ DLS_MapReduce at mri (v2lv ans_dv) mv z_da (v2vl b_dv) (v2vl k_dv) (v2vl ma_dv) f_bl
       return $ (lvl, ans_dsv)
+    SLPrim_Foldable_count withPred -> do
+      at <- withAt id
+      uni <- readUniverse
+      (c, mf) <- if withPred then fmap Just <$> two_args else flip (,) Nothing <$> one_arg
+      case c of
+        SLV_Map _ -> do
+          -- Counts with an addition that makes no overflow claim, which would
+          -- be about any accumulator and so could not be proved. This is only
+          -- right because
+          --   * `Map.reduce` is only for invariants, so it is not in the
+          --     contract, and
+          --   * the verifier assumes that the count is at most `UInt.max`, as
+          --     for every `UInt`. `UInt.max` is at least 2^64 - 1, and a step
+          --     adds a fixed number of entries, so no map gets that large.
+          -- Do not do the same for a sum: two entries can be enough for it to
+          -- pass `UInt.max`. `inc` is not in scope for programs, for which it
+          -- would turn off `verifyArithmetic`. The arithmetic of the predicate
+          -- still makes its claims.
+          let f = fromMaybe (jsClo at uni "everyEntry" "(_) => true" mempty) mf
+          let inc = SLV_Prim $ SLPrim_op $ S_ADD $ Just PV_None
+          let step = jsClo at uni "countWrapper" "(n, a) => f(a) ? inc(n, 1) : n" $ M.fromList [("f", f), ("inc", inc)]
+          evalApplyVals' (SLV_Prim $ SLPrim_Map_reduce False) $ map public [c, SLV_Int at nn 0, step]
+        _ -> do
+          f <- lookStdlib $ if withPred then "Foldable_count" else "Foldable_size"
+          evalApplyVals' f $ map public $ c : maybeToList mf
     SLPrim_Refine -> do
       at <- withAt id
       uni <- readUniverse
