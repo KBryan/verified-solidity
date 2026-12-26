@@ -4,5 +4,5 @@ reachc: error[RP0014]: this rule says nothing about who calls `A.f`: write a con
 
   7|   call A.f(x) allowing x < 5 as k { k(()) }
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
 

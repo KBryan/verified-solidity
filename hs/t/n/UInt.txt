@@ -7,5 +7,5 @@ reachc: error[RE0056]: Invalid name shadowing. Identifier 'UInt' is already boun
 Trace:
   in [unknown function] from (./UInt.rsh:8:17:function exp) at (./UInt.rsh:8:13:application)
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0056
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0056-re0056
 

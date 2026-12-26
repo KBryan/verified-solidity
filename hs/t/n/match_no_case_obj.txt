@@ -4,5 +4,5 @@ reachc: error[RE0076]: Expected object, got something else: UInt
 
   17|       const i = mx.match(4);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0076
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0076-re0076
 

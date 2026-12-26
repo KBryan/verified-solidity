@@ -10,5 +10,5 @@ reachc: error[RAPI0004]: API "f" refers to non-consensus state: [x/64 from ./API
 
   3| export const main = Reach.App(() => {
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RAPI0004
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rapi0004-rapi0004
 

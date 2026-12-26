@@ -28,7 +28,7 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   8|   const P = API('P', {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 
 warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
 
@@ -36,7 +36,7 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   8|   const P = API('P', {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 
 warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
 
@@ -44,7 +44,7 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   12|   const V = View('V', {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 
 warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
 
@@ -52,7 +52,7 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   12|   const V = View('V', {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 
 warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
 
@@ -60,7 +60,7 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   12|   const V = View('V', {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 
 warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
 
@@ -68,5 +68,5 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   17|   const E = Events('E', {
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 

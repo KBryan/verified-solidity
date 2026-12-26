@@ -633,7 +633,10 @@ async function validateTextDocument(textDocument: TextDocument): Promise<void> {
   connection.sendDiagnostics({ uri: textDocument.uri, diagnostics });
 
   function addDiagnostic(element: ErrorLocation, message: string, details: string, severity: DiagnosticSeverity, code: string | undefined, suggestions: string[], source: string) {
-    const href = `https://docs.reach.sh/rsh/errors/#${code}`;
+    // The same link as the compiler's `errorCodeDocUrl`
+    const page = 'https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md';
+    const anchor = code?.toLowerCase();
+    const href = anchor ? `${page}#${anchor}-${anchor}` : page;
     let diagnostic: Diagnostic = {
       severity: severity,
       range: element.range,

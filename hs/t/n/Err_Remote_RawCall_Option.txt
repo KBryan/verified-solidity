@@ -4,5 +4,5 @@ reachc: error[RE0141]: `Contract.rawCall` does not support .bill. A raw call may
 
   11|   const [ok, ret] = Contract.rawCall(c).bill(5)(BytesDyn(''), 1000);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0141
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0141-re0141
 

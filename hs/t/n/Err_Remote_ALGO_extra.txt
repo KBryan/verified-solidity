@@ -4,5 +4,5 @@ reachc: error[RE0132]: REMOTE_FUN.ALGO received illegal fields: foo
 
   10|   const x = remote(c, { f: Fun([], UInt) }).f.ALGO({ foo: 5 });
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0132
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0132-re0132
 

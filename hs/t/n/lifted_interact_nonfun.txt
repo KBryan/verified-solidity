@@ -4,5 +4,5 @@ reachc: error[RE0085]: Value cannot exist at runtime: <form: SLForm_liftInteract
 
   8|       require(A.interact.x == 5);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0085
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0085-re0085
 

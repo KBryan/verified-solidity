@@ -4,5 +4,5 @@ reachc: error[RE0143]: The size given to `BytesDyn.slice` must be an integer fro
 
   12|   const b = BytesDyn.slice(d, 0, n);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0143
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0143-re0143
 

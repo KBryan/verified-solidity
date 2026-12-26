@@ -20,5 +20,5 @@ This is a warning, not a proof, and a program without it can have the same probl
 
   31|   D.publish();
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0007
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0007-rw0007
 

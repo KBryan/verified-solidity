@@ -10,7 +10,7 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   7|   const V = View({ o1: Object({ a1: UInt }) });
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 
 warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
 
@@ -18,7 +18,7 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   8|   const A = API({ o2: Fun([Array(Object({ a2: UInt }), 2)], Null) });
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 
 warning[RW0005]: The `Object` type's format is controlled by Reach; you may want to use `Struct` instead for external interfaces, so you can mandate and document the format.
 
@@ -26,5 +26,5 @@ warning[RW0005]: The `Object` type's format is controlled by Reach; you may want
 
   9|   const B = API({ o3: Fun([], D) });
 
-For further explanation of this warning, see: https://docs.reach.sh/rsh/errors/#RW0005
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0005-rw0005
 

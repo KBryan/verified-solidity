@@ -4,5 +4,5 @@ reachc: error[RP0014]: a `fork` case is one consensus step and may not contain a
 
   17|       loop (i = 0) invariant balance() == 0 while i < 2 {
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RP0014
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
 

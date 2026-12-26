@@ -4,5 +4,5 @@ reachc: error[RE0145]: Invalid name: "a b". The name of a field, variant or func
 
   9|   A.publish(o);
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0145
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0145-re0145
 

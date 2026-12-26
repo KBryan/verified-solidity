@@ -4,5 +4,5 @@ reachc: error[RE0017]: Invalid Participant name. Participant names must be of th
 
   4|   {}, [Participant("_A", {})], (_A) => {}
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0017
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0017-re0017
 

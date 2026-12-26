@@ -4,5 +4,5 @@ reachc: error[RE0136]: Cannot convert value to JSON: <SLV_Prim>
 
   5|   const CC = ContractCode({ ETH: Participant });
 
-For further explanation of this error, see: https://docs.reach.sh/rsh/errors/#RE0136
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0136-re0136
 
