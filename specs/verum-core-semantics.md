@@ -152,17 +152,17 @@ These are examples that agree, and not a proof.
 ## Where the implementations differ
 
 Found on 2026-12-25, with compiler 0.1.14.
-None is a difference in what an accepted program does.
+Only the first concerns what an accepted program does, and it is a mistake in the compiler.
 
 | Case | `reachc --sol` | Reference interpreter | Model |
 |---|---|---|---|
-| `Red == Blue`, on a data type | accepts it | cannot run it | has no type |
+| `Red == Blue`, on a data type | accepts it, and [can give `false` for equal values](https://github.com/KBryan/verified-solidity/issues/141) | cannot run it | has no type |
 | `() == ()` | accepts it | runs it | has no type |
 | A literal of 2^256 | refuses it, `RC0000` | takes it as a number | cannot be written |
 | `let a = …` where `a` is bound | refuses it, `RP0014` | takes the inner one | has no type; evaluation takes the inner one |
 
 The language reference asks only that both sides of `==` have the same type, so data types are allowed.
-The interpreter and the model are both narrower than the language here, and nothing tests what the emitted code does with such a comparison.
+The interpreter and the model are both narrower than the language here, so neither found that the emitted code also compares payloads that are not in use.
 
 ## Not in the core
 
