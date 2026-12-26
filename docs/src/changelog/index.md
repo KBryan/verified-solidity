@@ -4,6 +4,12 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/26: The example of a `{!rsh} Contract.evmRead` can use the time, or the number and hash of the block before, of the block in which the contract is deployed.
+  A contract that reads beacon roots or block hashes can then be deployed on any day, and not only until the system contract forgets the block in its example.
+  See @{seclink("evm-read-deploy")}.
+
 ## 0.1.15: 2026/12
 
 This version corrects contracts that did not do what was proved, when somebody sent or returned bytes that the frontend never makes.

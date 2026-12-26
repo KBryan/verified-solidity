@@ -445,15 +445,16 @@ enforce(zeros <= 256, "not a count of bits")
 - **The constructor runs the example.**
   Where the feature is missing, the contract cannot be deployed.
   So choose an example that would fail there.
-- **An example is fixed when you compile.**
-  The contracts for beacon roots (EIP-4788) and block hashes (EIP-2935) forget old blocks, so a contract that reads them can only be deployed while they still know the block of its example.
-  For beacon roots that is about 27 hours.
+- **An example can use the block that deploys the contract.**
+  The contracts for beacon roots (EIP-4788) and block hashes (EIP-2935) forget old blocks, so do not name one in their examples.
+  Write `[["block.timestamp"]]` for beacon roots, and `[["block.number - 1"], "blockhash(block.number - 1)"]` for block hashes.
+  [The reference](##evm-read-deploy) says why the second one needs its answer, and why a step should refuse a hash of zero.
 - **It only reads.**
   Opcodes that write, send ether or create contracts are refused, and so are `GAS`, `BALANCE` and `SELFBALANCE`, with which others could choose the answer.
   An opcode that the compiler does not know is allowed, so you can try one from an experimental version of Ethereum; `vr_assumptions` in `verify.json` names it, because checking it is then up to you.
 - **It works in a step on Ethereum only**, and not in `at`, `checking` or a view.
 
-`examples/evm-features-verum` has tested declarations to copy, for P-256 signatures, `CLZ`, `BLOBHASH` and beacon roots.
+`examples/evm-features-verum` has tested declarations to copy, for P-256 signatures, `CLZ`, `BLOBHASH`, beacon roots and block hashes.
 [Reading with EVM code](##evm-read-code) lists what is refused, and [What Verum guarantees](##guide-verum-guarantees-evm) says what stays trusted.
 
 ## What Verum refuses, and why

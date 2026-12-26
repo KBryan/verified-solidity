@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: an argument of `example` is not a UInt that is known when compiling.
+reachc: error[RE0146]: Invalid `Contract.evmRead`: an argument of `example` is not a UInt that is known when compiling; the only text for it is "block.timestamp" and "block.number - 1".
 
   ./evm_read_example_type.verum:3:27:application
 

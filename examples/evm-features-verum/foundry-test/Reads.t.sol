@@ -15,6 +15,8 @@ interface Vm {
     function readLine(string calldata) external returns (string memory);
     function parseBytes(string calldata) external pure returns (bytes memory);
     function warp(uint256) external;
+    function roll(uint256) external;
+    function setBlockhash(uint256, bytes32) external;
     function prank(address) external;
     function signP256(uint256 key, bytes32 digest) external pure returns (bytes32 r, bytes32 s);
     function publicKeyP256(uint256 key) external pure returns (uint256 x, uint256 y);

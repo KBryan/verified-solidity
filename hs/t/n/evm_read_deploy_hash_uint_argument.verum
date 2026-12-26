@@ -1,0 +1,12 @@
+verum 0.1
+// The hash is only for the answer.
+let r = Contract.evmRead({ address: 0x04, takes: [UInt], gives: UInt, example: [["blockhash(block.number - 1)"]] })
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  Owner publishes () {
+    let _ = r(1)
+  }
+}

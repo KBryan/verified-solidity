@@ -1,6 +1,6 @@
 # Feature: examples of `Contract.evmRead` that use the block of the deployment
 
-Status on 2026-12-26: **approved**, with all three [decisions](#decisions) as recommended. It is not implemented yet. It changes the approved spec [verum-evm-features.md](verum-evm-features.md), in the places listed under [Changes to the approved spec](#changes-to-the-approved-spec).
+Status on 2026-12-26: **approved**, with all three [decisions](#decisions) as recommended. It is implemented, and waits for the independent review. It changes the approved spec [verum-evm-features.md](verum-evm-features.md), in the places listed under [Changes to the approved spec](#changes-to-the-approved-spec).
 
 ## Feature Description
 
@@ -99,7 +99,7 @@ No real network was used. Chains that are not Ethereum were not tried, and some 
 - `"blockhash(block.number - 1)"` is for the answer, where `gives` is `Digest`. It has 27 characters, so it cannot be confused with the 32 bytes of a `Digest`.
 - An answer stays optional where it is optional today. See [decision 2](#decisions).
 - Every other rule for `example` stays: with a `Maybe` it must have an answer.
-  The hash cannot be that answer, because `Maybe(Digest).Some` takes a `Digest`, and a string is not one (`RE0088`). Neither system contract needs a `Maybe`.
+  The hash can be that answer, for `Maybe(Digest)`, as `Maybe(Bytes(27)).Some("blockhash(block.number - 1)")`, because the type that the `Maybe` names is not compared. Written with `Maybe(Digest).Some`, any text is refused with `RE0088`. Neither system contract needs a `Maybe`.
 
 ### Decisions
 
@@ -134,7 +134,7 @@ The five decisions that were approved on 2026-12-25 stay: only reads, a failed r
 ### New Files
 
 - `examples/evm-features-verum/block-hash.verum`, for EIP-2935.
-- `examples/evm-features-verum/foundry-test/BlockHash.t.sol`.
+- `examples/evm-features-verum/foundry-test/Deploy.t.sol`, with `deploy.verum` and `number-only.verum`, which it tests.
 - Goldens in `hs/t/y/` and `hs/t/n/`, with the prefix `evm_read_deploy_`.
 
 ## Contract
@@ -230,7 +230,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 ### Edge Cases
 
 - `"block.timestamp"` in a `Bytes(15)` argument is still 15 bytes.
-- `Maybe(Digest).Some("blockhash(block.number - 1)")` is still refused with `RE0088`.
+- `Maybe(Digest)` with the hash, written both ways.
 - Two declarations that differ only in the example.
 - A contract created by another contract, long after that one was compiled.
 - Compiled without `viaIR`, and without the optimizer.
@@ -267,4 +267,5 @@ IMPORTANT: Execute every step in order, top to bottom.
 
 - To use a value of another block, such as an older one, needs a new decision. No known system contract requires it.
 - A contract that is already deployed is not affected.
-- Found while writing this, and not part of it: `gives: Maybe(Digest)` is documented, but no program can use it. It needs an example with a `Some`, and `Maybe(Digest).Some(Bytes.fromHex("0x…"))` is refused with `RE0088`, because no `Digest` can be written that is known when compiling. `Maybe(Bytes(32))` may serve instead; that was not tried.
+- Found while writing this, and not part of it: for `gives: Maybe(Digest)`, `Maybe(Digest).Some(Bytes.fromHex("0x…"))` is refused with `RE0088`. The example has to be written as `Maybe(Bytes(32)).Some(…)`, which no documentation says.
+- Found by the review, and added: EIP-2935 answers zero for a block from before the chain had it, so `block-hash.verum` also refuses a hash of zero in the step. That also covers a chain where `BLOCKHASH` itself gives zero, where the example passes.
