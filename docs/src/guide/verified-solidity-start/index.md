@@ -38,7 +38,7 @@ For these, "funds cannot be over-withdrawn, created or stuck in an unaccounted s
   A `map`, `reduce` or `forEach` over `Array.range(n)` compiles to a loop within one transaction when its body only computes values, makes claims such as `check`, writes to a `Map` or emits events.
   A body with other effects, such as a transfer or a remote call, is unrolled, so walks that make them must have a fixed depth.
 + **Maps are summarised only through loop invariants.** An invariant can state a property of every value in a `Map` but cannot relate two entries to each other.
-+ **The output target is fixed.** The emitted code targets solc 0.8.26 with `evmVersion: paris`. Companion contracts that need newer compilers or opcodes (for example `mcopy`) are rejected.
++ **The output target is fixed.** The emitted code targets solc 0.8.26 with `evmVersion: paris`. Companion contracts that need a newer compiler are rejected; one that needs newer opcodes (for example `mcopy`) must [name its EVM version](##guide-verified-solidity-interop-evm).
 + **Liveness is not proved.** Verification shows funds are accounted for, not that a party who goes silent cannot lock them in. Use timeouts for that; see [Non-participation](##guide-timeout).
 + **Gas has not been benchmarked** against hand-written equivalents.
 

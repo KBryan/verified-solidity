@@ -298,6 +298,8 @@ The `{!rsh} ETH` connector accepts:
 + A literal string of the shape `${BASE}.json:${FILE}:${CONTRACT}`, where `${BASE}.json` is a file that contains the JSON output of the Solidity compiler and `${FILE}:${CONTRACT}` is a key in the `contracts` object therein.
 + A literal string of the shape `${BASE}.sol:${CONTRACT}`, where `${BASE}.sol` is a Solidity file that defines the contract `${CONTRACT}`.
   Reach will call the Solidity compiler it uses internally to compile the file.
++ An object with the key `sol`, which is a literal string of the shape `${BASE}.sol:${CONTRACT}`, and optionally `evmVersion`, which is the EVM version to compile it for: `'paris'` (the default), `'shanghai'` or `'cancun'`.
+  See @{seclink("guide-verified-solidity-interop-evm")}.
 
 The `{!rsh} ALGO` connector accepts an object with the keys `approval` and `clearState` that may be:
 + A literal string of the shape `${BASE}.tok`, where `${BASE}.tok` is a file that contains the binary encoding of the AVM bytecode (as produced by `{!cmd} goal clerk compile`.)

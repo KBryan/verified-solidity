@@ -18,7 +18,7 @@ import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy as LB
 import Data.Foldable
 import Data.IORef
-import Data.List (intersperse)
+import Data.List (intercalate, intersperse)
 import Data.List.Extra (splitOn)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe, isNothing)
@@ -44,6 +44,7 @@ import Reach.OutputUtil
 import Reach.Texty
 import Reach.UnsafeUtil
 import Reach.Util
+import Reach.VerifyReport (EvmVersion)
 import Reach.Version
 import Reach.Warning (CodeSize)
 import Safe.Foldable (maximumMay)
@@ -2308,9 +2309,9 @@ ccJson x y z = do
   CompiledSolRec {..} <- except (compile_sol_extract True x y z)
   return $ t2s $ csrCode
 
-ccSol :: String -> FilePath -> CCApp String
-ccSol cn solf = do
-  r@(CompiledSolRec {..}) <- ExceptT (either (Left . showSolcError) Right <$> compile_sol_ SF_Companion solf cn)
+ccSol :: EvmVersion -> String -> FilePath -> CCApp String
+ccSol evm cn solf = do
+  r@(CompiledSolRec {..}) <- ExceptT (either (Left . showSolcError) Right <$> compile_sol_ (SF_Companion evm) solf cn)
   srcs <- except $ solSources solf r
   forM_ srcs $ \(f, h) -> do
     -- solc read the files itself, so make sure that these are the same.
@@ -2320,7 +2321,7 @@ ccSol cn solf = do
     liftIO $ recordInput IR_Companion f b
   -- Companion analysis (solc SMTChecker) for verify.json; a no-op unless the
   -- compile consumes a verification report.
-  liftIO $ solCheckRegisterSol solf cn
+  liftIO $ solCheckRegisterSol solf cn evm
   return $ T.unpack csrCode
   where
     showSolcError = \case
@@ -2346,8 +2347,34 @@ ccPath fp = do
         return r
     [x, cn]
       | takeExtension x == ".sol" ->
-        ccSol cn x
+        ccSol defaultEvmVersion cn x
     _ -> throwE $ "Invalid code path: " <> show fp
+
+-- | What `ContractCode` gives for ETH: a path, or Solidity that is to be
+-- compiled for the EVM that it names.
+data CompanionCode
+  = CC_Path String
+  | CC_Sol String EvmVersion
+
+instance AS.FromJSON CompanionCode where
+  parseJSON = \case
+    AS.String t -> return $ CC_Path $ T.unpack t
+    v -> flip (AS.withObject "path or object") v $ \o -> do
+      let extra = M.keys $ M.withoutKeys (kmToM o) $ S.fromList ["sol", "evmVersion"]
+      unless (null extra) $
+        fail $ "Unknown field: " <> intercalate ", " (map show extra)
+      evm <- o .:? "evmVersion" .!= defaultEvmVersion
+      unless (evm `elem` companionEvmVersions) $
+        fail $ "`evmVersion` is " <> show evm <> ", but it must be one of: " <> intercalate ", " (map T.unpack companionEvmVersions)
+      flip CC_Sol evm <$> o .: "sol"
+
+ccCode :: CompanionCode -> CCApp String
+ccCode = \case
+  CC_Path fp -> ccPath fp
+  CC_Sol fp evm ->
+    case splitOn ":" fp of
+      [x, cn] | takeExtension x == ".sol" -> ccSol evm cn x
+      _ -> throwE $ "`sol` must be of the form \"FILE.sol:CONTRACT\", but it is " <> show fp
 
 data ETHConnectorInfo = ETHConnectorInfo
   { eci_bytecode :: String
@@ -2457,7 +2484,7 @@ connect_eth = Connector {..}
         when e $ removeFile solcJson
       return res
     conCompileCode v = runExceptT $ do
-      (c :: String) <- ccPath =<< aesonParse' v
+      (c :: String) <- ccCode =<< aesonParse' v
       return $ toJSON c
     conContractNewOpts :: Maybe AS.Value -> Either String AS.Value
     conContractNewOpts mv = do
