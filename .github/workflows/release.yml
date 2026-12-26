@@ -217,7 +217,13 @@ jobs:
         with:
           name: release
           path: dist
+      - name: Read the version of Foundry from DEPS
+        run: |
+          . ./DEPS
+          echo "FORGE_VERSION=$FORGE_VERSION" >> "$GITHUB_ENV"
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: ${{ env.FORGE_VERSION }}
 
       - name: Check the installer
         run: scripts/release/check-installer.sh dist "$(git rev-parse HEAD)"
