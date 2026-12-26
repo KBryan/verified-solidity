@@ -1,0 +1,8 @@
+reachc: error[RE0146]: Invalid `Contract.evmRead`: `address` must be a number that is known when compiling, from 1 to 2^160 - 1, such as 0x100.
+
+  ./evm_read_address_zero.verum:3:27:application
+
+  3| let r = Contract.evmRead({ address: 0, takes: [UInt], gives: UInt, example: [[7], 7] })
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0146-re0146
+

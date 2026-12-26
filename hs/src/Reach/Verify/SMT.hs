@@ -1600,6 +1600,11 @@ smt_e at_dv mdv de = do
     DLE_ContractNew at _ _ -> do
       recordBoundary at "contractNew" "new Contract" "havoc: Contract"
       unbound at
+    -- Nothing is assumed of the answer, not even that two reads agree.
+    DLE_EvmRead at _ er ty _ -> do
+      recordBoundary at "evmRead" (T.pack $ evmReadAddress er) $
+        "havoc: " <> (T.pack $ show $ pretty ty)
+      unbound at
     DLE_ContractFromAddress at _addr -> do
       recordBoundary at "contractFromAddress" "Contract.fromAddress" "havoc: Contract"
       unbound at

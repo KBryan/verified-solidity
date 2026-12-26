@@ -201,6 +201,7 @@ instance Freshen DLExpr where
     DLE_ObjectSet at a b c -> DLE_ObjectSet at <$> fu a <*> pure b <*> fu c
     DLE_TupleSet at a b c -> DLE_TupleSet at <$> fu a <*> pure b <*> fu c
     DLE_ContractFromAddress at a -> DLE_ContractFromAddress at <$> fu a
+    DLE_EvmRead at fs er t as -> DLE_EvmRead at fs er t <$> fu as
 
 instance Freshen k => Freshen (SwitchCase k) where
   fu (SwitchCase {..}) = SwitchCase <$> fu_v sc_vl <*> (newScope $ fu sc_k)

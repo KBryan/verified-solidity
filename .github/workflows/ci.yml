@@ -172,6 +172,9 @@ jobs:
             )
             echo "::endgroup::"
           done
+          cd examples/evm-features-verum
+          reachc --disable-reporting --sol index.verum
+          ./foundry-test/run.sh
 
       # The curated examples in docs/src/guide/verified-solidity-examples:
       # each must verify under --sol and its .sol must build with solc.

@@ -650,6 +650,12 @@ jsExpr = \case
     return $ jsApply "stdlib.fromSome" [mo', da']
   DLE_ContractFromAddress _at _addr -> do
     return $ jsArray [jsString "None", "null"]
+  DLE_EvmRead {} -> do
+    (ctxt_mode <$> ask) >>= \case
+      JM_Backend -> return "undefined /* EvmRead */"
+      JM_View -> impossible "view EvmRead"
+      JM_Simulate ->
+        return "(() => { throw new Error('Contract.evmRead cannot be simulated'); })()"
   DLE_ContractNew at cns dr -> do
     (ctxt_mode <$> ask) >>= \case
       JM_Backend -> return "undefined /* ContractNew */"

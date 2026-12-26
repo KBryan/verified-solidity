@@ -1,0 +1,74 @@
+verum 0.1
+// Reads an address whose code the tests choose, to attack `Contract.evmRead`.
+
+let plain = Contract.evmRead({ address: 0xc0de, takes: [UInt], gives: UInt, example: [[7], 7] })
+let perhaps = Contract.evmRead({
+  address: 0xc0de, takes: [UInt], gives: Maybe(UInt), example: [[7], Maybe(UInt).Some(7)]
+})
+let sameDigest = Contract.evmRead({
+  address: 0xc0de, takes: [Digest], gives: Digest,
+  example: [[Bytes.fromHex("0x00000000000000000000000000000000000000000000000000000000000000ff")]]
+})
+let long = Contract.evmRead({
+  address: 0xc0de, takes: [Bytes(48), Bytes(16), Array(Bytes(32), 2)], gives: Maybe(Bytes(128)),
+  example: [["123456789012345678901234567890123456789012345678", "abcdefghijklmnop",
+    ["12345678901234567890123456789012", "abcdefghijklmnopqrstuvwxyzabcdef"]],
+    Maybe(Bytes(128)).Some("123456789012345678901234567890123456789012345678abcdefghijklmnop12345678901234567890123456789012abcdefghijklmnopqrstuvwxyzabcdef")]
+})
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  view State { count: UInt }
+  api A by anyone {
+    read: (UInt) -> UInt
+    ignore: (UInt) -> ()
+    orNothing: (UInt) -> (Bool, UInt)
+    above5: (UInt) -> UInt
+    agree: (UInt) -> Bool
+    dig: (UInt) -> Bool
+    echo: (Bytes(48), Bytes(16), Array(Bytes(32), 2)) -> Maybe(Bytes(128))
+  }
+
+  // The balance is always known to be 1000.
+  Owner publishes () paying 1000 {
+    let first = plain(7)
+    State.count = first
+    reduce (count = 0)
+      invariant balance() == 1000
+      while count < 1000000 {
+        on api A.read(x) as k {
+          k(plain(x))
+          next count + 1
+        }
+        on api A.ignore(x) as k {
+          let _ = plain(x)
+          k(())
+          next count + 1
+        }
+        on api A.orNothing(x) as k {
+          k(match perhaps(x) { Some(v) => (true, v), None => (false, 0) })
+          next count + 1
+        }
+        on api A.above5(x) as k {
+          k(if x > 5 { plain(x) } else { 0 })
+          next count + 1
+        }
+        on api A.agree(x) as k {
+          let v = plain(x)
+          let w = plain(x)
+          k(v == w)
+          next count + 1
+        }
+        on api A.dig(x) as k {
+          k(sameDigest(digest(x)) == digest(x))
+          next count + 1
+        }
+        on api A.echo(a, b, c) as k {
+          k(long(a, b, c))
+          next count + 1
+        }
+      }
+    transfer 1000 to Owner
+  }
+}

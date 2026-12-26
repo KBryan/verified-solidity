@@ -62,6 +62,7 @@ data AlgoError
   = Err_TransferNewToken
   | Err_PayNewToken
   | Err_RawCallUnsupported
+  | Err_EvmReadUnsupported
   deriving (Eq, ErrorMessageForJson, ErrorSuggestions, Generic)
 
 instance HasErrorCode AlgoError where
@@ -70,6 +71,7 @@ instance HasErrorCode AlgoError where
     Err_TransferNewToken {} -> 0
     Err_PayNewToken {} -> 1
     Err_RawCallUnsupported {} -> 2
+    Err_EvmReadUnsupported {} -> 3
 
 instance Show AlgoError where
   show = \case
@@ -79,6 +81,8 @@ instance Show AlgoError where
       "Token cannot be paid within the same consensus step it was shared with the contract on Algorand"
     Err_RawCallUnsupported ->
       "`Contract.rawCall` is not supported on Algorand, which has no raw calldata; use `remote` with `.ALGO({ rawCall: true })` instead"
+    Err_EvmReadUnsupported ->
+      "`Contract.evmRead` is not supported on Algorand, which has no EVM"
 
 type NotifyFm m = LT.Text -> m ()
 
@@ -3008,6 +3012,7 @@ instance Compile DLExpr where
         op "select"
         op "retsub"
       cfrombs t
+    DLE_EvmRead at _ _ _ _ -> expect_thrown at Err_EvmReadUnsupported
     DLE_ContractFromAddress _at _addr -> do
       cp $ mdaToMaybeLA T_Contract Nothing
     DLE_ContractNew _at cns dr -> do

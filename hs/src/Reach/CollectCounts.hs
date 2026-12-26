@@ -196,6 +196,7 @@ instance Countable DLExpr where
     DLE_ObjectSet _ o _ v -> counts [o, v]
     DLE_TupleSet _ t _ v -> counts [t, v]
     DLE_ContractFromAddress _ a -> counts a
+    DLE_EvmRead _ _ _ _ as -> counts as
 
 instance Countable DLAssignment where
   counts (DLAssignment m) = counts m

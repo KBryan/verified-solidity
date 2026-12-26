@@ -407,6 +407,9 @@ data SolCtxt = SolCtxt
   , ctxt_view_json :: IORef AesonRib
   , ctxt_receive :: IORef Receive
   , ctxt_calls :: IORef Calls
+  , -- | The `immutable` of each address that is read, and its definition. One
+    -- declaration may be used for several types, and each has to be tried.
+    ctxt_evmReads :: IORef (M.Map (DLEvmRead, DLType) (Doc, Doc))
   }
 
 instance HasCounter SolCtxt where
@@ -610,6 +613,7 @@ instance DepthOf DLExpr where
     DLE_FromSome _ mo da -> add1 $ depthOf [mo, da]
     DLE_ContractNew _ cns dr -> add1 $ max <$> depthOf cns <*> depthOf dr
     DLE_ContractFromAddress _ a -> add1 $ depthOf a
+    DLE_EvmRead _ _ _ _ as -> add1 $ depthOf as
     where
       add1 = addN 1
       addN n m = (+) n <$> m
@@ -1068,6 +1072,7 @@ solExpr sp = \case
   DLE_GetUntrackedFunds {} -> impossible "getUntrackedFunds"
   DLE_ContractNew {} -> impossible "contractNew"
   DLE_ContractFromAddress _at _addr -> impossible "ContractFromAddress"
+  DLE_EvmRead {} -> impossible "evmRead"
   where
     spa m = (<> sp) <$> m
 
@@ -1383,6 +1388,33 @@ instance SolStmts DLStmt where
       return $ fresh <> solIf_ isContract trueCase falseCase
     DL_Let _ (DLV_Eff) (DLE_ContractFromAddress _at _addr) -> do
       return $ []
+    DL_Let _ DLV_Eff (DLE_EvmRead {}) -> impossible "evmRead result unbound"
+    DL_Let _ (DLV_Let _ dv) (DLE_EvmRead at fs er ty as) -> do
+      -- The code at the address may call this contract's views.
+      solSilentCall
+      as' <- mapM solF as
+      target <- solEvmTarget er ty
+      errFailed <- solRequireMsgAt at fs "evmRead: the call failed"
+      errSize <- solRequireMsgAt at fs "evmRead: the answer has the wrong size"
+      addMemVar dv
+      dv' <- solF dv
+      v_some <- allocRawVar
+      v_out <- allocRawVar
+      let (val, isMaybe) = evmReadValue ty
+      val' <- solType val
+      let decoded = solApply "abi.decode" [v_out, parens val']
+      set <- case isMaybe of
+        False -> return [solSet dv' decoded]
+        True -> do
+          ty' <- solType ty
+          fresh <- freshObject dv
+          return $
+            fresh
+              <> [ solSet (dv' <> ".which") $ v_some <+> "?" <+> solVariant ty' "Some" <+> ":" <+> solVariant ty' "None"
+                 , solWhen v_some [solSet (dv' <> "._Some") decoded]
+                 ]
+      let read_ = solApply "_reachEvmRead" [target, solPackBytes $ zip (map argTypeOf as) as', pretty $ evmReadSize val, solBool isMaybe, errFailed, errSize]
+      return [solBraces $ [parens ("bool" <+> v_some <> ", bytes memory" <+> v_out) <+> "=" <+> read_ <> semi] <> set]
     DL_Let _ (DLV_Eff) (DLE_ContractNew {}) ->
       return $ []
     DL_Let _ (DLV_Let _ dv) (DLE_ContractNew at cns dr) -> do
@@ -1735,19 +1767,117 @@ solBytesInfo sz = (howMany, lastLen)
 solHashBytes :: Doc -> [(DLType, Doc)] -> Doc
 solHashBytes f = \case
   [(T_BytesDyn, x)] -> solApply f [x]
-  xs ->
-    case concatMap pieces xs of
-      [] -> solApply f [solString ""]
-      ps -> solApply f [solApply "abi.encodePacked" ps]
+  xs -> solApply f [solPackBytes xs]
+
+-- | The bytes of the values, one after another.
+solPackBytes :: [(DLType, Doc)] -> Doc
+solPackBytes = solPack . concatMap pieces
   where
     pieces = \case
+      (T_UInt _, x) -> [x]
+      (T_Digest, x) -> [x]
       (T_BytesDyn, x) -> [x]
       (T_Bytes 0, _) -> []
       (T_Bytes sz, x) -> solBytesSplit sz (const x) (\i _ -> x <> ".elem" <> pretty i)
       -- encodePacked pads array elements to 32 bytes: a bytes32[m] packs
       -- to exactly its elements.
       (T_Array (T_Bytes 32) _, x) -> [x]
-      _ -> impossible "solHashBytes: not bytes"
+      _ -> impossible "solPackBytes: not bytes"
+
+-- | The bytes of values of Solidity's elementary types.
+solPack :: [Doc] -> Doc
+solPack = \case
+  [] -> solString ""
+  ps -> solApply "abi.encodePacked" ps
+
+solBool :: Bool -> Doc
+solBool b = if b then "true" else "false"
+
+-- | What an `evmRead` gives: the type of its value, and whether it is in a
+-- `Maybe`.
+evmReadValue :: DLType -> (DLType, Bool)
+evmReadValue = \case
+  T_Data m | Just t <- M.lookup "Some" m -> (t, True)
+  t -> (t, False)
+
+-- | How many bytes the value has.
+evmReadSize :: DLType -> Integer
+evmReadSize = \case
+  T_UInt _ -> 32
+  T_Digest -> 32
+  T_Bytes n -> n
+  _ -> impossible "evmReadSize"
+
+-- | The `immutable` with the address of an `evmRead`. Its initial value is a
+-- call that runs the example, so the constructor reverts if that does not work.
+solEvmTarget :: DLEvmRead -> DLType -> App Doc
+solEvmTarget er@(DLEvmRead {..}) ty = do
+  known <- readCtxtIO ctxt_evmReads
+  case M.lookup (er, ty) known of
+    Just (name, _) -> return name
+    Nothing -> do
+      let name = "_reachEvm" <> pretty (M.size known)
+      let msg m = solRequireMsgAt der_at [] $ "evmRead: the example " <> m
+      errFailed <- msg "failed on this chain"
+      errSize <- msg "gave an answer of the wrong size on this chain"
+      errAnswer <- msg "gave another answer on this chain"
+      let (val, isMaybe) = evmReadValue ty
+      let try_ =
+            solApply
+              "_reachEvmTry"
+              [ solApply "address" [solApply "uint160" [pretty der_address]]
+              , solPack $ concatMap litPieces der_example
+              , pretty $ evmReadSize val
+              , solBool isMaybe
+              , solPack $ concatMap litPieces $ maybe [] pure der_expected
+              , errFailed
+              , errSize
+              , errAnswer
+              ]
+      modifyCtxtIO ctxt_evmReads $ M.insert (er, ty) (name, "address internal immutable" <+> name <+> "=" <+> try_ <> semi)
+      return name
+  where
+    -- The same pieces as those of a value that is computed
+    litPieces = \case
+      EL_UInt i -> [solNum i]
+      EL_Bytes b -> map word $ chunks b
+    chunks b = case B.splitAt (fromIntegral byteChunkSize) b of
+      (x, "") -> [x]
+      (x, y) -> x : chunks y
+    word x = solApply ("bytes" <> pretty (B.length x)) ["hex" <> solString (concatMap (printf "%02x") $ B.unpack x)]
+
+-- | The functions that `evmRead` needs, only for programs that use it: anything
+-- in `stdlib_reach.sol` is in every contract. An answer is used only if it has
+-- the exact size, and never more than that is copied. A failed call reverts: if
+-- the program could see it, a caller could make it happen with too little gas.
+-- That a call inside the code at the address failed cannot be seen here.
+solEvmReads :: M.Map (DLEvmRead, DLType) (Doc, Doc) -> Docs
+solEvmReads m
+  | M.null m = []
+  | otherwise =
+    map snd (M.elems m)
+      <> solFunctionLike
+        (SFLFun False False "_reachEvmRead" $ Just "bool some, bytes memory output")
+        ["address target", "bytes memory input", "uint256 size", "bool orNothing", "uint256 errFailed", "uint256 errSize"]
+        [ "output = new bytes(size);"
+        , "bool ok;"
+        , "uint256 got;"
+        , "assembly (\"memory-safe\")"
+            <+> solBraces
+              [ "ok := staticcall(gas(), target, add(input, 32), mload(input), add(output, 32), size)"
+              , "got := returndatasize()"
+              ]
+        , "reachRequire(ok, errFailed);"
+        , "some = got == size;"
+        , "reachRequire(some || (orNothing && got == 0), errSize);"
+        ]
+      <> solFunctionLike
+        (SFLFun False False "_reachEvmTry" $ Just "address")
+        ["address target", "bytes memory input", "uint256 size", "bool orNothing", "bytes memory answer", "uint256 errFailed", "uint256 errSize", "uint256 errAnswer"]
+        [ "(bool some, bytes memory output) = _reachEvmRead(target, input, size, orNothing, errFailed, errSize);"
+        , "reachRequire(some && (answer.length == 0 || keccak256(output) == keccak256(answer)), errAnswer);"
+        , "return target;"
+        ]
 
 solBytesSplit :: Integer -> (Integer -> a) -> (Integer -> Integer -> a) -> [a]
 solBytesSplit sz goSmall goBig =
@@ -2200,6 +2330,7 @@ solProg p = do
   ctxt_view_json <- newIORef mempty
   ctxt_receive <- newIORef R_Nothing
   ctxt_calls <- newIORef C_Nothing
+  ctxt_evmReads <- newIORef mempty
   ctxt_typeidx <- newCounter 0
   ctxt_requireMsg <- newCounter $ length stdlibReverts
   ctxt_reverts <- newIORef mempty
@@ -2231,7 +2362,8 @@ solProg p = do
   typefsp <- getm ctxt_typef
   intsp <- getm ctxt_ints
   outputsp <- getm ctxt_outputs
-  let ctcbody = state_defn <> typefsp <> outputsp <> lock <> p'
+  evmReads <- readIORef ctxt_evmReads
+  let ctcbody = state_defn <> solEvmReads evmReads <> typefsp <> outputsp <> lock <> p'
   let ctcp = ["contract" <+> pretty contractId <+> "is Stdlib" <+> solBraces ctcbody]
   view_json <- readIORef ctxt_view_json
   let cinfo =

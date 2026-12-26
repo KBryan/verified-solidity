@@ -1650,6 +1650,7 @@ evalAsEnvM sv@(lvl, obj) = case obj of
           , ("new", retV $ public $ SLV_Prim $ SLPrim_Contract_new)
           , ("fromAddress", retV $ public $ SLV_Prim $ SLPrim_Contract_fromAddress)
           , ("rawCall", retV $ public $ SLV_Prim $ SLPrim_Contract_rawCall)
+          , ("evmRead", retV $ public $ SLV_Prim $ SLPrim_Contract_evmRead)
           ]
   SLV_Type (ST_UInt UI_Word) ->
     return $
@@ -4777,6 +4778,17 @@ evalPrim p sargs =
               , stf_post_msg = Nothing
               }
       return (lvl, SLV_Prim $ SLPrim_remotef at aa Nothing stf Nothing Nothing Nothing Nothing)
+    SLPrim_Contract_evmRead -> do
+      cfg <- mustBeObject =<< one_arg
+      (lvl,) . SLV_Prim <$> evalEvmRead (M.map sss_val cfg)
+    SLPrim_evmReadf er dom rng -> do
+      ensure_mode SLM_ConsensusStep "Contract.evmRead"
+      at <- withAt id
+      dargs <- mapM (uncurry $ compileCheckType msdef) =<< zipEq (Err_Apply_ArgCount at) dom args
+      fs <- asks e_stack
+      dv <- ctxt_lift_expr (DLVar at Nothing rng) $ DLE_EvmRead at fs er rng dargs
+      -- Everyone else learns the answer from the log, as for a remote call.
+      (lvl,) . SLV_DLVar <$> doInternalLog_ Nothing dv
   where
     -- END OF evalPrim cases
 
@@ -4906,6 +4918,102 @@ doInteractiveCall sargs iat estf mode lab ct mkexpr = do
     mkexpr at fs drng dargs
   check_post rng_v
   return rng_v
+
+-- | The function that a `Contract.evmRead` declares. Everything wrong with the
+-- declaration is refused here, so `.rsh` and `.verum` have the same rules.
+--
+-- Only these types are accepted, because any bytes of the right number are a
+-- value of them. A `Refine` is not one: the answer would be assumed to satisfy
+-- it.
+evalEvmRead :: M.Map SLVar SLVal -> App SLPrimitive
+evalEvmRead cfg = do
+  let fields = ["address", "takes", "gives", "example"]
+  forM_ (M.keys cfg) $ \k ->
+    unless (k `elem` fields) $
+      bad $ "it has no field `" <> k <> "`; its fields are " <> intercalate ", " fields
+  let field k = maybe (bad $ "the field `" <> k <> "` is missing") return $ M.lookup k cfg
+  der_at <- withAt id
+  der_address <-
+    field "address" >>= \case
+      SLV_Int _ _ i | 0 < i && i < 2 ^ (160 :: Integer) -> return i
+      _ -> bad "`address` must be a number that is known when compiling, from 1 to 2^160 - 1, such as 0x100"
+  dom <- mapM takesTy =<< list "`takes` must be a list of types, such as [UInt, Digest]" =<< field "takes"
+  (isMaybe, val) <- givesTy =<< field "gives"
+  ex <- list exampleForm =<< field "example"
+  (ins, out) <-
+    case ex of
+      [i] -> (,Nothing) <$> list exampleForm i
+      [i, o] -> (,Just o) <$> list exampleForm i
+      _ -> bad exampleForm
+  unless (length ins == length dom) $
+    bad $ "`takes` has " <> show (length dom) <> " types, but `example` has " <> show (length ins) <> " arguments"
+  der_example <- zipWithM (lit "an argument of `example`") dom ins
+  der_expected <-
+    case (isMaybe, out) of
+      (False, Nothing) -> return Nothing
+      (False, Just o) -> Just <$> lit "the answer of `example`" val o
+      (True, Just (SLV_Data _ _ "Some" o)) -> Just <$> lit "the answer of `example`" val o
+      -- An address without code also gives nothing.
+      (True, _) -> bad "when `gives` is a Maybe, `example` must say which `Some` it gives; otherwise the contract could be deployed where there is nothing to read"
+  return $ SLPrim_evmReadf DLEvmRead {..} dom $ if isMaybe then maybeT val else val
+  where
+    bad :: String -> App a
+    bad = expect_ . Err_EvmRead
+    exampleForm = "`example` must be [[arguments], answer], or [[arguments]] if the answer changes"
+    list m = \case
+      SLV_Tuple _ vs -> return vs
+      SLV_Array _ _ vs -> return vs
+      _ -> bad m
+    takesTy = \case
+      SLV_Type t | Just d <- plain t -> return d
+      v -> bad $ "`takes` may have UInt, Digest, Bytes(n) and Array(Bytes(32), n), without refinements, but not " <> showTy v
+    givesTy = \case
+      SLV_Type (ST_Data _ m)
+        | [("None", ST_Null), ("Some", t)] <- M.toAscList m
+          , Just d <- plain t
+          , words32 d ->
+          return (True, d)
+      SLV_Type t
+        | Just d <- plain t
+          , words32 d ->
+          return (False, d)
+      v -> bad $ "`gives` may be UInt, Digest, Bytes(n) with n a multiple of 32, or a Maybe of one, without refinements, but not " <> showTy v
+    showTy = \case
+      SLV_Type t -> show t
+      _ -> "a value that is not a type"
+    plain = \case
+      ST_UInt UI_Word -> Just $ T_UInt UI_Word
+      ST_Digest -> Just T_Digest
+      ST_Bytes n | n > 0 -> Just $ T_Bytes n
+      ST_Array (ST_Bytes 32) n | n > 0 -> Just $ T_Array (T_Bytes 32) n
+      _ -> Nothing
+    words32 = \case
+      T_Bytes n -> n `mod` 32 == 0
+      T_Array {} -> False
+      _ -> True
+    lit what t v =
+      case (t, v) of
+        (T_UInt _, SLV_Int _ _ i) | 0 <= i && i <= uint256_Max -> return $ EL_UInt i
+        -- Only ETH has these reads.
+        (T_UInt _, SLV_DLC DLC_UInt_max) -> return $ EL_UInt uint256_Max
+        (T_Digest, SLV_Bytes _ b) | B.length b == 32 -> return $ EL_Bytes b
+        (T_Bytes n, SLV_Bytes _ b) | toInteger (B.length b) == n -> return $ EL_Bytes b
+        (T_Array _ n, _)
+          | Just vs <- elems v
+            , toInteger (length vs) == n
+            , Just bs <- forM vs bytes32 ->
+            return $ EL_Bytes $ B.concat bs
+        _ -> bad $ what <> " is not a " <> show t <> " that is known when compiling" <> hint t
+    hint = \case
+      T_Digest -> "; write a Digest as its 32 bytes, with Bytes.fromHex"
+      _ -> ""
+    elems = \case
+      SLV_Tuple _ vs -> Just vs
+      SLV_Array _ _ vs -> Just vs
+      _ -> Nothing
+    bytes32 = \case
+      SLV_Bytes _ b | B.length b == 32 -> Just b
+      _ -> Nothing
 
 doInternalLog :: Maybe SLPart -> SLVal -> App SLVal
 doInternalLog ma x = doEmitLog True Nothing ma [x]

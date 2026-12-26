@@ -200,6 +200,8 @@ completionKind v =
         SLPrim_thisViewSecs -> Just CK_Function
         SLPrim_Contract_fromAddress -> Just CK_Method
         SLPrim_Contract_rawCall -> Just CK_Method
+        SLPrim_Contract_evmRead -> Just CK_Method
+        SLPrim_evmReadf {} -> Just CK_Function
         SLPrim_ALGOBlockField {} -> Just CK_Function
     SLV_Form slf ->
       case slf of

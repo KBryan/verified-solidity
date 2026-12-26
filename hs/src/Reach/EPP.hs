@@ -353,6 +353,7 @@ be_m = \case
   DL_Let at mdv de -> do
     case de of
       DLE_Remote {} -> recordOutputVar mdv
+      DLE_EvmRead {} -> recordOutputVar mdv
       DLE_EmitLog _ l vs -> do
         fg_use de
         case l of

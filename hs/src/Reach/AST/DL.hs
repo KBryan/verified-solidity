@@ -332,6 +332,8 @@ effectsInPlace_ transfers = \case
       -- frontend. Like a transfer, it moves the balance, through a fluid; its
       -- result is havocked, so verification needs nothing else from it.
       DLE_Remote {} -> transfers
+      -- The same, but the balance stays.
+      DLE_EvmRead {} -> transfers
       DLE_EmitLog _ L_Internal _ -> transfers
       -- An API's result, recorded for its caller. `APICut` checks that every
       -- path through the API's code records one.

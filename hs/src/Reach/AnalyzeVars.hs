@@ -167,6 +167,7 @@ instance FreeVars DLExpr where
     DLE_ObjectSet _ a _ b -> freeVars [a, b]
     DLE_TupleSet _ a _ b -> freeVars [a, b]
     DLE_ContractFromAddress _ a -> freeVars a
+    DLE_EvmRead _ _ _ _ as -> freeVars as
 
 instance FreeVars DLLetVar where
   freeVars = \case

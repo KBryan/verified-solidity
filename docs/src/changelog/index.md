@@ -6,6 +6,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: Added `{!rsh} Contract.evmRead`, for Ethereum-like connectors, which reads from a precompile or system contract, such as the P-256 signature check, that the pinned solc need not know.
+  The call cannot change anything, and the verification engine assumes nothing about the answer.
+  The constructor runs an example, so the contract cannot be deployed where there is nothing to read.
+  Programs that do not use it give the same contracts as before.
 + 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
 + 2026/12/25: `verify.json` says what it is about: the digests of every file that the program was compiled from and of every file that was emitted, the options, and the version and settings of solc.
   The new fields are `vr_schemaVersion`, `vr_inputs`, `vr_options`, `vr_solc` and `vr_outputs`.

@@ -302,6 +302,17 @@ You can fix this error by calling the application through a remote object with `
 setOptions({ connectors: [ETH] });
 ```
 
+## {#RA0003} RA0003
+
+This error indicates that a program targeting the Algorand connector uses `{!rsh} Contract.evmRead`.
+Algorand has no EVM, so there is nothing to read.
+
+You can fix this error by compiling the program only for Ethereum-like connectors:
+
+```reach
+setOptions({ connectors: [ETH] });
+```
+
 ## {#RC0000} RC0000
 
 This error indicates that the program uses a number that is beyond the range of acceptable numbers for the given
@@ -3063,6 +3074,35 @@ You can fix this error by using another name:
 ```reach
 const Point = Object({ xPosition: UInt });
 ```
+
+## {#RE0146} RE0146
+
+This error indicates that the declaration of a `{!rsh} Contract.evmRead` is not valid.
+The message says which part of it is wrong.
+
+For example, the code below reads a signature check, but its example does not say what a valid signature gives:
+
+```reach
+const p256 = Contract.evmRead({
+  address: 0x100,
+  takes: [Bytes(32), UInt, UInt, UInt, UInt],
+  gives: Maybe(UInt),
+  example: [[hash, r, s, x, y]],
+});
+```
+
+An address without code also gives nothing, so this contract could be deployed on a chain without the check, and would then refuse every signature.
+
+You can fix this error by giving the answer of the example:
+
+```reach
+  example: [[hash, r, s, x, y], Maybe(UInt).Some(1)],
+```
+
+A type with a refinement is refused because the answer would be assumed to satisfy it.
+Use the type without the refinement, and `{!rsh} enforce` the condition on the answer.
+
+See `{!rsh} Contract.evmRead` for the fields and types.
 
 ## {#RETH0000} RETH0000
 

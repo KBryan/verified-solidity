@@ -1,0 +1,75 @@
+verum 0.1
+// `Contract.evmRead` of precompiles, with every type that it takes and gives.
+// The calls need no payment and cannot send any, so the balance stays known.
+
+// P256VERIFY (EIP-7951). It gives 1, or nothing if the signature is not valid.
+let p256 = Contract.evmRead({
+  address: 0x100, takes: [Bytes(32), UInt, UInt, UInt, UInt], gives: Maybe(UInt),
+  example: [[Bytes.fromHex("0x2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"), 1, 2, 3, 4], Maybe(UInt).Some(1)]
+})
+// The identity precompile gives back the bytes that it was sent.
+let word = Contract.evmRead({ address: 0x04, takes: [UInt], gives: UInt, example: [[7], 7] })
+let digest32 = Contract.evmRead({
+  address: 0x04, takes: [Digest], gives: Digest,
+  example: [[Bytes.fromHex("0x00000000000000000000000000000000000000000000000000000000000000ff")]]
+})
+let pieces = Contract.evmRead({
+  address: 0x04, takes: [Bytes(48), Bytes(16), Array(Bytes(32), 2)], gives: Bytes(128),
+  example: [["123456789012345678901234567890123456789012345678", "1234567890123456",
+    ["12345678901234567890123456789012", "abcdefghijklmnopqrstuvwxyzabcdef"]]]
+})
+
+fn half(v: UInt) -> UInt = word(v) / 2
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    verify: (Bytes(32), UInt, UInt, UInt, UInt) -> Bool
+    checked: (UInt) -> UInt
+    branch: (UInt) -> UInt
+    helper: (UInt) -> UInt
+    ignored: (UInt) -> ()
+    dig: (UInt) -> Digest
+    long: (Bytes(48), Bytes(16), Array(Bytes(32), 2)) -> Bytes(128)
+  }
+
+  Owner publishes () {
+    reduce (n = 0)
+      invariant balance() == 0
+      while true {
+        on api A.verify(h, r, s, x, y) as k {
+          k(match p256(h, r, s, x, y) { Some(v) => v == 1, None => false })
+          next n
+        }
+        on api A.checked(x) as k {
+          let v = word(x)
+          enforce(v < 1000, "too big")
+          assert(v < 1000)
+          k(v + 1)
+          next n
+        }
+        on api A.branch(x) as k {
+          k(if x > 5 { word(x) } else { 0 })
+          next n
+        }
+        on api A.helper(x) as k {
+          k(half(x))
+          next n
+        }
+        on api A.ignored(x) as k {
+          let _ = word(x)
+          k(())
+          next n
+        }
+        on api A.dig(x) as k {
+          k(digest32(digest(x)))
+          next n
+        }
+        on api A.long(a, b, c) as k {
+          k(pieces(a, b, c))
+          next n
+        }
+      }
+  }
+}

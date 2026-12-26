@@ -242,6 +242,8 @@ instance IsDynamic SLPrimitive where
     SLPrim_thisViewSecs -> False
     SLPrim_Contract_fromAddress -> False
     SLPrim_Contract_rawCall -> False
+    SLPrim_Contract_evmRead -> False
+    SLPrim_evmReadf {} -> False
     SLPrim_App_Delay {} -> False
     SLPrim_exit -> False
     SLPrim_exitted -> False
@@ -1028,6 +1030,9 @@ data SLPrimitive
   | SLPrim_thisViewSecs
   | SLPrim_Contract_fromAddress
   | SLPrim_Contract_rawCall
+  | SLPrim_Contract_evmRead
+  | -- | What it reads, and the types that it takes and gives
+    SLPrim_evmReadf DLEvmRead [DLType] DLType
   | SLPrim_ALGOBlockField ALGOBlockField
   deriving (Eq, Generic)
 

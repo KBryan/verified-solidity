@@ -734,6 +734,10 @@ instance Interp DLExpr where
     DLE_ContractFromAddress _at _addr -> do
       -- A better implementation is to make it a choice or consult the table of apps
       return $ V_Data "None" V_Null
+    DLE_EvmRead {} ->
+      whoAmI >>= \case
+        Participant _ -> return V_Null
+        Consensus -> possible "Contract.evmRead: the simulator has no EVM, so it cannot say what the read gives"
 
 instance Interp DLStmt where
   interp = \case

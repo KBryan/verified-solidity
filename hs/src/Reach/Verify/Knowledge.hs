@@ -304,6 +304,7 @@ computedFrom = \case
   DLE_setApiDetails {} -> Nothing
   DLE_GetUntrackedFunds {} -> Nothing
   DLE_ContractNew {} -> Nothing
+  DLE_EvmRead {} -> Nothing
   where
     args = Just . all_points
 
@@ -401,6 +402,7 @@ kgq_e ctxt mv = \case
   DLE_ObjectSet _ o _ v -> kgq_la ctxt mv (DLLA_Tuple [o, v])
   DLE_TupleSet _ t _ v -> kgq_la ctxt mv (DLLA_Tuple [t, v])
   DLE_ContractFromAddress _ a -> kgq_a_onlym ctxt mv a >> kgq_a_all ctxt a
+  DLE_EvmRead _ _ _ _ as -> kgq_a_all ctxt as
 
 -- mapM_ cm1 csm
 --   where

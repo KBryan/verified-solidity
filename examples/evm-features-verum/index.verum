@@ -1,0 +1,73 @@
+verum 0.1
+// Checks P-256 signatures, which passkeys and secure enclaves make, with the
+// precompile of EIP-7951. The pinned solc needs to know nothing about it.
+
+// P256VERIFY takes the hash, the signature (r, s) and the public key (x, y). It
+// gives 1 if the signature is valid, and nothing if it is not. The example is a
+// valid signature of "hello", made for this program. The constructor checks it,
+// so the contract cannot be deployed on a chain without the precompile, where
+// every signature would look invalid.
+let p256 = Contract.evmRead({
+  address: 0x100,
+  takes: [Bytes(32), UInt, UInt, UInt, UInt],
+  gives: Maybe(UInt),
+  example: [[
+    Bytes.fromHex("0x2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"),
+    0x4b5170c4e83f681423767325b6b3848d77233a841e9db4034f835b570f332949,
+    0x1d2dfcdfe4e25342eacbd77d58123544cbcf8f4a7b9c9440f04a925e694093b0,
+    0x9255df40d4eaa960ea7f60463bff711b41936f62dd88cccbb16b989d8f1e7ff0,
+    0xc4ad8e6a11c4dfb8b30efc32e50e1878857d7b1a5475bf5d5dc6af5372ea1ef0
+  ], Maybe(UInt).Some(1)]
+})
+
+// The verifier knows nothing of the answer, so `== 1` is not redundant.
+fn valid(hash: Bytes(32), r: UInt, s: UInt, x: UInt, y: UInt) -> Bool =
+  match p256(hash, r, s, x, y) {
+    Some(answer) => answer == 1
+    None => false
+  }
+
+// Anyone may pay in. Only a signature by the owner's key, of a message that
+// names the chain, this contract, the count of withdrawals, the receiver and the amount,
+// takes money out.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { x: UInt, y: UInt }
+  api Anyone by anyone {
+    deposit: (UInt) -> UInt
+    withdraw: (Address, UInt, UInt, UInt) -> UInt
+    isValid: (Bytes(32), UInt, UInt, UInt, UInt) -> Bool
+  }
+
+  at Owner { let (keyX, keyY) = reveal((interact.x, interact.y)) }
+  Owner publishes (keyX, keyY) {
+    reduce (held = 0, count = 0)
+      invariant balance() == held
+      while true {
+        on api Anyone.deposit(amount)
+          paying amount
+          as k {
+          enforce(held <= UInt.max - amount, "too much")
+          k(held + amount)
+          next (held + amount, count)
+        }
+        on api Anyone.withdraw(to, amount, r, s) as k {
+          enforce(amount <= held, "not enough")
+          enforce(count < UInt.max, "too many withdrawals")
+          let hash = sha256(
+            Bytes.fromUInt(getChainId(), 32), Bytes.fromAddress(getAddress()), Bytes.fromUInt(count, 32),
+            Bytes.fromAddress(to), Bytes.fromUInt(amount, 32)
+          )
+          // Whoever calls cannot know that a signature is valid, so this is not a `check`.
+          enforce(valid(hash, r, s, keyX, keyY), "not signed by the owner")
+          transfer amount to to
+          k(held - amount)
+          next (held - amount, count + 1)
+        }
+        on api Anyone.isValid(hash, r, s, x, y) as k {
+          k(valid(hash, r, s, x, y))
+          next (held, count)
+        }
+      }
+  }
+}

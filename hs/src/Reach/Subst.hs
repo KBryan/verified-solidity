@@ -142,6 +142,7 @@ instance Subst DLExpr where
     DLE_ObjectSet at a b c -> DLE_ObjectSet at <$> subst a <*> pure b <*> subst c
     DLE_TupleSet at a b c -> DLE_TupleSet at <$> subst a <*> pure b <*> subst c
     DLE_ContractFromAddress at a -> DLE_ContractFromAddress at <$> subst a
+    DLE_EvmRead at fs er t as -> DLE_EvmRead at fs er t <$> subst as
 
 instance Subst DLStmt where
   subst = \case
