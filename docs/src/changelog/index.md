@@ -6,6 +6,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: `{!rsh} new Contract(code)` works without options, as documented.
+  Before, it was an internal compiler error unless you passed `{!rsh} {}`.
 + 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
   See @{seclink("guide-verified-solidity-interop-evm")}.
   solc's SMTChecker now analyzes each companion for the EVM that it is compiled for, which `smr_evmVersion` in `verify.json` records.
