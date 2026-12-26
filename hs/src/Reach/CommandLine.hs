@@ -41,6 +41,7 @@ data CompilerOpts = CompilerOpts
   , co_companionNoSolver :: Bool
   , co_diagnostics :: Maybe FilePath
   , co_noSmtCache :: Bool
+  , co_allowOversized :: Bool
   }
 
 newtype SupportToolArgs = SupportToolArgs {sta_so :: SupportOpts}
@@ -123,7 +124,10 @@ compiler =
                         <> help "Write errors, warnings and failed proof obligations to FILE as one JSON document")))
            <*> (switch
                   (long "no-smt-cache"
-                     <> help "Verify without reading or writing cached solver answers; overrides REACH_SMT_CACHE")))
+                     <> help "Verify without reading or writing cached solver answers; overrides REACH_SMT_CACHE"))
+           <*> (switch
+                  (long "allow-oversized"
+                     <> help "With --sol, accept a contract that is over Ethereum's limits on the size of code")))
 
 getCompilerArgs :: String -> IO CompilerToolArgs
 getCompilerArgs versionCliDisp = do

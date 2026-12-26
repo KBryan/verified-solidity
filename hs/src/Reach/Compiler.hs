@@ -35,6 +35,7 @@ import Reach.Connector
 import Reach.Connector.ALGO
 import Reach.Connector.ETH_SolCheck
 import Reach.Connector.ETH_Solidity
+import Reach.Connector.ETH_solc (solcAllowOversized)
 import Reach.Diagnostics
 import Reach.EPP
 import Reach.EditorInfo
@@ -77,6 +78,7 @@ data CompilerConfig = CompilerConfig
   , ccVerifyReport :: Bool
   , ccCompanionCheck :: CompanionCheckLevel
   , ccCompanionNoSolver :: Bool
+  , ccAllowOversized :: Bool
   }
 
 all_connectors :: Connectors
@@ -338,6 +340,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                           , ro_verifyFailOnce = ccVerifyFirstFailQuit
                           , ro_companionCheck = T.pack $ showCompanionCheckLevel ccCompanionCheck
                           , ro_companionNoSolver = ccCompanionNoSolver
+                          , ro_allowOversized = ccAllowOversized
                           , ro_threads = numCapabilities
                           , ..
                           }
@@ -559,6 +562,9 @@ compile (CompilerConfig {..}) = do
       , scc_timeout = ccVerifyTimeout
       , scc_noSolver = ccCompanionNoSolver
       }
+  -- What `--sol` emits is to be deployed. Otherwise the contract can be for a
+  -- local network, which can allow any size.
+  solcAllowOversized $ ccAllowOversized || not ccSolOnly
   -- Verum promises that verification cannot be switched off.
   when (isVerumPath ccSource && not ccShouldVerify) $
     solDie "reachc: a Verum program is always verified; it cannot be compiled with verification disabled"

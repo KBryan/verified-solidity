@@ -53,8 +53,10 @@ filterOutLines prefix bs0 = bs'
 -- in build/. sol_companion* fixtures reference a fixture-adjacent companion
 -- .sol file; the *skip* variants force the solver-unavailable path (with the
 -- level lowered to warn) so their goldens don't depend on the host's libz3.
+-- sol_only_oversized* fixtures are allowed to be too large to deploy.
 solOnlyArgs :: FilePath -> [String]
 solOnlyArgs afp
+  | "sol_only_oversized" `isPrefixOf` b = ["--sol", "--allow-oversized"]
   | "sol_only" `isPrefixOf` b = ["--sol"]
   | "sol_companion" `isPrefixOf` b =
     ["--sol"]

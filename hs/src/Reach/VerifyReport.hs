@@ -183,6 +183,7 @@ data RunOptions = RunOptions
   , ro_verifyFailOnce :: Bool
   , ro_companionCheck :: T.Text
   , ro_companionNoSolver :: Bool
+  , ro_allowOversized :: Bool
   , ro_threads :: Int
   }
   deriving (Eq, Show)
@@ -197,6 +198,7 @@ instance ToJSON RunOptions where
       , "verifyFailOnce" .= ro_verifyFailOnce
       , "companionCheck" .= ro_companionCheck
       , "companionNoSolver" .= ro_companionNoSolver
+      , "allowOversized" .= ro_allowOversized
       , "threads" .= ro_threads
       ]
 
