@@ -1956,6 +1956,7 @@ digest( arg_0, ..., arg_n )
 The digest primitive performs a [cryptographic hash](https://en.wikipedia.org/wiki/Cryptographic_hash_function) of the binary encoding of the given arguments.
 This returns a `{!rsh} Digest` value.
 The exact algorithm used depends on the connector.
+On Ethereum, equal values have equal digests: the parts of a `{!rsh} Data` value that belong to other variants are cleared first.
 
 ```reach
 load: /examples/workshop-hash-lock/index.rsh
