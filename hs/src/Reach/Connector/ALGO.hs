@@ -2337,8 +2337,7 @@ hasPadding = \case
 -- key of a map covered that, then equal values could have different ones.
 --
 -- This does not branch, because the analysis of the budget follows every path,
--- and there would be twice as many for each `Data`. Nor is it a subroutine,
--- because the analysis counts a call in a loop only once.
+-- and there would be twice as many for each `Data`.
 ccanonical :: DLType -> App ()
 ccanonical t =
   whenM (hasPadding t) $
@@ -2351,11 +2350,11 @@ ccanonical t =
         unless (all (== maxsz) szs) $ do
           op "dup"
           cGetTag
-          -- `checkArg` refuses an argument with a tag that does not exist, but
-          -- nothing checks what a remote call returns, and it can be stored.
-          -- This must not fail then, or whoever chose it could stop every later
-          -- step that hashes it. It is treated as the first variant here, but
-          -- it keeps its tag, so that its digest is not that of any value.
+          -- `checkArg` and `cfromRemote` refuse a tag that does not exist. If
+          -- one got here all the same, this must not fail, or it could stop
+          -- every later step that hashes it. It is treated as the first
+          -- variant, but it keeps its tag, so that its digest is not that of
+          -- any value.
           op "dup"
           cint $ fromIntegral $ length szs
           op "<"
@@ -3058,7 +3057,7 @@ instance Compile DLExpr where
         cTupleRef balsT idx
         asserteq
       code "gitxn" [texty appl_idx, "LastLog"]
-      output $ TExtract 4 0 -- (0 = to the end)
+      cfromRemote rng_ty
       op "concat"
     DLE_TokenNew at (DLTokenNew {..}) -> do
       cp minimumBalance_l >> mbrAdd
@@ -4108,6 +4107,126 @@ cassertValid t = case t of
         unless isLast $ op "dup"
         cextract start sz
         cassertValid ft
+
+-- | Takes the log of a remote call from the stack, and leaves the value of this
+-- type that it returned, without the 4 bytes that come before it.
+--
+-- The program and its proofs rely on it being a value of the type, and the
+-- contract that was called may be anybody's. If the bytes are too few, or have
+-- a `Data` of a variant that does not exist, then this fails. A `Bool` that is
+-- not 0 becomes 1, because `true` is 0x80 in the ABI of Algorand. Bytes to spare
+-- are ignored.
+cfromRemote :: DLType -> App ()
+cfromRemote t =
+  case typeSizeOf_ t of
+    Just sz | sz > 0 -> do
+      cextract 4 sz
+      cmakeValid t
+    Just _ -> do
+      -- There must still be an answer. It is not enough to `extract` and `pop`
+      -- it, because the optimizer removes that.
+      op "len"
+      cint 4
+      op ">="
+      op "assert"
+      padding 0
+    -- The types without a size are not supported, which is reported elsewhere
+    Nothing -> output $ TExtract 4 0 -- (0 = to the end)
+
+-- | Makes each `Bool` in the value on the stack 0 or 1, and fails if it has a
+-- `Data` of a variant that does not exist. The value must have the length of
+-- its type.
+--
+-- This does not branch, for the same reason as `cassertValid`.
+cmakeValid :: DLType -> App ()
+cmakeValid t =
+  when (hasInvalid t) $
+    case t of
+      T_Bool -> do
+        op "btoi"
+        op "!"
+        op "!"
+        ctobs T_Bool
+      T_Array et 1 -> cmakeValid et
+      T_Array et n -> do
+        sz <- typeSizeOf et
+        top_lab <- freshLabel "makeValidTop"
+        end_lab <- freshLabel "makeValidEnd"
+        cint 0
+        code "b" [top_lab]
+        label top_lab
+        output $ TFor_top n
+        -- [ v, i ]
+        op "dup"
+        cint sz
+        op "*"
+        op "dup"
+        code "dig" ["3"]
+        op "swap"
+        cint sz
+        op "extract3"
+        cmakeValid et
+        -- [ v, i, start, elem ]
+        code "uncover" ["3"]
+        code "cover" ["2"]
+        op "replace3"
+        -- [ i, v' ]
+        op "swap"
+        cint 1
+        op "+"
+        op "dup"
+        cint n
+        op "<"
+        output $ TFor_bnz top_lab n end_lab
+        code "b" [end_lab]
+        label end_lab
+        op "pop"
+      T_Data m -> do
+        let vts = M.elems m
+        -- [ v ]
+        op "dup"
+        cGetTag
+        cint $ fromIntegral $ length vts
+        op "<"
+        op "assert"
+        forM_ (zip [0 :: Integer ..] vts) $ \(i, vt) ->
+          when (hasInvalid vt) $ do
+            sz <- typeSizeOf vt
+            op "dup"
+            cGetTag
+            cint i
+            op "=="
+            -- [ v, is_i ]
+            padding sz
+            code "dig" ["2"]
+            cextract 1 sz
+            code "dig" ["2"]
+            op "select"
+            -- [ v, is_i, payload if is_i (ow zeros, which any type can have) ]
+            cmakeValid vt
+            code "dig" ["2"]
+            cint 1
+            code "uncover" ["2"]
+            op "replace3"
+            -- [ v, is_i, v' ]
+            op "swap"
+            op "select"
+      T_Tuple ts -> goProduct ts
+      T_Object m -> goProduct $ M.elems m
+      T_Struct ts -> goProduct $ map snd ts
+      _ -> impossible "cmakeValid: every value is valid"
+  where
+    goProduct ts = do
+      szs <- mapM typeSizeOf ts
+      -- [ v ]
+      forM_ (zip3 ts (scanl (+) 0 szs) szs) $ \(ft, start, sz) ->
+        when (hasInvalid ft) $ do
+          op "dup"
+          cextract start sz
+          cmakeValid ft
+          cint start
+          op "swap"
+          op "replace3"
 
 -- | The byte 0xFE, `n` times
 cBoolMask :: Integer -> App ()

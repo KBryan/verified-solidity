@@ -6,6 +6,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/26: **Security:** on Algorand, a contract makes sure that what a remote call returns is a value of its type.
+  Before, the contract that it called could return a `{!rsh} Bool` that acted as `{!rsh} true` but was not equal to it, or a `{!rsh} Data` of a variant that does not exist.
+  Now any `{!rsh} Bool` that is not 0 is `{!rsh} true`, also the `0x80` of Algorand's ABI, and the call fails if there is no such variant or if there are too few bytes.
+  Bytes to spare are still ignored.
+  The checks add to the size and cost of programs with remote calls that return such types.
+  Contracts that are already deployed keep the problem.
 + 2026/12/25: `verify.json` lists every claim, also those that were proven, with what settled each, in the new field `vr_obligations`.
   `vr_queries` has a digest of everything that the solver was asked, and `vr_networkAssumptions` lists payments of the network token, which are assumed not to overflow the balance.
   What is proven does not change.

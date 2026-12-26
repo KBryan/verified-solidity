@@ -224,6 +224,16 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
+      # What a remote call returns must be made a value of its type, or refused.
+      - name: Test the remote calls of an Algorand contract on a node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/algo-check-remote
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          ./algod-test/run.py
+
       # Remove each guard in turn: the verifier or a test must notice, or
       # examples/verum/foundry-test/guards.json must say why nothing does.
       - name: Check that every playground guard matters
