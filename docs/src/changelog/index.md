@@ -6,6 +6,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/26: A new Verum example, `examples/spending-limit-verum`: a treasury from which one account may spend, up to a limit in each period.
 + 2026/12/26: `{!cmd} reach sol` refuses a program with two different companion contracts of the same name, such as `a/Vault.sol:Vault` and `b/Vault.sol:Vault`.
   Before, one copy replaced the other in the output folder, and `verify.json` gave it as the source of both.
   The contract itself was compiled from the right files.

@@ -1,0 +1,560 @@
+#!/usr/bin/env python3
+"""check-mainnet-readiness: what evidence is there for the reference contracts?
+
+usage: scripts/check-mainnet-readiness.py [OUTDIR]
+       scripts/check-mainnet-readiness.py --self-test
+
+research/verum/mainnet/contracts.json names three contracts, what each must do,
+and how that is known. For each, this compiles the program twice, in two clean
+folders and without the cache, and checks what the compiler says against what
+is there: the digests, the bytecode as `solc` makes it from the report, the
+claims, the tests on exactly that bytecode, a comparison with the reference
+interpreter, and a deployment on local chains. Nothing leaves this computer.
+
+OUTDIR (default: a temporary folder) gets readiness.json. Each contract is
+
+  BLOCKED            a check failed
+  RESEARCH_ONLY      something could not be checked
+  TESTNET_READY      all checks passed, but the compiler is not a release that
+                     has the corrections in the manifest
+  MAINNET_CANDIDATE  all checks passed, with such a release
+
+These are engineering assessments. None is an audit, an approval, or a promise
+that money is safe. `independentReview` says whether there was one.
+
+Exit codes: 0, no contract is BLOCKED or RESEARCH_ONLY; 1, one is BLOCKED;
+2, wrong use; 3, one is RESEARCH_ONLY.
+Uses `reachc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
+`z3`, `solc`, `forge` and `anvil`.
+"""
+
+import argparse
+import concurrent.futures
+import copy
+import glob
+import importlib.util
+import json
+import os
+import platform
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+import emitted_bytecode
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MANIFEST = os.path.join(ROOT, "research", "verum", "mainnet", "contracts.json")
+PLAY = os.path.join(ROOT, "examples", "verum", "foundry-test", "test")
+PASS, FAIL, UNKNOWN = "pass", "fail", "unknown"
+RESULTS = ["BLOCKED", "RESEARCH_ONLY", "TESTNET_READY", "MAINNET_CANDIDATE"]
+NOTICE = "An engineering assessment. It is not an independent audit, a production approval, or a guarantee of financial safety."
+MAX_RUNTIME, MAX_INITCODE = 24576, 49152  # EIP-170 and EIP-3860
+TOML = """[profile.default]
+src = "src"
+test = "test"
+out = "out"
+evm_version = "paris"
+via_ir = true
+optimizer = true
+fs_permissions = [{ access = "read", path = "./out" }]
+"""
+
+
+def run(cmd, **kw):
+    return subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=600, **kw)
+
+
+def read_json(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+# What the gates decide. They only look at what was collected, so --self-test
+# can change it and see that each notices.
+
+def gate_verification(e):
+    r = e["report"]
+    bad = []
+    if not (r["vr_verified"] and r["vr_verifyArithmetic"] and r["vr_theoremCount"] > 0):
+        bad.append("the report does not say that it is verified, with arithmetic")
+    if r["vr_failed"] or r["vr_timedOut"] or r["vr_failures"]:
+        bad.append("claims failed or were undecided")
+    not_proved = [o for o in r["vr_obligations"] if o["status"] != "proved"]
+    if not_proved:
+        bad.append("%d claims are not proved" % len(not_proved))
+    if sum(o["count"] for o in r["vr_obligations"]) != r["vr_theoremCount"] or r["vr_succeeded"] != r["vr_theoremCount"]:
+        bad.append("the claims do not add up")
+    if len(r["vr_modes"]) < 2:
+        bad.append("it was not verified for honest and for dishonest participants")
+    if r["vr_cache"]["enabled"] or any(o["by"] == "cache" for o in r["vr_obligations"]):
+        bad.append("answers of an earlier run may have been used")
+    if not r["vr_options"]["sol"] or r["vr_options"]["companionCheck"] != "require":
+        bad.append("the options are weaker than those of --sol")
+    if any(p["spr_status"] != "proven" for m in r["vr_solidity"] for p in m["smr_properties"]):
+        bad.append("a companion contract is not proved")
+    return bad
+
+
+def gate_integrity(e):
+    r, bad = e["report"], []
+    if {i["path"]: i["sha256"] for i in r["vr_inputs"]} != e["inputs"]:
+        bad.append("the inputs in the report are not the files that were compiled")
+    if {f["file"]: f["sha256"] for f in (r["vr_outputs"] or {"files": []})["files"]} != e["outputs"]:
+        bad.append("the outputs in the report are not the files that are there")
+    if e["rebuilt"]["creationSha256"] != (r["vr_outputs"] or {}).get("creationCode", {}).get("sha256"):
+        bad.append("solc gives other bytecode than the report has")
+    if not e["rebuilt"]["sameAbi"]:
+        bad.append("solc gives another ABI")
+    if e["rebuilt"]["runtimeBytes"] > MAX_RUNTIME or e["rebuilt"]["creationBytes"] > MAX_INITCODE or r["vr_options"]["allowOversized"]:
+        bad.append("it is over the limits on the size of code")
+    return bad
+
+
+def gate_reproducible(e):
+    bad = ["another folder gives another " + f for f in e["differentFiles"]]
+    if e["reproduceExit"] != 0:
+        bad.append("reachc --reproduce ended with %s" % e["reproduceExit"])
+    return bad
+
+
+def gate_negative(e):
+    bad = []
+    for n in e["rejected"]:
+        if n["outcome"] != "rejected" or n["emitted"]:
+            bad.append(n["program"] + " is not refused, or something was emitted")
+        missing = set(n["expected"]) - set(n["failed"])
+        if missing:
+            bad.append("%s: these claims no longer fail: %s" % (n["program"], ", ".join(sorted(missing))))
+    return bad if e["rejected"] else ["there is no program with a mistake"]
+
+
+def gate_integration(e):
+    t = e["tests"]
+    bad = [n for n, s in sorted(t.items()) if s != "Success"]
+    return ["these tests did not pass: " + ", ".join(bad)] if bad else [] if t else ["no test ran"]
+
+
+def gate_coverage(e):
+    """Each property must rest on what the manifest says it rests on."""
+    status = {}
+    for o in e["report"]["vr_obligations"]:
+        status.setdefault(o["message"], set()).add(o["status"])
+    bad = []
+    for p in e["properties"]:
+        claims, tests = p.get("claims", []), p.get("tests", [])
+        if not claims + tests or (p["classification"] == "PROVED" and not claims) or (p["classification"] != "PROVED" and not tests):
+            bad.append("%s says %s without evidence of that kind" % (p["id"], p["classification"]))
+        bad += ["%s: not proved: %s" % (p["id"], c) for c in claims if status.get(c) != {"proved"}]
+        bad += ["%s: did not pass: %s" % (p["id"], t) for t in tests if e["tests"].get(t) != "Success"]
+    return bad if e["properties"] else ["no property is stated"]
+
+
+def gate_differential(e):
+    d = e["differential"]
+    if d["status"] != "agrees":
+        return ["%s: %s" % (d["status"], d.get("detail", d.get("first")))]
+    return [] if d["soliditySha256"] in e["outputs"].values() else ["another contract was compared"]
+
+
+def gate_deployment(e):
+    bad = []
+    for fork, d in sorted(e["deployments"].items()):
+        if d["status"] != "0x1":
+            bad.append("the deployment failed on " + fork)
+        elif not d["runtimeAsCompiled"]:
+            bad.append("another contract was deployed on " + fork)
+    return bad if e["deployments"] else ["it was not deployed"]
+
+
+def gate_assumptions(e):
+    """What the compiler reports as assumed must be in the manifest."""
+    r, ack = e["report"], e["acknowledged"]
+    bad = []
+    if r["vr_networkAssumptions"] and not ack["networkPayment"]:
+        bad.append("not acknowledged: payments never exceed UInt.max")
+    new = {a["ba_kind"] for a in r["vr_assumptions"]} - set(ack["other"])
+    if new:
+        bad.append("not acknowledged: " + ", ".join(sorted(new)))
+    if sorted(str(s["sf_needs"]) for s in r["vr_stuckFunds"] or []) != sorted(ack["stuckFunds"]):
+        bad.append("the warnings about stuck money are not those in the manifest")
+    if sorted(m["smr_path"] for m in r["vr_solidity"]) != sorted(ack["companions"]):
+        bad.append("the companion contracts are not those in the manifest")
+    if not e["assumptions"]:
+        bad.append("no assumption is stated")
+    return bad
+
+
+GATES = {
+    "compilerVerification": gate_verification,
+    "artifactIntegrity": gate_integrity,
+    "reproducibleCompilation": gate_reproducible,
+    "rejectedPrograms": gate_negative,
+    "integrationTests": gate_integration,
+    "invariantCoverage": gate_coverage,
+    "differentialTests": gate_differential,
+    "localDeployment": gate_deployment,
+    "externalAssumptions": gate_assumptions,
+}
+
+
+def number(version):
+    return [int(n) for n in re.findall(r"\d+", version)[:3]]
+
+
+def assess(e, manifest):
+    """The gates, and what follows from them."""
+    gates = {}
+    for name, gate in GATES.items():
+        if name in e["notChecked"]:
+            gates[name] = {"status": UNKNOWN, "reasons": [e["notChecked"][name]]}
+            continue
+        try:
+            bad = gate(e)
+        except (KeyError, TypeError, ValueError) as x:
+            gates[name] = {"status": UNKNOWN, "reasons": ["the evidence cannot be read: %r" % x]}
+            continue
+        gates[name] = {"status": FAIL if bad else PASS, "reasons": bad}
+    critical = [f["id"] for f in manifest["openFindings"] if f["severity"] == "critical"]
+    gates["openFindings"] = {"status": FAIL if critical else PASS, "reasons": critical}
+    compiler = e.get("report", {}).get("vr_compiler", {"version": "0", "commit": None})
+    why = []
+    if not compiler["commit"]:
+        why.append("the compiler does not know its commit, so it is not a release")
+    if number(compiler["version"]) <= number(manifest["compilerAfter"]):
+        why.append("no version after %s: %s" % (manifest["compilerAfter"], manifest["compilerAfterWhy"]))
+    states = {g["status"] for g in gates.values()}
+    result = "BLOCKED" if FAIL in states else "RESEARCH_ONLY" if UNKNOWN in states else "TESTNET_READY" if why else "MAINNET_CANDIDATE"
+    gates["releasedCompiler"] = {"status": FAIL if why else PASS, "reasons": why}
+    return gates, result
+
+
+# Collecting the evidence
+
+class NotChecked(Exception):
+    pass
+
+
+def compile_in(folder, program):
+    """In a copy of the program's folder, so that nothing is left from before."""
+    d, name = os.path.join(folder, "program"), os.path.basename(program)
+    os.makedirs(d)
+    for f in glob.glob(os.path.join(ROOT, os.path.dirname(program), "*.verum")):
+        shutil.copy(f, d)
+    out = os.path.join(d, "out")
+    r = run([REACHC, "--disable-reporting", "--sol", "--no-smt-cache", "--diagnostics", os.path.join(folder, "diagnostics.json"),
+             "-o", out, name], cwd=d)
+    return d, out, r
+
+
+def digests(folder):
+    return {f: emitted_bytecode.digest(emitted_bytecode.read(os.path.join(folder, f))) for f in sorted(os.listdir(folder))}
+
+
+def collect_compile(c, e, tmp):
+    d, out, r = compile_in(os.path.join(tmp, "one"), c["program"])
+    base = os.path.basename(c["program"])[:-len(".verum")] + ".main"
+    report = os.path.join(out, base + ".verify.json")
+    if not os.path.exists(report):
+        raise NotChecked("reachc wrote no report: " + (r.stdout + r.stderr)[-500:])
+    e["report"] = read_json(report)
+    if r.returncode != 0:
+        raise NotChecked("reachc refused it")
+    files = digests(out)
+    e["reportSha256"] = files.pop(base + ".verify.json")
+    e["outputs"] = files
+    e["inputs"] = {i["path"]: emitted_bytecode.digest(emitted_bytecode.read(os.path.join(d, i["path"]))) for i in e["report"]["vr_inputs"]}
+    # Another folder, at another depth
+    _, out2, _ = compile_in(os.path.join(tmp, "two", "deeper"), c["program"])
+    one, two = digests(out), digests(out2)
+    e["differentFiles"] = sorted(f for f in set(one) | set(two) if one.get(f) != two.get(f))
+    e["reproduceExit"] = run([REACHC, "--reproduce", os.path.relpath(report, d)], cwd=d).returncode
+    sol = os.path.join(out, base + ".sol")
+    built = emitted_bytecode.compile_with(emitted_bytecode.read(sol).decode(), json.dumps(e["report"]["vr_solc"]["settings"], sort_keys=True))
+    creation = bytes.fromhex(built["evm"]["bytecode"]["object"])
+    runtime = built["evm"]["deployedBytecode"]
+    e["rebuilt"] = {
+        "creationSha256": emitted_bytecode.digest(creation), "creationBytes": len(creation),
+        "runtimeSha256": emitted_bytecode.digest(bytes.fromhex(runtime["object"])), "runtimeBytes": len(runtime["object"]) // 2,
+        "sameAbi": built["abi"] == read_json(os.path.join(out, base + ".abi.json")),
+    }
+    if runtime.get("immutableReferences"):
+        raise NotChecked("it has immutables, so its runtime code depends on the deployment")
+    return sol, creation, "0x" + runtime["object"]
+
+
+def collect_rejected(c, tmp):
+    found = []
+    for i, n in enumerate(c["rejected"]):
+        folder = os.path.join(tmp, "rejected%d" % i)
+        _, out, _ = compile_in(folder, n["program"])
+        ds = read_json(os.path.join(folder, "diagnostics.json"))
+        found.append({
+            "program": n["program"], "outcome": ds["outcome"], "expected": n["claims"],
+            # Undecided is not a refusal for the right reason.
+            "failed": sorted({x["label"] for x in ds["diagnostics"] if x["status"] == "failed" and x["label"]}),
+            "emitted": [f for f in os.listdir(out) if not f.endswith(".verify.json")] if os.path.isdir(out) else [],
+        })
+    return found
+
+
+def collect_tests(c, sol, tmp):
+    """The tests on the bytecode whose digest is in the report, and gas."""
+    w, i = os.path.join(tmp, "foundry"), c["integration"]
+    os.makedirs(os.path.join(w, "src"))
+    if i["kind"] == "playground":
+        name = i["level"]
+        shutil.copytree(PLAY, os.path.join(w, "test"))
+    else:
+        name = "index.main"
+        shutil.copytree(os.path.join(ROOT, os.path.dirname(c["program"]), "foundry-test"), os.path.join(w, "test"),
+                        ignore=lambda _, fs: [f for f in fs if not f.endswith(".sol")])
+    with open(os.path.join(w, "src", name + ".sol"), "w") as f:
+        f.write("pragma solidity ^0.8.26;\ncontract ReachContract { constructor() { revert(); } }\n")
+    with open(os.path.join(w, "foundry.toml"), "w") as f:
+        f.write(TOML)
+    b = run(["forge", "build"], cwd=w)
+    if b.returncode != 0:
+        raise NotChecked("forge build: " + (b.stdout + b.stderr)[-800:])
+    emitted_bytecode.put(w, name, sol)
+    r = run(["forge", "test", "--json", "--match-contract", i["contracts"]], cwd=w)
+    try:
+        suites = json.loads(r.stdout[r.stdout.index("{"):])
+    except ValueError:
+        raise NotChecked("forge test: " + (r.stdout + r.stderr)[-800:])
+    tests = {"%s::%s" % (s.split(":")[-1], t.split("(")[0]): v["status"] for s, x in suites.items() for t, v in x["test_results"].items()}
+    g = run(["forge", "test", "--isolate", "-vvvv", "--match-contract", i["benchmark"], "--match-test", "test_benchmark"], cwd=w)
+    gas = [int(n) for n in re.findall(r"emit Step\(.*?(?:generated|gas): (\d+)", g.stdout)]
+    return tests, gas
+
+
+def collect_differential(c, sol, tmp):
+    spec = importlib.util.spec_from_file_location("verum_differential", os.path.join(ROOT, "scripts", "verum-differential.py"))
+    d = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(d)
+    options = argparse.Namespace(seed=1, sequences=100, calls=16, jobs=1)
+    out = os.path.join(tmp, "differential")
+    os.makedirs(out)
+    p = d.Program(c["name"], os.path.join(ROOT, c["program"]), out)
+    # From the same working folder as above, so that it is the same Solidity.
+    r = d.check([p], options, out, {})[c["name"]]
+    return dict(r, seed=1)
+
+
+def rpc(port, method, *params):
+    body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": list(params)}).encode()
+    q = urllib.request.Request("http://127.0.0.1:%d" % port, body, {"Content-Type": "application/json"})
+    with urllib.request.urlopen(q, timeout=20) as f:
+        a = json.load(f)
+    if "error" in a:
+        raise NotChecked("%s: %s" % (method, a["error"]))
+    return a["result"]
+
+
+def collect_deployment(c, creation, runtime, abi, fork):
+    """On a chain of its own, with one of Anvil's public accounts."""
+    inputs = [i for x in abi if x["type"] == "constructor" for i in x["inputs"]]
+    words = [t["type"] for i in inputs for t in i.get("components", [i])]
+    if len(words) != len(c["constructor"]) or not set(words) <= {"uint256", "address"}:
+        raise NotChecked("the manifest does not have the constructor's arguments")
+    data = creation + b"".join(int(w, 0).to_bytes(32, "big") for w in c["constructor"])
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    chain = subprocess.Popen(["anvil", "--port", str(port), "--hardfork", fork, "--silent"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            try:
+                who = rpc(port, "eth_accounts")[0]
+                break
+            except OSError:
+                if chain.poll() is not None:
+                    raise NotChecked("anvil does not start for " + fork)
+                time.sleep(0.1)
+        else:
+            raise NotChecked("anvil does not answer")
+        tx = rpc(port, "eth_sendTransaction", {"from": who, "data": "0x" + data.hex(), "value": hex(int(c["value"])), "gas": hex(10 ** 7)})
+        for _ in range(100):
+            got = rpc(port, "eth_getTransactionReceipt", tx)
+            if got:
+                break
+            time.sleep(0.1)
+        else:
+            raise NotChecked("no receipt")
+        there = rpc(port, "eth_getCode", got["contractAddress"], "latest") if got["status"] == "0x1" else None
+        return {"status": got["status"], "gasUsed": int(got["gasUsed"], 16), "runtimeAsCompiled": there == runtime}
+    finally:
+        chain.terminate()
+        chain.wait()
+
+
+def collect(c, manifest, tmp):
+    e = {"notChecked": {}, "properties": c["properties"], "acknowledged": c["acknowledged"], "assumptions": c["assumptions"]}
+    errors = (NotChecked, emitted_bytecode.Mismatch, OSError, ValueError, KeyError, subprocess.SubprocessError)
+
+    def attempt(gates, f, *args):
+        try:
+            return f(*args)
+        except errors as x:
+            for g in gates:
+                e["notChecked"][g] = str(x)[-900:] or repr(x)
+
+    with concurrent.futures.ThreadPoolExecutor(6) as pool:
+        rejected = pool.submit(attempt, ["rejectedPrograms"], collect_rejected, c, tmp)
+        built = attempt(["artifactIntegrity", "reproducibleCompilation", "integrationTests", "differentialTests", "localDeployment"],
+                        collect_compile, c, e, tmp)
+        if built:
+            sol, creation, runtime = built
+            tests = pool.submit(attempt, ["integrationTests"], collect_tests, c, sol, tmp)
+            same = pool.submit(attempt, ["differentialTests"], collect_differential, c, sol, tmp)
+            abi = read_json(sol[:-len(".sol")] + ".abi.json")
+            forks = {f: pool.submit(attempt, ["localDeployment"], collect_deployment, c, creation, runtime, abi, f) for f in manifest["hardforks"]}
+            e["tests"], e["gasOfCalls"] = tests.result() or ({}, [])
+            e["differential"] = same.result()
+            e["deployments"] = {f: r.result() for f, r in forks.items() if r.result()}
+        e["rejected"] = rejected.result()
+    return e
+
+
+def environment():
+    def first(cmd):
+        try:
+            r = run(cmd)
+            return (r.stdout + r.stderr).strip()
+        except OSError:
+            return ""
+    git = ["git", "-C", ROOT]
+    return {
+        "commit": first(git + ["rev-parse", "HEAD"]), "changedFiles": bool(first(git + ["status", "--porcelain"])),
+        "system": platform.system(), "systemVersion": platform.release(), "machine": platform.machine(),
+        "reachc": first([REACHC, "--version"]).split("\n")[0], "z3": first(["z3", "--version"]),
+        "solc": first(["solc", "--version"]).split("\n")[-1], "forge": first(["forge", "--version"]).split("\n")[0],
+    }
+
+
+def summary(c, e, gates, result):
+    """What goes into readiness.json: enough to compare, and not the claims."""
+    r = e.get("report")
+    x = {"title": c["title"], "program": c["program"], "result": result, "gates": gates, "properties": c["properties"], "assumptions": c["assumptions"],
+         "tests": e.get("tests"), "rejected": e.get("rejected"), "gasOfCalls": e.get("gasOfCalls"), "deployments": e.get("deployments"),
+         "code": e.get("rebuilt"), "inputs": e.get("inputs"), "outputs": e.get("outputs")}
+    if r:
+        x["report"] = {k: r[k] for k in ("vr_verified", "vr_theoremCount", "vr_succeeded", "vr_failed", "vr_timedOut", "vr_queries", "vr_compiler",
+                                         "vr_solver", "vr_solc", "vr_assumptions", "vr_networkAssumptions", "vr_stuckFunds")}
+    if e.get("differential"):
+        x["differential"] = {k: v for k, v in e["differential"].items() if k in ("status", "detail", "seed", "sequences", "calls", "rejectedBecause", "functions", "transfers")}
+    return x
+
+
+def self_test(manifest):
+    """Does each gate notice what it is for? Uses no tools."""
+    claim = {"message": "m", "status": "proved", "by": "solver", "count": 2}
+    good = {
+        "notChecked": {},
+        "report": {"vr_verified": True, "vr_verifyArithmetic": True, "vr_theoremCount": 2, "vr_succeeded": 2, "vr_failed": 0, "vr_timedOut": 0,
+                   "vr_failures": [], "vr_obligations": [claim], "vr_modes": [1, 2], "vr_cache": {"enabled": False}, "vr_solidity": [],
+                   "vr_options": {"sol": True, "companionCheck": "require", "allowOversized": False}, "vr_inputs": [{"path": "p", "sha256": "1"}],
+                   "vr_outputs": {"files": [{"file": "f", "sha256": "2"}], "creationCode": {"sha256": "3"}},
+                   "vr_assumptions": [], "vr_networkAssumptions": [], "vr_stuckFunds": [],
+                   "vr_compiler": {"version": "999.0.0", "commit": "c"}},
+        "inputs": {"p": "1"}, "outputs": {"f": "2"}, "differentFiles": [], "reproduceExit": 0,
+        "rebuilt": {"creationSha256": "3", "sameAbi": True, "runtimeBytes": 1, "creationBytes": 1},
+        "rejected": [{"program": "n", "outcome": "rejected", "emitted": [], "expected": ["x"], "failed": ["x"]}],
+        "tests": {"T::t": "Success"}, "differential": {"status": "agrees", "soliditySha256": "2"},
+        "properties": [{"id": "1", "classification": "PROVED", "claims": ["m"]}, {"id": "2", "classification": "INTEGRATION_TESTED", "tests": ["T::t"]}],
+        "deployments": {"paris": {"status": "0x1", "runtimeAsCompiled": True}},
+        "acknowledged": {"networkPayment": False, "companions": [], "other": [], "stuckFunds": []}, "assumptions": ["a"],
+    }
+    empty = dict(manifest, openFindings=[])
+
+    def at(path, value):
+        def f(e):
+            for k in path[:-1]:
+                e = e[k]
+            e[path[-1]] = value
+        return f
+
+    cases = [("nothing is wrong", lambda e: None, None, "MAINNET_CANDIDATE")] + [
+        (what, change, gate, "BLOCKED") for what, change, gate in [
+            ("a claim is undecided", at(["report", "vr_obligations", 0, "status"], "undecided"), "compilerVerification"),
+            ("a claim timed out", at(["report", "vr_timedOut"], 1), "compilerVerification"),
+            ("it is not verified", at(["report", "vr_verified"], False), "compilerVerification"),
+            ("a claim is missing", at(["report", "vr_theoremCount"], 3), "compilerVerification"),
+            ("the cache was on", at(["report", "vr_cache", "enabled"], True), "compilerVerification"),
+            ("companions were not checked", at(["report", "vr_options", "companionCheck"], "warn"), "compilerVerification"),
+            ("the source is another", at(["inputs", "p"], "9"), "artifactIntegrity"),
+            ("the Solidity is another", at(["outputs", "f"], "9"), "artifactIntegrity"),
+            ("the bytecode is another", at(["rebuilt", "creationSha256"], "9"), "artifactIntegrity"),
+            ("the ABI is another", at(["rebuilt", "sameAbi"], False), "artifactIntegrity"),
+            ("it is too large", at(["rebuilt", "runtimeBytes"], MAX_RUNTIME + 1), "artifactIntegrity"),
+            ("a second compile differs", at(["differentFiles"], ["f"]), "reproducibleCompilation"),
+            ("it cannot be reproduced", at(["reproduceExit"], 1), "reproducibleCompilation"),
+            ("a mistake is accepted", at(["rejected", 0, "outcome"], "success"), "rejectedPrograms"),
+            ("a mistake is refused for another reason", at(["rejected", 0, "failed"], ["y"]), "rejectedPrograms"),
+            ("a test fails", at(["tests", "T::u"], "Failure"), "integrationTests"),
+            ("no test ran", at(["tests"], {}), "integrationTests"),
+            ("a property has no claim", at(["properties", 0, "claims"], ["other"]), "invariantCoverage"),
+            ("a tested property is said to be proved", at(["properties", 1, "classification"], "PROVED"), "invariantCoverage"),
+            ("the interpreter disagrees", at(["differential", "status"], "disagreement"), "differentialTests"),
+            ("another contract was compared", at(["differential", "soliditySha256"], "9"), "differentialTests"),
+            ("other code was deployed", at(["deployments", "paris", "runtimeAsCompiled"], False), "localDeployment"),
+            ("the deployment fails", at(["deployments", "paris", "status"], "0x0"), "localDeployment"),
+            ("a new assumption", at(["report", "vr_assumptions"], [{"ba_kind": "remote"}]), "externalAssumptions"),
+            ("a new warning about stuck money", at(["report", "vr_stuckFunds"], [{"sf_needs": "A"}]), "externalAssumptions")]
+    ] + [
+        ("something was not checked", at(["notChecked", "localDeployment"], "no anvil"), "localDeployment", "RESEARCH_ONLY"),
+        ("evidence is missing", lambda e: e.pop("tests"), "integrationTests", "RESEARCH_ONLY"),
+        ("the compiler is not a release", at(["report", "vr_compiler", "commit"], None), "releasedCompiler", "TESTNET_READY"),
+        ("the release is too old", at(["report", "vr_compiler", "version"], manifest["compilerAfter"]), "releasedCompiler", "TESTNET_READY"),
+    ]
+    wrong = 0
+    for what, change, gate, want in cases:
+        e = copy.deepcopy(good)
+        change(e)
+        gates, result = assess(e, empty)
+        ok = result == want and (gate is None or gates[gate]["status"] != PASS)
+        wrong += not ok
+        print("%s %s: %s" % ("ok  " if ok else "FAIL", what, result))
+    _, result = assess(good, dict(manifest, openFindings=[{"id": "F", "severity": "critical"}]))
+    print("%s a critical finding is open: %s" % ("ok  " if result == "BLOCKED" else "FAIL", result))
+    return 1 if wrong or result != "BLOCKED" else 0
+
+
+def main(args):
+    if args == ["--self-test"]:
+        return self_test(read_json(MANIFEST))
+    if len(args) > 1 or any(a.startswith("-") for a in args):
+        print(__doc__)
+        return 2
+    manifest = read_json(MANIFEST)
+    os.environ["REACHC"], os.environ["INTERP"] = REACHC, INTERP
+    with tempfile.TemporaryDirectory() as tmp:
+        out = os.path.abspath(args[0]) if args else tmp
+        os.makedirs(out, exist_ok=True)
+        with concurrent.futures.ThreadPoolExecutor(3) as pool:
+            jobs = [(c, pool.submit(collect, c, manifest, os.path.join(tmp, c["name"]))) for c in manifest["contracts"]]
+            found = [(c, j.result()) for c, j in jobs]
+        contracts = {}
+        for c, e in found:
+            gates, result = assess(e, manifest)
+            contracts[c["name"]] = summary(c, e, gates, result)
+            print("%s: %s" % (c["name"], result))
+            for name, g in gates.items():
+                print("  %-8s%s%s" % (g["status"], name, "".join("\n            " + r for r in g["reasons"])))
+        worst = min((x["result"] for x in contracts.values()), key=RESULTS.index)
+        with open(os.path.join(out, "readiness.json"), "w") as f:
+            json.dump({"format": "verum-readiness/1", "notice": NOTICE, "result": worst, "independentReview": manifest["independentReview"],
+                       "openFindings": manifest["openFindings"], "environment": environment(), "contracts": contracts}, f, indent=1, sort_keys=True, ensure_ascii=False)
+            f.write("\n")
+    print("result: " + worst)
+    return {"BLOCKED": 1, "RESEARCH_ONLY": 3}.get(worst, 0)
+
+
+REACHC = shutil.which(os.environ.get("REACHC", "reachc")) or "reachc"
+INTERP = shutil.which(os.environ.get("INTERP", "verum-interp")) or "verum-interp"
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
