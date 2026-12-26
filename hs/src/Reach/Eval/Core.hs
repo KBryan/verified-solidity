@@ -5031,7 +5031,7 @@ evalEvmRead cfg = do
       ER_Acts -> "code for a read may only compute, and not call, create or log"
       ER_Storage -> "that is the storage of this code, and not of your contract"
       ER_Gas -> "whoever calls your program chooses the gas, and could then choose the answer"
-      ER_Balance -> "anyone can send ETH to this code, and could then change the answer"
+      ER_Balance -> "anyone can send ETH to an account, and could then change the answer"
     exampleForm = "`example` must be [[arguments], answer], or [[arguments]] if the answer changes"
     list m = \case
       SLV_Tuple _ vs -> return vs
