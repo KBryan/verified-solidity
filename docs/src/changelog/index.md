@@ -6,6 +6,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: The warning that Solidity "succeeds without optimization" is given only if it does.
+  When every attempt fails, the error is the only message, and if the attempts fail for different reasons, it gives each.
 + 2026/12/25: Errors, warnings and verification failures link to this repository's documentation, and no longer to that of the original Reach, which does not describe newer errors.
 
 ## 0.1.14: 2026/12

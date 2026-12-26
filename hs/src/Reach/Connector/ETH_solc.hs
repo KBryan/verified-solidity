@@ -5,13 +5,14 @@ module Reach.Connector.ETH_solc
   )
 where
 
+import Control.Monad
 import Control.Monad.Reader
 import Data.Aeson as Aeson
 import Data.Aeson.Encode.Pretty
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as LB
+import Data.List (intercalate, nub)
 import qualified Data.Map.Strict as M
-import Data.Maybe
 import Data.String
 import qualified Data.Text as T
 import Reach.Tools
@@ -307,18 +308,29 @@ checkLen = \case
       clen = hexLen csrCode
       tooBig what len lim = Left $ "The " <> what <> " exceeds the maximum limit; it is " <> show len <> ", but the limit is " <> show lim
 
+-- | Tries each policy until one works. Only then is it true that the others
+-- failed where this one did not, so only then is there a warning about them.
 compile_sol_ :: FilePath -> String -> IO (E CompiledSolRec)
-compile_sol_ solf cn = try Nothing policies
+compile_sol_ solf cn = try [] policies
   where
-    try merr = \case
-      [] -> return $ Left $ "The Solidity compiler failed with the message:\n" <> (fromMaybe (impossible "compile_sol_") merr)
+    try fails = \case
+      [] -> return $ Left $ "The Solidity compiler failed with the message:\n" <> showFails (reverse fails)
       opt : more -> do
-        case merr of
-          Nothing -> return ()
-          Just e -> emitWarning Nothing $ W_SolidityOptimizeFailure e
         let f = case more of
               [] -> id
               _ -> checkLen
         (f <$> try_compile_sol solf cn opt) >>= \case
-          Right x -> return $ Right x
-          Left bado -> try (Just bado) more
+          Right x -> do
+            forM_ (reverse fails) $ emitWarning Nothing . W_SolidityOptimizeFailure . snd
+            return $ Right x
+          Left bado -> try ((opt, bado) : fails) more
+    -- Usually every policy fails for the same reason. If not, the last reason
+    -- can hide the one that matters: a contract that is too large may also
+    -- have too many variables to compile without the IR.
+    showFails fails =
+      case nub $ map snd fails of
+        [e] -> e
+        _ -> intercalate "\n" $ map (\(opt, e) -> showPolicy opt <> ":\n" <> e) fails
+    showPolicy (OP {..}) =
+      (if opEnabled then "With optimization" else "Without optimization")
+        <> (if opIR then ", through the IR" else "")
