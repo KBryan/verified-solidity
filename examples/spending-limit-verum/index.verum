@@ -1,0 +1,59 @@
+verum 0.1
+// A treasury with a spending limit. Anyone may pay in. One account, the
+// Spender, may pay out, at most `limit` in each period and never more than the
+// treasury holds. The Owner chooses both, cannot change them, and can close the
+// treasury and take back what is left.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner {
+    spender: Address
+    limit: UInt       // the most that can be spent in one period
+    period: UInt      // a number of blocks
+  }
+  api Funder by anyone { fund: (UInt) -> UInt }
+  api Spender by rule { spend: (Address, UInt) -> UInt }
+  api Control by Owner { close: () -> () }
+
+  at Owner { let (spender, limit, period) = reveal((interact.spender, interact.limit, interact.period)) }
+  Owner publishes (spender, limit, period)
+    checking {
+      check(limit <= UInt.max and period <= UInt.max, "they are numbers that the contract can hold")
+      check(limit > 0 and period > 0, "a limit for a period")
+    } {
+    // `spent` counts since the period began that ends at block `until`.
+    reduce (treasury = 0, spent = 0, until = 0, open = true)
+      invariant balance() == treasury, "the treasury is the balance"
+      invariant spent <= limit, "no period has more than its limit"
+      invariant open or treasury == 0, "nothing is left when it is closed"
+      while open {
+        on api Funder.fund(amount)
+          checking { check(amount <= UInt.max - treasury, "the treasury is full") }
+          paying amount
+          as k {
+          k(treasury + amount)
+          next (treasury + amount, spent, until, true)
+        }
+        on api Spender.spend(to, amount)
+          allowing this == spender
+          checking { check(amount <= treasury, "not enough in the treasury") }
+          as k {
+          let now = thisConsensusTime()
+          enforce(now <= UInt.max - period, "the period ends at a block number")
+          let fresh = now >= until
+          let before = if fresh { 0 } else { spent }
+          enforce(amount <= limit - before, "over the limit for this period")
+          let total = before + amount
+          assert(total <= limit, "a period never pays out more than its limit")
+          transfer amount to to
+          k(limit - total)
+          next (treasury - amount, total, if fresh { now + period } else { until }, true)
+        }
+        on api Control.close() as k {
+          transfer treasury to Owner
+          k(())
+          next (0, spent, until, false)
+        }
+      }
+  }
+}

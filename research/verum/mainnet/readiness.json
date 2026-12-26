@@ -1,0 +1,873 @@
+{
+ "contracts": {
+  "coordination": {
+   "assumptions": [
+    "This has the shape of ERC-8001 and does not implement it: no signed intents, hashes, nonces, payloads or interface. No conformance test was run.",
+    "After the deadline only the proposer can end it.",
+    "Execution pays both workers in one step, so a worker that refuses money blocks it, until the deadline refunds the proposer.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ],
+   "code": {
+    "creationBytes": 11725,
+    "creationSha256": "ab84d0861b1ae3c189056c7a47ab7c184dad2aac90e9c337354392c51e58e0ea",
+    "runtimeBytes": 9098,
+    "runtimeSha256": "28821b53b5dfdcfdb20ba60dae4f2eda1ad855373e93a188bc2469ae808c8e02",
+    "sameAbi": true
+   },
+   "deployments": {
+    "osaka": {
+     "gasUsed": 2369085,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "paris": {
+     "gasUsed": 2368341,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "prague": {
+     "gasUsed": 2369085,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    }
+   },
+   "differential": {
+    "calls": 774,
+    "functions": {
+     "Agent_cancel": {
+      "accepted": 16,
+      "rejected": 163
+     },
+     "Agent_execute": {
+      "accepted": 9,
+      "rejected": 225
+     },
+     "Proposer@64": {
+      "accepted": 70,
+      "rejected": 56
+     },
+     "Worker_accept": {
+      "accepted": 107,
+      "rejected": 128
+     }
+    },
+    "rejectedBecause": {
+     "caller": 111,
+     "check": 138,
+     "payment": 29,
+     "state": 189,
+     "time": 105
+    },
+    "seed": 1,
+    "sequences": 100,
+    "status": "agrees",
+    "transfers": 104
+   },
+   "gasOfCalls": [
+    97626,
+    100514,
+    131042
+   ],
+   "gates": {
+    "artifactIntegrity": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "compilerVerification": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "differentialTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "externalAssumptions": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "integrationTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "invariantCoverage": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "localDeployment": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "openFindings": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "rejectedPrograms": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "releasedCompiler": {
+     "reasons": [
+      "the compiler does not know its commit, so it is not a release",
+      "no version after 0.1.15: Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6)."
+     ],
+     "status": "fail"
+    },
+    "reproducibleCompilation": {
+     "reasons": [],
+     "status": "pass"
+    }
+   },
+   "inputs": {
+    "index.verum": "b3c25e2c394b3dc36a8f1ec2e7d6e775ca209eada93ad1d8c8a66a2c34e738e3"
+   },
+   "outputs": {
+    "index.main.abi.json": "2802bd9cd639323280abc6860f4f373ebe6af93a0a0953fffe4a42f2109a306b",
+    "index.main.errors.json": "e2988ad41809946050a3ea2833c11ca4c19ddba4c8067d2c794bccdc611f355d",
+    "index.main.sol": "65011e3e81cc1891f1c55639aa3e0e90851d949ace979ee1c9ccc116e35b215a"
+   },
+   "program": "examples/verum/12-agent-coordination/index.verum",
+   "properties": [
+    {
+     "claims": [
+      "the `allowing` rule of Worker.accept"
+     ],
+     "classification": "RUNTIME_ENFORCED",
+     "id": "C1",
+     "property": "Only the two named workers accept, each for itself",
+     "tests": [
+      "CoordinationAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "claims": [
+      "ready means both accepted",
+      "nobody is paid without both acceptances"
+     ],
+     "classification": "PROVED",
+     "id": "C2",
+     "property": "Nothing is executed or paid without both acceptances"
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "C3",
+     "property": "It is executed at most once, and nothing follows the end",
+     "tests": [
+      "CoordinationTest::test_propose_accept_ready_execute",
+      "CoordinationAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "claims": [
+      "the `allowing` rule of Agent.cancel",
+      "too late: both workers accepted"
+     ],
+     "classification": "RUNTIME_ENFORCED",
+     "id": "C4",
+     "property": "Only the proposer cancels, and only before both accepted",
+     "tests": [
+      "CoordinationTest::test_cancel",
+      "CoordinationAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "C5",
+     "property": "From the deadline on the proposer recovers the reward",
+     "tests": [
+      "CoordinationTest::test_expiry",
+      "CoordinationLiveness::test_a_worker_is_absent"
+     ]
+    },
+    {
+     "claims": [
+      "the reward is held until the end",
+      "balance zero at application exit"
+     ],
+     "classification": "PROVED",
+     "id": "C6",
+     "property": "The reward is held until the end, and nothing is left then"
+    }
+   ],
+   "rejected": [
+    {
+     "emitted": [],
+     "expected": [
+      "ready means both accepted"
+     ],
+     "failed": [
+      "ready means both accepted"
+     ],
+     "outcome": "rejected",
+     "program": "examples/verum/12-agent-coordination/rejected-early-execute.verum"
+    }
+   ],
+   "report": {
+    "vr_assumptions": [],
+    "vr_compiler": {
+     "commit": null,
+     "name": "reachc",
+     "version": "0.1.15"
+    },
+    "vr_failed": 0,
+    "vr_networkAssumptions": [
+     {
+      "ba_assumed": "the contract's balance of the network token, with the payment, is at most UInt.max",
+      "ba_at": "./index.verum:27:10:dot",
+      "ba_callee": "network",
+      "ba_kind": "networkPayment"
+     }
+    ],
+    "vr_queries": {
+     "sha256": "8710367cc0e69fc57fbc2476982ce5953edf667cd65a157a38fc7a01664a0882"
+    },
+    "vr_solc": {
+     "settings": {
+      "debug": {
+       "debugInfo": [],
+       "revertStrings": "strip"
+      },
+      "evmVersion": "paris",
+      "metadata": {
+       "bytecodeHash": "none"
+      },
+      "optimizer": {
+       "details": {
+        "constantOptimizer": true,
+        "cse": true,
+        "deduplicate": true,
+        "inliner": true,
+        "jumpdestRemover": true,
+        "orderLiterals": true,
+        "peephole": true,
+        "yul": true,
+        "yulDetails": {
+         "stackAllocation": true
+        }
+       },
+       "enabled": true,
+       "runs": 1
+      },
+      "viaIR": true
+     },
+     "version": "0.8.26+commit.8a97fa7a.Darwin.appleclang"
+    },
+    "vr_solver": {
+     "name": "z3",
+     "version": "4.12.5"
+    },
+    "vr_stuckFunds": [],
+    "vr_succeeded": 97,
+    "vr_theoremCount": 97,
+    "vr_timedOut": 0,
+    "vr_verified": true
+   },
+   "result": "TESTNET_READY",
+   "tests": {
+    "CoordinationAuthority::test_who_may_call": "Success",
+    "CoordinationBalance::test_forced_ether_stays": "Success",
+    "CoordinationBalance::test_stray_ether_changes_nothing": "Success",
+    "CoordinationBalance::test_stray_ether_is_refused": "Success",
+    "CoordinationDifferential::testFuzz_agrees": "Success",
+    "CoordinationDifferential::test_every_function_is_accepted": "Success",
+    "CoordinationLiveness::test_a_worker_is_absent": "Success",
+    "CoordinationLiveness::test_known_limit_a_worker_who_refuses_money_blocks_the_other": "Success",
+    "CoordinationLiveness::test_known_limit_an_absent_proposer_leaves_the_reward": "Success",
+    "CoordinationLiveness::test_the_proposer_is_absent": "Success",
+    "CoordinationTest::test_cancel": "Success",
+    "CoordinationTest::test_expiry": "Success",
+    "CoordinationTest::test_propose_accept_ready_execute": "Success",
+    "CoordinationTest::test_the_workers_are_different": "Success",
+    "CoordinationWallets::test_wallets_are_paid_and_cannot_call_back": "Success"
+   },
+   "title": "Contract C: multi-party coordination"
+  },
+  "escrow": {
+   "assumptions": [
+    "Only the buyer can end it, also after the deadline. If the buyer never acts, the deposit stays (warning RW0007).",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ],
+   "code": {
+    "creationBytes": 2811,
+    "creationSha256": "2c7f1597a24ebaac1869186d1ebd13b27dbce0fcce672383767e8e4110ebf3e3",
+    "runtimeBytes": 1856,
+    "runtimeSha256": "e15f3ad45ed0fe92a8e350f5b5353b2f731be0f2c1fd140171bad40be680906f",
+    "sameAbi": true
+   },
+   "deployments": {
+    "osaka": {
+     "gasUsed": 672356,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "paris": {
+     "gasUsed": 672172,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "prague": {
+     "gasUsed": 672356,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    }
+   },
+   "differential": {
+    "calls": 390,
+    "functions": {
+     "Buyer@21": {
+      "accepted": 53,
+      "rejected": 165
+     },
+     "closeTo@22": {
+      "accepted": 47,
+      "rejected": 125
+     }
+    },
+    "rejectedBecause": {
+     "caller": 32,
+     "payment": 17,
+     "state": 200,
+     "time": 41
+    },
+    "seed": 1,
+    "sequences": 100,
+    "status": "agrees",
+    "transfers": 100
+   },
+   "gasOfCalls": [
+    99993
+   ],
+   "gates": {
+    "artifactIntegrity": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "compilerVerification": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "differentialTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "externalAssumptions": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "integrationTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "invariantCoverage": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "localDeployment": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "openFindings": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "rejectedPrograms": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "releasedCompiler": {
+     "reasons": [
+      "the compiler does not know its commit, so it is not a release",
+      "no version after 0.1.15: Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6)."
+     ],
+     "status": "fail"
+    },
+    "reproducibleCompilation": {
+     "reasons": [],
+     "status": "pass"
+    }
+   },
+   "inputs": {
+    "index.verum": "3e9dc34308f2f5ea023a93516c8398aba17327235496f2c84f08100f34940a6b"
+   },
+   "outputs": {
+    "index.main.abi.json": "46265a4d50221932d97b60e8006b2b40b8a223b78b9a7a93c152f2cbe10e4d1c",
+    "index.main.errors.json": "e5cddd69b52322a3901b778ed08a8c45c3e0de3fbf691c54c58d4a86f39821e1",
+    "index.main.sol": "fdead2a15738378b298803465106399f6498773a8226a0e52d824008147b5045"
+   },
+   "program": "examples/verum/08-escrow/index.verum",
+   "properties": [
+    {
+     "classification": "RUNTIME_ENFORCED",
+     "id": "A1",
+     "property": "Only the buyer releases the deposit, and only before the deadline",
+     "tests": [
+      "EscrowAuthority::test_who_may_call",
+      "EscrowTest::test_buyer_authorises_payment"
+     ]
+    },
+    {
+     "claims": [
+      "balance sufficient for transfer",
+      "balance zero at application exit"
+     ],
+     "classification": "PROVED",
+     "id": "A2",
+     "property": "A transfer never exceeds what is held, and nothing is left at the end"
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "A3",
+     "property": "It is settled at most once, and nothing follows the end",
+     "tests": [
+      "EscrowAuthority::test_who_may_call",
+      "EscrowDifferential::testFuzz_agrees"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "A4",
+     "property": "The buyer is refunded after declining, or from the deadline on",
+     "tests": [
+      "EscrowTest::test_buyer_declines",
+      "EscrowTest::test_deadline",
+      "EscrowLiveness::test_the_deadline"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "A5",
+     "property": "The seller is the one who is paid",
+     "tests": [
+      "EscrowTest::test_buyer_authorises_payment",
+      "EscrowDifferential::testFuzz_agrees"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "A6",
+     "property": "A seller who refuses money does not lock the deposit",
+     "tests": [
+      "EscrowLiveness::test_a_seller_who_refuses_money"
+     ]
+    }
+   ],
+   "rejected": [
+    {
+     "emitted": [],
+     "expected": [
+      "balance zero at application exit"
+     ],
+     "failed": [
+      "balance zero at application exit"
+     ],
+     "outcome": "rejected",
+     "program": "examples/verum/08-escrow/rejected-stuck-funds.verum"
+    }
+   ],
+   "report": {
+    "vr_assumptions": [],
+    "vr_compiler": {
+     "commit": null,
+     "name": "reachc",
+     "version": "0.1.15"
+    },
+    "vr_failed": 0,
+    "vr_networkAssumptions": [
+     {
+      "ba_assumed": "the contract's balance of the network token, with the payment, is at most UInt.max",
+      "ba_at": "./index.verum:16:7:dot",
+      "ba_callee": "network",
+      "ba_kind": "networkPayment"
+     }
+    ],
+    "vr_queries": {
+     "sha256": "29b95ba8128ae77dbdb90f9e2ddbd08df57379ffc867cdb712a8fff8170b462a"
+    },
+    "vr_solc": {
+     "settings": {
+      "debug": {
+       "debugInfo": [],
+       "revertStrings": "strip"
+      },
+      "evmVersion": "paris",
+      "metadata": {
+       "bytecodeHash": "none"
+      },
+      "optimizer": {
+       "details": {
+        "constantOptimizer": true,
+        "cse": true,
+        "deduplicate": true,
+        "inliner": true,
+        "jumpdestRemover": true,
+        "orderLiterals": true,
+        "peephole": true,
+        "yul": true,
+        "yulDetails": {
+         "stackAllocation": true
+        }
+       },
+       "enabled": true,
+       "runs": 1
+      },
+      "viaIR": true
+     },
+     "version": "0.8.26+commit.8a97fa7a.Darwin.appleclang"
+    },
+    "vr_solver": {
+     "name": "z3",
+     "version": "4.12.5"
+    },
+    "vr_stuckFunds": [
+     {
+      "sf_at": [
+       "./index.verum:21:7:dot"
+      ],
+      "sf_currency": "network",
+      "sf_needs": "Buyer",
+      "sf_onlyPayer": true
+     }
+    ],
+    "vr_succeeded": 17,
+    "vr_theoremCount": 17,
+    "vr_timedOut": 0,
+    "vr_verified": true
+   },
+   "result": "TESTNET_READY",
+   "tests": {
+    "EscrowAuthority::test_who_may_call": "Success",
+    "EscrowBalance::test_forced_ether_stays": "Success",
+    "EscrowBalance::test_stray_ether_changes_nothing": "Success",
+    "EscrowBalance::test_stray_ether_is_refused": "Success",
+    "EscrowDifferential::testFuzz_agrees": "Success",
+    "EscrowDifferential::test_every_function_is_accepted": "Success",
+    "EscrowLiveness::test_a_seller_who_refuses_money": "Success",
+    "EscrowLiveness::test_known_limit_an_absent_buyer_leaves_the_deposit": "Success",
+    "EscrowLiveness::test_the_deadline": "Success",
+    "EscrowTest::test_buyer_authorises_payment": "Success",
+    "EscrowTest::test_buyer_declines": "Success",
+    "EscrowTest::test_deadline": "Success",
+    "EscrowWallets::test_wallets_are_paid_and_cannot_call_back": "Success"
+   },
+   "title": "Contract A: escrow"
+  },
+  "treasury": {
+   "assumptions": [
+    "The spender's key is safe. Whoever has it can take the limit of each period.",
+    "If both the owner and the spender are gone, the money stays. The compiler's warning looks at one absent account at a time, so it does not say so.",
+    "Two periods can meet, so twice the limit can leave within two consecutive blocks.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ],
+   "code": {
+    "creationBytes": 5892,
+    "creationSha256": "df4af98a41667d82f06a85c1d874b2d36758777f63679c1335b1871efda19fa5",
+    "runtimeBytes": 4657,
+    "runtimeSha256": "8a858932782338f6cd409a962d687333a3dc5fa8937d35cbdb4f9486af268797",
+    "sameAbi": true
+   },
+   "deployments": {
+    "osaka": {
+     "gasUsed": 1292295,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "paris": {
+     "gasUsed": 1291917,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "prague": {
+     "gasUsed": 1292295,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    }
+   },
+   "differential": {
+    "calls": 1054,
+    "functions": {
+     "Control_close": {
+      "accepted": 63,
+      "rejected": 123
+     },
+     "Funder_fund": {
+      "accepted": 353,
+      "rejected": 90
+     },
+     "Spender_spend": {
+      "accepted": 221,
+      "rejected": 204
+     }
+    },
+    "rejectedBecause": {
+     "caller": 206,
+     "check": 39,
+     "payment": 60,
+     "state": 112
+    },
+    "seed": 1,
+    "sequences": 100,
+    "status": "agrees",
+    "transfers": 284
+   },
+   "gasOfCalls": [
+    108556,
+    142707,
+    97850
+   ],
+   "gates": {
+    "artifactIntegrity": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "compilerVerification": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "differentialTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "externalAssumptions": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "integrationTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "invariantCoverage": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "localDeployment": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "openFindings": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "rejectedPrograms": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "releasedCompiler": {
+     "reasons": [
+      "the compiler does not know its commit, so it is not a release",
+      "no version after 0.1.15: Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6)."
+     ],
+     "status": "fail"
+    },
+    "reproducibleCompilation": {
+     "reasons": [],
+     "status": "pass"
+    }
+   },
+   "inputs": {
+    "index.verum": "3e89a135faba5d3117b2fac0e381fcb62e832c44bb52a9894cefaf5705ec4a75"
+   },
+   "outputs": {
+    "index.main.abi.json": "200e66465b345ba7e634b786b65557809012eb4b29be62062b60c093e6f5b623",
+    "index.main.errors.json": "f2ecdf7555a7650e27d8b07699498a4ad38ad5a3c48464ab249bdf4176729e2b",
+    "index.main.sol": "5dec747e78f119e013d9dcde1a3b3f1f133c38ac1e4c4683e93ee8b9af876822"
+   },
+   "program": "examples/spending-limit-verum/index.verum",
+   "properties": [
+    {
+     "claims": [
+      "the `allowing` rule of Spender.spend"
+     ],
+     "classification": "RUNTIME_ENFORCED",
+     "id": "B1",
+     "property": "Only the spender spends",
+     "tests": [
+      "SpendingLimitTest::test_only_the_spender_spends"
+     ]
+    },
+    {
+     "claims": [
+      "only Owner may call Control.close"
+     ],
+     "classification": "RUNTIME_ENFORCED",
+     "id": "B2",
+     "property": "Only the owner closes it",
+     "tests": [
+      "SpendingLimitTest::test_closing_is_final"
+     ]
+    },
+    {
+     "claims": [
+      "balance sufficient for transfer"
+     ],
+     "classification": "PROVED",
+     "id": "B3",
+     "property": "A payment never exceeds what is held"
+    },
+    {
+     "claims": [
+      "a period never pays out more than its limit",
+      "no period has more than its limit"
+     ],
+     "classification": "PROVED",
+     "id": "B4",
+     "property": "The sum that is recorded for a period never exceeds the limit"
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "B5",
+     "property": "What leaves in a period is what is recorded, a period is as long as it should be, and the next one begins with a new limit",
+     "tests": [
+      "SpendingLimitTest::test_the_limit_counts_the_whole_period",
+      "SpendingLimitTest::test_random_payments"
+     ]
+    },
+    {
+     "claims": [
+      "the treasury is the balance"
+     ],
+     "classification": "PROVED",
+     "id": "B6",
+     "property": "The recorded treasury is the balance, whatever is paid in or out"
+    },
+    {
+     "claims": [
+      "nothing is left when it is closed",
+      "balance zero at application exit"
+     ],
+     "classification": "PROVED",
+     "id": "B7",
+     "property": "Nothing is left in it when it ends"
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "B8",
+     "property": "Closing pays the owner what is left, and nothing follows",
+     "tests": [
+      "SpendingLimitTest::test_closing_is_final"
+     ]
+    }
+   ],
+   "rejected": [
+    {
+     "emitted": [],
+     "expected": [
+      "a period never pays out more than its limit"
+     ],
+     "failed": [
+      "a period never pays out more than its limit",
+      "add overflow"
+     ],
+     "outcome": "rejected",
+     "program": "examples/spending-limit-verum/rejected-counts-one-payment.verum"
+    },
+    {
+     "emitted": [],
+     "expected": [
+      "balance sufficient for transfer"
+     ],
+     "failed": [
+      "balance sufficient for transfer"
+     ],
+     "outcome": "rejected",
+     "program": "examples/verum/merchant-treasury/rejected-overspend.verum"
+    }
+   ],
+   "report": {
+    "vr_assumptions": [],
+    "vr_compiler": {
+     "commit": null,
+     "name": "reachc",
+     "version": "0.1.15"
+    },
+    "vr_failed": 0,
+    "vr_networkAssumptions": [
+     {
+      "ba_assumed": "the contract's balance of the network token, with the payment, is at most UInt.max",
+      "ba_at": "./index.verum:25:54:dot",
+      "ba_callee": "network",
+      "ba_kind": "networkPayment"
+     }
+    ],
+    "vr_queries": {
+     "sha256": "fdb3a1fad027a5a9a29d728cf47d45a3e06c8b0ea23eae591fed49096d481fd0"
+    },
+    "vr_solc": {
+     "settings": {
+      "debug": {
+       "debugInfo": [],
+       "revertStrings": "strip"
+      },
+      "evmVersion": "paris",
+      "metadata": {
+       "bytecodeHash": "none"
+      },
+      "optimizer": {
+       "details": {
+        "constantOptimizer": true,
+        "cse": true,
+        "deduplicate": true,
+        "inliner": true,
+        "jumpdestRemover": true,
+        "orderLiterals": true,
+        "peephole": true,
+        "yul": true,
+        "yulDetails": {
+         "stackAllocation": true
+        }
+       },
+       "enabled": true,
+       "runs": 1
+      },
+      "viaIR": true
+     },
+     "version": "0.8.26+commit.8a97fa7a.Darwin.appleclang"
+    },
+    "vr_solver": {
+     "name": "z3",
+     "version": "4.12.5"
+    },
+    "vr_stuckFunds": [],
+    "vr_succeeded": 161,
+    "vr_theoremCount": 161,
+    "vr_timedOut": 0,
+    "vr_verified": true
+   },
+   "result": "TESTNET_READY",
+   "tests": {
+    "SpendingLimitTest::test_a_bad_deployment_is_refused": "Success",
+    "SpendingLimitTest::test_benchmark": "Success",
+    "SpendingLimitTest::test_closing_is_final": "Success",
+    "SpendingLimitTest::test_never_more_than_it_holds": "Success",
+    "SpendingLimitTest::test_only_the_spender_spends": "Success",
+    "SpendingLimitTest::test_payments_are_exact": "Success",
+    "SpendingLimitTest::test_random_payments": "Success",
+    "SpendingLimitTest::test_the_limit_counts_the_whole_period": "Success"
+   },
+   "title": "Contract B: treasury with a spending limit"
+  }
+ },
+ "environment": {
+  "changedFiles": false,
+  "commit": "d48bf9f2fd278dee3f58eec4c78771fa1ede80bb",
+  "forge": "forge Version: 1.10.1",
+  "machine": "arm64",
+  "reachc": "reachc 0.1.15 - Reach compiler",
+  "solc": "Version: 0.8.26+commit.8a97fa7a.Darwin.appleclang",
+  "system": "Darwin",
+  "systemVersion": "25.6.0",
+  "z3": "Z3 version 4.12.5 - 64 bit"
+ },
+ "format": "verum-readiness/1",
+ "independentReview": "none",
+ "notice": "An engineering assessment. It is not an independent audit, a production approval, or a guarantee of financial safety.",
+ "openFindings": [],
+ "result": "TESTNET_READY"
+}

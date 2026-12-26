@@ -20,6 +20,7 @@ import Reach.AST.DL
 import Reach.AST.DLBase
 import Reach.AST.SL
 import Reach.Connector
+import Reach.Connector.ETH_SolCheck (solCheckNested)
 import Reach.Counter
 import Reach.Eval.Core
 import Reach.Eval.Error
@@ -286,13 +287,15 @@ prepareDAppCompiles compileDL (Evald {..}) = do
                               newEnv <- liftIO $ makeEnv forceVA cns evIdC evUniC
                               local (const newEnv) m
                             True -> m
-                    dl <-
-                      mNewEnv $
-                        checkUnusedVars $
-                          compileDApp evLifts exports (mCompileApp False) sv
-                    -- Run the rest of the compiler on the DLProg
-                    (displayMsg, fileOutput) <- getCompileName which mname
-                    co <- liftIO $ compileDL displayMsg fileOutput dl
+                    let scoped = if toplevel then id else solCheckNested
+                    co <- scoped $ do
+                      dl <-
+                        mNewEnv $
+                          checkUnusedVars $
+                            compileDApp evLifts exports (mCompileApp False) sv
+                      -- Run the rest of the compiler on the DLProg
+                      (displayMsg, fileOutput) <- getCompileName which mname
+                      liftIO $ compileDL displayMsg fileOutput dl
                     -- Remember the result so we don't compile the same program twice
                     liftIO $ writeIORef conR co
                     return co

@@ -1,0 +1,336 @@
+{
+ "format": "verum-readiness-manifest/1",
+ "compilerAfter": "0.1.15",
+ "compilerAfterWhy": "Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6).",
+ "openFindings": [],
+ "independentReview": "none",
+ "hardforks": [
+  "paris",
+  "prague",
+  "osaka"
+ ],
+ "contracts": [
+  {
+   "name": "escrow",
+   "title": "Contract A: escrow",
+   "program": "examples/verum/08-escrow/index.verum",
+   "rejected": [
+    {
+     "program": "examples/verum/08-escrow/rejected-stuck-funds.verum",
+     "claims": [
+      "balance zero at application exit"
+     ]
+    }
+   ],
+   "integration": {
+    "kind": "playground",
+    "level": "08-escrow",
+    "contracts": "^Escrow(Test|Authority|Balance|Liveness|Wallets|Differential)$",
+    "benchmark": "^EscrowBenchmark$"
+   },
+   "constructor": [
+    "0",
+    "0x0000000000000000000000000000000000000b0b",
+    "5",
+    "1000000"
+   ],
+   "value": "5",
+   "properties": [
+    {
+     "id": "A1",
+     "property": "Only the buyer releases the deposit, and only before the deadline",
+     "classification": "RUNTIME_ENFORCED",
+     "tests": [
+      "EscrowAuthority::test_who_may_call",
+      "EscrowTest::test_buyer_authorises_payment"
+     ]
+    },
+    {
+     "id": "A2",
+     "property": "A transfer never exceeds what is held, and nothing is left at the end",
+     "classification": "PROVED",
+     "claims": [
+      "balance sufficient for transfer",
+      "balance zero at application exit"
+     ]
+    },
+    {
+     "id": "A3",
+     "property": "It is settled at most once, and nothing follows the end",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "EscrowAuthority::test_who_may_call",
+      "EscrowDifferential::testFuzz_agrees"
+     ]
+    },
+    {
+     "id": "A4",
+     "property": "The buyer is refunded after declining, or from the deadline on",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "EscrowTest::test_buyer_declines",
+      "EscrowTest::test_deadline",
+      "EscrowLiveness::test_the_deadline"
+     ]
+    },
+    {
+     "id": "A5",
+     "property": "The seller is the one who is paid",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "EscrowTest::test_buyer_authorises_payment",
+      "EscrowDifferential::testFuzz_agrees"
+     ]
+    },
+    {
+     "id": "A6",
+     "property": "A seller who refuses money does not lock the deposit",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "EscrowLiveness::test_a_seller_who_refuses_money"
+     ]
+    }
+   ],
+   "acknowledged": {
+    "networkPayment": true,
+    "companions": [],
+    "other": [],
+    "stuckFunds": [
+     "Buyer"
+    ]
+   },
+   "assumptions": [
+    "Only the buyer can end it, also after the deadline. If the buyer never acts, the deposit stays (warning RW0007).",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ]
+  },
+  {
+   "name": "treasury",
+   "title": "Contract B: treasury with a spending limit",
+   "program": "examples/spending-limit-verum/index.verum",
+   "rejected": [
+    {
+     "program": "examples/spending-limit-verum/rejected-counts-one-payment.verum",
+     "claims": [
+      "a period never pays out more than its limit"
+     ]
+    },
+    {
+     "program": "examples/verum/merchant-treasury/rejected-overspend.verum",
+     "claims": [
+      "balance sufficient for transfer"
+     ]
+    }
+   ],
+   "integration": {
+    "kind": "own",
+    "contracts": "^SpendingLimitTest$",
+    "benchmark": "^SpendingLimitTest$"
+   },
+   "constructor": [
+    "0",
+    "0x0000000000000000000000000000000000000b0b",
+    "100",
+    "10"
+   ],
+   "value": "0",
+   "properties": [
+    {
+     "id": "B1",
+     "property": "Only the spender spends",
+     "classification": "RUNTIME_ENFORCED",
+     "claims": [
+      "the `allowing` rule of Spender.spend"
+     ],
+     "tests": [
+      "SpendingLimitTest::test_only_the_spender_spends"
+     ]
+    },
+    {
+     "id": "B2",
+     "property": "Only the owner closes it",
+     "classification": "RUNTIME_ENFORCED",
+     "claims": [
+      "only Owner may call Control.close"
+     ],
+     "tests": [
+      "SpendingLimitTest::test_closing_is_final"
+     ]
+    },
+    {
+     "id": "B3",
+     "property": "A payment never exceeds what is held",
+     "classification": "PROVED",
+     "claims": [
+      "balance sufficient for transfer"
+     ]
+    },
+    {
+     "id": "B4",
+     "property": "The sum that is recorded for a period never exceeds the limit",
+     "classification": "PROVED",
+     "claims": [
+      "a period never pays out more than its limit",
+      "no period has more than its limit"
+     ]
+    },
+    {
+     "id": "B5",
+     "property": "What leaves in a period is what is recorded, a period is as long as it should be, and the next one begins with a new limit",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "SpendingLimitTest::test_the_limit_counts_the_whole_period",
+      "SpendingLimitTest::test_random_payments"
+     ]
+    },
+    {
+     "id": "B6",
+     "property": "The recorded treasury is the balance, whatever is paid in or out",
+     "classification": "PROVED",
+     "claims": [
+      "the treasury is the balance"
+     ]
+    },
+    {
+     "id": "B7",
+     "property": "Nothing is left in it when it ends",
+     "classification": "PROVED",
+     "claims": [
+      "nothing is left when it is closed",
+      "balance zero at application exit"
+     ]
+    },
+    {
+     "id": "B8",
+     "property": "Closing pays the owner what is left, and nothing follows",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "SpendingLimitTest::test_closing_is_final"
+     ]
+    }
+   ],
+   "acknowledged": {
+    "networkPayment": true,
+    "companions": [],
+    "other": [],
+    "stuckFunds": []
+   },
+   "assumptions": [
+    "The spender's key is safe. Whoever has it can take the limit of each period.",
+    "If both the owner and the spender are gone, the money stays. The compiler's warning looks at one absent account at a time, so it does not say so.",
+    "Two periods can meet, so twice the limit can leave within two consecutive blocks.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ]
+  },
+  {
+   "name": "coordination",
+   "title": "Contract C: multi-party coordination",
+   "program": "examples/verum/12-agent-coordination/index.verum",
+   "rejected": [
+    {
+     "program": "examples/verum/12-agent-coordination/rejected-early-execute.verum",
+     "claims": [
+      "ready means both accepted"
+     ]
+    }
+   ],
+   "integration": {
+    "kind": "playground",
+    "level": "12-agent-coordination",
+    "contracts": "^Coordination(Test|Authority|Balance|Liveness|Wallets|Differential)$",
+    "benchmark": "^CoordinationBenchmark$"
+   },
+   "constructor": [
+    "0",
+    "0x00000000000000000000000000000000000a11ce",
+    "0x0000000000000000000000000000000000000b0b",
+    "5",
+    "1000000"
+   ],
+   "value": "10",
+   "properties": [
+    {
+     "id": "C1",
+     "property": "Only the two named workers accept, each for itself",
+     "classification": "RUNTIME_ENFORCED",
+     "claims": [
+      "the `allowing` rule of Worker.accept"
+     ],
+     "tests": [
+      "CoordinationAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "id": "C2",
+     "property": "Nothing is executed or paid without both acceptances",
+     "classification": "PROVED",
+     "claims": [
+      "ready means both accepted",
+      "nobody is paid without both acceptances"
+     ]
+    },
+    {
+     "id": "C3",
+     "property": "It is executed at most once, and nothing follows the end",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "CoordinationTest::test_propose_accept_ready_execute",
+      "CoordinationAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "id": "C4",
+     "property": "Only the proposer cancels, and only before both accepted",
+     "classification": "RUNTIME_ENFORCED",
+     "claims": [
+      "the `allowing` rule of Agent.cancel",
+      "too late: both workers accepted"
+     ],
+     "tests": [
+      "CoordinationTest::test_cancel",
+      "CoordinationAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "id": "C5",
+     "property": "From the deadline on the proposer recovers the reward",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "CoordinationTest::test_expiry",
+      "CoordinationLiveness::test_a_worker_is_absent"
+     ]
+    },
+    {
+     "id": "C6",
+     "property": "The reward is held until the end, and nothing is left then",
+     "classification": "PROVED",
+     "claims": [
+      "the reward is held until the end",
+      "balance zero at application exit"
+     ]
+    }
+   ],
+   "acknowledged": {
+    "networkPayment": true,
+    "companions": [],
+    "other": [],
+    "stuckFunds": []
+   },
+   "assumptions": [
+    "This has the shape of ERC-8001 and does not implement it: no signed intents, hashes, nonces, payloads or interface. No conformance test was run.",
+    "After the deadline only the proposer can end it.",
+    "Execution pays both workers in one step, so a worker that refuses money blocks it, until the deadline refunds the proposer.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ]
+  }
+ ]
+}

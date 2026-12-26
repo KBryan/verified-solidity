@@ -1,0 +1,77 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./rejected-counts-one-payment.verum:45:23:application
+  at ./rejected-counts-one-payment.verum:38:72:application call to [unknown function] (defined at: ./rejected-counts-one-payment.verum:38:72:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const spent/595 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./rejected-counts-one-payment.verum:24:54:while
+  const until/597 = <loop variable>;
+  //    ^ could = 2
+  //      from: ./rejected-counts-one-payment.verum:24:54:while
+  const _/625 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
+  //    ^ could = [<abstract address 0>, 18446744073709551615 ]
+  //      from: ./rejected-counts-one-payment.verum:1:23:application
+  const thisConsensusTime/663 = <a publication>;
+  //    ^ could = 1
+  //      from: ./rejected-counts-one-payment.verum:24:54:dot
+  const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 18446744073709551615 ] )>;
+  //    ^ could = [<abstract address 0>, 18446744073709551615 ]
+  //      from: ./rejected-counts-one-payment.verum:24:54:switch
+
+  // Theorem Formalization
+
+  const v928 = ((thisConsensusTime/663 >= until/597) ? 0 : spent/595) <= (UInt.max - data_id/857[1]);
+  //    ^ would be false
+  assert(v928);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "a period never pays out more than its limit"
+  at ./rejected-counts-one-payment.verum:46:7:application
+  at ./rejected-counts-one-payment.verum:38:72:application call to [unknown function] (defined at: ./rejected-counts-one-payment.verum:38:72:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const limit/567 = "Owner".interact.limit;
+  //    ^ could = 8366
+  //      from: ./rejected-counts-one-payment.verum:10:7:property binding
+  const spent/595 = <loop variable>;
+  //    ^ could = 1
+  //      from: ./rejected-counts-one-payment.verum:24:54:while
+  const until/597 = <loop variable>;
+  //    ^ could = 2
+  //      from: ./rejected-counts-one-payment.verum:24:54:while
+  const _/625 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
+  //    ^ could = [<abstract address 0>, 8366 ]
+  //      from: ./rejected-counts-one-payment.verum:1:23:application
+  const thisConsensusTime/663 = <a publication>;
+  //    ^ could = 1
+  //      from: ./rejected-counts-one-payment.verum:24:54:dot
+  const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 8366 ] )>;
+  //    ^ could = [<abstract address 0>, 8366 ]
+  //      from: ./rejected-counts-one-payment.verum:24:54:switch
+
+  // Theorem Formalization
+
+  const v930 = (((thisConsensusTime/663 >= until/597) ? 0 : spent/595) + data_id/857[1]) <= limit/567;
+  //    ^ would be false
+  assert(v930);
+
+  Verifying when NO participants are honest
+Checked 155 theorems; 8 failures (and 6 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

@@ -15,7 +15,7 @@ import Control.Monad
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
 import Data.IORef
-import Data.List (stripPrefix)
+import Data.List (nub, stripPrefix)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import qualified Data.Set as S
@@ -95,8 +95,10 @@ all_connectors =
 -- <root>.<app>.{sol,abi.json,errors.json,verify.json,sol.solc.json} plus companion copies
 -- <root>.<app>.companion.<Contract>.sol. Removes those whose <app> satisfies
 -- `forApp`, matching names exactly so unrelated files are never touched.
-removeSolArtifacts :: FilePath -> String -> (String -> Bool) -> IO ()
-removeSolArtifacts dir root forApp = do
+-- Without `--sol` it is only the report, so that no report of an earlier compile
+-- seems to be about this one.
+removeArtifacts :: Bool -> FilePath -> String -> (String -> Bool) -> IO ()
+removeArtifacts sol dir root forApp = do
   e <- doesDirectoryExist dir
   when e $ do
     fs <- listDirectory dir
@@ -107,7 +109,7 @@ removeSolArtifacts dir root forApp = do
       let (app, x) = break (== '.') rest
       guard $ not (null app) && forApp app
       kind <- stripPrefix "." x
-      return $ kind `elem` ["sol", "abi.json", "errors.json", "verify.json", "sol.solc.json"] || isCompanion kind
+      return $ kind == "verify.json" || (sol && (kind `elem` ["sol", "abi.json", "errors.json", "sol.solc.json"] || isCompanion kind))
     isCompanion k = fromMaybe False $ do
       c <- stripPrefix "companion." k
       cn <- reverse <$> stripPrefix (reverse ".sol") (reverse c)
@@ -139,12 +141,12 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           Just c -> return $ M.singleton (conName c) c
           Nothing ->
             solDie "reachc: --sol requires the ETH connector, but this application's `connectors` option excludes ETH"
-  -- `compile` already swept this source's --sol artifacts before
-  -- evaluation; sweep this app's again in case it is compiled outside the
-  -- requested tops (e.g. a child app reached via `new Contract`).
+  -- `compile` already swept this source's artifacts before evaluation; sweep
+  -- this app's again in case it is compiled outside the requested tops (e.g. a
+  -- child app reached via `new Contract`).
   let solArtDir = takeDirectory $ snd $ ccOutput' True "sol"
-  let clearSolArtifacts = removeSolArtifacts solArtDir (takeBaseName ccSource) (== outputFile)
-  when ccSolOnly clearSolArtifacts
+  let clearArtifacts = removeArtifacts ccSolOnly solArtDir (takeBaseName ccSource) (== outputFile)
+  when (ccSolOnly || not ccStopAfterEval) clearArtifacts
   case ccStopAfterEval of
     True -> return mempty
     False -> do
@@ -326,6 +328,8 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                 concatMap
                   (\smr -> map ((,) smr) $ solCheckFatalProps ccCompanionCheck ccSolOnly smr)
                   companions
+          collisions <- solCheckCollisions companions
+          let accepted = null fatals && null collisions
           -- `solc` is what the connector said about compiling the contract:
           -- the settings, and the creation code in hex.
           let writeReport ok solc =
@@ -352,7 +356,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                     case (ccSolOnly, solc) of
                       (True, Just (_, code)) -> do
                         let own = map (snd . ccOutput' True) ["sol", "abi.json", "errors.json"]
-                        let copies = [compFp smr | smr <- companions, isJust $ smr_artifact smr]
+                        let copies = nub [compFp smr | smr <- companions, isJust $ smr_artifact smr]
                         ou_files <- forM (own <> copies) $ \f ->
                           OutputFile (T.pack $ takeFileName f) . sha256Hex <$> BS.readFile f
                         ou_creationCode <-
@@ -368,7 +372,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           recordApp $
             AppResult
               { ar_app = outputFile
-              , ar_verified = ec == ExitSuccess && null fatals
+              , ar_verified = ec == ExitSuccess && accepted
               , ar_verifyArithmetic = dlo_verifyArithmetic
               , ar_proved = vra_succ
               , ar_failed = vra_fail
@@ -376,9 +380,10 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
               , ar_omittedRepeats = vra_reps
               }
           -- On failure the report (vr_verified: false) is the only artifact.
-          unless (ec == ExitSuccess && null fatals) $ writeReport False Nothing
+          unless (ec == ExitSuccess && accepted) $ writeReport False Nothing
           maybeDie ec
           unless (null fatals) $ solDie $ solCheckFatalMsg fatals
+          unless (null collisions) $ solDie $ solCheckCollisionMsg collisions
           -- This relies on the invariants, so it waits until they are proved.
           -- Nothing below reads its answer, except the reports.
           let sfs = stuckFunds p
@@ -389,8 +394,12 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
             emitWarning (Just at) $ W_StuckFunds sfs
           return $ \solc -> do
             when ccSolOnly $
-              forM_ (filter (isJust . smr_artifact) companions) $ \smr ->
-                copyFile (smr_srcAbs smr) (compFp smr)
+              forM_ (filter (isJust . smr_artifact) companions) $ \smr -> do
+                -- The proofs can have taken minutes, so make sure that this is
+                -- still what they are about, and write what was checked.
+                b <- BS.readFile $ smr_srcAbs smr
+                recordInput IR_Companion (smr_srcAbs smr) b
+                BS.writeFile (compFp smr) b
             writeReport True solc
       -- Once we know that we've passed the verification engine, we can
       -- remove variables that only occur in `assert` and `invariant`
@@ -522,7 +531,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
       let guardSol m =
             case ccSolOnly of
               False -> m
-              True -> m `onException` clearSolArtifacts
+              True -> m `onException` clearArtifacts
       crs <- guardSol $ do
         crs <- forM dlo_connectors' $ \c -> do
           let n = conName c
@@ -574,11 +583,13 @@ compile (CompilerConfig {..}) = do
   let ccSourceRoot = takeBaseName ccSource
   let ccOutput' = wrapOutput (T.pack $ ccSourceRoot <> ".") ccOutput
   let compileProg = mkCompileProg $ CompilerConfig {ccOutput = ccOutput', ..}
-  -- Under --sol, remove every artifact a previous run left for the apps about
-  -- to be compiled before anything can fail, so an early failure (parse,
-  -- eval, a renamed export) never leaves stale output next to its source.
-  when ccSolOnly $
-    removeSolArtifacts
+  -- Remove every artifact that a previous run left for the apps about to be
+  -- compiled, or without --sol their reports, before anything can fail, so an
+  -- early failure (parse, eval, a renamed export) never leaves stale output next
+  -- to its source.
+  when (ccSolOnly || not (ccStopAfterEval || ccInstallPkgs)) $
+    removeArtifacts
+      ccSolOnly
       (takeDirectory $ snd $ ccOutput' True "sol")
       ccSourceRoot
       (\app -> maybe True (S.member app) ccTops)
@@ -604,6 +615,8 @@ compile (CompilerConfig {..}) = do
   -- program in the "DL" language. Creating a statement in that language is
   -- called "lifting".)
   evald <- evalBundle ccSolOnly all_connectors djp False
+  -- Companions that were named outside every app
+  solCheckShareModules
 
   -- This does a tiny bit more environment setup and it restricts the set of
   -- DApps that get compiled to the ones passed at the command-line. This is
