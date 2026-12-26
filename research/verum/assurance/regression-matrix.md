@@ -50,7 +50,7 @@ The other corrections were not undone here.
 |  |  |  | [`branch_range_verum.verum`](../../../hs/t/y/branch_range_verum.verum) | verifies |  |
 | narrowing | A cast to a narrower integer in a branch does not prove that the value fits on every path. | `f130273` (#120) | [`sol_only_branch_range.rsh`](../../../hs/t/n/sol_only_branch_range.rsh) | refused: `assertion` (cast) | nothing is emitted |
 |  |  |  | [`sol_only_branch_range.rsh`](../../../hs/t/y/sol_only_branch_range.rsh) | verifies |  |
-| muldiv-product | On Ethereum, `muldiv` is accepted only if its product is proved to fit, and the contract checks a `verifyMuldiv` that the verifier assumes. | none: always required | [`sol_only_muldiv_product.rsh`](../../../hs/t/n/sol_only_muldiv_product.rsh) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
+| muldiv-product | On Ethereum, `muldiv` is accepted only if its product is proved to fit, and the contract checks a `verifyMuldiv` that the verifier assumes. | `cfce752` (#172) | [`sol_only_muldiv_product.rsh`](../../../hs/t/n/sol_only_muldiv_product.rsh) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
 |  |  |  | [`sol_only_muldiv_quotient_guard.rsh`](../../../hs/t/n/sol_only_muldiv_quotient_guard.rsh) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
 |  |  |  | [`muldiv_product_verum.verum`](../../../hs/t/n/muldiv_product_verum.verum) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
 |  |  |  | [`sol_only_muldiv_product.rsh`](../../../hs/t/y/sol_only_muldiv_product.rsh) | verifies |  |
@@ -62,7 +62,7 @@ The other corrections were not undone here.
 | map-capture | A reduction that mentions a loop variable is computed again when the variable changes. | `8404118` (#38) | [`sol_only_map_capture.rsh`](../../../hs/t/n/sol_only_map_capture.rsh) | refused: `invariant_not_preserved` (all below cap) | nothing is emitted |
 |  |  |  | [`sol_only_map_capture_init.rsh`](../../../hs/t/n/sol_only_map_capture_init.rsh) | refused: `invariant_not_preserved` (fold is 1000) | nothing is emitted |
 |  |  |  | [`sol_only_map_capture.rsh`](../../../hs/t/y/sol_only_map_capture.rsh) | verifies |  |
-| invariant-claims | An `enforce`, `require` or `verifyMuldiv` in an invariant is proved, because the contract does not check it. | none: always required | [`sol_only_invariant_enforce.rsh`](../../../hs/t/n/sol_only_invariant_enforce.rsh) | refused: `assertion` | nothing is emitted |
+| invariant-claims | An `enforce`, `require` or `verifyMuldiv` in an invariant is proved, because the contract does not check it. | `cfce752` (#172) | [`sol_only_invariant_enforce.rsh`](../../../hs/t/n/sol_only_invariant_enforce.rsh) | refused: `assertion` | nothing is emitted |
 |  |  |  | [`sol_only_invariant_require.rsh`](../../../hs/t/n/sol_only_invariant_require.rsh) | refused: `assertion` | nothing is emitted |
 |  |  |  | [`sol_only_invariant_verify.rsh`](../../../hs/t/n/sol_only_invariant_verify.rsh) | refused: `assertion` (muldiv overflow) | nothing is emitted |
 |  |  |  | [`verum_invariant_enforce.verum`](../../../hs/t/n/verum_invariant_enforce.verum) | refused: `assertion` (n is 7) | nothing is emitted |

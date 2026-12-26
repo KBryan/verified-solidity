@@ -96,7 +96,9 @@
   {
    "id": "muldiv-product",
    "area": "Arithmetic range checks",
-   "commits": [],
+   "commits": [
+    "cfce752"
+   ],
    "property": "On Ethereum, `muldiv` is accepted only if its product is proved to fit, and the contract checks a `verifyMuldiv` that the verifier assumes.",
    "cases": [
     {
@@ -132,7 +134,9 @@
      "outcome": "success"
     }
    ],
-   "pulls": []
+   "pulls": [
+    172
+   ]
   },
   {
    "id": "reduce-order",
@@ -207,7 +211,9 @@
   {
    "id": "invariant-claims",
    "area": "Loop invariants",
-   "commits": [],
+   "commits": [
+    "cfce752"
+   ],
    "property": "An `enforce`, `require` or `verifyMuldiv` in an invariant is proved, because the contract does not check it.",
    "cases": [
     {
@@ -241,7 +247,9 @@
      "outcome": "success"
     }
    ],
-   "pulls": []
+   "pulls": [
+    172
+   ]
   },
   {
    "id": "literal-identity",
