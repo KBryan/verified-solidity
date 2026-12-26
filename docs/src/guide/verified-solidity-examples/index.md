@@ -76,7 +76,7 @@ The verifier assumes these guards and proves everything else.
 Every guard is listed in its example's README, with the reason it is there.
 When you add one, make sure it can fail only when something the contract maintains is already wrong, or when the input is genuinely out of range, never on a valid call.
 
-`Map.sum()` and `Map.size()` do not help under `reach sol`: their own additions must be proved free of overflow, and they cannot be.
+`Map.sum()` does not help under `reach sol`: its own additions must be proved free of overflow, and they cannot be.
 A sum can be proved with an addition that stops at `UInt.max`, as @{seclink("vsp-map-invariants")} shows; these examples were written before that was known.
 
 ### Bounds at deployment

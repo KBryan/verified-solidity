@@ -111,7 +111,8 @@ The verifier accepts this program, because it proves who holds the money and not
 `test_known_limit_a_leader_that_refuses_refunds_blocks_bids` demonstrates it.
 For real use, let losing bidders withdraw their own money instead.
 
-In level 11, the verifier cannot relate the number of members to the entries of the `Map`, so the contract checks `hungry > 0` when it runs.
+In level 11, no invariant relates `hungry` to the entries of the `Map`, so the contract checks `hungry > 0` when it runs.
+The invariant `waiting.count(fn(w) => w) == hungry` would prove it instead.
 
 These are teaching examples, and each of the following is accepted by the verifier and shown by a test whose name starts with `test_known_limit`:
 
