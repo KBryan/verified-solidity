@@ -46,12 +46,13 @@ Status on 2026-12-22.
 | Refusing ether sent outside the program | Tested | when the contract runs, and not proved: `Balance.t.sol` for each level, [`stray-ether`](../../examples/stray-ether/README.md). Forced ether cannot be refused |
 | Refusing re-entry during a step | Tested | when the contract runs, and not proved: [`token-safety`](../../examples/token-safety/README.md), for tokens, remote calls and `new Contract`; [`pay-wallets`](../../examples/pay-wallets/README.md) for payments in ether, and `Wallets.t.sol` for each level that makes one |
 | Paying smart-contract wallets | Tested | the same tests. A recipient that refuses still stops the step |
-| The bound on payments | Partial | assumed. `verify.json` lists it for tokens, and not for ether: [`payment-bound.verum`](evidence/limits/payment-bound.verum) |
+| The bound on payments | Partial | assumed. `verify.json` lists it, for tokens in `vr_assumptions` and for ether in `vr_networkAssumptions`: [`payment-bound.verum`](evidence/limits/payment-bound.verum) |
 
 ## Tools
 
 | Capability | Status | Evidence |
 |---|---|---|
+| Repeating a verification from its report (`--reproduce`) | Tested | every playground program on each pull request, and between Linux and macOS before a release: [what was measured](assurance/reproducibility.md) |
 | Verified Solidity (`--sol`) | Tested | golden tests; behavioural tests and a comparison with hand-written contracts for 14 programs |
 | Algorand TEAL | Thin | the escrow compiles for both; no Verum contract is run on a devnet |
 | JSON diagnostics | Tested | specs; every rejected variant's category |
