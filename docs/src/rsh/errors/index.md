@@ -3073,6 +3073,23 @@ This error indicates that a View or API uses more arguments than are supported o
 This error indicates that your program uses something that the ETH connector does not support, which the message names.
 You can fix this error by removing it, or by not compiling for ETH, if another connector supports it.
 
+## {#RETH0002} RETH0002
+
+This error indicates that a contract is too large to deploy on Ethereum.
+The limits are 24,576 bytes for the code of a contract ([EIP-170](https://eips.ethereum.org/EIPS/eip-170)) and 49,152 bytes for the code that creates it ([EIP-3860](https://eips.ethereum.org/EIPS/eip-3860)).
+The message gives the smallest size that the compiler reached with any of its settings for `solc`.
+
+`{!cmd} reach sol` stops with this error; `{!cmd} reach compile` gives the warning @{seclink("RW0009")} instead.
+
+You can fix this error by making the program smaller:
+
++ Remove `{!rsh} View`s that nothing on chain reads, and `{!rsh} Events` that nobody watches.
++ Give functions that do almost the same one `{!rsh} API` with an argument that says which: each one gets its own copy of the code that it runs.
++ Replace steps that are repeated with `{!rsh} Array.forEach` or `{!rsh} Array.iota` by a loop: each repetition gets its own copy as well.
++ Move a large computation to a contract of its own, and call it with `{!rsh} remote`.
+
+If you deploy to a network that allows larger contracts, pass `--allow-oversized`.
+
 ## {#REP0000} REP0000
 
 This error indicates that the body of a `{!rsh} while` loop does not make a publication before the `{!rsh} continue`
@@ -3681,6 +3698,12 @@ Another z3 may fail to prove something that is true, or have bugs that this vers
 Another solc can produce different bytecode, or refuse the program.
 
 You can fix this warning by installing the version it names; @{seclink("guide-verified-solidity-start")} says how.
+
+## {#RW0009} RW0009
+
+This warning indicates that a contract is too large to deploy on Ethereum, as @{seclink("RETH0002")} describes.
+Only a network that allows larger contracts will accept it, such as a local one that is told to.
+The compiler tries several settings for `solc`, and uses the one that gives the smallest contract.
 
 ## {#RV0000} RV0000
 

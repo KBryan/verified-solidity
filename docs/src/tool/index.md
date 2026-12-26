@@ -131,6 +131,8 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
 + `--verify-fail-once` --- Stops the compilation process after printing a single verification failure.
   This may help keep you organized while fixing verification failures in your program.
 
++ `--allow-oversized` --- With `{!cmd} reach sol`, accepts a contract that is over Ethereum's limits on the size of code, with a warning.
+  See @{seclink("RETH0002")}.
 + `--no-smt-cache` --- Verifies without reading or writing cached solver answers, and overrides `REACH_SMT_CACHE`.
   Use it for a release build: the result then rests on the solver alone, not on who could write to the cache.
 
