@@ -42,15 +42,25 @@ jobs:
           enable-stack: true
           stack-no-global: true
 
-      - name: Cache stack
+      # Two caches. The dependencies are large and seldom change, so they are
+      # saved once for each version of these files. After a change to them,
+      # stack builds only what the newest older cache does not have.
+      - name: Cache stack (dependencies)
         uses: actions/cache@v5
         with:
-          path: |
-            ~/.stack
-            hs/.stack-work
-          key: stack-${{ runner.os }}-${{ hashFiles('hs/stack.yaml', 'hs/stack.yaml.lock', 'hs/package.open.yaml') }}-${{ hashFiles('hs/src/**', 'hs/app/**', 'hs/test/**') }}
+          path: ~/.stack
+          key: stack-deps-${{ runner.os }}-${{ hashFiles('hs/stack.yaml', 'hs/stack.yaml.lock', 'hs/package.open.yaml') }}
           restore-keys: |
-            stack-${{ runner.os }}-${{ hashFiles('hs/stack.yaml', 'hs/stack.yaml.lock', 'hs/package.open.yaml') }}-
+            stack-deps-${{ runner.os }}-
+
+      - name: Cache stack (this package)
+        uses: actions/cache@v5
+        with:
+          path: hs/.stack-work
+          key: stack-work-${{ runner.os }}-${{ hashFiles('hs/stack.yaml', 'hs/stack.yaml.lock', 'hs/package.open.yaml') }}-${{ hashFiles('hs/src/**', 'hs/app/**', 'hs/test/**') }}
+          restore-keys: |
+            stack-work-${{ runner.os }}-${{ hashFiles('hs/stack.yaml', 'hs/stack.yaml.lock', 'hs/package.open.yaml') }}-
+            stack-work-${{ runner.os }}-
 
       - name: Generate files (make expand)
         run: |
