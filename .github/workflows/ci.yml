@@ -206,13 +206,21 @@ jobs:
             )
             echo "::endgroup::"
           done
-          for ex in evm-features-verum sale-verum; do
+          for ex in evm-features-verum sale-verum spending-limit-verum; do
             (
               cd "examples/$ex"
               reachc --disable-reporting --sol index.verum
               ./foundry-test/run.sh
             )
           done
+
+      # Evidence about three contracts, not an approval: see
+      # research/verum/mainnet/README.md.
+      - name: Assess the reference contracts
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          scripts/check-mainnet-readiness.py --self-test
+          scripts/check-mainnet-readiness.py "$RUNNER_TEMP/readiness"
 
       # The curated examples in docs/src/guide/verified-solidity-examples:
       # each must verify under --sol and its .sol must build with solc.

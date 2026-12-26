@@ -2590,7 +2590,7 @@ ccSol evm cn solf = do
     liftIO $ recordInput IR_Companion f b
   -- Companion analysis (solc SMTChecker) for verify.json; a no-op unless the
   -- compile consumes a verification report.
-  liftIO $ solCheckRegisterSol solf cn evm
+  liftIO $ solCheckRegisterSol solf cn evm srcs
   return $ T.unpack csrCode
   where
     showSolcError = \case

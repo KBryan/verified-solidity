@@ -101,7 +101,15 @@ The verifier assumes that the payment does not make the contract's balance of th
 A token that keeps its balances in a `uint256`, as ERC-20 describes, satisfies this.
 The same is assumed of the network token but not listed, because its supply is far too small to break it.
 
-The companion source is also copied into the output directory as `<src>.<app>.companion.<Contract>.sol` so the artifact set is self-contained.
+The companion source is also copied into the output directory as `<src>.<app>.companion.<Contract>.sol`.
+The copy has the bytes that were compiled and analyzed: if the file changes while the compiler runs, the compile fails.
+Files that a companion imports are not copied, but `vr_inputs` lists them with their digests.
+
+The copy is named after the contract, so two companions with different sources cannot have the same contract name, even if they are in different folders.
+Names that differ only in case count as the same, because some file systems do not tell them apart.
+`--sol` refuses such a program; rename one of the contracts.
+
+A companion that is named outside every `{!rsh} Reach.App` is listed for each app of the file, whether or not the app uses it.
 
 ## Check levels
 

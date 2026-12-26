@@ -6,6 +6,7 @@ module Reach.Connector.ETH_solc
   , solcAllowOversized
   , SolcFor (..)
   , solSources
+  , metadataSources
   , compile_sol_extract
   , CompiledSolRec (..)
   )
@@ -222,10 +223,12 @@ companionEvmVersions = [defaultEvmVersion, "shanghai", "cancun"]
 
 -- | The files that a companion was compiled from, with the Keccak-256 of each.
 solSources :: FilePath -> CompiledSolRec -> E [(FilePath, String)]
-solSources solf (CompiledSolRec {..}) =
-  case csrMetadata of
-    Just (String t) -> eitherDecodeStrict (TE.encodeUtf8 t) >>= parseEither p
-    _ -> Left "solc did not say which files it read"
+solSources solf (CompiledSolRec {..}) = metadataSources solf csrMetadata
+
+metadataSources :: FilePath -> Maybe Value -> E [(FilePath, String)]
+metadataSources solf = \case
+  Just (String t) -> eitherDecodeStrict (TE.encodeUtf8 t) >>= parseEither p
+  _ -> Left "solc did not say which files it read"
   where
     p = withObject "metadata" $ \o -> do
       ss <- o .: "sources"
