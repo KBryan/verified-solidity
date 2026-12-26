@@ -14,11 +14,13 @@
 module Reach.Connector.ETH_SolCheck
   ( CompanionCheckLevel (..)
   , parseCompanionCheckLevel
+  , showCompanionCheckLevel
   , SolCheckCfg (..)
   , solCheckSetCfg
   , solCheckRegisterSol
   , solCheckRegisterOpaque
   , solCheckTakeModules
+  , solCheckSolcVersion
   , solCheckSummary
   , solCheckFatalProps
   , solCheckFatalMsg
@@ -58,6 +60,12 @@ parseCompanionCheckLevel = \case
   "warn" -> Just CCL_Warn
   "off" -> Just CCL_Off
   _ -> Nothing
+
+showCompanionCheckLevel :: CompanionCheckLevel -> String
+showCompanionCheckLevel = \case
+  CCL_Require -> "require"
+  CCL_Warn -> "warn"
+  CCL_Off -> "off"
 
 data SolCheckCfg = SolCheckCfg
   { scc_enabled :: Bool

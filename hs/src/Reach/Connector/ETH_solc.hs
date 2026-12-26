@@ -1,19 +1,24 @@
 module Reach.Connector.ETH_solc
   ( compile_sol_
+  , SolcFor (..)
+  , solSources
   , compile_sol_extract
   , CompiledSolRec (..)
   )
 where
 
+import Control.Monad
 import Control.Monad.Reader
 import Data.Aeson as Aeson
 import Data.Aeson.Encode.Pretty
+import Data.Aeson.Types (parseEither)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as LB
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.String
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import Reach.Tools
 import Reach.Util
 import Reach.Warning
@@ -43,6 +48,10 @@ data CompiledSolRec = CompiledSolRec
     csrCode :: T.Text
   , -- | The length of the runtime code, when solc gave it.
     csrRuntimeLen :: Maybe Int
+  , -- | What solc says about the compilation, if it was asked
+    csrMetadata :: Maybe Value
+  , -- | The settings that solc was given, if this compiler ran it
+    csrSettings :: Maybe Value
   }
 
 instance FromJSON CompiledSolRec where
@@ -51,6 +60,8 @@ instance FromJSON CompiledSolRec where
     -- Why are we re-encoding? ethers takes the ABI as a string, not an object.
     let cfg = defConfig {confIndent = Spaces 0, confCompare = compare}
     let csrAbi = T.pack $ LB.unpack $ encodePretty' cfg abio
+    csrMetadata <- ctc .:? "metadata"
+    let csrSettings = Nothing
     ma <- ctc .:? "evm"
     case ma of
       Just a -> do
@@ -173,8 +184,26 @@ policies =
     opInliner = True
     opSpecialSeq = False
 
-try_compile_sol :: FilePath -> String -> OptimizationPolicy -> IO (E CompiledSolRec)
-try_compile_sol solf cn (OP {..}) = do
+-- | What is compiled: the program's own contract, or a companion, which may
+-- import files that only solc knows of, so solc is asked for its sources.
+data SolcFor = SF_Program | SF_Companion
+  deriving (Eq)
+
+-- | The files that a companion was compiled from, with the Keccak-256 of each.
+solSources :: FilePath -> CompiledSolRec -> E [(FilePath, String)]
+solSources solf (CompiledSolRec {..}) =
+  case csrMetadata of
+    Just (String t) -> eitherDecodeStrict (TE.encodeUtf8 t) >>= parseEither p
+    _ -> Left "solc did not say which files it read"
+  where
+    p = withObject "metadata" $ \o -> do
+      ss <- o .: "sources"
+      forM (M.toAscList ss) $ \(k, s) -> do
+        h <- s .: "keccak256"
+        return (if k == theKey then solf else T.unpack k, h)
+
+try_compile_sol :: SolcFor -> FilePath -> String -> OptimizationPolicy -> IO (E CompiledSolRec)
+try_compile_sol for solf cn (OP {..}) = do
   let theKey' = fromString $ T.unpack theKey
   let msteps =
         case opSpecialSeq of
@@ -202,6 +231,49 @@ try_compile_sol solf cn (OP {..}) = do
                     ]
               )
             ]
+  -- Also in the verification report
+  let settings :: [(Key, Value)]
+      settings =
+        [ ( "optimizer"
+          , object $
+              [ ("enabled", tj opEnabled)
+              , ("runs", tj opRuns)
+              , ( "details"
+                , object $
+                    [ ("peephole", tj True)
+                    , ("inliner", tj opInliner)
+                    , ("jumpdestRemover", tj True)
+                    , ("orderLiterals", tj True)
+                    , ("deduplicate", tj True)
+                    , ("cse", tj True)
+                    , ("constantOptimizer", tj True)
+                    , ("yul", tj True)
+                    , ( "yulDetails"
+                      , object $
+                          [ ("stackAllocation", tj True)
+                          ]
+                            <> msteps
+                      )
+                    ]
+                )
+              ]
+          )
+        , ("viaIR", tj opIR)
+        , -- solc >=0.8.20 defaults to shanghai, whose PUSH0 opcode is
+          -- rejected by pre-shanghai chains (and some alt-EVMs)
+          ("evmVersion", "paris")
+        , ( "debug"
+          , object $
+              [ ("revertStrings", "strip")
+              , ("debugInfo", array ([] :: [String]))
+              ]
+          )
+        , ( "metadata"
+          , object $
+              [ ("bytecodeHash", "none")
+              ]
+          )
+        ]
   let spec =
         object $
           [ ("language", "Solidity")
@@ -216,62 +288,25 @@ try_compile_sol solf cn (OP {..}) = do
             )
           , ( "settings"
             , object $
-                [ ( "optimizer"
-                  , object $
-                      [ ("enabled", tj opEnabled)
-                      , ("runs", tj opRuns)
-                      , ( "details"
-                        , object $
-                            [ ("peephole", tj True)
-                            , ("inliner", tj opInliner)
-                            , ("jumpdestRemover", tj True)
-                            , ("orderLiterals", tj True)
-                            , ("deduplicate", tj True)
-                            , ("cse", tj True)
-                            , ("constantOptimizer", tj True)
-                            , ("yul", tj True)
-                            , ( "yulDetails"
-                              , object $
-                                  [ ("stackAllocation", tj True)
-                                  ]
-                                    <> msteps
-                              )
-                            ]
-                        )
-                      ]
-                  )
-                , ("viaIR", tj opIR)
-                , -- solc >=0.8.20 defaults to shanghai, whose PUSH0 opcode is
-                  -- rejected by pre-shanghai chains (and some alt-EVMs)
-                  ("evmVersion", "paris")
-                , ( "debug"
-                  , object $
-                      [ ("revertStrings", "strip")
-                      , ("debugInfo", array ([] :: [String]))
-                      ]
-                  )
-                , ( "metadata"
-                  , object $
-                      [ ("bytecodeHash", "none")
-                      ]
-                  )
-                , ( "outputSelection"
-                  , object $
-                      [ ( "*"
-                        , object $
-                            [ ( "*"
-                              , array $
-                                  ([ "abi"
-                                   , "evm.bytecode.object"
-                                   , "evm.deployedBytecode.object"
-                                   ]
-                                   :: [String])
-                              )
-                            ]
-                        )
-                      ]
-                  )
-                ]
+                settings
+                  <> [ ( "outputSelection"
+                       , object $
+                           [ ( "*"
+                             , object $
+                                 [ ( "*"
+                                   , array $
+                                       ([ "abi"
+                                        , "evm.bytecode.object"
+                                        , "evm.deployedBytecode.object"
+                                        ]
+                                          <> ["metadata" | for == SF_Companion]
+                                        :: [String])
+                                   )
+                                 ]
+                             )
+                           ]
+                       )
+                     ]
             )
           ]
   let bp = takeDirectory solf
@@ -286,7 +321,7 @@ try_compile_sol solf cn (OP {..}) = do
           False -> "STDOUT:\n" <> stdout <> "\nSTDERR:\n" <> stderr
   case ec of
     ExitFailure _ -> return $ Left $ bunpack show_output
-    ExitSuccess -> return $ compile_sol_extract False solf cn stdout
+    ExitSuccess -> return $ (\r -> r {csrSettings = Just $ object settings}) <$> compile_sol_extract False solf cn stdout
 
 -- | EIP-170 limits the runtime code, and EIP-3860 the creation code, which
 -- also holds the constructor. Without the runtime code's length, the
@@ -307,8 +342,8 @@ checkLen = \case
       clen = hexLen csrCode
       tooBig what len lim = Left $ "The " <> what <> " exceeds the maximum limit; it is " <> show len <> ", but the limit is " <> show lim
 
-compile_sol_ :: FilePath -> String -> IO (E CompiledSolRec)
-compile_sol_ solf cn = try Nothing policies
+compile_sol_ :: SolcFor -> FilePath -> String -> IO (E CompiledSolRec)
+compile_sol_ for solf cn = try Nothing policies
   where
     try merr = \case
       [] -> return $ Left $ "The Solidity compiler failed with the message:\n" <> (fromMaybe (impossible "compile_sol_") merr)
@@ -319,6 +354,6 @@ compile_sol_ solf cn = try Nothing policies
         let f = case more of
               [] -> id
               _ -> checkLen
-        (f <$> try_compile_sol solf cn opt) >>= \case
+        (f <$> try_compile_sol for solf cn opt) >>= \case
           Right x -> return $ Right x
           Left bado -> try (Just bado) more
