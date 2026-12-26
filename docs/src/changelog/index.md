@@ -6,6 +6,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/25: `verify.json` has a published JSON Schema, `verify.schema.json`, which describes every field.
+  See @{seclink("guide-verified-solidity")}.
 + 2026/12/25: `{!rsh} new Contract(code)` works without options, as documented.
   Before, it was an internal compiler error unless you passed `{!rsh} {}`.
 + 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
