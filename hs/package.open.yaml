@@ -111,6 +111,7 @@ library:
   - text
   - time
   - transformers
+  - unix
   - unix-compat
   - vector
   - zlib
