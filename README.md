@@ -21,13 +21,25 @@ machine-readable verification report that drop into standard Ethereum tooling
 (Foundry, Hardhat, ethers, viem). No Docker, no JS runtime, no Algorand
 toolchain required for this path.
 
+Install a release, on Linux (x86-64) or macOS 15 or later (Apple silicon):
+
 ```sh
 curl -fsSLO https://github.com/KBryan/verified-solidity/releases/latest/download/install.sh
-sh install.sh   # Linux on x86-64, or macOS 15 or later on Apple silicon
-
-reach-sol examples/escrow-verum/index.verum
-# build/: index.main.sol  index.main.abi.json  index.main.errors.json  index.main.verify.json
+sh install.sh
+export PATH="$HOME/.local/bin:$PATH"
 ```
+
+Add the last line to your shell's profile too, such as `~/.zshrc`.
+Then get the examples, and compile one:
+
+```sh
+git clone --depth 1 https://github.com/KBryan/verified-solidity.git
+cd verified-solidity
+reach-sol examples/escrow-verum/index.verum
+```
+
+It writes `index.main.sol`, `index.main.abi.json`, `index.main.errors.json` and
+`index.main.verify.json` to `examples/escrow-verum/build/`.
 
 If verification fails, the compile exits nonzero with a counterexample witness
 and emits no Solidity — verified-or-absent by construction. See
