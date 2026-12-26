@@ -9,6 +9,26 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/12/26: The example of a `{!rsh} Contract.evmRead` can use the time, or the number and hash of the block before, of the block in which the contract is deployed.
   A contract that reads beacon roots or block hashes can then be deployed on any day, and not only until the system contract forgets the block in its example.
   See @{seclink("evm-read-deploy")}.
+
+## 0.1.15: 2026/12
+
+This version corrects contracts that did not do what was proved, when somebody sent or returned bytes that the frontend never makes.
+**Contracts that are already deployed keep these problems.**
+Compile and deploy again:
+
++ on Ethereum, a program that hashes a value with a `{!rsh} Data` or a `{!rsh} Null` in it, such as a `{!rsh} Maybe`, compares it with `{!rsh} ==`, or uses it as the key of a `{!rsh} Map`;
++ on Algorand, a program that does the same with a `{!rsh} Data`, that takes arguments, or that calls other contracts.
+
+Each is described below, under **Security**.
+
+Before you change to this version:
+
++ On Algorand, contracts can get larger, and their transactions can have higher fees.
+  Another program that calls such a contract without the frontend must send arguments that are encoded exactly as their types.
++ `{!cmd} reach sol` refuses a contract that is too large for Ethereum, which it accepted before.
+
+The changes are:
+
 + 2026/12/26: **Security:** on Algorand, a contract makes sure that what a remote call returns is a value of its type.
   Before, the contract that it called could return a `{!rsh} Bool` that acted as `{!rsh} true` but was not equal to it, or a `{!rsh} Data` of a variant that does not exist.
   Now any `{!rsh} Bool` that is not 0 is `{!rsh} true`, also the `0x80` of Algorand's ABI, and the call fails if there is no such variant or if there are too few bytes.
