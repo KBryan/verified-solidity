@@ -2296,7 +2296,163 @@ check_concat_len totlen =
         <> " This is caused by a Reach data type being too large."
 
 cdigest :: [(DLType, App ())] -> App ()
-cdigest l = cconcatbs l >> op "sha256"
+cdigest l = cconcatbs (map go l) >> op "sha256"
+  where
+    go (t, m) = (t, m >> ccanonical t)
+
+-- | Whether a value of this type has bytes that do not belong to the value.
+hasPadding :: DLType -> App Bool
+hasPadding = \case
+  T_Data m -> do
+    szs <- mapM typeSizeOf $ M.elems m
+    case any (/= maximum szs) szs of
+      True -> return True
+      False -> anyM hasPadding $ M.elems m
+  T_Array _ 0 -> return False
+  T_Array t _ -> hasPadding t
+  T_Tuple ts -> anyM hasPadding ts
+  T_Object m -> anyM hasPadding $ M.elems m
+  T_Struct ts -> anyM hasPadding $ map snd ts
+  _ -> return False
+
+-- | Sets the padding of each `Data` in the value on the stack to zero, as the
+-- frontend does (`toNet` in ALGO_compiled.ts).
+--
+-- The padding of an argument is whatever the caller sends. If a digest or the
+-- key of a map covered that, then equal values could have different ones.
+--
+-- This does not branch, because the analysis of the budget follows every path,
+-- and there would be twice as many for each `Data`. Nor is it a subroutine,
+-- because the analysis counts a call in a loop only once.
+ccanonical :: DLType -> App ()
+ccanonical t =
+  whenM (hasPadding t) $
+    case t of
+      T_Data m -> do
+        let vts = M.elems m
+        szs <- mapM typeSizeOf vts
+        let maxsz = maximum szs
+        -- [ v ]
+        unless (all (== maxsz) szs) $ do
+          op "dup"
+          cGetTag
+          -- Nothing checks the tag of an argument, so it can be one that does
+          -- not exist, and be stored. This must not fail then, or whoever sent
+          -- it could stop every later step that hashes it. It is treated as
+          -- the first variant here, but it keeps its tag, so that its digest is
+          -- not that of any value.
+          op "dup"
+          cint $ fromIntegral $ length szs
+          op "<"
+          op "*"
+          cint 8
+          op "*"
+          cp $ mconcat $ map (itob 8 . (1 +)) szs
+          op "swap"
+          op "extract_uint64"
+          -- [ v, used ]
+          cint 0
+          op "swap"
+          op "extract3"
+          padding $ 1 + maxsz
+          op "swap"
+          cint 0
+          op "swap"
+          -- [ zeros, 0, start of v ]
+          op "replace3"
+        forM_ (zip3 [0 :: Integer ..] vts szs) $ \(i, vt, sz) ->
+          whenM (hasPadding vt) $ do
+            -- [ v ]
+            op "dup"
+            cGetTag
+            cint i
+            op "=="
+            -- [ v, is_i ]
+            padding sz
+            code "dig" ["2"]
+            cextract 1 sz
+            code "dig" ["2"]
+            op "select"
+            -- [ v, is_i, payload if is_i (ow zeros, which any type can have) ]
+            ccanonical vt
+            code "dig" ["2"]
+            cint 1
+            code "uncover" ["2"]
+            op "replace3"
+            -- [ v, is_i, v' ]
+            op "swap"
+            op "select"
+      T_Array et 1 -> ccanonical et
+      T_Array et n -> do
+        sz <- typeSizeOf et
+        top_lab <- freshLabel "canonicalTop"
+        end_lab <- freshLabel "canonicalEnd"
+        padding 0
+        cint 0
+        code "b" [top_lab]
+        label top_lab
+        output $ TFor_top n
+        -- [ v, done, i ]
+        op "dup"
+        cint sz
+        op "*"
+        code "dig" ["3"]
+        op "swap"
+        cint sz
+        op "extract3"
+        -- [ v, done, i, elem ]
+        ccanonical et
+        code "uncover" ["2"]
+        op "swap"
+        op "concat"
+        op "swap"
+        -- [ v, done', i ]
+        cint 1
+        op "+"
+        op "dup"
+        cint n
+        op "<"
+        output $ TFor_bnz top_lab n end_lab
+        code "b" [end_lab]
+        label end_lab
+        -- [ v, done, n ]
+        op "pop"
+        op "swap"
+        op "pop"
+      T_Tuple ts -> goProduct ts
+      T_Object m -> goProduct $ M.elems m
+      T_Struct ts -> goProduct $ map snd ts
+      _ -> return ()
+  where
+    goProduct ts = do
+      parts <- forM ts $ \ft -> (,,) ft <$> typeSizeOf ft <*> hasPadding ft
+      -- [ v ]
+      op "dup"
+      case segments 0 parts of
+        [] -> impossible "canonical product"
+        x : xs -> do
+          goSegment x
+          forM_ xs $ \y -> do
+            -- [ v, done ]
+            code "dig" ["1"]
+            goSegment y
+            op "concat"
+      op "swap"
+      op "pop"
+    goSegment (start, sz, mt) = do
+      cextract start sz
+      mapM_ ccanonical mt
+    -- Neighbours without padding are copied together
+    segments :: Integer -> [(DLType, Integer, Bool)] -> [(Integer, Integer, Maybe DLType)]
+    segments start = \case
+      [] -> []
+      (ft, sz, True) : more -> (start, sz, Just ft) : segments (start + sz) more
+      ps@((_, _, False) : _) ->
+        case sum $ map (\(_, sz, _) -> sz) plain of
+          0 -> segments start more
+          len -> (start, len, Nothing) : segments (start + len) more
+        where
+          (plain, more) = span (\(_, _, p) -> not p) ps
 
 cextract :: Integer -> Integer -> App ()
 cextract _s 0 = do
@@ -2582,7 +2738,7 @@ cMapKey i a = do
   let isByte = i <= 255
   let rawLen = 1 + la
   let canBeRaw = isByte && rawLen <= algoMaxAppKeyLen
-  let ca = cp a >> ctobs t
+  let ca = cp a >> ctobs t >> ccanonical t
   let ctag = cp i >> (ctobs $ T_UInt UI_Word)
   case canBeRaw of
     True -> do
