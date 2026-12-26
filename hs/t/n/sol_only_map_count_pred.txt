@@ -1,0 +1,369 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/270 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/273 = <switch case binding for data_id/270>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v275 = data_id/273 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v275);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/282 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/285 = <switch case binding for data_id/282>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v287 = data_id/285 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v287);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/344 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/347 = <switch case binding for data_id/344>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v349 = data_id/347 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v349);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/356 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/359 = <switch case binding for data_id/356>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v361 = data_id/359 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v361);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/393 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/396 = <switch case binding for data_id/393>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v398 = data_id/396 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v398);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/405 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/408 = <switch case binding for data_id/405>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v410 = data_id/408 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v410);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/117 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/120 = <switch case binding for data_id/117>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v122 = data_id/120 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v122);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/129 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/132 = <switch case binding for data_id/129>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v134 = data_id/132 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v134);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/191 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/194 = <switch case binding for data_id/191>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v196 = data_id/194 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v196);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/203 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/206 = <switch case binding for data_id/203>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v208 = data_id/206 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v208);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/240 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/243 = <switch case binding for data_id/240>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v245 = data_id/243 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v245);
+
+Verification failed:
+  when NO participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count_pred.rsh:12:51:application
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:46:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "f" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:41:function exp)
+  at ./sol_only_map_count_pred.rsh:12:41:application call to "reduceWrapper" (defined at: ./sol_only_map_count_pred.rsh:12:41:application)
+  at ./sol_only_map_count_pred.rsh:12:13:application call to [unknown function] (defined at: ./sol_only_map_count_pred.rsh:12:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const data_id/252 = <map reduction>;
+  //    ^ could = Some(18446744073709551615 )
+  //      from: ./sol_only_map_count_pred.rsh:12:41:application
+  const data_id/255 = <switch case binding for data_id/252>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count_pred.rsh:12:41:switch
+
+  // Theorem Formalization
+
+  const v257 = data_id/255 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v257);
+
+Checked 36 theorems; 12 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
+Artifacts: sol_only_map_count_pred.main.verify.json
