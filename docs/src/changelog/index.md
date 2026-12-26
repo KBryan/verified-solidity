@@ -13,6 +13,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Generated contracts now clear those fields before they hash, which costs some gas, and make the same digests as the frontend.
   Programs that do not hash, compare or use as a key a value with a `{!rsh} Data` or a `{!rsh} Null` in it do not change.
   Contracts that are already deployed keep the problem.
++ 2026/12/25: `{!rsh} new Contract(code)` works without options, as documented.
+  Before, it was an internal compiler error unless you passed `{!rsh} {}`.
 + 2026/12/25: A companion contract can be compiled for a later EVM than the program: `{!rsh} ContractCode({ ETH: { sol: 'V.sol:V', evmVersion: 'cancun' } })`.
   See @{seclink("guide-verified-solidity-interop-evm")}.
   solc's SMTChecker now analyzes each companion for the EVM that it is compiled for, which `smr_evmVersion` in `verify.json` records.
