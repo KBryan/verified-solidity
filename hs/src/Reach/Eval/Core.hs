@@ -2682,15 +2682,9 @@ evalPrimOp sp sargs = do
             wordLimitAs256 <- doOp (T_UInt UI_256) (UCAST UI_Word UI_256 False PV_Veri) [uintTyMax UI_Word]
             ca <- doCmp (PLE UI_256) [a, wordLimitAs256]
             dopClaim ca "cast overflow"
-      let verifyMul t pv = do
-            let (a, b) = case dargs of
-                  [a_, b_] -> (a_, b_)
-                  _ -> impossible "mul args"
-            ra <- doOp (T_UInt t) (DIV t pv) [lim_maxUInt_a, b]
-            ca <- doCmp (PLE t) [a, ra]
-            denomZero <- doCmp (PEQ t) [(DLA_Literal $ DLL_Int at t 0), b]
-            orDenomZeroCa <- doOp (T_Bool) IF_THEN_ELSE [denomZero, (DLA_Literal $ DLL_Bool True), ca]
-            dopClaim orDenomZeroCa "mul overflow"
+      let verifyMul t a b = do
+            ca <- productFits t a b
+            dopClaim ca "mul overflow"
       let shouldVerifyArith = \case
             PV_Veri -> True
             _ -> False
@@ -2700,12 +2694,17 @@ evalPrimOp sp sargs = do
         SUB t pv -> whenShouldVerifyArith pv $ verifySub t
         DIV t pv -> whenShouldVerifyArith pv $ verifyDiv t
         MOD t pv -> whenShouldVerifyArith pv $ verifyMod t
-        MUL t pv -> whenShouldVerifyArith pv $ verifyMul t pv
-        MUL_DIV pv -> do
-          whenShouldVerifyArith pv $
-            chkDiv UI_Word $ case dargs of
-              [_, _, b] -> b
-              _ -> impossible "muldiv args"
+        MUL t pv -> whenShouldVerifyArith pv $ case dargs of
+          [a, b] -> verifyMul t a b
+          _ -> impossible "mul args"
+        MUL_DIV pv -> whenShouldVerifyArith pv $ case dargs of
+          [a, b, c] -> do
+            chkDiv UI_Word c
+            -- The verifier computes the product exactly. Ethereum's wraps, so
+            -- there it must fit, and not only the quotient, claimed below.
+            wide <- hasWideProduct
+            unless wide $ verifyMul UI_Word a b
+          _ -> impossible "muldiv args"
         UCAST UI_256 UI_Word trunc pv -> whenShouldVerifyArith pv $ verifyUCast trunc
         -- 32 bytes hold any UInt; fewer hold it only if it is below 2^(8n).
         UINT_TO_BYTES t n pv | n < 32 -> whenShouldVerifyArith pv $ do
@@ -2742,6 +2741,55 @@ evalPrimOp sp sargs = do
         MUL_DIV pv -> whenShouldVerifyArith pv $ chkMul UI_Word
         _ -> return $ mempty
       return $ (lvl, SLV_DLVar dv)
+
+-- | Whether every connector of the program computes the product of `muldiv`
+-- without a limit on its size. Algorand does; Ethereum does not.
+hasWideProduct :: App Bool
+hasWideProduct = M.notMember "ETH" <$> readDlo dlo_connectors
+
+liftPrimOp :: DLType -> PrimOp -> [DLArg] -> App DLArg
+liftPrimOp t p as = do
+  at <- withAt id
+  DLA_Var <$> ctxt_lift_expr (DLVar at Nothing t) (DLE_PrimOp at p as)
+
+-- | `b == 0 || a <= max / b`. The product itself must not be made a variable
+-- and compared: the verifier assumes that a variable is in the range of its
+-- type, so that claim would always hold.
+productFits :: UIntTy -> DLArg -> DLArg -> App DLArg
+productFits t a b = do
+  at <- withAt id
+  q <- liftPrimOp (T_UInt t) (DIV t PV_Veri) [uintTyMax t, b]
+  ca <- liftPrimOp T_Bool (PLE t) [a, q]
+  bZero <- liftPrimOp T_Bool (PEQ t) [DLA_Literal $ DLL_Int at t 0, b]
+  liftPrimOp T_Bool IF_THEN_ELSE [bZero, DLA_Literal $ DLL_Bool True, ca]
+
+-- | That `muldiv(a, b, c)` is what the verifier takes it to be. With a wide
+-- product, that is so if the quotient fits; `UInt256` holds the product of
+-- two of Algorand's `UInt`s.
+muldivFits :: DLArg -> DLArg -> DLArg -> App DLArg
+muldivFits a b c =
+  hasWideProduct >>= \case
+    False -> do
+      -- The contract computes this, and the optimizer may move the division to
+      -- where `b` can be 0, so do not divide by it then.
+      at <- withAt id
+      let w = T_UInt UI_Word
+      let lit = DLA_Literal . DLL_Int at UI_Word
+      bZero <- liftPrimOp T_Bool (PEQ UI_Word) [lit 0, b]
+      d <- liftPrimOp w IF_THEN_ELSE [bZero, lit 1, b]
+      q <- liftPrimOp w (DIV UI_Word PV_Veri) [uintTyMax UI_Word, d]
+      ca <- liftPrimOp T_Bool (PLE UI_Word) [a, q]
+      liftPrimOp T_Bool IF_THEN_ELSE [bZero, DLA_Literal $ DLL_Bool True, ca]
+    True -> do
+      let t = T_UInt UI_256
+      let widen x = liftPrimOp t (UCAST UI_Word UI_256 False PV_Veri) [x]
+      a' <- widen a
+      b' <- widen b
+      c' <- widen c
+      m <- widen $ uintTyMax UI_Word
+      p <- liftPrimOp t (MUL UI_256 PV_Veri) [a', b']
+      q <- liftPrimOp t (DIV UI_256 PV_Veri) [p, c']
+      liftPrimOp T_Bool (PLE UI_256) [q, m]
 
 explodeTupleLike :: String -> SLVal -> App [SLVal]
 explodeTupleLike lab = \case
@@ -4467,9 +4515,12 @@ evalPrim p sargs =
           | isLocalStep mode -> return $ CT_Assume
           | isConsensusStep mode -> return $ CT_Require
           | otherwise -> return $ CT_Assert
-      let err = Err_Impossible_Inspect "verifyMulDiv"
-      fs <- asks e_stack
-      ctxt_lift_eff $ DLE_VerifyMuldiv at fs cl args' err
+      -- An ordinary claim, so that the contract checks it where the verifier
+      -- assumes it.
+      ca <- case args' of
+        [a, b, c] -> muldivFits a b c
+        _ -> impossible "verifyMuldiv args"
+      doClaim cl ca $ Just "muldiv overflow"
       return (lvl, SLV_Null at "verifyMulDiv")
     SLPrim_didPublish -> do
       ensure_mode SLM_LocalStep "local"

@@ -13,7 +13,7 @@ The check reads the JSON diagnostics: the outcome, the category, which claims fa
 It also checks that a refused program leaves no Solidity.
 It does not compare the text of messages; the golden tests do.
 
-**Status on 2026-12-25: 56 passed, 0 failed, 0 could not be checked.**
+**Status on 2026-12-26: 66 passed, 0 failed, 0 could not be checked.**
 The last number counts missing tools and answers that never came.
 It is never added to the passes, and makes the check fail.
 
@@ -22,7 +22,7 @@ The refused program shows that a false claim is not proved, and its partner that
 
 ## Does it notice?
 
-Four corrections were undone, one at a time, in a scratch copy of the compiler:
+Some corrections were undone, one at a time, in a scratch copy of the compiler:
 
 | Undone | Noticed by |
 |---|---|
@@ -30,6 +30,9 @@ Four corrections were undone, one at a time, in a scratch copy of the compiler:
 | Arithmetic is not moved out of a branch | `branch-range`, `narrowing`, `reduce-order` |
 | A reduction is proved not to depend on order | `reduce-order` |
 | Literals are told apart by all of their bytes | `literal-identity` |
+| On Ethereum, the product of `muldiv` must fit | `muldiv-product` |
+| `verifyMuldiv` is a claim that the contract checks | `muldiv-product` |
+| The claims of an invariant are proved | `invariant-claims` |
 
 The other corrections were not undone here.
 
@@ -47,6 +50,11 @@ The other corrections were not undone here.
 |  |  |  | [`branch_range_verum.verum`](../../../hs/t/y/branch_range_verum.verum) | verifies |  |
 | narrowing | A cast to a narrower integer in a branch does not prove that the value fits on every path. | `f130273` (#120) | [`sol_only_branch_range.rsh`](../../../hs/t/n/sol_only_branch_range.rsh) | refused: `assertion` (cast) | nothing is emitted |
 |  |  |  | [`sol_only_branch_range.rsh`](../../../hs/t/y/sol_only_branch_range.rsh) | verifies |  |
+| muldiv-product | On Ethereum, `muldiv` is accepted only if its product is proved to fit, and the contract checks a `verifyMuldiv` that the verifier assumes. | `cfce752` (#172) | [`sol_only_muldiv_product.rsh`](../../../hs/t/n/sol_only_muldiv_product.rsh) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
+|  |  |  | [`sol_only_muldiv_quotient_guard.rsh`](../../../hs/t/n/sol_only_muldiv_quotient_guard.rsh) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
+|  |  |  | [`muldiv_product_verum.verum`](../../../hs/t/n/muldiv_product_verum.verum) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
+|  |  |  | [`sol_only_muldiv_product.rsh`](../../../hs/t/y/sol_only_muldiv_product.rsh) | verifies |  |
+|  |  |  | [`index.rsh`](../../../examples/muldiv-bank/index.rsh) | verifies |  |
 | reduce-order | A `Map.reduce` is accepted only if its result is proved not to depend on the order of the entries. | `f130273` (#120) | [`map_reduce_order.rsh`](../../../hs/t/n/map_reduce_order.rsh) | refused: `assertion` (Map.reduce must give the same result for every order of the entries) | nothing is emitted |
 |  |  |  | [`sol_only_reduce_sum.rsh`](../../../hs/t/n/sol_only_reduce_sum.rsh) | refused: `invariant_not_preserved` (sum) | nothing is emitted |
 |  |  |  | [`map_reduce_order.rsh`](../../../hs/t/y/map_reduce_order.rsh) | verifies |  |
@@ -54,6 +62,11 @@ The other corrections were not undone here.
 | map-capture | A reduction that mentions a loop variable is computed again when the variable changes. | `8404118` (#38) | [`sol_only_map_capture.rsh`](../../../hs/t/n/sol_only_map_capture.rsh) | refused: `invariant_not_preserved` (all below cap) | nothing is emitted |
 |  |  |  | [`sol_only_map_capture_init.rsh`](../../../hs/t/n/sol_only_map_capture_init.rsh) | refused: `invariant_not_preserved` (fold is 1000) | nothing is emitted |
 |  |  |  | [`sol_only_map_capture.rsh`](../../../hs/t/y/sol_only_map_capture.rsh) | verifies |  |
+| invariant-claims | An `enforce`, `require` or `verifyMuldiv` in an invariant is proved, because the contract does not check it. | `cfce752` (#172) | [`sol_only_invariant_enforce.rsh`](../../../hs/t/n/sol_only_invariant_enforce.rsh) | refused: `assertion` | nothing is emitted |
+|  |  |  | [`sol_only_invariant_require.rsh`](../../../hs/t/n/sol_only_invariant_require.rsh) | refused: `assertion` | nothing is emitted |
+|  |  |  | [`sol_only_invariant_verify.rsh`](../../../hs/t/n/sol_only_invariant_verify.rsh) | refused: `assertion` (muldiv overflow) | nothing is emitted |
+|  |  |  | [`verum_invariant_enforce.verum`](../../../hs/t/n/verum_invariant_enforce.verum) | refused: `assertion` (n is 7) | nothing is emitted |
+|  |  |  | [`sol_only_invariant_claims.rsh`](../../../hs/t/y/sol_only_invariant_claims.rsh) | verifies |  |
 | literal-identity | Two literals are equal to the solver only if all of their bytes are. | `0280dba` (#128) | [`literal_collision.rsh`](../../../hs/t/n/literal_collision.rsh) | refused: `assertion` (Bytes; BytesDyn; StringDyn) | nothing is emitted |
 |  |  |  | [`literal_equality.rsh`](../../../hs/t/y/literal_equality.rsh) | verifies |  |
 | unknowable | A false claim that a secret is `unknowable` is refused. | `09ea237` (#87) | [`verum_unknowable_consensus.verum`](../../../hs/t/n/verum_unknowable_consensus.verum) | refused: `information_leak` | nothing is emitted |

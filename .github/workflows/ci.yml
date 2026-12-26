@@ -173,6 +173,7 @@ jobs:
             "token-safety:--companion-check off" \
             "pay-wallets:" \
             "data-digest:" \
+            "muldiv-bank:" \
             "verified-atomic-swap:" \
             "verified-secured-loan:" \
             "erc1155-companion:--companion-check off" \

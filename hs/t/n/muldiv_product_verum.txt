@@ -1,0 +1,29 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "mul overflow"
+  at ./muldiv_product_verum.verum:11:17:application
+  at ./muldiv_product_verum.verum:10:33:application call to [unknown function] (defined at: ./muldiv_product_verum.verum:10:33:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/106 = protect<Tuple(UInt)>("A_f".interact.in());
+  //    ^ could = [9223372036854775808 ]
+  //      from: ./muldiv_product_verum.verum:1:23:application
+
+  // Theorem Formalization
+
+  const v121 = _/106[0] <= (UInt.max / 2);
+  //    ^ would be false
+  assert(v121);
+
+  Verifying when NO participants are honest
+Checked 17 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
