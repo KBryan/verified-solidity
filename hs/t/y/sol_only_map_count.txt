@@ -1,0 +1,7 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 166 theorems; No failures!
+Artifacts: sol_only_map_count.main.abi.json sol_only_map_count.main.errors.json sol_only_map_count.main.sol sol_only_map_count.main.verify.json

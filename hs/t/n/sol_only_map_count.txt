@@ -1,0 +1,76 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./sol_only_map_count.rsh:22:22:application
+  at ./sol_only_map_count.rsh:19:23:application call to [unknown function] (defined at: ./sol_only_map_count.rsh:19:23:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const ops/214 = <loop variable>;
+  //    ^ could = 18446744073709551615
+  //      from: ./sol_only_map_count.rsh:12:33:while
+
+  // Theorem Formalization
+
+  const v271 = ops/214 <= (UInt.max - 1);
+  //    ^ would be false
+  assert(v271);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "one entry for each operation"
+  at ./sol_only_map_count.rsh:15:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const ops/214 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./sol_only_map_count.rsh:12:33:while
+  const v455 = <map reduction>;
+  //    ^ could = 0
+  //      from: ./sol_only_map_count.rsh:15:25:application
+
+  // Theorem Formalization
+
+  const v463 = v455 == (ops/214 + 1);
+  //    ^ would be false
+  assert(v463);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "one entry for each operation"
+  at ./sol_only_map_count.rsh:15:16:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const ops/214 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./sol_only_map_count.rsh:12:33:while
+  const v336 = <map reduction>;
+  //    ^ could = 0
+  //      from: ./sol_only_map_count.rsh:15:25:application
+
+  // Theorem Formalization
+
+  const v344 = v336 == (ops/214 + 1);
+  //    ^ would be false
+  assert(v344);
+
+Checked 23 theorems; 4 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
+Artifacts: sol_only_map_count.main.verify.json

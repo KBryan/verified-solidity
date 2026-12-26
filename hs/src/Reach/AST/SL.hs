@@ -253,6 +253,7 @@ instance IsDynamic SLPrimitive where
     SLPrim_Map -> False
     SLPrim_Map_new -> False
     SLPrim_Map_reduce _ -> False
+    SLPrim_Foldable_count _ -> False
     SLPrim_Participant -> False
     SLPrim_ParticipantClass -> False
     SLPrim_View -> False
@@ -979,6 +980,8 @@ data SLPrimitive
   | SLPrim_Map
   | SLPrim_Map_new
   | SLPrim_Map_reduce Bool
+  | -- | `count`, or `size` if there is no predicate
+    SLPrim_Foldable_count Bool
   | SLPrim_Participant
   | SLPrim_ParticipantClass
   | SLPrim_View
