@@ -71,6 +71,34 @@ app imports body =
       <> body
       <> ["  commit();", "  exit();", "});"]
 
+-- | Install a package with one file in @src@, and say which commit it is.
+package :: FilePath -> FilePath -> String -> IO String
+package d name content = do
+  let rev = replicate 40 'a'
+  let dot = d </> ".reach"
+  let pkg = dot </> "rev" </> ("@github.com:u:r:" <> rev)
+  mapM_ (createDirectoryIfMissing True) [pkg </> "src", dot </> "bare"]
+  forM_ [".gitignore", ".dockerignore"] $ \f -> writeFile (dot </> f) ""
+  let repo r = object ["gr_host" .= ("github.com" :: String), "gr_user" .= ("u" :: String), "gr_repo" .= ("r" :: String), "gr_rev" .= (r :: String)]
+  encodeFile (dot </> "lock.json") $ object ["lf_vers" .= (1 :: Int), "lf_revs" .= [[repo "main", repo rev]]]
+  writeFile (pkg </> "src" </> name) content
+  return rev
+
+-- | A Verum program that uses an imported @same@, and one that does not.
+verumApp, verumApp' :: [String]
+verumApp = verumProtocol "assert(same(x) == x, \"same\")"
+verumApp' = verumProtocol ""
+
+verumProtocol :: String -> [String]
+verumProtocol body =
+  [ "protocol main {"
+  , "  setOptions({ connectors: [ETH] })"
+  , "  participant A { x: UInt }"
+  , "  at A { let x = reveal(interact.x) }"
+  , "  A publishes x { " <> body <> " }"
+  , "}"
+  ]
+
 lib :: String
 lib = "'reach 0.1';\nexport const same = (x) => x;\n"
 
@@ -134,17 +162,32 @@ spec_inputs = describe "what a report was made from" $ do
       length files `shouldBe` length there - 1
   it "names a package by its commit" $
     withSystemTempDirectory "inputs" $ \d -> do
-      let rev = replicate 40 'a'
-      let dot = d </> ".reach"
-      let pkg = dot </> "rev" </> ("@github.com:u:r:" <> rev)
-      mapM_ (createDirectoryIfMissing True) [pkg </> "src", dot </> "bare"]
-      forM_ [".gitignore", ".dockerignore"] $ \f -> writeFile (dot </> f) ""
-      let repo r = object ["gr_host" .= ("github.com" :: String), "gr_user" .= ("u" :: String), "gr_repo" .= ("r" :: String), "gr_rev" .= (r :: String)]
-      encodeFile (dot </> "lock.json") $ object ["lf_vers" .= (1 :: Int), "lf_revs" .= [[repo "main", repo rev]]]
-      writeFile (pkg </> "src" </> "x.rsh") lib
+      rev <- package d "x.rsh" lib
       writeFile (d </> "index.rsh") $ app ["import { same } from '@github.com:u/r#main:src/x.rsh';"] ["  assert(same(x) == x);"]
       r <- verified d ["index.rsh"]
       list (r .:. "vr_inputs") `shouldContain` [entry "package" ("@github.com:u/r#" <> rev <> ":src/x.rsh") $ B.pack lib]
+  it "takes only Verum with --verum-only, also from packages" $
+    withSystemTempDirectory "inputs" $ \d -> do
+      let program imp = writeFile (d </> "index.verum") $ unlines $ ["verum 0.1", "import \"" <> imp <> "\" (same)"] <> verumApp
+      let refuses imp says = do
+            program imp
+            (ec, out, mr) <- run d ["--verum-only", "index.verum"]
+            (out, ec, isNothing mr) `shouldBe` (out, ExitFailure 1, True)
+            forM_ ("error[RP0015]" : "./index.verum:2:" : says) $ \s -> (out, s `isInfixOf` out) `shouldBe` (out, True)
+      _ <- package d "x.rsh" lib
+      refuses "@github.com:u/r#main:src/x.rsh" ["`@github.com:u/r#main:src/x.rsh`, because"]
+      refuses "@github.com:u/r#main" ["`@github.com:u/r#main`, which is the file `index.rsh`"]
+      rev <- package d "x.verum" $ unlines $ ["verum 0.1", "pub fn same(n: UInt) -> UInt = n"] <> verumApp'
+      program "@github.com:u/r#main:src/x.verum"
+      plain <- verified d ["index.verum"]
+      only <- verified d ["--verum-only", "index.verum"]
+      -- The option is not in the report, and changes nothing in it.
+      only `shouldBe` plain
+      map (\i -> (from $ i .:. "role", from $ i .:. "path")) (list $ only .:. "vr_inputs")
+        `shouldBe` [("source" :: String, "index.verum" :: String), ("package", "@github.com:u/r#" <> rev <> ":src/x.verum")]
+      let again = (proc "reachc" ["--reproduce", "out/index.main.verify.json"]) {cwd = Just d}
+      (ec, o, e) <- readCreateProcessWithExitCode again ""
+      (o <> e, ec) `shouldBe` (o <> e, ExitSuccess)
   it "has the settings that make the bytecode again, and does not depend on the folder" $
     withSystemTempDirectory "inputs" $ \top0 -> do
       top <- canonicalizePath top0

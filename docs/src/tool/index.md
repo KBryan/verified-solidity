@@ -134,6 +134,9 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
 + `--allow-oversized` --- With `{!cmd} reach sol`, accepts a contract that is over Ethereum's limits on the size of code, with a warning.
   See @{seclink("RETH0002")}.
 
++ `--verum-only` --- Fails, with @{seclink("RP0015")}, if the program or anything it imports, directly or not, is not a `.verum` file.
+  See @{seclink("guide-verum-only")}.
+
 + `--algo-strict` --- Fails, with @{seclink("RA0003")}, if the program certainly will not work on Algorand.
   Without it, that is only the warning @{seclink("RW0002")}.
   It has no effect on a program that is not compiled for Algorand.

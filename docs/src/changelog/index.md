@@ -4,6 +4,12 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/27: `--verum-only` refuses a program, with @{seclink("RP0015")}, unless it and everything it imports are `.verum` files.
+  Verum's rules do not apply inside an imported `.rsh` or `.rmo` file.
+  See @{seclink("guide-verum-only")}.
+
 ## 0.1.16: 2026/12
 
 This version corrects a mistake in the verifier: it could prove false claims about time, and anything at all after a check that a number of blocks has passed.

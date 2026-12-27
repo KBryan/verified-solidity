@@ -1,0 +1,9 @@
+verum 0.1
+// --verum-only refuses a Reach module, where Verum's rules do not apply.
+import "verum_helper_interface.rsh" (I)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {  }
+}
