@@ -252,6 +252,57 @@
    ]
   },
   {
+   "id": "block-time",
+   "area": "Time between steps",
+   "commits": [
+    "243466e"
+   ],
+   "property": "Nothing is known about the time of a step, except that it is not before the step before it.",
+   "cases": [
+    {
+     "program": "hs/t/n/time_lock.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "only the Host is paid",
+      "add overflow"
+     ]
+    },
+    {
+     "program": "hs/t/n/time_between_steps.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "a later block",
+      "at most one block later",
+      "at most a second later"
+     ]
+    },
+    {
+     "program": "hs/t/n/time_first_step.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "the first block",
+      "in 1970"
+     ]
+    },
+    {
+     "program": "hs/t/n/time_loop.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "a later block"
+     ]
+    },
+    {
+     "program": "hs/t/y/time_order.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  },
+  {
    "id": "literal-identity",
    "area": "Assertion preservation",
    "commits": [
