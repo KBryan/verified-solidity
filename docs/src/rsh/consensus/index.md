@@ -410,8 +410,8 @@ A transfer expression may only occur within a consensus step.
 
 ```reach
 load: /examples/simple-nft-auction/index.rsh
-md5: 1f95425a9feb9f5bf1e677461a83df4e
-range: 60-61
+md5: 7bb16f92801fb6fb7345058322e0970c
+range: 62-63
 ```
 
 The first `{!rsh} transfer` example from the Simple NFT Auction pays the `lastPrice` to the NFT `Creator`.
