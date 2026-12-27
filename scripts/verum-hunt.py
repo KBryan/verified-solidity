@@ -64,7 +64,11 @@ NOT_COVERED = "not-covered"
 INFRASTRUCTURE = "infrastructure"
 NOT_REPEATED = "not-repeated"
 KINDS = ("only-target-accepts", "only-model-accepts", "paid-differently", "different-answer", "holds-differently",
-         "different-view")
+         "different-view", "reentering-differs")
+# What can become of a call from inside another: there was no payment that left
+# enough gas for it; the target refused it, or accepted it; or the target refused
+# the outer call because of it, and accepts that call without it.
+BECAME = ("not-made", "refused", "accepted", "undone")
 EXIT = {NOT_REPEATED: 3, NONE: 0, DIFFERENCE: 1, WRONG_USE: 2, MODEL_REJECTED: 3, CANNOT_ATTACH: 3, NOT_COVERED: 3, INFRASTRUCTURE: 3}
 
 NOT_PROOF = "This is not proof that the contract is safe."
@@ -653,7 +657,7 @@ class Bench:
 
 
 def same_difference(d, e):
-    return all(d[k] == e[k] for k in ("function", "kind", "when")) and d["usesPrivileged"] >= e["usesPrivileged"]
+    return all(d[k] == e[k] for k in ("function", "kind", "when")) and d.get("inside") == e.get("inside") and d["usesPrivileged"] >= e["usesPrivileged"]
 
 
 def shorter(words):
@@ -696,7 +700,8 @@ def understand(lines, target, functions, accepted=()):
     seen = {"calls": {n: {"accepted": 0, "refused": 0} for n, how in functions.items() if how == "compared"},
             "views": {n: 0 for n, how in functions.items() if how == "view"},
             "skipped": {}, "sequences": 0, "complete": False, "differences": {},
-            "accepted": [dict(a, times=0) for a in accepted], "answersNotCompared": set(), "acceptsUnlisted": set()}
+            "accepted": [dict(a, times=0) for a in accepted], "answersNotCompared": set(), "acceptsUnlisted": set(),
+            "reentering": {}}
     privileged, words, calls, waited = {}, [], [], [0, 0]
 
     def name(data, how):
@@ -742,6 +747,15 @@ def understand(lines, target, functions, accepted=()):
                 seen["answersNotCompared"].add(n)
             if ok_t == ok_m:
                 seen["calls"][n]["accepted" if ok_t == "true" else "refused"] += 1
+        elif k == "inside":
+            who, value, to_target, to_model, became, answers = v
+            n = name(to_target, "compared")
+            calls[-1]["inside"] = {"function": n, "caller": who, "privileged": privileged[who.lower()], "value": value,
+                                   "data": to_target, "modelData": to_model, "became": became}
+            pair = seen["reentering"].setdefault("%s inside %s" % (n, calls[-1]["function"]), dict.fromkeys(BECAME, 0))
+            pair[became] += 1
+            if answers != "true":
+                seen["answersNotCompared"].add(n)
         elif k in ("difference", "accepted"):
             c, when = calls[-1], text(v[1])
             if c["targetAccepts"] == c["modelAccepts"]:  # they differ in something else, so it was not the same
@@ -752,13 +766,15 @@ def understand(lines, target, functions, accepted=()):
                 a["times"] += 1
                 c["undone"] = True
                 continue
-            d = {"kind": v[0], "function": c["function"], "when": when, "detail": text(v[2]), "words": list(words),
+            inside = c["inside"]["function"] if v[0] == "reentering-differs" else None
+            d = {"kind": v[0], "function": c["function"], "inside": inside, "when": when, "detail": text(v[2]), "words": list(words),
                  "calls": list(calls), "times": 1,
                  # Of the calls that did something. A refused one gives nothing to a thief.
                  # It may not be needed: another account could perhaps do the same.
-                 "usesPrivileged": any(c["privileged"] and c["targetAccepts"] and "undone" not in c
+                 "usesPrivileged": any(c["targetAccepts"] and "undone" not in c and (c["privileged"] or (
+                     "inside" in c and c["inside"]["privileged"] and c["inside"]["became"] == "accepted"))
                                         for c in calls)}
-            key = (d["kind"], d["function"], when)
+            key = (d["kind"], d["function"], inside, when)
             old = seen["differences"].get(key)
             if old:
                 d["times"] += old["times"]
@@ -794,6 +810,12 @@ def conclude(seen, why, sequences):
     return NONE, None
 
 
+def named(d):
+    """The difference in a few words."""
+    return "%s: %s%s%s" % (d["function"], d["kind"], " with %s inside" % d["inside"] if d.get("inside") else "",
+                           " when " + d["when"] if d["when"] else "")
+
+
 def describe(report):
     """What a person reads first."""
     t = report["target"]
@@ -804,8 +826,8 @@ def describe(report):
     if report["detail"]:
         lines.append(report["detail"])
     for d in report["differences"]:
-        lines.append("- %s: %s%s, in %d sequences; the shortest found has %d calls and %s%s" % (
-            d["function"], d["kind"], " when " + d["when"] if d["when"] else "", d["times"], len(d["calls"]),
+        lines.append("- %s, in %d sequences; the shortest found has %d calls and %s%s" % (
+            named(d), d["times"], len(d["calls"]),
             "a privileged account made some of them, which may not be needed" if d["usesPrivileged"]
             else "needs no privileged account",
             " (target / model: %s)" % d["detail"] if d["detail"] else ""))
@@ -819,6 +841,12 @@ def describe(report):
     lines.append("%d calls accepted by both and %d refused by both, in %d sequences" % (
         sum(x["accepted"] for x in c["calls"].values()), sum(x["refused"] for x in c["calls"].values()),
         c["sequences"]))
+    for pair, k in c["reentering"].items():
+        lines.append("reentering, %s: tried %d times; the target accepted %d and refused %d, %d made it refuse the "
+                     "outer call, and %d could not be made" % (
+                         pair, sum(k.values()), k["accepted"], k["refused"], k["undone"], k["not-made"]))
+    if not c["reentering"]:
+        lines.append("not compared: calls from inside another call (reentering)")
     n = report["notCompared"]
     for what, names in (("ignored", ["%s (%s)" % x for x in n["ignored"].items()]), ("views", n["views"]),
                         ("calls without data", ["receive"] if n["callsWithoutData"] else []),
@@ -852,7 +880,8 @@ def make_report(hunt, tools, chain, target, claims, seen, status, detail, option
         "model": {"sha256": hunt.sha256["model"], "claimsProved": claims}, "adapter": {"sha256": hunt.sha256["adapter"]},
         "differences": seen["differences"], "accepted": seen["accepted"],
         "compared": {"calls": seen["calls"], "views": {n: k for n, k in seen["views"].items() if k},
-                     "sequences": seen["sequences"], "callsInEach": options["calls"], "seed": options["seed"]},
+                     "sequences": seen["sequences"], "callsInEach": options["calls"], "seed": options["seed"],
+                     "reentering": seen["reentering"]},
         "notCompared": {"ignored": {n: how["ignored"] for n, how in hunt.functions.items() if isinstance(how, dict)},
                         "views": [n for n, k in seen["views"].items() if not k], "skipped": seen["skipped"],
                         "answers": seen["answersNotCompared"], "acceptsUnlisted": seen["acceptsUnlisted"],
@@ -924,7 +953,7 @@ def replay(case, hunt, target, bench):
             print("note: the %s has changed since the case was written" % what)
     seen, = bench.each([d["words"]])
     shown = next((e for e in seen["differences"] if same_difference(d, e)), None)
-    what = "%s: %s%s" % (d["function"], d["kind"], " when " + d["when"] if d["when"] else "")
+    what = named(d)
     if not shown:
         other = "".join("; it shows %s: %s instead" % (e["function"], e["kind"]) for e in seen["differences"])
         raise Stop(NOT_REPEATED, "the case no longer shows %s%s. That is about this sequence only: run the hunt again"
@@ -937,6 +966,10 @@ def replay(case, hunt, target, bench):
             c["caller"], " (privileged)" if c["privileged"] else "", c["function"], c["value"],
             "accepts" if c["targetAccepts"] else "refuses", "accepts" if c["modelAccepts"] else "refuses",
             "; accepted, and undone" if "undone" in c else "", c["data"]))
+        if "inside" in c:
+            i = c["inside"]
+            print("    from inside, when it is paid, %s%s calls %s with %s wei: %s\n      %s" % (
+                i["caller"], " (privileged)" if i["privileged"] else "", i["function"], i["value"], i["became"], i["data"]))
     if shown["detail"]:
         print("  target / model: " + shown["detail"])
     return EXIT[DIFFERENCE]
@@ -1312,6 +1345,31 @@ def self_test():
                                            accepted=[entry])
             self.assertEqual((status, seen["differences"][0]["usesPrivileged"]), (DIFFERENCE, False))
 
+        def test_reentering(self):
+            start = ["actor 0xAa true", "actor 0xBb false", "sequence", "call 0xBb 0 0x01020304 0x0a true true true"]
+            inside = "inside %s 0 0x01020304 0x0a %s true"
+            for became in BECAME:
+                status, seen, said = self.outcome(start + [inside % ("0xAa", became), "end"])
+                self.assertEqual((status, seen["reentering"]),
+                                 (NONE, {"f() inside f()": dict(dict.fromkeys(BECAME, 0), **{became: 1})}))
+                self.assertIn("f() inside f(): tried 1 times", said)
+            self.assertIn("not compared: calls from inside", self.outcome(start + ["end"])[2])
+            differs = "difference reentering-differs 0x 0x"
+            for who, privileged in (("0xAa", True), ("0xBb", False)):
+                status, seen, said = self.outcome(start + [inside % (who, "accepted"), differs, "end"])
+                d, = seen["differences"]
+                self.assertEqual((status, d["inside"], d["usesPrivileged"]), (DIFFERENCE, "f()", privileged))
+                self.assertIn("f(): reentering-differs with f() inside", said)
+            # An account whose call was refused has done nothing.
+            _, seen, _ = self.outcome(start + [inside % ("0xAa", "refused"), "difference paid-differently 0x 0x"])
+            d, = seen["differences"]
+            self.assertEqual((d["inside"], d["usesPrivileged"]), (None, False))
+            _, seen, _ = self.outcome(start + ["inside 0xBb 0 0x01020304 0x0a accepted false"])
+            self.assertEqual(seen["answersNotCompared"], ["f()"])
+            # What is made from inside must be listed as well.
+            with self.assertRaises(Stop):
+                self.outcome(start + ["inside 0xBb 0 0x05060708 0x0a accepted true"])
+
         def test_shorten(self):
             def d(words, **more):
                 return dict({"function": "f()", "kind": "k", "when": "", "usesPrivileged": False, "words": words,
@@ -1334,7 +1392,7 @@ def self_test():
                 asked = []
                 e = shorten(d(words), shows(needed))
                 self.assertEqual((e["words"], e["times"]), (needed, 5))
-            for other in ({"kind": "x"}, {"function": "g()"}, {"when": "x"}, {"usesPrivileged": True}):
+            for other in ({"kind": "x"}, {"function": "g()"}, {"when": "x"}, {"inside": "g()"}, {"usesPrivileged": True}):
                 self.assertEqual(shorten(d(words), shows(["39"], **other))["words"], words, other)
             self.assertEqual(shorten(d(["1"]), None)["words"], ["1"])
 

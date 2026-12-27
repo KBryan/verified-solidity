@@ -1,0 +1,48 @@
+verum 0.1
+// A vault for ether. Anyone can deposit, and take out all that they have in it.
+// The accounts are proved to add up to what the vault holds.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Saver by anyone {
+    deposit: (UInt) -> UInt
+    withdraw: () -> UInt
+  }
+  view Vault { balances: (Address) -> UInt }
+
+  Deployer publishes () {
+    let saved = Map.new(UInt)
+    fn balances(who: Address) -> UInt = fromSome(saved[who], 0)
+    Vault.balances = balances
+
+    // Stops at UInt.max instead of overflowing, so below that it is the exact
+    // sum. It is only for the proof, and is not in the contract.
+    fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+
+    reduce (total = 0)
+      invariant balance() == total, "the vault is the balance"
+      invariant Map.reduce(saved, 0, addUp) == total, "the accounts add up to the vault"
+      invariant total < UInt.max, "the sum is exact"
+      while true {
+        on api Saver.deposit(amount)
+          checking { check(amount < UInt.max - total, "the vault is full") }
+          paying amount
+          as k {
+          let now = balances(this) + amount
+          saved[this] = now
+          k(now)
+          next total + amount
+        }
+        on api Saver.withdraw()
+          checking { check(balances(this) > 0, "nothing to withdraw") }
+          as k {
+          let amount = balances(this)
+          saved[this] = 0
+          transfer amount to this
+          k(amount)
+          next total - amount
+        }
+      }
+  }
+}

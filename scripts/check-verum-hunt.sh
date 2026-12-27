@@ -4,9 +4,9 @@
 # usage: scripts/check-verum-hunt.sh
 #
 # Deploys the targets of examples/verum-hunt to Anvil. The hunts must find the
-# mistake in one and nothing in its corrected twin. Then it tries what the tool
+# mistakes and nothing in the corrected twins. Then it tries what the tool
 # must refuse, and what must not be taken for a comparison. Uses Anvil's public
-# development key, and no public network.
+# development keys, and no public network.
 #
 # Needs what verum-hunt.py needs, and `anvil`; skipped, with a notice, without
 # Foundry. JOBS is how many hunts run at once (default 4).
@@ -74,6 +74,10 @@ SOL = os.path.join(ROOT, "research/verum/evidence/solidity-tools/contracts/10-mu
 # Anvil's first development account; its key is public.
 KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 DEV = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+# The second one deploys the vaults, so that their addresses stay the same.
+KEY2 = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
+VAULT = os.path.join(ROOT, "examples", "verum-hunt", "reentrancy-vault")
+CONTROL = os.path.join(ROOT, "research/verum/evidence/solidity-tools/contracts/control")
 OWNERS = ["0x00000000000000000000000000000000000A11CE", "0x0000000000000000000000000000000000000B0B",
           "0x00000000000000000000000000000000000CA401"]
 APPROVE = "approve(uint256,address,uint256)"
@@ -97,8 +101,8 @@ def rpc(method, *params):
         return json.loads(r.read()).get("result")
 
 
-def deploy(contract, *args):
-    out = sh("forge", "create", contract, "--root", T + "/deploy", "--rpc-url", RPC, "--private-key", KEY,
+def deploy(contract, *args, key=KEY):
+    out = sh("forge", "create", contract, "--root", T + "/deploy", "--rpc-url", RPC, "--private-key", key,
              "--broadcast", *(["--constructor-args", *args] if args else []))
     return next(ln.split()[-1] for ln in out.splitlines() if ln.startswith("Deployed to:"))
 
@@ -125,6 +129,11 @@ assert good.count(line) == 1
 with open(T + "/deploy/src/Stuck.sol", "w") as f:
     f.write(good.replace("GoodMultisig", "StuckMultisig").replace(line, line + ' require(value > funds, "stuck");'))
 sh("cast", "send", GOOD, "deposit()", "--value", "5", "--rpc-url", RPC, "--private-key", KEY)
+
+for n, path in (("BadVault", CONTROL + "/Bad.sol"), ("GoodVault", CONTROL + "/Good.sol"),
+                ("AllowsVault", VAULT + "/Allows.sol")):
+    shutil.copy(path, "%s/deploy/src/%s.sol" % (T, n))
+VAULTS = {n: deploy("src/%s.sol:%s" % (n, n), key=KEY2) for n in ("BadVault", "GoodVault", "AllowsVault")}
 
 # The corrected contract, each with one change. The first ones are mistakes that
 # must be found: the function and the kind of difference.
@@ -178,6 +187,111 @@ def variant(name, changes):
 for n, x in list(MISTAKES.items()) + list(OTHERS.items()):
     variant(n, x[2] if n in MISTAKES else x)
 AT = {n: deploy("src/%s.sol:%s" % (n, n), *OWNERS) for n in list(MISTAKES) + list(OTHERS)}
+# The vault that allows reentering, with changes: `lock` refuses a second call, and
+# with `late` Solidity refuses the first one if there was a second.
+with open(VAULT + "/Allows.sol") as f:
+    allows = f.read()
+ZERO, SENT = "        balances[msg.sender] = 0;\n", '        require(ok, "refused");\n'
+LOCK = "        require(!locked);\n        locked = true;\n"
+VARIANTS = {
+    "Locked": [("    function deposit", "    bool locked;\n\n    function deposit"),
+               ("payable {\n", "payable {\n        require(!locked);\n"), (ZERO, ZERO + LOCK),
+               (SENT, SENT + "        locked = false;\n")],
+    "Late": [(ZERO, ""), (SENT, SENT + "        balances[msg.sender] -= amount;\n")],
+    # The sum that was there before the payment is put back, so a deposit from inside is lost.
+    "Forgetful": [(ZERO, "        uint256 left = 0;\n" + ZERO), (SENT, SENT + "        balances[msg.sender] = left;\n")],
+    # The usual answer, unless there was a deposit from inside: then with that added.
+    "Answers": [("withdraw() external {", "withdraw() external returns (uint256) {"),
+                (SENT, SENT + "        return amount + balances[msg.sender];\n")],
+    # Tries to change what the account with code will do. That address is the
+    # one Foundry gives it; without code there, every deposit would be refused.
+    "Meddles": [("payable {\n", """payable {
+        (bool ok,) = 0x2e234DAe75C793f67A35089C9d99245E1C58470b.call(
+            abi.encodeWithSignature("plan(address,uint256,bytes)", address(0xdead), 0, ""));
+        require(!ok, "it takes orders from others");
+""")],
+    "Overpays": [("value: amount", "value: amount > 50 ? amount - 1 : amount")],
+}
+for n, changes in VARIANTS.items():
+    s = allows.replace("AllowsVault", n)
+    for a, b_ in changes:
+        assert s.count(a) == 1, (n, a)
+        s = s.replace(a, b_)
+    with open("%s/deploy/src/%s.sol" % (T, n), "w") as f:
+        f.write(s)
+    AT[n] = deploy("src/%s.sol:%s" % (n, n), key=KEY2)
+TAP = """verum 0.1
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Anyone by anyone { give: (UInt) -> (), take: (UInt) -> () }
+  Deployer publishes () {
+    reduce (funds = 0)
+      invariant balance() == funds
+      while true {
+        on api Anyone.give(n)
+          checking { check(n <= UInt.max - funds, "full") }
+          paying n
+          as k {
+          k(())
+          next funds + n
+        }
+        on api Anyone.take(n)
+          checking { check(n <= 10 and n <= funds, "too much") }
+          as k {
+          transfer n to this
+          k(())
+          next funds - n
+        }
+      }
+  }
+}
+"""
+TAP_ADAPTER = """// SPDX-License-Identifier: Apache-2.0
+pragma solidity ^0.8.26;
+import "../Hunt.sol";
+contract Adapter is Hunt {
+    address r;
+    function attach() internal override {
+        r = reenterer(false);
+        deployModel(address(0xA11CE), 0, abi.encode(0));
+    }
+    function act(uint256 word) internal override {
+        uint256 n = pick(word, 1, 12);
+        uint256 m = pick(word, 2, 12);
+        if (pick(word, 0, 2) == 0) {
+            both(r, n, abi.encodeWithSignature("give()"), abi.encodeWithSignature("Anyone_give(uint256)", n), false);
+            return;
+        }
+        reenter(r, 0, take("take(uint256)", m), take("Anyone_take(uint256)", m), false);
+        both(r, 0, take("take(uint256)", n), take("Anyone_take(uint256)", n), false);
+    }
+    function take(string memory f, uint256 n) private pure returns (bytes memory) {
+        return abi.encodeWithSignature(f, n);
+    }
+}
+"""
+# The second one keeps a part of what is taken from inside, for somebody else.
+for n, pays in (("Taps", "n"), ("Drips", "inside && n > 1 ? n - 1 : n")):
+    with open("%s/deploy/src/%s.sol" % (T, n), "w") as f:
+        f.write("""// SPDX-License-Identifier: Apache-2.0
+pragma solidity ^0.8.26;
+contract %s {
+    bool inside;
+    function give() external payable {}
+    function take(uint256 n) external {
+        require(n <= 10 && n <= address(this).balance);
+        uint256 pays = %s;
+        if (pays < n) payable(address(0xdead)).transfer(n - pays);
+        bool before = inside;
+        inside = true;
+        (bool ok,) = msg.sender.call{value: pays}("");
+        require(ok);
+        inside = before;
+    }
+}
+""" % (n, pays))
+    AT[n] = deploy("src/%s.sol:%s" % (n, n), key=KEY2)
 BLOCK = int(rpc("eth_blockNumber"), 16)
 rpc("anvil_mine", "0x1")
 rpc("anvil_setCode", AT["Upgraded"], rpc("eth_getCode", BAD, "latest"))
@@ -312,20 +426,20 @@ def expect(c, code, want, *said):
 # The fixtures, as they are in the repository.
 
 
-def fixture(name, address):
-    c = Case(name)
-    with open("%s/%s.json" % (FIXTURE, name)) as f:
+def fixture(name, address, where=FIXTURE):
+    c = Case(os.path.basename(where) + "-" + name)
+    with open("%s/%s.json" % (where, name)) as f:
         committed = json.load(f)
     assert committed["target"]["address"].lower() == address.lower(), "the fixture is deployed somewhere else"
     env = dict(os.environ, VERUM_HUNT_RPC_URL=RPC)
-    r = subprocess.run([sys.executable, TOOL, "run", "%s/%s.json" % (FIXTURE, name), c.out], env=env,
+    r = subprocess.run([sys.executable, TOOL, "run", "%s/%s.json" % (where, name), c.out], env=env,
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     c.said = r.stdout
     assert "This is not proof that the contract is safe." in c.said, c.said
     assert stat.S_IMODE(os.stat(c.out).st_mode) == 0o700
     assert stat.S_IMODE(os.stat(c.out + "/report.json").st_mode) == 0o600
-    accepted, = c.report()["accepted"]
-    assert accepted["times"] > 0 and "accepted, %d times" % accepted["times"] in c.said, c.said
+    for accepted in c.report()["accepted"]:
+        assert accepted["times"] > 0 and "accepted, %d times" % accepted["times"] in c.said, c.said
     return c, r.returncode
 
 
@@ -489,6 +603,148 @@ def test_the_adapter_does_not_name_the_mistake():
     with open(FIXTURE + "/Adapter.sol") as f:
         s = f.read().lower()
     assert not any(w in s for w in ("bad", "self-approv", "own payment", "different owner", "proposer"))
+
+
+# Reentering.
+
+
+class VaultCase(Case):
+    def __init__(self, name, target):
+        super().__init__(name)
+        shutil.copy(VAULT + "/Adapter.sol", self.dir)
+        with open(VAULT + "/bad.json") as f:
+            self.hunt = json.load(f)
+        self.hunt["model"] = VAULT + "/index.verum"
+        self.hunt["target"].update(address=AT[target] if target in AT else VAULTS[target], block=BLOCK)
+
+
+WITHDRAW, DEPOSIT = "withdraw() inside withdraw()", "deposit() inside withdraw()"
+
+
+def became(c, pair):
+    """What became of the calls from inside, without what did not happen."""
+    return {k for k, n in c.report()["compared"]["reentering"][pair].items() if n}
+
+
+def test_reentering_the_control_is_found():
+    c, code = fixture("bad", VAULTS["BadVault"], VAULT)
+    expect(c, code, 1, "withdraw(): reentering-differs with withdraw() inside")
+    found = c.report()["differences"]
+    # Nothing is wrong without reentering.
+    assert {(d["function"], d["kind"], d["inside"]) for d in found} == {
+        ("withdraw()", "reentering-differs", "withdraw()"), ("withdraw()", "reentering-differs", "deposit()")}, found
+    assert not any(d["usesPrivileged"] for d in found)
+    d = next(d for d in found if d["inside"] == "withdraw()")
+    # Somebody else's deposit, one's own, and the theft.
+    assert [x["function"] for x in d["calls"]] == ["deposit()", "deposit()", "withdraw()"], d
+    assert d["calls"][0]["caller"] != d["calls"][1]["caller"], d
+    assert d["detail"] == "only-target-accepts: the call from inside", d
+    expect(c, c.replay(), 1, "from inside, when it is paid")
+
+
+def test_reentering_the_corrected_control():
+    # It pays with `transfer`, which leaves no gas for another call, and must
+    # not look as if it refused the payment.
+    c, code = fixture("good", VAULTS["GoodVault"], VAULT)
+    expect(c, code, 0, "no-difference-found", "0 made it refuse")
+    assert became(c, WITHDRAW) == became(c, DEPOSIT) == {"not-made"}, c.said
+
+
+def test_reentering_where_it_is_allowed_and_correct():
+    c, code = fixture("allows", VAULTS["AllowsVault"], VAULT)
+    expect(c, code, 0, "no-difference-found")
+    # There is nothing left to withdraw, and a deposit is as good as any other.
+    # An outer call that is refused pays nothing.
+    assert became(c, WITHDRAW) == {"not-made", "refused"}, c.said
+    assert became(c, DEPOSIT) == {"not-made", "accepted"}, c.said
+
+
+def test_reentering_where_it_is_refused():
+    c = VaultCase("locked", "Locked")
+    expect(c, c.run(), 0)
+    assert became(c, WITHDRAW) == became(c, DEPOSIT) == {"not-made", "refused"}, c.said
+
+
+def test_reentering_that_makes_the_first_call_fail():
+    c = VaultCase("late", "Late")
+    expect(c, c.run(), 0)
+    assert "undone" in became(c, WITHDRAW), c.said
+
+
+def test_reentering_loses_a_deposit():
+    c = VaultCase("forgetful", "Forgetful")
+    expect(c, c.run(), 1)
+    d, = c.report()["differences"]
+    assert (d["kind"], d["inside"]) == ("reentering-differs", "deposit()"), d
+    assert d["detail"].startswith("different-view: "), d
+    expect(c, c.replay(), 1)
+
+
+def test_a_difference_without_reentering_has_its_own_kind():
+    c = VaultCase("overpays", "Overpays")
+    expect(c, c.run(), 1, "withdraw(): paid-differently, in")
+
+
+def test_accepting_a_difference_does_not_accept_it_with_reentering():
+    c = VaultCase("accepts-other", "BadVault")
+    c.hunt["accepted"] = [{"function": "withdraw()", "kind": k, "reason": "a test"}
+                          for k in hunt.KINDS if k != "reentering-differs"]
+    expect(c, c.run(), 1, "reentering-differs")
+    c = VaultCase("accepts-it", "BadVault")
+    c.hunt["accepted"] = [{"function": "withdraw()", "kind": "reentering-differs", "reason": "a test"}]
+    expect(c, c.run(), 0, "withdraw(): reentering-differs, whenever (a test)")
+
+
+def test_an_answer_from_inside():
+    # Of the call from inside, a wrong answer is seen; the model returns a value here.
+    c = VaultCase("answer-inside", "AllowsVault")
+    c.edit(("reenter(r, n, deposit(), modelDeposit(n), false)", "reenter(r, n, deposit(), modelDeposit(n), true)"))
+    expect(c, c.run(), 1, "different-answer: 0x / 0x")
+
+
+def test_an_answer_after_reentering():
+    # The first call answers with what is true after both, which is correct.
+    c = VaultCase("answer-outer", "Answers")
+    c.edit(("both(who, 0, withdraw(), modelWithdraw(), false);", "both(who, 0, withdraw(), modelWithdraw(), true);"))
+    expect(c, c.run(), 0)
+    assert "accepted" in became(c, DEPOSIT), c.said
+
+
+def test_the_account_with_code_takes_orders_only_from_the_test():
+    c = VaultCase("meddles", "Meddles")
+    expect(c, c.run(), 0)
+
+
+def test_both_calls_pay():
+    # Anyone may take a little, as often as they like.
+    for name, code in (("Taps", 0), ("Drips", 1)):
+        c = VaultCase("pays-" + name, name)
+        c.hunt["functions"] = {"give()": "compared", "take(uint256)": "compared"}
+        c.hunt["model"] = "index.verum"
+        with open(c.dir + "/index.verum", "w") as f:
+            f.write(TAP)
+        with open(c.dir + "/Adapter.sol", "w") as f:
+            f.write(TAP_ADAPTER)
+        expect(c, c.run(), code)
+        assert "accepted" in became(c, "take(uint256) inside take(uint256)"), c.said
+    d, = c.report()["differences"]
+    assert (d["kind"], d["detail"].split(":")[0]) == ("reentering-differs", "paid-differently"), d
+
+
+def test_reentering_that_is_not_planned_well():
+    for name, call, why in (
+            ("left", "reenter(r, 0, withdraw(), modelWithdraw(), false);", "is for a both() that follows"),
+            ("account", "reenter(a, 0, withdraw(), modelWithdraw(), false);", "only an account from reenterer()")):
+        c = VaultCase("plan-" + name, "BadVault")
+        c.edit(("        address who = actors[pick(word, 0, 3)];",
+                "        address who = actors[pick(word, 0, 3)];\n        if (word > 0) { %s return; }" % call))
+        expect(c, c.run(), 3, "infrastructure", why)
+
+
+def test_reentering_is_named_if_it_is_not_tried():
+    c = VaultCase("not-tried", "BadVault")
+    c.edit(("k == 1) reenter", "k == 7) reenter"), ("k == 2) reenter", "k == 7) reenter"))
+    expect(c, c.run(), 0, "not compared: calls from inside another call (reentering)")
 
 
 # Nothing is sent.

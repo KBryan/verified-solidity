@@ -16,6 +16,9 @@ pragma solidity ^0.8.26;
 //              makes none. All of its choices come from `word`, so that a
 //              sequence can be made again from its words
 //
+// `reenter`, before `both`, plans a call that an account makes from inside, when
+// the target pays it. The model gets the same calls one after another.
+//
 // `when` names the circumstance of the next call, so that hunt.json can accept
 // a harmless difference in that circumstance only.
 //
@@ -51,6 +54,49 @@ interface Vm {
     function toString(bool value) external pure returns (string memory);
 }
 
+// An account with code. When it is paid it makes one call, if one is planned.
+contract Reenterer {
+    address private immutable hunt = msg.sender;
+    address private to;
+    uint256 private value;
+    bytes private data;
+    bool private made;
+    bool private accepted;
+    bytes private answer;
+
+    function plan(address to_, uint256 value_, bytes calldata data_) external {
+        require(msg.sender == hunt);
+        (to, value, data) = (to_, value_, data_);
+        (made, accepted, answer) = (false, false, "");
+    }
+
+    // What became of the plan, which ends here.
+    function result() external returns (bool, bool, bytes memory) {
+        require(msg.sender == hunt);
+        to = address(0);
+        return (made, accepted, answer);
+    }
+
+    receive() external payable {
+        paid();
+    }
+
+    // Like an account without code, it accepts everything.
+    fallback() external payable {
+        paid();
+    }
+
+    function paid() private {
+        // `transfer` and `send` leave too little gas to do anything. The
+        // payment must succeed all the same.
+        if (msg.value == 0 || gasleft() < 100_000) return;
+        address a = to;
+        if (a == address(0)) return;
+        (to, made) = (address(0), true);
+        (accepted, answer) = a.call{value: value}(data);
+    }
+}
+
 abstract contract Hunt {
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     string constant LOG = "seen/log";
@@ -71,6 +117,20 @@ abstract contract Hunt {
     string private kind;
     string private detail;
     string private circumstance;
+
+    // A call from inside another one.
+    struct Inner {
+        address by;
+        uint256 value;
+        bytes toTarget;
+        bytes toModel;
+        bool answers;
+    }
+
+    mapping(address => bool) private hasCode;
+    Inner private planned;
+    // The target accepted a call from inside the last one.
+    bool private inside;
 
     function attach() internal virtual;
     function act(uint256 word) internal virtual;
@@ -152,9 +212,9 @@ abstract contract Hunt {
         address who = actors[pick(word, 0, actors.length)];
         bytes memory data = abi.encodePacked(bytes4(uint32(word >> 32)), new bytes(32 * pick(word, 1, 3)));
         for (uint256 value = 0; value < 2; value++) {
-            (bool ok,,) = run(target, who, value, "");
+            (bool ok,,) = run(target, who, value, "", 0, address(0));
             if (ok) line("accepts 0x");
-            (ok,,) = run(target, who, value, data);
+            (ok,,) = run(target, who, value, data, 0, address(0));
             if (ok) line(string.concat("accepts ", vm.toString(data)));
         }
     }
@@ -163,6 +223,7 @@ abstract contract Hunt {
         line(string.concat("word ", vm.toString(word)));
         circumstance = "";
         act(word);
+        require(over || planned.by == address(0), "reenter() is for a both() that follows");
     }
 
     // What an adapter uses.
@@ -175,6 +236,13 @@ abstract contract Hunt {
         for (uint256 i = 0; i < actors.length; i++) require(actors[i] != who, "an actor is named twice");
         actors.push(who);
         known[who] = privileged;
+    }
+
+    // An actor with code, which `reenter` needs. Its address is new.
+    function reenterer(bool privileged) internal returns (address who) {
+        who = address(new Reenterer());
+        actor(who, privileged);
+        hasCode[who] = true;
     }
 
     function deployModel(address by, uint256 value, bytes memory args) internal {
@@ -195,6 +263,20 @@ abstract contract Hunt {
         circumstance = what;
     }
 
+    // If the target pays `by` during the next both(), `by` makes this call from
+    // inside. If the target accepts it, the model gets it too, after the other
+    // one. So a difference means that reentering gave something that the same
+    // calls one after another do not.
+    function reenter(address by, uint256 value, bytes memory toTarget, bytes memory toModel, bool answers) internal {
+        require(hasCode[by], "only an account from reenterer() can reenter");
+        planned = Inner(by, value, toTarget, toModel, answers);
+    }
+
+    // Was the call of `reenter` made, and accepted by both? For after both().
+    function reentered() internal view returns (bool) {
+        return inside;
+    }
+
     // The same call on both. `answers`: compare what they return, byte by
     // byte. True if both accept it and nothing differs. After a difference
     // that hunt.json accepts, both are as they were before the call.
@@ -204,11 +286,15 @@ abstract contract Hunt {
     {
         if (over) return false;
         require(attached && isActor(who), "calls are made in act(), by an actor");
+        // Before the snapshot, so that going back to it does not plan it again.
+        Inner memory inner = planned;
+        delete planned;
+        inside = false;
         string memory name = vm.toString(toTarget.length < 4 ? bytes("") : abi.encodePacked(bytes4(toTarget)));
         string memory accepted = vm.envString("HUNT_ACCEPTED");
         bool undo = vm.contains(accepted, string.concat("|", name, " "));
         uint256 before = undo ? vm.snapshotState() : 0;
-        bool ok = compare(who, value, toTarget, toModel, answers);
+        bool ok = compare(who, value, toTarget, toModel, answers, inner);
         if (bytes(kind).length == 0) {
             if (undo) vm.deleteStateSnapshot(before);
             return ok;
@@ -229,12 +315,17 @@ abstract contract Hunt {
         return false;
     }
 
-    function compare(address who, uint256 value, bytes memory toTarget, bytes memory toModel, bool answers)
-        private
-        returns (bool)
-    {
-        (bool okT, bytes memory retT, uint256[] memory paidT) = run(target, who, value, toTarget);
-        (bool okM, bytes memory retM, uint256[] memory paidM) = run(model, who, value, toModel);
+    function compare(
+        address who,
+        uint256 value,
+        bytes memory toTarget,
+        bytes memory toModel,
+        bool answers,
+        Inner memory inner
+    ) private returns (bool) {
+        (bool okT, bytes memory retT, uint256[] memory paidT, string memory became, bytes memory innerT) =
+            onTarget(who, value, toTarget, inner);
+        (bool okM, bytes memory retM, uint256[] memory paidM) = run(model, who, value, toModel, 0, address(0));
         line(
             string.concat(
                 string.concat("call ", vm.toString(who), " ", vm.toString(value), " ", vm.toString(toTarget)),
@@ -242,12 +333,31 @@ abstract contract Hunt {
                 string.concat(" ", vm.toString(answers))
             )
         );
+        if (inner.by != address(0)) {
+            line(
+                string.concat(
+                    string.concat("inside ", vm.toString(inner.by), " ", vm.toString(inner.value)),
+                    string.concat(" ", vm.toString(inner.toTarget), " ", vm.toString(inner.toModel)),
+                    string.concat(" ", became, " ", vm.toString(inner.answers))
+                )
+            );
+        }
         if (okT != okM) return differs(okT ? "only-target-accepts" : "only-model-accepts", "");
+        if (inside) {
+            (bool ok, bytes memory ret, uint256[] memory paid) =
+                run(model, inner.by, inner.value, inner.toModel, 0, address(0));
+            if (!ok) return differs("only-target-accepts", "the call from inside");
+            if (inner.answers && keccak256(innerT) != keccak256(ret)) {
+                return differs("different-answer", string.concat(vm.toString(innerT), " / ", vm.toString(ret)));
+            }
+            for (uint256 i = 0; i < actors.length; i++) paidM[i] += paid[i];
+        }
         if (okT) {
             for (uint256 i = 0; i < actors.length; i++) {
                 if (paidT[i] != paidM[i]) return differs("paid-differently", amounts(actors[i], paidT[i], paidM[i]));
             }
-            if (answers && keccak256(retT) != keccak256(retM)) {
+            // A call that was reentered may answer with what is true after both.
+            if (answers && !inside && keccak256(retT) != keccak256(retM)) {
                 return differs("different-answer", string.concat(vm.toString(retT), " / ", vm.toString(retM)));
             }
         }
@@ -256,6 +366,32 @@ abstract contract Hunt {
         }
         look();
         return okT;
+    }
+
+    // The call on the target, with the other one inside if there is a payment.
+    function onTarget(address who, uint256 value, bytes memory data, Inner memory inner)
+        private
+        returns (bool ok, bytes memory ret, uint256[] memory paid, string memory became, bytes memory answer)
+    {
+        if (inner.by == address(0)) {
+            (ok, ret, paid) = run(target, who, value, data, 0, address(0));
+            return (ok, ret, paid, "", "");
+        }
+        Reenterer(payable(inner.by)).plan(target, inner.value, inner.toTarget);
+        (ok, ret, paid) = run(target, who, value, data, inner.value, inner.by);
+        (bool made, bool accepted, bytes memory a) = Reenterer(payable(inner.by)).result();
+        if (!ok) {
+            // Nothing has happened. If reentering is why, that is no loss to
+            // anybody else, so compare the call without it.
+            (ok, ret, paid) = run(target, who, value, data, 0, address(0));
+            return (ok, ret, paid, ok ? "undone" : "not-made", "");
+        }
+        inside = accepted;
+        if (!accepted) {
+            // It still has what it was given for its call.
+            for (uint256 i = 0; i < actors.length; i++) if (actors[i] == inner.by) paid[i] -= inner.value;
+        }
+        return (ok, ret, paid, accepted ? "accepted" : made ? "refused" : "not-made", a);
     }
 
     // The same question to both, which must have the same answer.
@@ -310,12 +446,14 @@ abstract contract Hunt {
         return false;
     }
 
-    function run(address to, address who, uint256 value, bytes memory data)
+    // `more` is what `other` has too, for a call of its own.
+    function run(address to, address who, uint256 value, bytes memory data, uint256 more, address other)
         private
         returns (bool ok, bytes memory ret, uint256[] memory paid)
     {
         for (uint256 i = 0; i < actors.length; i++) vm.deal(actors[i], 0);
         vm.deal(who, value);
+        if (more > 0) vm.deal(other, other.balance + more);
         vm.prank(who, who);
         (ok, ret) = to.call{value: value, gas: GAS}(data);
         paid = new uint256[](actors.length);
@@ -323,7 +461,12 @@ abstract contract Hunt {
     }
 
     function differs(string memory how, string memory more) private returns (bool) {
-        (kind, detail) = (how, more);
+        // Its own kind, so that no entry for the calls by themselves accepts it.
+        if (inside) {
+            (kind, detail) = ("reentering-differs", string.concat(how, bytes(more).length > 0 ? ": " : "", more));
+        } else {
+            (kind, detail) = (how, more);
+        }
         return false;
     }
 
