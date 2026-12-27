@@ -17,13 +17,13 @@ Verification failed:
   //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
   const until/597 = <loop variable>;
-  //    ^ could = 2
+  //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
   const _/625 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
   //    ^ could = [<abstract address 0>, 18446744073709551615 ]
   //      from: ./rejected-counts-one-payment.verum:1:23:application
   const thisConsensusTime/663 = <a publication>;
-  //    ^ could = 1
+  //    ^ could = 0
   //      from: ./rejected-counts-one-payment.verum:24:54:dot
   const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 18446744073709551615 ] )>;
   //    ^ could = [<abstract address 0>, 18446744073709551615 ]
@@ -53,13 +53,13 @@ Verification failed:
   //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
   const until/597 = <loop variable>;
-  //    ^ could = 2
+  //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
   const _/625 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
   //    ^ could = [<abstract address 0>, 8366 ]
   //      from: ./rejected-counts-one-payment.verum:1:23:application
   const thisConsensusTime/663 = <a publication>;
-  //    ^ could = 1
+  //    ^ could = 0
   //      from: ./rejected-counts-one-payment.verum:24:54:dot
   const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 8366 ] )>;
   //    ^ could = [<abstract address 0>, 8366 ]
