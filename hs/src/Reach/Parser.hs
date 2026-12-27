@@ -19,7 +19,7 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as B
 import qualified Data.Graph as G
 import Data.IORef
-import Data.List (isPrefixOf)
+import Data.List (isPrefixOf, isSuffixOf)
 import qualified Data.Map.Strict as M
 import Data.Maybe (fromMaybe)
 import qualified Data.Text as T
@@ -51,6 +51,7 @@ data Env = Env
   , e_bm :: IORef JSBundleMap
   , e_install :: Bool
   , e_dreachp :: FilePath
+  , e_verumOnly :: Bool
   }
 
 type App = ReaderT Env IO
@@ -60,6 +61,10 @@ type AppT a = a -> App a
 withAt :: String -> Maybe TokenPosn -> App a -> App a
 withAt lab mp app =
   local (\e -> e {e_at = srcloc_at lab mp (e_at e)}) app
+
+-- | Whether a file is the program itself, or something that it imports.
+data GatherContext = GatherTop | GatherNotTop
+  deriving (Eq)
 
 data ParserError
   = Err_Parse_CyclicImport ReachSource
@@ -77,6 +82,7 @@ data ParserError
   | Err_Parse_Syntax String
   | Err_Parse_Rmo String
   | Err_Parse_Verum String
+  | Err_Parse_NotVerum GatherContext FilePath FilePath
   deriving (Generic, Eq, ErrorMessageForJson, ErrorSuggestions)
 
 instance HasErrorCode ParserError where
@@ -102,6 +108,7 @@ instance HasErrorCode ParserError where
     Err_Parse_Syntax {} -> 12
     Err_Parse_Rmo {} -> 13
     Err_Parse_Verum {} -> 14
+    Err_Parse_NotVerum {} -> 15
 
 --- FIXME implement a custom show that is useful
 instance Show ParserError where
@@ -132,6 +139,14 @@ instance Show ParserError where
   show (Err_Parse_Syntax s) = "Unexpected token: " <> s
   show (Err_Parse_Rmo s) = s
   show (Err_Parse_Verum s) = s
+  show (Err_Parse_NotVerum GatherTop raw _) =
+    "`--verum-only` refuses the program `" <> raw <> "`, because it is not a `.verum` file"
+  show (Err_Parse_NotVerum GatherNotTop raw file) =
+    "`--verum-only` refuses the import `" <> raw <> "`" <> which
+      <> ", because Verum's rules do not apply in it. Write it in Verum, or compile without `--verum-only`"
+    where
+      -- A package need not name its file.
+      which = if takeFileName file `isSuffixOf` raw then "" else ", which is the file `" <> takeFileName file <> "`"
 
 --- Helpers
 parseIdent :: SrcLoc -> JSIdent -> (SrcLoc, String)
@@ -296,9 +311,6 @@ gatherDeps_ast_rewriteErr s = do
         (at_e, ts) = tryPrettifyError at' e
     Right r -> gatherDeps_ast r
 
-data GatherContext = GatherTop | GatherNotTop
-  deriving (Eq)
-
 gatherDeps_file :: GatherContext -> AppT FilePath
 gatherDeps_file gctxt raw = do
   Env {..} <- ask
@@ -315,6 +327,9 @@ gatherDeps_file gctxt raw = do
           when ("../" `isPrefixOf` reRel) $
             expect_thrown e_at (Err_Parse_ImportDotDot raw)
         return src_abs
+  -- Every file but the standard library comes through here, whoever imports it.
+  when (e_verumOnly && not (isVerumPath src_abs)) $
+    expect_thrown e_at (Err_Parse_NotVerum gctxt raw src_abs)
   let no_stdlib = impossible $ "gatherDeps_file: source file became stdlib"
   let ret_key = \case
         ReachSourceFile x -> x
@@ -390,8 +405,8 @@ map_order dm = do
   -- putStrLn $ "order = " <> show order
   return $ order
 
-gatherDeps_top :: ReachSource -> Bool -> FilePath -> IO JSBundle
-gatherDeps_top src_p e_install e_dreachp = do
+gatherDeps_top :: ReachSource -> Bool -> FilePath -> Bool -> IO JSBundle
+gatherDeps_top src_p e_install e_dreachp e_verumOnly = do
   let e_at = srcloc_top
   e_bm <- liftIO $ newIORef (mempty, mempty)
   flip runReaderT (Env {..}) $ do

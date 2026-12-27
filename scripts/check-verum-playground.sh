@@ -3,8 +3,8 @@
 #
 # usage: scripts/check-verum-playground.sh [OUTDIR]
 #
-# 1. Each program must verify under `reachc --sol`, and warn that money can
-#    get stuck only where STUCK, below, says so.
+# 1. Each program must verify under `reachc --sol --verum-only`, and warn that
+#    money can get stuck only where STUCK, below, says so.
 # 2. Each rejected-*.verum must be refused, its first diagnostic must have the
 #    category its `// expect:` line names, and no Solidity may be emitted.
 # 3. The emitted contracts must pass examples/verum/foundry-test (skipped,
@@ -42,7 +42,7 @@ find . -name '*.verum' | sort | xargs -P "${JOBS:-6}" -I{} sh -c '
   f=${1#./}
   o="$OUT/$(dirname "$f")/$(basename "$f" .verum)"
   mkdir -p "$o"
-  "$REACHC" --disable-reporting --sol --diagnostics "$o/diagnostics.json" \
+  "$REACHC" --disable-reporting --sol --verum-only --diagnostics "$o/diagnostics.json" \
     --dir-dot-reach "$o/.reach" -o "$o" "$f" >"$o/log" 2>&1 || true
 ' sh {}
 

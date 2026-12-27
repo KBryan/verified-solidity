@@ -6,6 +6,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/26: `--verum-only` refuses a program, with @{seclink("RP0015")}, unless it and everything it imports are `.verum` files.
+  Verum's rules do not apply inside an imported `.rsh` or `.rmo` file.
+  See @{seclink("guide-verum-only")}.
 + 2026/12/26: Two new Verum examples: `examples/verum/14-pull-auction`, in which losing bidders collect their own money, and `examples/sale-verum`, with a `fork` and a library.
 + 2026/12/26: `examples/verified-bank`, `examples/verified-crowdfund` and `examples/verum/11-village-granary` prove what their maps add up to, or how many entries they have, instead of checking a part of it when they run.
 

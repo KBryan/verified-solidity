@@ -510,6 +510,23 @@ To write a constructor record there, put it in parentheses: `if s == (Busy { n: 
 
 Importing a `.rsh` module is an escape hatch: its code is Reach, so none of these refusals apply inside it.
 
+### {#guide-verum-only} Only Verum: `--verum-only`
+
+With `--verum-only`, the compiler refuses a program that is not made of `.verum` files only (@{seclink("RP0015")}):
+
+```cmd
+$ scripts/reach-sol --verum-only index.verum
+```
+
+It looks at the program, at everything that is imported, directly or not, and at the files of packages.
+Verum's rules then hold for the whole program, and not only for the file you are reading.
+
+It does not look at the standard library, which is part of the compiler, or at Solidity that the program deploys with `ContractCode`.
+The program can still be wrong: see @{seclink("guide-verum-guarantees")}.
+
+`verify.json` does not record the option, because it does not have to.
+A program is only Verum if the path of every `source`, `import` and `package` in `vr_inputs` ends in `.verum`.
+
 ## Reading errors and counterexamples
 
 The lowering keeps every construct on the line where it was written.

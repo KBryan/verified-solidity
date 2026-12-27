@@ -187,6 +187,7 @@ fromCompilationError sev at stack (CompilationError {..}) =
     (phase, category) = case pre of
       "RP"
         | ce_errorCode == "RP0014" -> ("parse", "verum_syntax_or_refusal")
+        | ce_errorCode == "RP0015" -> ("parse", "import")
         | otherwise -> ("parse", "syntax")
       "RI" -> ("parse", "import")
       "RE" -> ("evaluation", "invalid_program")

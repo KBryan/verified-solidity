@@ -110,6 +110,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   It does not show whose account changed, or who was paid.
 - **Imported `.rsh` modules.**
   Verum's refusals, such as the ban on `assume`, do not apply inside them.
+  `--verum-only` refuses a program that has any; see @{seclink("guide-verum-only")}.
 - **The tools.**
   The compiler, its verifier, Z3, `solc` and the target chain are trusted.
   The verifier [has been wrong](##guide-verum-guarantees-fixed).

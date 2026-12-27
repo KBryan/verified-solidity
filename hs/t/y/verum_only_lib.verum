@@ -1,0 +1,10 @@
+verum 0.1
+// Compiled with --verum-only, as all fixtures of this name are.
+pub fn same(n: UInt) -> UInt = n
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {  }
+}

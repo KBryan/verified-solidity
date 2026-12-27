@@ -1,0 +1,9 @@
+verum 0.1
+// The .rsh module is imported by the file that this one imports.
+import "Err_Parse_NotVerum.verum" as Other
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {  }
+}
