@@ -10,7 +10,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709566295;
+  const UInt.max = 18446744073709551615;
 
   const debts/495 = <loop variable>;
   //    ^ could = 0
@@ -63,7 +63,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709577521;
 
   const debts/495 = <loop variable>;
   //    ^ could = 0
@@ -89,7 +89,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709583506;
 
   const debts/495 = <loop variable>;
   //    ^ could = 0

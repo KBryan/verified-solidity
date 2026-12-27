@@ -1,0 +1,31 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "a later block"
+  at ./time_loop.rsh:12:11:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const last/59 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./time_loop.rsh:9:3:while
+  const thisConsensusTime/70 = <a publication>;
+  //    ^ could = 0
+  //      from: ./time_loop.rsh:11:7:dot
+
+  // Theorem Formalization
+
+  const v74 = thisConsensusTime/70 > last/59;
+  //    ^ would be false
+  assert(v74);
+
+  Verifying when NO participants are honest
+Checked 12 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

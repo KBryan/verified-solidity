@@ -1593,20 +1593,17 @@ smt_e at_dv mdv de = do
     DLE_TokenNew at _ -> unbound at
     DLE_TokenBurn at _ _ -> unbound at
     DLE_TokenDestroy at _ -> unbound at
-    DLE_TimeOrder at op mo n -> do
-      n' <- smt_v at n
-      let go f = smtAssert . f n'
-      case mo of
-        Nothing -> go smtEq $ smt_lt at $ DLL_Int at UI_Word 0
-        Just o -> do
+    DLE_TimeOrder at op mo n ->
+      -- The contract does not check this, so claim no more than every network
+      -- guarantees: time does not go back. Assuming more than is true makes
+      -- what follows a time lock vacuous. Nothing is known about the first step.
+      case (op, mo) of
+        (PGE _, Nothing) -> mempty
+        (PGE _, Just o) -> do
+          n' <- smt_v at n
           o' <- smt_a at o
-          case op of
-            PGT _ -> do
-              let w = DLA_Literal $ DLL_Int at UI_Word 1
-              w' <- smt_a at w
-              go smtEq =<< smtPrimOp at (ADD UI_Word PV_Safe) [o, w] [o', w']
-            PGE _ -> go smtGe o'
-            _ -> impossible $ "timeOrder: bad op: " <> show op
+          smtAssert $ smtGe n' o'
+        _ -> impossible $ "timeOrder: bad op: " <> show op
     DLE_EmitLog at _ lv ->
       mapM_ (bound at <=< smt_v at) lv
     DLE_setApiDetails {} -> mempty

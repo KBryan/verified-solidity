@@ -140,8 +140,7 @@ The registry checks `term <= UInt.max`, which is always true at runtime but lets
 ### Absolute deadlines
 
 `relativeTime(d)` and `relativeSecs(d)` add `d` to the time of the last consensus step, and `reach sol` must prove that this does not overflow.
-It can only near the start of a program, and only if `d` is a number in the program or has a bound, such as `check(d <= 1000)`.
-In a loop, or after a few steps, it cannot, because the verifier does not know enough about the time of the step before.
+It cannot by itself, because the verifier does not know when a step runs, only that time does not go back.
 The game and DeFi examples therefore compute each step's deadline in the previous consensus step, guard the addition with `enforce`, and pass the result to `absoluteTime`.
 
 ## Checking all of them
