@@ -501,19 +501,41 @@ jobs:
           install -m 755 scripts/vendor/mo/mo "$HOME/.local/bin/mo"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # Only the program, so that a run that has it needs neither stack nor
+      # Hackage: `stack build` asks Hackage even if there is nothing to build,
+      # and the job failed when that did not answer. The program uses libraries
+      # of the image, so the image is in the key.
+      - name: Cache ormolu
+        id: ormolu
+        uses: actions/cache@v5
+        with:
+          path: ~/.local/ormolu
+          key: ormolu-ubuntu-22.04-${{ hashFiles('hs/ormolu-tool/stack.yaml', 'hs/ormolu-tool/stack.yaml.lock') }}
+
+      # The rest is to build it, when it is not in the cache.
       - uses: haskell-actions/setup@v2
+        if: ${{ steps.ormolu.outputs.cache-hit != 'true' }}
         with:
           enable-stack: true
           stack-no-global: true
 
       - name: Cache stack (ormolu)
+        if: ${{ steps.ormolu.outputs.cache-hit != 'true' }}
         uses: actions/cache@v5
         with:
           path: ~/.stack
           key: stack-ormolu-${{ runner.os }}-${{ hashFiles('hs/ormolu-tool/stack.yaml', 'hs/ormolu-tool/stack.yaml.lock') }}
 
+      - name: Build ormolu
+        if: ${{ steps.ormolu.outputs.cache-hit != 'true' }}
+        run: |
+          stack="stack --stack-yaml hs/ormolu-tool/stack.yaml"
+          $stack build ormolu
+          mkdir -p "$HOME/.local/ormolu"
+          cp "$($stack path --snapshot-install-root)/bin/ormolu" "$HOME/.local/ormolu/"
+
       - name: Run make hs-format
-        run: make -C hs hs-format
+        run: make -C hs hs-format ORMOLU="$HOME/.local/ormolu/ormolu"
 
       - name: Fail on formatting changes
         run: |
