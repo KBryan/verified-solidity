@@ -110,8 +110,8 @@ instance ToJSON SolPropertyResult where
       ]
 
 -- One companion Solidity module (a `ContractCode` ETH source) and the
--- SMTChecker results for it. smr_srcAbs is bookkeeping for artifact copying
--- and is deliberately not serialized.
+-- SMTChecker results for it. smr_srcAbs and smr_sources are bookkeeping for
+-- artifact copying and are deliberately not serialized.
 data SolModuleReport = SolModuleReport
   { smr_path :: T.Text
   , smr_contract :: T.Text
@@ -121,6 +121,9 @@ data SolModuleReport = SolModuleReport
   , smr_artifact :: Maybe T.Text
   , smr_properties :: [SolPropertyResult]
   , smr_srcAbs :: FilePath
+  , -- Each file that it was compiled from, as solc names it, with its digest. The
+    -- companion's own file has no name here. It is empty for bytecode.
+    smr_sources :: [(FilePath, String)]
   }
   deriving (Eq, Show)
 
@@ -404,6 +407,9 @@ vraAddObligation n o a =
 data VerifyReport = VerifyReport
   { vr_source :: T.Text
   , vr_app :: T.Text
+  , -- The app that was being compiled when it needed this one, to deploy it.
+    -- Nothing (null) if this one was compiled for itself.
+    vr_deployedBy :: Maybe T.Text
   , vr_verified :: Bool
   , -- Whether arithmetic overflow/underflow/division were proven safe
     -- (always true under --sol; otherwise setOptions({verifyArithmetic})).
@@ -437,6 +443,7 @@ instance ToJSON VerifyReport where
       [ "vr_schemaVersion" .= reportSchemaVersion
       , "vr_source" .= vr_source
       , "vr_app" .= vr_app
+      , "vr_deployedBy" .= vr_deployedBy
       , "vr_verified" .= vr_verified
       , "vr_verifyArithmetic" .= vr_verifyArithmetic
       , "vr_theoremCount" .= vr_theoremCount
@@ -463,8 +470,8 @@ instance ToJSON VerifyReport where
     where
       RunIdentity {..} = vr_identity
 
-mkVerifyReport :: RunIdentity -> T.Text -> T.Text -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
-mkVerifyReport vr_identity vr_source vr_app vr_verified vr_verifyArithmetic vr_solidity (VerifyReportAccum {..}) =
+mkVerifyReport :: RunIdentity -> T.Text -> T.Text -> Maybe T.Text -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
+mkVerifyReport vr_identity vr_source vr_app vr_deployedBy vr_verified vr_verifyArithmetic vr_solidity (VerifyReportAccum {..}) =
   VerifyReport
     { vr_theoremCount = vra_succ + vra_fail + vra_time
     , vr_succeeded = vra_succ

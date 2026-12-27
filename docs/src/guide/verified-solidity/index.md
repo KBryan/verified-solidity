@@ -46,6 +46,7 @@ A failing compile exits nonzero, prints the usual counterexample ("Violation Wit
 
 Every compile first removes the `verify.json` that an earlier one left for the same app, also without `--sol`, so a report is never about an older program than the last one that was compiled.
 With `--sol`, it removes the other artifacts too.
+It does the same for an app that this one deployed in the earlier compile.
 If the compiler is killed, there can be a `.sol` without a `verify.json`; do not use it.
 
 A contract that is over Ethereum's limits on the size of code fails too, with @{seclink("RETH0002")}, because nobody could deploy it.
@@ -57,6 +58,9 @@ In that case there is no `verify.json` either.
 `verify.json` is a stable, machine-readable summary of what the verifier checked:
 
 + `vr_verified` — whether every theorem was proven, and no companion contract was refused.
++ `vr_deployedBy` — the app that was being compiled when it needed this one, to deploy it with `{!rsh} new Contract`.
+  It is `null` if this app was compiled for itself.
+  Reports made by 0.1.15 do not have this field.
 + `vr_verifyArithmetic` — whether arithmetic safety was among the proven theorems (always `true` under `--sol`).
 + `vr_theoremCount`, `vr_succeeded`, `vr_failed`, `vr_timedOut`, `vr_omittedRepeats` — theorem counts.
 + `vr_modes` — one entry per honesty mode checked (e.g. "ALL participants are honest", "NO participants are honest"), each with its failure count.

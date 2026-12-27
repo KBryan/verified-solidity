@@ -12,6 +12,8 @@ where
 
 import Control.Exception (onException)
 import Control.Monad
+import qualified Data.Aeson as Aeson
+import qualified Data.Aeson.Types as Aeson
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as B16
 import Data.IORef
@@ -115,8 +117,26 @@ removeArtifacts sol dir root forApp = do
       cn <- reverse <$> stripPrefix (reverse ".sol") (reverse c)
       return $ not (null cn) && '.' `notElem` cn
 
+-- The apps with a report in the output directory that says that one of these apps
+-- deploys them. Their names are not in the command, and a compile that fails early
+-- does not get to them.
+deployedBy :: FilePath -> String -> (String -> Bool) -> IO (S.Set String)
+deployedBy dir root forApp = do
+  e <- doesDirectoryExist dir
+  fs <- if e then listDirectory dir else return []
+  fmap (S.fromList . catMaybes) $
+    forM fs $ \f ->
+      case reverse <$> (stripPrefix (reverse ".verify.json") . reverse =<< stripPrefix (root <> ".") f) of
+        Just app | '.' `notElem` app -> do
+          r <- Aeson.decodeStrict <$> BS.readFile (dir </> f)
+          return $ do
+            by <- Aeson.parseMaybe (Aeson..: "vr_deployedBy") =<< r
+            guard $ forApp by
+            return app
+        _ -> return Nothing
+
 mkCompileProg :: CompilerConfig -> CompileDLProg
-mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
+mkCompileProg (CompilerConfig {..}) mparent appDescr outputFile dl = do
   let ccOutput' = wrapOutput (T.pack outputFile <> ".") ccOutput
   let interOut l x = mayOutput (ccOutput' False l) $ flip LTIO.writeFile x
   -- We are now inside the main part of the compiler that actually does
@@ -328,7 +348,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                 concatMap
                   (\smr -> map ((,) smr) $ solCheckFatalProps ccCompanionCheck ccSolOnly smr)
                   companions
-          collisions <- solCheckCollisions companions
+          let collisions = solCheckCollisions companions
           let accepted = null fatals && null collisions
           -- `solc` is what the connector said about compiling the contract:
           -- the settings, and the creation code in hex.
@@ -367,7 +387,7 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
                       _ -> return Nothing
                   let (_, vrf) = ccOutput' True "verify.json"
                   writeVerifyReport vrf $
-                    mkVerifyReport (RunIdentity {..}) (T.pack ccSource) (T.pack outputFile) ok dlo_verifyArithmetic companions acc
+                    mkVerifyReport (RunIdentity {..}) (T.pack ccSource) (T.pack outputFile) (T.pack <$> mparent) ok dlo_verifyArithmetic companions acc
           VerifyReportAccum {..} <- readIORef acc_r
           recordApp $
             AppResult
@@ -383,7 +403,9 @@ mkCompileProg (CompilerConfig {..}) appDescr outputFile dl = do
           unless (ec == ExitSuccess && accepted) $ writeReport False Nothing
           maybeDie ec
           unless (null fatals) $ solDie $ solCheckFatalMsg fatals
-          unless (null collisions) $ solDie $ solCheckCollisionMsg collisions
+          unless (null collisions) $ do
+            dir <- takeDirectory <$> canonicalPath ccSource
+            solDie $ solCheckCollisionMsg dir collisions
           -- This relies on the invariants, so it waits until they are proved.
           -- Nothing below reads its answer, except the reports.
           let sfs = stuckFunds p
@@ -586,13 +608,12 @@ compile (CompilerConfig {..}) = do
   -- Remove every artifact that a previous run left for the apps about to be
   -- compiled, or without --sol their reports, before anything can fail, so an
   -- early failure (parse, eval, a renamed export) never leaves stale output next
-  -- to its source.
-  when (ccSolOnly || not (ccStopAfterEval || ccInstallPkgs)) $
-    removeArtifacts
-      ccSolOnly
-      (takeDirectory $ snd $ ccOutput' True "sol")
-      ccSourceRoot
-      (\app -> maybe True (S.member app) ccTops)
+  -- to its source. That includes the apps that these deployed then.
+  when (ccSolOnly || not (ccStopAfterEval || ccInstallPkgs)) $ do
+    let dir = takeDirectory $ snd $ ccOutput' True "sol"
+    let isTop app = maybe True (S.member app) ccTops
+    children <- deployedBy dir ccSourceRoot isTop
+    removeArtifacts ccSolOnly dir ccSourceRoot $ \app -> isTop app || S.member app children
   -- First, we actually read the source files. This function is the only thing
   -- that will read the disk. It produces a "JS Bundle" which is a map from
   -- locations to code. This is so that we don't read the same module code
