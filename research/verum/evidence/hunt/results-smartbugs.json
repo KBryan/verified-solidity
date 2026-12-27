@@ -245,52 +245,44 @@
     {
      "function": "Collect(uint256)",
      "kind": "only-target-accepts",
-     "times": 2557,
+     "times": 2629,
      "when": "more than they have"
     }
    ],
    "acceptedByBoth": {
-    "Collect(uint256)": 1268,
-    "Deposit()": 1977,
-    "fallback": 618,
-    "receive": 1272
+    "Collect(uint256)": 1378,
+    "Deposit()": 2048,
+    "fallback": 639,
+    "receive": 1306
    },
-   "differences": [
-    {
-     "calls": 2,
-     "function": "Collect(uint256)",
-     "kind": "reentering-differs",
-     "usesPrivileged": false,
-     "when": "from inside"
-    }
-   ],
+   "differences": [],
    "ignored": [
     "Initialized()",
     "SetLogFile(address)",
     "SetMinSum(uint256)"
    ],
-   "outcome": "false alarm",
+   "outcome": "agrees",
    "skipped": 0,
-   "status": "difference"
+   "status": "no-difference-found"
   },
   "Original": {
    "accepted": [
     {
      "function": "Collect(uint256)",
      "kind": "only-target-accepts",
-     "times": 2557,
+     "times": 2590,
      "when": "more than they have"
     }
    ],
    "acceptedByBoth": {
-    "Collect(uint256)": 1268,
-    "Deposit()": 1977,
-    "fallback": 618,
-    "receive": 1272
+    "Collect(uint256)": 1296,
+    "Deposit()": 2006,
+    "fallback": 629,
+    "receive": 1292
    },
    "differences": [
     {
-     "calls": 2,
+     "calls": 3,
      "function": "Collect(uint256)",
      "kind": "reentering-differs",
      "usesPrivileged": false,
@@ -305,7 +297,8 @@
    "outcome": "differs otherwise",
    "skipped": 0,
    "status": "difference"
-  }
+  },
+  "toldApart": true
  },
  "reentrancy-token_bank": {
   "Corrected": {
@@ -319,13 +312,13 @@
     {
      "function": "confirmOwner()",
      "kind": "only-target-accepts",
-     "times": 991,
+     "times": 992,
      "when": "not the next owner"
     },
     {
      "function": "WithdrawToHolder(address,uint256)",
      "kind": "only-target-accepts",
-     "times": 1952,
+     "times": 1953,
      "when": "not the owner"
     },
     {
@@ -337,29 +330,21 @@
    ],
    "acceptedByBoth": {
     "Deposit()": 1251,
-    "WithdrawToHolder(address,uint256)": 317,
+    "WithdrawToHolder(address,uint256)": 318,
     "changeOwner(address)": 339,
     "confirmOwner()": 352,
     "fallback": 402,
     "receive": 814
    },
-   "differences": [
-    {
-     "calls": 4,
-     "function": "WithdrawToHolder(address,uint256)",
-     "kind": "reentering-differs",
-     "usesPrivileged": true,
-     "when": "from inside"
-    }
-   ],
+   "differences": [],
    "ignored": [
     "WitdrawTokenToHolder(address,address,uint256)",
     "WithdrawToken(address,uint256,address)",
     "initTokenBank()"
    ],
-   "outcome": "false alarm",
+   "outcome": "agrees",
    "skipped": 0,
-   "status": "difference"
+   "status": "no-difference-found"
   },
   "Original": {
    "accepted": [
@@ -426,7 +411,7 @@
      "when": ""
     },
     {
-     "calls": 4,
+     "calls": 5,
      "function": "WithdrawToHolder(address,uint256)",
      "kind": "reentering-differs",
      "usesPrivileged": true,
@@ -441,7 +426,8 @@
    "outcome": "differs otherwise",
    "skipped": 0,
    "status": "difference"
-  }
+  },
+  "toldApart": true
  },
  "short_addresses-token": {
   "Original": {

@@ -78,7 +78,8 @@ It runs in CI.
 
 # Second benchmark: contracts that others chose
 
-Recorded on 2026-12-27, with the same versions.
+Recorded on 2026-12-27, with the same versions, and with the tool as it was then.
+The tool was changed afterwards; see the [third benchmark](#third-benchmark-is-reentrancy-told-from-a-call-that-does-nothing), which also has this one again.
 The rules are in the [second part of the protocol](PROTOCOL.md#second-benchmark-contracts-that-others-chose), committed before the adapters and before the first run.
 
 ## Answer
@@ -130,13 +131,60 @@ Three corrections, and nothing in the tool, the table or the rule:
 
 The five were in the first run too, with the same functions and kinds.
 Seeds 2 to 4 find the same five. With them the corrected token bank agrees, because its case is rare: one sequence of 500.
-Both versions of Foundry give the same [`results-smartbugs.json`](results-smartbugs.json).
+Both versions of Foundry gave the same results; [`results-smartbugs.json`](results-smartbugs.json) now has those of the changed tool.
 
 ## Reproducing it
 
 ```bash
 git clone https://github.com/smartbugs/smartbugs-curated && git -C smartbugs-curated checkout 230e649123477eff332742a59a1c7cc6dc286cab
-scripts/check-verum-hunt-smartbugs.py smartbugs-curated solcs    # half a minute; fetches old versions of solc into solcs/
+scripts/check-verum-hunt-smartbugs.py smartbugs-curated solcs    # under a minute; fetches old versions of solc into solcs/
 ```
 
 It is not run in CI, because it fetches the contracts and the compilers.
+
+# Third benchmark: is reentrancy told from a call that does nothing?
+
+Recorded on 2026-12-27, with the same versions.
+The rules are in the [third part of the protocol](PROTOCOL.md#third-benchmark-is-reentrancy-told-from-a-call-that-does-nothing).
+They were committed before the tool was changed, and the change before the six contracts were read.
+
+## Answer
+
+**The problem is solved for contracts of this kind.**
+Five of six were found, which is what the protocol expected and the least that it asked for, and no corrected contract gave a false alarm.
+
+| Contract | Original | Corrected |
+|---|---|---|
+| `0xbaf5…` ETH_VAULT | **found** | agrees |
+| `0x7a87…` PrivateDeposit | **found** | agrees |
+| `0xcead…` WALLET | **found** | agrees |
+| `0xaae1…` DEP_BANK | **found** | agrees |
+| `0xb5e1…` Private_Bank | **found** | agrees |
+| `modifier_reentrancy` | missed: it pays no ether, so no call is made from inside | agrees |
+
+These are the results of the first run, with nothing changed after it.
+Seeds 2 to 4 and both versions of Foundry give the same outcomes.
+The shortest cases have two or three calls, need no privileged account, and say what was taken: in `Private_Bank`, 1.5 ether where the model pays 0.5.
+
+## The second benchmark again
+
+| | Before | Changed tool, the same table | The kind corrected, and a stricter rule |
+|---|---|---|---|
+| Found | 5 of 19 | 5 of 19 | 7 of 19 |
+| Of the 8 that the model forbids | 5 | 5 | 7 |
+| False alarms | 3 of 8 | 1 of 8 | 1 of 8 |
+
+The two that the last column adds are the two of reentrancy: the difference is now there in the original, and not in the corrected contract.
+The table of the protocol has the wrong name for that difference, so by its letter they still do not count, and **5 of 8 is still little**.
+The last column was decided when the results were known.
+It is for the reader to weigh, and not a passed test.
+
+The false alarm that is left is in `lottopollo`, whose model starts some seconds after the contract.
+
+## Limits
+
+- **The five are nearly the same contract.** They are copies of one kind of trap from 2018. This shows that the change was not fitted to two of them, and not that reentrancy is found in other designs.
+- Reentering without a payment is not tried: not in `modifier_reentrancy`, and not with tokens that call their holders.
+- A call from inside that changes something which no view shows is now counted as doing nothing. Before the change it was a difference. The report says how often it happened.
+- The models take a deposit under the published minimum as a gift, as the contracts do. A stricter model would report it.
+- The author of the models, the adapters, the corrected versions and the tool is the same AI agent.

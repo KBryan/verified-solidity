@@ -111,6 +111,7 @@ run:
   check-verum-testnet: "scripts/check-verum-testnet.sh"  # the Base Sepolia driver, on local Anvil chains
   check-verum-hunt: "scripts/check-verum-hunt.sh"  # the comparison of deployed contracts with proved models, on a local chain
   check-verum-hunt-pairs: "scripts/check-verum-hunt-pairs.py"  # does it notice the mistakes in thirteen pairs of contracts?
+  check-verum-hunt-smartbugs: "scripts/check-verum-hunt-smartbugs.py"  # and in contracts that others chose? Fetches them, so not in CI
   deploy-verum-testnet: "scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum"  # simulates; --broadcast sends (needs AA_DEPLOYER_KEY)
   check-verified-examples: "scripts/check-verified-examples.sh"  # curated examples/verified-*: --sol, require vr_verified, build .sol with solc
   compile-example: "REACH_DOCKER=0 ./reach compile examples/argz/index.rsh"
