@@ -4,12 +4,16 @@ proved Verum model of what it should do.
 
 usage: scripts/verum-hunt.py check HUNT.json
        scripts/verum-hunt.py run   HUNT.json OUT
+       scripts/verum-hunt.py replay CASE.json
        scripts/verum-hunt.py --self-test
 
   check  is the hunt complete, and may it run? Reads the target's code, and
          makes no calls on it
   run    also makes the same random calls on both, on a local fork of the
-         chain, and writes OUT/report.json. OUT must be new or empty
+         chain, and writes OUT/report.json, and OUT/case.json with the shortest
+         sequence that it finds for a difference. OUT must be new or empty
+  replay makes the calls of one case again, on the same code, and says whether
+         the same difference shows
 
 A difference is a candidate: the target is wrong, or the model is, and a person
 decides which. Finding none is not proof that the target is safe.
@@ -56,7 +60,10 @@ MODEL_REJECTED = "model-rejected"
 CANNOT_ATTACH = "cannot-attach"
 NOT_COVERED = "not-covered"
 INFRASTRUCTURE = "infrastructure"
-EXIT = {NONE: 0, DIFFERENCE: 1, WRONG_USE: 2, MODEL_REJECTED: 3, CANNOT_ATTACH: 3, NOT_COVERED: 3, INFRASTRUCTURE: 3}
+NOT_REPEATED = "not-repeated"
+KINDS = ("only-target-accepts", "only-model-accepts", "paid-differently", "different-answer", "holds-differently",
+         "different-view")
+EXIT = {NOT_REPEATED: 3, NONE: 0, DIFFERENCE: 1, WRONG_USE: 2, MODEL_REJECTED: 3, CANNOT_ATTACH: 3, NOT_COVERED: 3, INFRASTRUCTURE: 3}
 
 NOT_PROOF = "This is not proof that the contract is safe."
 
@@ -150,7 +157,8 @@ class Hunt:
         except (OSError, ValueError) as e:
             refuse("%s cannot be read: %s" % (path, e))
         only_keys("the hunt", h, ("target", "authority", "model", "adapter", "functions"),
-                  ("disclosure", "assumptions"))
+                  ("disclosure", "assumptions", "accepted"))
+        self.path = os.path.abspath(path)
 
         t = h["target"]
         only_keys("`target`", t, ("chainId", "address", "block"), ("evmVersion",))
@@ -191,6 +199,22 @@ class Hunt:
                 refuse("`functions.%s` must be \"compared\", \"view\" or { \"ignored\": \"why\" }" % name)
         if "compared" not in self.functions.values():
             refuse("no function is compared")
+
+        self.accepted = h.get("accepted", [])
+        if not isinstance(self.accepted, list):
+            refuse("`accepted` must be a list")
+        for a in self.accepted:
+            only_keys("an entry of `accepted`", a, ("function", "kind", "reason"), ("when",))
+            if self.functions.get(a["function"] if isinstance(a["function"], str) else None) != "compared":
+                refuse("`accepted` has `%s`, which is not one compared function" % (a["function"],))
+            if a["kind"] not in KINDS:
+                refuse("`accepted.kind` must be one of " + ", ".join(KINDS))
+            if not is_text(a["reason"]) or not is_text(a.get("when", "x")):
+                refuse("`accepted` needs a reason, and `when` is a text if it is given")
+        whats = [(a["function"], a["kind"], a.get("when")) for a in self.accepted]
+        for f, k, w in whats:
+            if whats.count((f, k, w)) > 1 or (w is not None and (f, k, None) in whats):
+                refuse("`accepted` has %s, %s twice" % (f, k))
 
         self.assumptions = h.get("assumptions", {})
         if not isinstance(self.assumptions, dict) or not all(map(is_text, self.assumptions.values())):
@@ -513,26 +537,85 @@ def failure(chain, code, lines, said):
     return None
 
 
-def compare(hunt, tools, chain, sol, options):
-    """Runs the adapter. Gives what it wrote, and whether all of it did."""
-    w = os.path.join(tools.work, "foundry")
-    for d in ("src", "test/target", "seen"):
-        os.makedirs(os.path.join(w, d))
-    shutil.copy(sol, os.path.join(w, "src", "Model.sol"))
-    shutil.copy(BASE, os.path.join(w, "test", "Hunt.sol"))
-    shutil.copy(hunt.adapter, os.path.join(w, "test", "target", "Adapter.sol"))
-    with open(os.path.join(w, "foundry.toml"), "w") as f:
-        f.write(TOML % json.dumps(tools.at["solc"]))
-    log = os.path.join(w, "seen", "log")
-    open(log, "w").close()
-    with Relay(chain) as relay:
-        r = tools.run("forge", "test", "--match-contract", "^Adapter$", "--match-test", r"^test_hunt\(\)$", cwd=w, env={
-            "HUNT_RPC": relay.url, "HUNT_BLOCK": str(hunt.block), "HUNT_TARGET": hunt.address, "HUNT_EVM": hunt.evm,
-            "HUNT_SEED": str(options["seed"]), "HUNT_SEQUENCES": str(options["sequences"]),
-            "HUNT_CALLS": str(options["calls"])})
-    with open(log) as f:
-        lines = f.read().splitlines()
-    return lines, failure(chain, r.returncode, lines, r.stdout)
+class Bench:
+    """The adapter, the model and the fork, ready to make calls."""
+
+    def __init__(self, hunt, tools, chain, relay, sol, target, options):
+        self.hunt, self.tools, self.chain, self.relay = hunt, tools, chain, relay
+        self.target, self.options = target, options
+        self.dir = os.path.join(tools.work, "foundry")
+        for d in ("src", "test/target", "seen"):
+            os.makedirs(os.path.join(self.dir, d))
+        shutil.copy(sol, os.path.join(self.dir, "src", "Model.sol"))
+        shutil.copy(BASE, os.path.join(self.dir, "test", "Hunt.sol"))
+        shutil.copy(hunt.adapter, os.path.join(self.dir, "test", "target", "Adapter.sol"))
+        with open(os.path.join(self.dir, "foundry.toml"), "w") as f:
+            f.write(TOML % json.dumps(tools.at["solc"]))
+        by_name = {n: s for s, n in target["selectors"].items()}
+        # What Hunt.sol looks for in this is made in `both`.
+        self.accepted = "|" + "|".join("%s %s %s" % (
+            by_name[a["function"]], a["kind"], "0x" + a["when"].encode().hex() if "when" in a else "*")
+            for a in hunt.accepted) + "|"
+
+    def play(self, given=None):
+        """Makes the sequences of `given`, or else random ones. Gives what the
+        adapter wrote, and why that is not a comparison, if it is not."""
+        log, words = (os.path.join(self.dir, "seen", n) for n in ("log", "words"))
+        open(log, "w").close()
+        with open(words, "w") as f:
+            for ws in given or []:
+                f.write("".join("%s\n" % w for w in [len(ws)] + ws))
+        r = self.tools.run(
+            "forge", "test", "--match-contract", "^Adapter$", "--match-test", r"^test_hunt\(\)$", cwd=self.dir, env={
+                "HUNT_RPC": self.relay.url, "HUNT_BLOCK": str(self.hunt.block), "HUNT_TARGET": self.hunt.address,
+                "HUNT_EVM": self.hunt.evm, "HUNT_ACCEPTED": self.accepted, "HUNT_REPLAY": str(int(given is not None)),
+                "HUNT_SEED": str(self.options["seed"]), "HUNT_SEQUENCES": str(self.options["sequences"]),
+                "HUNT_CALLS": str(self.options["calls"])})
+        with open(log) as f:
+            lines = f.read().splitlines()
+        return lines, failure(self.chain, r.returncode, lines, r.stdout)
+
+    def each(self, given):
+        """What each of the given sequences showed, by itself."""
+        lines, why = self.play(given)
+        if why:
+            raise Stop(INFRASTRUCTURE, why)
+        actors = [ln for ln in lines if ln.startswith("actor ")]
+        parts = []
+        for ln in lines:
+            if ln == "sequence":
+                parts.append(actors + [ln])
+            elif parts:
+                parts[-1].append(ln)
+        if len(parts) != len(given):
+            raise Stop(INFRASTRUCTURE, "only %d of %d sequences were made" % (len(parts), len(given)))
+        return [understand(p, self.target, self.hunt.functions, self.hunt.accepted) for p in parts]
+
+
+def same_difference(d, e):
+    return all(d[k] == e[k] for k in ("function", "kind", "when")) and d["needsPrivileged"] >= e["needsPrivileged"]
+
+
+def shorter(words):
+    """The sequence without each half, each quarter, and so on to each word."""
+    size, found = len(words), []
+    while size > 1:
+        size = (size + 1) // 2
+        found += [words[:i] + words[i + size:] for i in range(0, len(words), size)]
+    return [w for w in found if w]
+
+
+def shorten(d, each):
+    """The same difference, from a sequence in which every word is needed."""
+    while True:
+        tries = shorter(d["words"])
+        if not tries:
+            return d
+        shown = [e for seen in each(tries) for e in seen["differences"] if same_difference(d, e)]
+        best = min(shown, key=lambda e: len(e["words"]), default=d)
+        if len(best["words"]) >= len(d["words"]):
+            return d
+        d = dict(best, times=d["times"])
 
 
 def text(hexed):
@@ -547,12 +630,13 @@ def reason(hexed):
     return "it reverted with " + hexed[:74]
 
 
-def understand(lines, target, functions):
+def understand(lines, target, functions, accepted=()):
     """What the lines of the adapter say. Raises Stop if they make no sense."""
     selectors = target["selectors"]
     seen = {"calls": {n: {"accepted": 0, "refused": 0} for n, how in functions.items() if how == "compared"},
             "views": {n: 0 for n, how in functions.items() if how == "view"},
-            "skipped": {}, "sequences": 0, "complete": False, "differences": {}}
+            "skipped": {}, "sequences": 0, "complete": False, "differences": {},
+            "accepted": [dict(a, times=0) for a in accepted]}
     privileged, words, calls = {}, [], []
 
     def name(data, how):
@@ -585,12 +669,22 @@ def understand(lines, target, functions):
                           "modelAccepts": ok_m == "true"})
             if ok_t == ok_m:
                 seen["calls"][n]["accepted" if ok_t == "true" else "refused"] += 1
-        elif k == "difference":
-            d = {"kind": v[0], "function": calls[-1]["function"], "detail": text(v[1]), "words": list(words),
+        elif k in ("difference", "accepted"):
+            c, when = calls[-1], text(v[1])
+            if c["targetAccepts"] == c["modelAccepts"]:  # they differ in something else, so it was not the same
+                seen["calls"][c["function"]]["accepted" if c["targetAccepts"] else "refused"] -= 1
+            if k == "accepted":
+                a = next(a for a in seen["accepted"] if a["function"] == c["function"] and a["kind"] == v[0]
+                         and a.get("when", when) == when)
+                a["times"] += 1
+                c["undone"] = True
+                continue
+            d = {"kind": v[0], "function": c["function"], "when": when, "detail": text(v[2]), "words": list(words),
                  "calls": list(calls), "times": 1,
                  # Of the calls that did something. A refused one gives nothing to a thief.
-                 "needsPrivileged": any(c["privileged"] and c["targetAccepts"] for c in calls)}
-            key = (d["kind"], d["function"])
+                 "needsPrivileged": any(c["privileged"] and c["targetAccepts"] and "undone" not in c
+                                        for c in calls)}
+            key = (d["kind"], d["function"], when)
             old = seen["differences"].get(key)
             if old:
                 d["times"] += old["times"]
@@ -629,8 +723,8 @@ def describe(report):
     if report["detail"]:
         lines.append(report["detail"])
     for d in report["differences"]:
-        lines.append("- %s: %s, in %d sequences; the shortest kept has %d calls and %s%s" % (
-            d["function"], d["kind"], d["times"], len(d["calls"]),
+        lines.append("- %s: %s%s, in %d sequences; the shortest found has %d calls and %s%s" % (
+            d["function"], d["kind"], " when " + d["when"] if d["when"] else "", d["times"], len(d["calls"]),
             "needs a privileged account" if d["needsPrivileged"] else "needs no privileged account",
             " (target / model: %s)" % d["detail"] if d["detail"] else ""))
     if report["differences"]:
@@ -647,6 +741,11 @@ def describe(report):
                         ("skipped by the adapter", ["%d x %s" % (k, r) for r, k in n["skipped"].items()])):
         if names:
             lines.append("not compared, %s: %s" % (what, "; ".join(names)))
+    for a in report["accepted"]:
+        lines.append("accepted, %d times: %s: %s%s (%s)" % (
+            a["times"], a["function"], a["kind"], " when " + a["when"] if "when" in a else ", whenever", a["reason"]))
+        if not a["times"]:
+            lines.append("  It never happened: take it out, or it could hide something later.")
     for k, v in report["assumptions"].items():
         lines.append("assumed, %s: %s" % (k, v))
     lines.append(NOT_PROOF)
@@ -666,7 +765,7 @@ def make_report(hunt, tools, chain, target, claims, seen, status, detail, option
         "authority": {"kind": hunt.authority, "url": hunt.authority_url}, "disclosure": hunt.disclosure,
         "assumptions": hunt.assumptions,
         "model": {"sha256": digest(hunt.model), "claimsProved": claims}, "adapter": {"sha256": digest(hunt.adapter)},
-        "differences": seen["differences"],
+        "differences": seen["differences"], "accepted": seen["accepted"],
         "compared": {"calls": seen["calls"], "views": {n: k for n, k in seen["views"].items() if k},
                      "sequences": seen["sequences"], "callsInEach": options["calls"], "seed": options["seed"]},
         "notCompared": {"ignored": {n: how["ignored"] for n, how in hunt.functions.items() if isinstance(how, dict)},
@@ -685,9 +784,71 @@ def rpc_url():
     return url
 
 
+def write(out, name, what):
+    """All of it, or nothing, and only for its owner."""
+    part = os.path.join(out, "." + name)
+    with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+        json.dump(what, f, indent=1)
+        f.write("\n")
+    os.rename(part, os.path.join(out, name))
+    print("written: " + os.path.join(out, name))
+
+
+def case_of(hunt, target, d):
+    return {"format": "verum-hunt-case/1", "hunt": hunt.path,
+            "target": {"chainId": hunt.chain, "address": hunt.address, "block": hunt.block, "evmVersion": hunt.evm,
+                       "codeHash": target["codeHash"]},
+            "model": digest(hunt.model), "adapter": digest(hunt.adapter), "difference": d}
+
+
+def read_case(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            c = json.load(f)
+        d = c["difference"]
+        if c["format"] != "verum-hunt-case/1" or not d["words"] or not all(
+                re.fullmatch(r"\d{1,78}", w) for w in d["words"]):
+            raise ValueError("it is not a case")
+        for k in ("function", "kind", "when", "needsPrivileged"):
+            d[k]
+        for k in ("hunt", "model", "adapter"):
+            c[k] + ""
+        c["target"]["codeHash"] + ""
+        return c
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        refuse("%s cannot be read as a case: %s: %s" % (path, type(e).__name__, e))
+
+
+def replay(case, hunt, target, bench):
+    d = case["difference"]
+    if case["target"]["codeHash"] != target["codeHash"]:
+        refuse("the case is about code %s, and the hunt is now about %s" % (
+            case["target"]["codeHash"], target["codeHash"]))
+    for what, now in (("model", digest(hunt.model)), ("adapter", digest(hunt.adapter))):
+        if case[what] != now:
+            print("note: the %s has changed since the case was written" % what)
+    seen, = bench.each([d["words"]])
+    shown = next((e for e in seen["differences"] if same_difference(d, e)), None)
+    what = "%s: %s%s" % (d["function"], d["kind"], " when " + d["when"] if d["when"] else "")
+    if not shown:
+        other = "".join("; it shows %s: %s instead" % (e["function"], e["kind"]) for e in seen["differences"])
+        raise Stop(NOT_REPEATED, "the case no longer shows %s%s. That is about this sequence only: run the hunt again"
+                   % (what, other))
+    print("%s: %s, on code %s" % (DIFFERENCE, what, target["codeHash"]))
+    for c in shown["calls"]:
+        print("  %s%s calls %s with %s wei: target %s, model %s%s\n    %s" % (
+            c["caller"], " (privileged)" if c["privileged"] else "", c["function"], c["value"],
+            "accepts" if c["targetAccepts"] else "refuses", "accepts" if c["modelAccepts"] else "refuses",
+            "; accepted, and undone" if "undone" in c else "", c["data"]))
+    if shown["detail"]:
+        print("  target / model: " + shown["detail"])
+    return EXIT[DIFFERENCE]
+
+
 def hunt_(command, path, outdir, options):
     # Everything that can be refused without asking the chain comes first.
-    hunt = Hunt(path)
+    case = read_case(path) if command == "replay" else None
+    hunt = Hunt(case["hunt"] if case else path)
     chain = Chain(rpc_url())
     out = output(hunt, outdir) if command == "run" else None
     with tempfile.TemporaryDirectory(prefix="verum-hunt.") as work:
@@ -700,26 +861,32 @@ def hunt_(command, path, outdir, options):
             if target["codeChangedSince"]:
                 print("WARNING: the code at this address has changed since block %d" % hunt.block)
             return 0
-        lines, why = compare(hunt, tools, chain, sol, options)
-        try:
-            seen = understand(lines, target, hunt.functions)
-        except (ValueError, IndexError, KeyError):
-            # A line that is cut short, after a failure that says more.
-            raise Stop(INFRASTRUCTURE, why or "what the adapter wrote cannot be read")
-        except Stop as e:
-            raise Stop(INFRASTRUCTURE, why) if why else e
-        status, detail = conclude(seen, why, options["sequences"])
+        with Relay(chain) as relay:
+            bench = Bench(hunt, tools, chain, relay, sol, target, options)
+            if case:
+                return replay(case, hunt, target, bench)
+            lines, why = bench.play()
+            try:
+                seen = understand(lines, target, hunt.functions, hunt.accepted)
+            except (ValueError, IndexError, KeyError, StopIteration):
+                # A line that is cut short, after a failure that says more.
+                raise Stop(INFRASTRUCTURE, why or "what the adapter wrote cannot be read")
+            except Stop as e:
+                raise Stop(INFRASTRUCTURE, why) if why else e
+            status, detail = conclude(seen, why, options["sequences"])
+            if status == DIFFERENCE:
+                try:
+                    seen["differences"] = [shorten(d, bench.each) for d in seen["differences"]]
+                except Stop as e:
+                    # What was found is still true.
+                    detail = "not every sequence could be shortened: " + e.detail
         report = make_report(hunt, tools, chain, target, claims, seen, status, detail, options)
         print(describe(report))
         # An unfinished run leaves no report. What it found is still kept.
-        name = "report.json" if status != INFRASTRUCTURE else "unfinished.json" if seen["differences"] else None
-        if name:
-            part = os.path.join(out, "." + name)
-            with open(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
-                json.dump(report, f, indent=1)
-                f.write("\n")
-            os.rename(part, os.path.join(out, name))
-            print("written: " + os.path.join(out, name))
+        for i, d in enumerate(seen["differences"], 1):
+            write(out, "case.json" if i == 1 else "case-%d.json" % i, case_of(hunt, target, d))
+        if status != INFRASTRUCTURE:
+            write(out, "report.json", report)
         return EXIT[status]
 
 
@@ -787,7 +954,9 @@ def self_test():
             return Hunt(path)
 
         def test_refuses_an_incomplete_hunt(self):
+            ok = {"function": "f()", "kind": KINDS[0], "reason": "why"}
             self.hunt()
+            self.hunt({"accepted": [dict(ok, when="x"), dict(ok, when="y"), dict(ok, kind=KINDS[1])]})
             self.hunt({"authority": {"kind": "programme", "url": "https://x.org/b"}, "disclosure": "a@x.org",
                        "target.chainId": 1})
             self.hunt({"functions": {"f((uint256,address)[],bytes)": "compared", "0x01020304": {"ignored": "why"},
@@ -804,7 +973,12 @@ def self_test():
                 {"functions": {}}, {"functions": {"f()": "view"}}, {"functions": {"f()": "compared", "g()": "skip"}},
                 {"functions": {"f()": "compared", "g()": {"ignored": ""}}}, {"functions": {"f": "compared"}},
                 {"model": "none.verum"}, {"model": "A.sol"}, {"adapter": "none.sol"}, {"extra": 1},
-                {"assumptions": {"delegatecall": ""}}, {"assumptions": "none"},
+                {"accepted": {}}, {"accepted": ["f()"]}, {"accepted": [{"function": "f()", "kind": KINDS[0]}]},
+                {"accepted": [dict(ok, reason=" ")]}, {"accepted": [dict(ok, function="*")]},
+                {"accepted": [dict(ok, function=["f()"])]}, {"accepted": [dict(ok, function="g()")]},
+                {"accepted": [dict(ok, function="h()")]}, {"accepted": [dict(ok, kind="*")]},
+                {"accepted": [dict(ok, when="")]}, {"accepted": [ok, ok]}, {"accepted": [ok, dict(ok, when="x")]},
+                {"accepted": [dict(ok, always=True)]}, {"assumptions": {"delegatecall": ""}}, {"assumptions": "none"},
             ):
                 with self.subTest(changes=str(changes)), self.assertRaises(Stop) as e:
                     self.hunt(changes)
@@ -905,15 +1079,15 @@ def self_test():
                               ("00605bf4", False), ("00f45b00", False), ("", False)):
                 self.assertEqual(delegates(bytes.fromhex(code)), yes, code)
 
-        def outcome(self, lines, why=None, sequences=1):
+        def outcome(self, lines, why=None, sequences=1, accepted=()):
             target = {"selectors": {"0x01020304": "f()", "0x05060708": "g()", "0x": "receive"}, "found": {"0x01020304"},
                       "codeHash": "0x00", "codeChangedSince": True}
             functions = dict(good["functions"], receive={"ignored": "why"})
-            seen = understand(lines, target, functions)
+            seen = understand(lines, target, functions, accepted)
             status, detail = conclude(seen, why, sequences)
             report = {"status": status, "detail": detail, "differences": seen["differences"],
                       "target": dict(good["target"], **target), "authority": {"kind": "own"}, "disclosure": "a@x.org",
-                      "assumptions": {"x": "y"}, "compared": seen,
+                      "assumptions": {"x": "y"}, "compared": seen, "accepted": seen["accepted"],
                       "notCompared": {"ignored": {}, "views": ["g()"], "skipped": seen["skipped"],
                                       "callsWithoutData": True}}
             return status, seen, describe(report)
@@ -946,7 +1120,7 @@ def self_test():
         def test_differences(self):
             start = ["actor 0xAa true", "actor 0xBb false"]
             owner, other = ("call %s 0 0x01020304 0x0a true false" % w for w in ("0xAa", "0xBb"))
-            differs = "difference only-target-accepts 0x"
+            differs = "difference only-target-accepts 0x 0x"
             fine = "call 0xBb 0 0x01020304 0x0a true true"
             status, seen, said = self.outcome(start + ["sequence", owner, differs, "sequence", fine, other, differs,
                                                        "sequence", fine, fine, other, differs, "end"], None, 3)
@@ -957,9 +1131,53 @@ def self_test():
             self.assertIn("a@x.org", said)
             self.assertEqual(self.outcome(start + ["sequence", other, differs], "forge failed")[0], INFRASTRUCTURE)
 
+        def test_accepted_differences(self):
+            start = ["actor 0xAa true", "actor 0xBb false", "sequence"]
+            entry = {"function": "f()", "kind": "paid-differently", "when": "idle", "reason": "why"}
+            both = "call 0xAa 0 0x01020304 0x0a true true"
+            idle = "0x" + b"idle".hex()
+            taken = [both, "accepted paid-differently " + idle]
+            # Accepted by both, but it was undone, so it compared nothing.
+            status, seen, said = self.outcome(start + taken + ["end"], accepted=[entry])
+            self.assertEqual((status, seen["accepted"][0]["times"]), (NOT_COVERED, 1))
+            self.assertIn("accepted, 1 times: f(): paid-differently when idle (why)", said)
+            self.assertEqual(self.outcome(start + taken + [both, "end"], accepted=[entry])[0], NONE)
+            self.assertIn("never happened", self.outcome(start + [both, "end"], accepted=[entry])[2])
+            # A call of the owner that was undone is not needed for what a stranger does after it.
+            status, seen, _ = self.outcome(start + taken + ["call 0xBb 0 0x01020304 0x0a true false",
+                                                            "difference only-target-accepts 0x 0x", "end"],
+                                           accepted=[entry])
+            self.assertEqual((status, seen["differences"][0]["needsPrivileged"]), (DIFFERENCE, False))
+
+        def test_shorten(self):
+            def d(words, **more):
+                return dict({"function": "f()", "kind": "k", "when": "", "needsPrivileged": False, "words": words,
+                             "times": 5}, **more)
+
+            def shows(needed, **more):
+                def each(tries):
+                    asked.append(len(tries))
+                    # In order, and with others between them.
+                    return [{"differences": [d(t, **dict(more, times=1))] if in_order(needed, t) else []}
+                            for t in tries]
+                return each
+
+            def in_order(needed, words):
+                it = iter(words)
+                return all(n in it for n in needed)
+
+            words = [str(i) for i in range(40)]
+            for needed in (["39"], ["0"], ["3", "17", "39"], ["5", "6", "7"], words):
+                asked = []
+                e = shorten(d(words), shows(needed))
+                self.assertEqual((e["words"], e["times"]), (needed, 5))
+            for other in ({"kind": "x"}, {"function": "g()"}, {"when": "x"}, {"needsPrivileged": True}):
+                self.assertEqual(shorten(d(words), shows(["39"], **other))["words"], words, other)
+            self.assertEqual(shorten(d(["1"]), None)["words"], ["1"])
+
         def test_what_is_said_of_the_target(self):
             start = ["actor 0xAa true", "sequence", "call 0xAa 0 0x01020304 0x0a true %s"]
-            for ok, more in (("true", []), ("false", ["difference only-target-accepts 0x"])):
+            for ok, more in (("true", []), ("false", ["difference only-target-accepts 0x 0x"])):
                 _, _, said = self.outcome([ln % ok if "%" in ln else ln for ln in start] + more + ["end"])
                 self.assertIn(NOT_PROOF, said)
                 self.assertIn("has changed since", said)
@@ -975,9 +1193,9 @@ def main():
     ap = argparse.ArgumentParser(prog="verum-hunt.py", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="command", required=True)
-    for c in ("check", "run"):
+    for c in ("check", "run", "replay"):
         p = sub.add_parser(c)
-        p.add_argument("hunt")
+        p.add_argument("case" if c == "replay" else "hunt")
         if c == "run":
             p.add_argument("out")
     a = ap.parse_args()
@@ -988,7 +1206,7 @@ def main():
     if min(options.values()) < 0 or min(options.get("sequences"), options.get("calls", 0)) < 1:
         ap.error("SEED is a number, and SEQUENCES and CALLS are at least 1")
     try:
-        return hunt_(a.command, a.hunt, getattr(a, "out", None), options)
+        return hunt_(a.command, a.case if a.command == "replay" else a.hunt, getattr(a, "out", None), options)
     except Stop as e:
         print("%s: %s" % (e.status, e.detail))
         return EXIT[e.status]

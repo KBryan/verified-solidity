@@ -49,11 +49,10 @@ contract Adapter is Hunt {
             ) {
                 (count, payee, value, waiting) = (count + 1, to, n, true);
             }
-        } else if (!waiting) {
-            skip("approve when nothing is proposed: the model accepts it from an owner and changes nothing");
         } else {
+            if (!waiting) when("nothing is proposed");
             // Usually the payment that was proposed; sometimes another one.
-            uint256 id = pick(word, 2, 8) == 0 ? count - 1 : count;
+            uint256 id = pick(word, 2, 8) == 0 ? count + 1 : count;
             address to = pick(word, 3, 8) == 0 ? actors[pick(word, 4, 4)] : payee;
             uint256 n = pick(word, 5, 8) == 0 ? amount(word, 6, value) : value;
             if (
