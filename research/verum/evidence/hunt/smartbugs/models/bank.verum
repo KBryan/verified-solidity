@@ -1,0 +1,56 @@
+verum 0.1
+// Everybody has a balance, and takes what they want of it. A deposit of less
+// than `least` is a gift, and who has less than `minSum` cannot take anything:
+// the contracts publish both numbers. The balances are proved to be covered.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { least: UInt, minSum: UInt }
+  api Holder by anyone {
+    deposit: (UInt) -> ()
+    give: (UInt) -> ()
+    collect: (UInt) -> ()
+  }
+  view Bank { balances: (Address) -> UInt }
+
+  at Deployer { let (least, minSum) = reveal((interact.least, interact.minSum)) }
+  Deployer publishes (least, minSum) {
+    let saved = Map.new(UInt)
+    fn held(who: Address) -> UInt = fromSome(saved[who], 0)
+    Bank.balances = held
+
+    // Stops at UInt.max instead of overflowing. It is only for the proof.
+    fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+
+    reduce (gifts = 0, total = 0)
+      invariant total < UInt.max and gifts <= UInt.max - total, "the sum is exact"
+      invariant balance() == gifts + total, "the balances are covered"
+      invariant Map.reduce(saved, 0, addUp) == total, "the balances add up"
+      while true {
+        on api Holder.deposit(amount)
+          checking { check(amount < UInt.max - gifts - total, "full") }
+          paying amount
+          as k {
+          let credited = if amount >= least { amount } else { 0 }
+          saved[this] = held(this) + credited
+          k(())
+          next (gifts + (amount - credited), total + credited)
+        }
+        on api Holder.give(amount)
+          checking { check(amount < UInt.max - gifts - total, "full") }
+          paying amount
+          as k {
+          k(())
+          next (gifts + amount, total)
+        }
+        on api Holder.collect(amount)
+          checking { check(amount <= held(this) and held(this) >= minSum, "not enough") }
+          as k {
+          saved[this] = held(this) - amount
+          transfer amount to this
+          k(())
+          next (gifts, total - amount)
+        }
+      }
+  }
+}

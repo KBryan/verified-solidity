@@ -1,0 +1,26 @@
+verum 0.1
+// Whoever has no tokens can have 20, once.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { }
+  api Holder by rule { claim: () -> () }
+  view Drop { tokens: (Address) -> UInt }
+
+  Deployer publishes () {
+    let has = Map.new(UInt)
+    fn tokens(who: Address) -> UInt = fromSome(has[who], 0)
+    Drop.tokens = tokens
+    reduce (rounds = true)
+      invariant balance() == 0
+      while true {
+        on api Holder.claim()
+          allowing tokens(this) == 0
+          as k {
+          has[this] = 20
+          k(())
+          next rounds
+        }
+      }
+  }
+}

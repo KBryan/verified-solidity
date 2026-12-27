@@ -229,3 +229,10 @@ It is run again with the changed tool, and nothing else changed.
 Two counts are given: by its table as it was written, and with the kind of the two reentrancy contracts corrected to `reentering-differs` and the stricter rule for "found" above.
 Its rule for "little" stays: fewer than 6 of 8.
 The second count is made after the results were known, and cannot by itself show that the tool is good.
+
+## Added after reading the six contracts, and before any was run
+
+- Four are banks, one of them (`0xcead…`) with a time until which a balance is locked. Three of the four keep a deposit under a published minimum and credit nothing.
+  The model takes that as a gift, as it does a payment without a function. A stricter model would report it in both versions.
+- `modifier_reentrancy` pays nothing, as expected.
+- In the corrected version of the last, the check for no balance comes after the call to the other contract.

@@ -10,12 +10,14 @@ authors' licences. SOLCS is a directory for old versions of solc, which are
 fetched from binaries.soliditylang.org into it, and checked, if they are missing.
 
 Deploys the contracts to a local chain and compares each with its port in
-research/verum/evidence/smartbugs/ports. The adapters are in
-research/verum/evidence/hunt/smartbugs, and the second part of PROTOCOL.md there
-says what counts as found. Where a difference is expected, the contract is also
+research/verum/evidence/smartbugs/ports, or with a model in
+research/verum/evidence/hunt/smartbugs/models. The adapters are in
+research/verum/evidence/hunt/smartbugs, and the second and third part of
+PROTOCOL.md there say what counts as found. Where a difference is expected, the contract is also
 compared with the lines in FIXES changed, to look for false alarms.
 
-The results must be those in results-smartbugs.json; --accept rewrites it. With
+The results must be those in results-smartbugs.json and results-reentrancy.json;
+--accept rewrites them. With
 names, only those are run, and nothing is compared.
 
 Not run in CI, because it fetches things. Needs what verum-hunt.py needs,
@@ -39,7 +41,7 @@ spec.loader.exec_module(pairs)
 sh = pairs.sh
 
 HUNTS = os.path.join(pairs.HERE, "smartbugs")
-RESULTS = os.path.join(pairs.HERE, "results-smartbugs.json")
+RESULTS, RESULTS_THIRD = (os.path.join(pairs.HERE, "results-%s.json" % n) for n in ("smartbugs", "reentrancy"))
 COMMIT = "230e649123477eff332742a59a1c7cc6dc286cab"
 BLOCK = 60
 # A little before 2019, which is when the crowdsale ends.
@@ -59,6 +61,13 @@ TARGETS = {
     "front_running-reward": ("front_running/eth_tx_order_dependence_minimal.sol", "EthTxOrderDependenceMinimal", "", []),
     "reentrancy-private_eth_cell": ("reentrancy/0x4e73b32ed6c35f570686b89848e5f39f20ecc106.sol", "PRIVATE_ETH_CELL", "",
                                     [("SetMinSum(uint256)", "1"), ("SetLogFile(address)", "{log}"), ("Initialized()",)]),
+    "reentrancy-dep_bank": ("reentrancy/0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8.sol", "DEP_BANK", "",
+                            [("SetMinSum(uint256)", "1"), ("SetLogFile(address)", "{log}"), ("Initialized()",)]),
+    "reentrancy-eth_vault": ("reentrancy/0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f.sol", "ETH_VAULT", "{log}", []),
+    "reentrancy-modifier": ("reentrancy/modifier_reentrancy.sol", "ModifierEntrancy", "", []),
+    "reentrancy-private_bank": ("reentrancy/0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12.sol", "Private_Bank", "{log}", []),
+    "reentrancy-private_deposit": ("reentrancy/0x7a8721a9d64c74da899424c1b52acbf58ddc9782.sol", "PrivateDeposit", "", []),
+    "reentrancy-wallet": ("reentrancy/0xcead721ef5b11f1a7b530171aab69b16c5e66b6e.sol", "WALLET", "{log}", []),
     "reentrancy-token_bank": ("reentrancy/0x627fa62ccbb1c1b04ffaecd72a53e37fc0e17839.sol", "TokenBank", "",
                               [("initTokenBank()",)]),
     "short_addresses-token": ("short_addresses/short_address_example.sol", "MyToken", "", []),
@@ -90,6 +99,15 @@ FIXES = {
     "unchecked_low_level_calls-block_reward": [
         ('fuck.call(bytes4(sha3("giveBlockReward()")));', 'require(fuck.call(bytes4(sha3("giveBlockReward()"))));')],
 }
+for n, take in (("dep_bank", "balances[msg.sender]"), ("eth_vault", "balances[msg.sender]"),
+                ("private_bank", "balances[msg.sender]"), ("private_deposit", "balances[msg.sender]"), ("wallet", "acc.balance")):
+    FIXES["reentrancy-" + n] = [("if(msg.sender.call.value(_am)())", take + " -= _am; if(msg.sender.call.value(_am)())"),
+                                ("                %s-=_am;\n" % take, "")]
+FIXES["reentrancy-modifier"] = [("function airDrop() hasNoBalance supportsToken", "function airDrop() supportsToken hasNoBalance")]
+# The third benchmark, and what must be `reentering-differs` in the original and not in the corrected one.
+THIRD = {"reentrancy-dep_bank": "Collect(uint256)", "reentrancy-eth_vault": "CashOut(uint256)",
+         "reentrancy-modifier": "airDrop()", "reentrancy-private_bank": "CashOut(uint256)",
+         "reentrancy-private_deposit": "CashOut(uint256)", "reentrancy-wallet": "Collect(uint256)"}
 # From PROTOCOL.md: what shows the mistake that the label is about.
 SHOWS = {
     "access_control-constructor_name": ("missing()", "only-target-accepts", ""),
@@ -140,17 +158,8 @@ def compile_(solc, source, contract, runtime=False):
     return "0x" + found[contract]["bin-runtime" if runtime else "bin"]
 
 
-def main():
-    args = [a for a in sys.argv[1:] if a != "--accept"]
-    accept, names = "--accept" in sys.argv, args[2:]
-    if len(args) < 2 or any(a.startswith("-") for a in args) or (names and accept) or set(names) - set(TARGETS):
-        sys.exit(__doc__)
-    dataset, solcs = map(os.path.abspath, args[:2])
-    if sh("git", "-C", dataset, "rev-parse", "HEAD") != COMMIT or sh("git", "-C", dataset, "status", "--porcelain"):
-        sys.exit("%s is not a clean clone at %s" % (dataset, COMMIT))
-    with open(os.path.join(dataset, "vulnerabilities.json")) as f:
-        versions = {v["path"]: v["pragma"] for v in json.load(f)}
-
+def hunts(names, dataset, solcs, versions):
+    """Runs those on a chain of their own. Gives what pairs.run does, by name and version."""
     with tempfile.TemporaryDirectory(prefix="verum-hunt-smartbugs.") as work, \
             pairs.local_chain("--timestamp", str(TIME)) as rpc:
 
@@ -161,7 +170,7 @@ def main():
             return r["contractAddress"]
 
         at = {}
-        for name in names or TARGETS:
+        for name in names:
             path, contract, ctor, calls = TARGETS[name]
             version = versions["dataset/" + path]
             solc = compiler("0.4.11" if tuple(map(int, version.split("."))) < (0, 4, 11) else version, solcs)
@@ -176,8 +185,11 @@ def main():
                     fixed = fixed.replace(a, b)
                 sources["Corrected"] = fixed
             for twin, source in sources.items():
-                at[name, twin] = a = deploy(compile_(solc, source, contract) + ctor)
-                log = deploy(compile_(solc, source, "LogFile")) if any("{log}" in c for c in calls) else None
+                log = None
+                if ctor == "{log}" or any("{log}" in c for c in calls):
+                    log = deploy(compile_(solc, source, "LogFile" if "contract LogFile" in source else "Log"))
+                args = log[2:].rjust(64, "0") if ctor == "{log}" else ctor
+                at[name, twin] = a = deploy(compile_(solc, source, contract) + args)
                 for sig, *values in calls:
                     sh("cast", "send", a, sig, *[log if v == "{log}" else v for v in values],
                        "--rpc-url", rpc, "--private-key", pairs.KEY)
@@ -188,8 +200,26 @@ def main():
             raise RuntimeError("the set-up took %d blocks" % now)
         sh("cast", "rpc", "anvil_mine", hex(BLOCK - now), "--rpc-url", rpc)
         with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", "4"))) as pool:
-            done = dict(zip(at, pool.map(lambda k: pairs.run(
+            return dict(zip(at, pool.map(lambda k: pairs.run(
                 "-".join(k), os.path.join(HUNTS, k[0], "hunt.json"), at[k], BLOCK, rpc, work), at)))
+
+
+def main():
+    args = [a for a in sys.argv[1:] if a != "--accept"]
+    accept, names = "--accept" in sys.argv, args[2:]
+    if len(args) < 2 or any(a.startswith("-") for a in args) or (names and accept) or set(names) - set(TARGETS):
+        sys.exit(__doc__)
+    dataset, solcs = map(os.path.abspath, args[:2])
+    if sh("git", "-C", dataset, "rev-parse", "HEAD") != COMMIT or sh("git", "-C", dataset, "status", "--porcelain"):
+        sys.exit("%s is not a clean clone at %s" % (dataset, COMMIT))
+    with open(os.path.join(dataset, "vulnerabilities.json")) as f:
+        versions = {v["path"]: v["pragma"] for v in json.load(f)}
+
+    chosen = names or list(TARGETS)
+    done = {}
+    for group in ([n for n in chosen if n not in THIRD], [n for n in chosen if n in THIRD]):
+        if group:
+            done.update(hunts(group, dataset, solcs, versions))
 
     got = {} if names else {n: {"Original": {"outcome": why.split(":")[0], "why": why}} for n, why in NOT_RUN.items()}
     for (n, twin), (r, said) in done.items():
@@ -203,20 +233,33 @@ def main():
         got.setdefault(n, {})[twin] = dict(r, outcome=o)
         if names or r["status"] not in ("difference", "no-difference-found"):
             print("%s, %s:\n%s" % (n, twin, said))
+    for n, function in [*THIRD.items(), ("reentrancy-private_eth_cell", "Collect(uint256)"),
+                        ("reentrancy-token_bank", "WithdrawToHolder(address,uint256)")]:
+        if n in got:
+            shown = ["reentering-differs" in [x["kind"] for x in got[n][t].get("differences", []) if x["function"] == function]
+                     for t in ("Original", "Corrected")]
+            told = shown == [True, False]
+            got[n]["toldApart"] = told
+            if n in THIRD:
+                o = got[n]["Original"]
+                o["outcome"] = "found" if told else "differs otherwise" if o.get("differences") else o["outcome"]
     for n, r in sorted(got.items()):
         print("%-40s %-18s %s" % (n, r["Original"]["outcome"], r.get("Corrected", {}).get("outcome", "")))
     if names:
         return 0
-    if accept:
-        with open(RESULTS, "w") as f:
-            json.dump(got, f, indent=1, sort_keys=True)
-            f.write("\n")
-        return 0
-    with open(RESULTS) as f:
-        if json.load(f) != got:
-            print("the results are not those in results-smartbugs.json; see what changed with --accept")
-            return 1
-    return 0
+    ok = True
+    for path, part in ((RESULTS, {n: r for n, r in got.items() if n not in THIRD}),
+                       (RESULTS_THIRD, {n: r for n, r in got.items() if n in THIRD})):
+        if accept:
+            with open(path, "w") as f:
+                json.dump(part, f, indent=1, sort_keys=True)
+                f.write("\n")
+            continue
+        with open(path) as f:
+            if json.load(f) != part:
+                print("the results are not those in %s; see what changed with --accept" % os.path.basename(path))
+                ok = False
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":
