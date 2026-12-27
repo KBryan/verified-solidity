@@ -27,6 +27,8 @@ export const main = Reach.App(() => {
   const amt = 1;
   commit();
   Creator.pay([[amt, nftId]]);
+  enforce(lenInBlocks <= UInt.max);
+  enforce(lastConsensusTime() <= UInt.max - lenInBlocks);
   const end = lastConsensusTime() + lenInBlocks;
   Bidder.interact.seeParams([nftId, reservePrice, end]);
 

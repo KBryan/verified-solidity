@@ -2718,14 +2718,14 @@ However, the correct thing to do is to declare at least one `{!rsh} Participant`
 
 ```reach
 load: /examples/api-call/index.rsh
-md5: 5bb3b74980f2ba84d75c68edc5b9e4e5
+md5: 6a2db835090acdbe4b8caf57c58f802c
 range: 4 - 7
 ```
 
 ```reach
 load: /examples/api-call/index.rsh
-md5: 5bb3b74980f2ba84d75c68edc5b9e4e5
-range: 47 - 49
+md5: 6a2db835090acdbe4b8caf57c58f802c
+range: 48 - 50
 ```
 
 :::note
