@@ -43,7 +43,7 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const map0_1/931 = <fresh Map>;
-  //    ^ could = <map: (Some(1 ))>
+  //    ^ could = <map: (Some(18446744073709551614 ))>
   //      from: ./rejected-collects-twice.verum:23:60:while
   const debts/501 = <loop variable>;
   //    ^ could = 18446744073709551614
@@ -69,19 +69,19 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709561340;
+  const UInt.max = 18446744073709570202;
 
   const map0_1/931 = <fresh Map>;
-  //    ^ could = <map: (Some(18446744073709561339 ))>
+  //    ^ could = <map: (Some(1 ))>
   //      from: ./rejected-collects-twice.verum:23:60:while
   const debts/501 = <loop variable>;
-  //    ^ could = 18446744073709561339
+  //    ^ could = 18446744073709570201
   //      from: ./rejected-collects-twice.verum:23:60:while
   const leader/588 = <a join by a class member of "Anyone_collect">;
   //    ^ could = <abstract address 0>
   //      from: ./rejected-collects-twice.verum:23:60:dot
   const p$/1726 = <map reduction>;
-  //    ^ could = 18446744073709561339
+  //    ^ could = 18446744073709570201
   //      from: ./rejected-collects-twice.verum:26:51:application
 
   // Theorem Formalization
@@ -98,19 +98,19 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709552205;
 
   const map0_1/931 = <fresh Map>;
   //    ^ could = <map: (Some(1 ))>
   //      from: ./rejected-collects-twice.verum:23:60:while
   const debts/501 = <loop variable>;
-  //    ^ could = 1
+  //    ^ could = 18446744073709552204
   //      from: ./rejected-collects-twice.verum:23:60:while
   const leader/588 = <a join by a class member of "Bidder_bid">;
   //    ^ could = <abstract address 0>
   //      from: ./rejected-collects-twice.verum:23:60:dot
   const p$/2272 = <map reduction>;
-  //    ^ could = 1
+  //    ^ could = 18446744073709552204
   //      from: ./rejected-collects-twice.verum:26:51:application
 
   // Theorem Formalization

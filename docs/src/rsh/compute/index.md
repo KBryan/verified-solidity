@@ -2144,7 +2144,7 @@ lastConsensusSecs()
 
 ```reach
 load: /examples/thisConsensusTime/index.rsh
-md5: 41694252bcb7388f2f8cefcc4f10036a
+md5: 57310f34a8e9c6498bd102009edd239d
 range: 9 - 15
 ```
 
@@ -2159,6 +2159,9 @@ thisConsensusTime()
 ```
 
 The @{defn("thisConsensusTime")} primitive returns the network time of the current publication of the DApp.
+
+It is never less than `{!rsh} lastConsensusTime()`, but it can be equal, because two publications can be in the same block.
+The verifier assumes nothing else about it: not how many blocks are between two publications, and nothing about the first one.
 
 :::note
 Some networks do not support observing the time of a consensus operation until after it has finalized.
@@ -2175,13 +2178,13 @@ thisConsensusSecs()
 
 ```reach
 load: /examples/thisConsensusTime/index.rsh
-md5: 41694252bcb7388f2f8cefcc4f10036a
+md5: 57310f34a8e9c6498bd102009edd239d
 range: 11-15
 ```
 
 In this code, three variables are created that set `lastTime` to `{!rsh} thisConsensusTime`, `lastSecs` to `{!rsh} thisConsensusSecs` and `i` to 0.
 
-Then, an invariant is set to make sure that `lastTime` is greater than `{!rsh} lastConsensusTime`, `lastTime` is equal to `{!rsh} thisConsensusTime`, `lastSecs` is either equal or greater than `{!rsh} lastConsensusSecs` and that the `{!rsh} balance` is equal to 0.
+Then, an invariant is set to make sure that `lastTime` is equal to or greater than `{!rsh} lastConsensusTime`, `lastTime` is equal to `{!rsh} thisConsensusTime`, `lastSecs` is either equal or greater than `{!rsh} lastConsensusSecs` and that the `{!rsh} balance` is equal to 0.
 This makes sure that the order of blocks matches the order of time.
 
 ### `thisViewSecs`
@@ -2212,13 +2215,13 @@ This is either the same as `{!rsh} lastConsensusTime` (`{!rsh} lastConsensusSecs
 
 ```reach
 load: /examples/baseWaitTime/index.rsh
-md5: c383368eea0a2ec23cd823334758bd02
+md5: e5cdf81c76d21f205c4efb4611ed1991
 range: 11-15
 ```
 
 This code creates three variables of `lastTime`, `lastSecs`, and `i`.
 It then sets `lastTime` to `{!rsh} thisConsensusTime`, `lastSecs` to `{!rsh} baseWaitSecs` and `i` to 0.
-Then, an invariant is created to make sure that `lastTime` is greater than `{!rsh} baseWaitTime`, `lastTime` is equal to `{!rsh} thisConsensusTime`, `lastSecs` is either equal or greater than `{!rsh} baseWaitSecs` and that the `{!rsh} balance` is equal to 0.
+Then, an invariant is created to make sure that `lastTime` is equal to or greater than `{!rsh} baseWaitTime`, `lastTime` is equal to `{!rsh} thisConsensusTime`, `lastSecs` is either equal or greater than `{!rsh} baseWaitSecs` and that the `{!rsh} balance` is equal to 0.
 This makes sure that the order of blocks matches the order of time.
 
 ### Time arguments - `relativeTime`, `absoluteTime`, `relativeSecs`, `absoluteSecs`

@@ -13,7 +13,7 @@ The check reads the JSON diagnostics: the outcome, the category, which claims fa
 It also checks that a refused program leaves no Solidity.
 It does not compare the text of messages; the golden tests do.
 
-**Status on 2026-12-26: 66 passed, 0 failed, 0 could not be checked.**
+**Status on 2026-12-27: 71 passed, 0 failed, 0 could not be checked.**
 The last number counts missing tools and answers that never came.
 It is never added to the passes, and makes the check fail.
 
@@ -33,6 +33,7 @@ Some corrections were undone, one at a time, in a scratch copy of the compiler:
 | On Ethereum, the product of `muldiv` must fit | `muldiv-product` |
 | `verifyMuldiv` is a claim that the contract checks | `muldiv-product` |
 | The claims of an invariant are proved | `invariant-claims` |
+| Nothing but its order is assumed of time | `block-time` |
 
 The other corrections were not undone here.
 
@@ -67,6 +68,11 @@ The other corrections were not undone here.
 |  |  |  | [`sol_only_invariant_verify.rsh`](../../../hs/t/n/sol_only_invariant_verify.rsh) | refused: `assertion` (muldiv overflow) | nothing is emitted |
 |  |  |  | [`verum_invariant_enforce.verum`](../../../hs/t/n/verum_invariant_enforce.verum) | refused: `assertion` (n is 7) | nothing is emitted |
 |  |  |  | [`sol_only_invariant_claims.rsh`](../../../hs/t/y/sol_only_invariant_claims.rsh) | verifies |  |
+| block-time | Nothing is known about the time of a step, except that it is not before the step before it. | `243466e` (#182) | [`time_lock.verum`](../../../hs/t/n/time_lock.verum) | refused: `assertion` (only the Host is paid; add overflow) | nothing is emitted |
+|  |  |  | [`time_between_steps.rsh`](../../../hs/t/n/time_between_steps.rsh) | refused: `assertion` (a later block; at most one block later; at most a second later) | nothing is emitted |
+|  |  |  | [`time_first_step.rsh`](../../../hs/t/n/time_first_step.rsh) | refused: `assertion` (the first block; in 1970) | nothing is emitted |
+|  |  |  | [`time_loop.rsh`](../../../hs/t/n/time_loop.rsh) | refused: `assertion` (a later block) | nothing is emitted |
+|  |  |  | [`time_order.rsh`](../../../hs/t/y/time_order.rsh) | verifies |  |
 | literal-identity | Two literals are equal to the solver only if all of their bytes are. | `0280dba` (#128) | [`literal_collision.rsh`](../../../hs/t/n/literal_collision.rsh) | refused: `assertion` (Bytes; BytesDyn; StringDyn) | nothing is emitted |
 |  |  |  | [`literal_equality.rsh`](../../../hs/t/y/literal_equality.rsh) | verifies |  |
 | unknowable | A false claim that a secret is `unknowable` is refused. | `09ea237` (#87) | [`verum_unknowable_consensus.verum`](../../../hs/t/n/verum_unknowable_consensus.verum) | refused: `information_leak` | nothing is emitted |

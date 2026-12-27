@@ -10,19 +10,19 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709583212;
+  const UInt.max = 18446744073709564445;
 
   const total/601 = <loop variable>;
-  //    ^ could = 18446744073709583210
+  //    ^ could = 18446744073709564443
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .api34.dom/650 = protect<Tuple(UInt)>("Saver_withdraw".interact.in());
-  //    ^ could = [1 ]
+  //    ^ could = [2 ]
   //      from: ./rejected-withdraw-all.verum:1:23:application
-  const data_id/819 = <switch case binding for Saver_withdraw0_72([1 ] )>;
-  //    ^ could = [1 ]
+  const data_id/819 = <switch case binding for Saver_withdraw0_72([2 ] )>;
+  //    ^ could = [2 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
   const p$/2429 = <map reduction>;
-  //    ^ could = 18446744073709583210
+  //    ^ could = 18446744073709564442
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization
@@ -40,19 +40,19 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709552717;
 
   const total/601 = <loop variable>;
-  //    ^ could = 1
+  //    ^ could = 18446744073709552716
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .fork72.msg/687 = <a publication>;
-  //    ^ could = Saver_withdraw0_72([1 ] )
+  //    ^ could = Saver_withdraw0_72([2 ] )
   //      from: ./rejected-withdraw-all.verum:26:31:dot
   const data_id/819 = <switch case binding for .fork72.msg/687>;
-  //    ^ could = [1 ]
+  //    ^ could = [2 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
   const p$/1287 = <map reduction>;
-  //    ^ could = 1
+  //    ^ could = 18446744073709552715
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization
@@ -69,19 +69,19 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709568681;
 
   const total/601 = <loop variable>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 1
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .fork72.msg/687 = <a publication>;
-  //    ^ could = Saver_withdraw0_72([18446744073709551614 ] )
+  //    ^ could = Saver_withdraw0_72([1 ] )
   //      from: ./rejected-withdraw-all.verum:26:31:dot
   const data_id/819 = <switch case binding for .fork72.msg/687>;
-  //    ^ could = [18446744073709551614 ]
+  //    ^ could = [1 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
   const p$/1643 = <map reduction>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 1
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization

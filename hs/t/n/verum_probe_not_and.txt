@@ -13,7 +13,7 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const b/51 = "A".interact.b;
-  //    ^ could = true
+  //    ^ could = false
   //      from: ./verum_probe_not_and.verum:5:41:property binding
   const c/52 = "A".interact.c;
   //    ^ could = false
