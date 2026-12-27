@@ -20,8 +20,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request that changes only Markdown in specs/ needs no other job.
+  # The jobs that wait for no other ask this one, and the rest wait for them.
+  # There is no `paths` filter above, because main requires some of these jobs:
+  # one that never starts keeps a pull request waiting, and one that is skipped
+  # does not. If this job fails, everything runs.
+  changes:
+    name: What needs checking
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.skip.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # For a pull request this is a merge into main; its first parent is
+          # main, so the difference is what the pull request changes.
+          fetch-depth: 2
+
+      - name: Test the script that decides
+        run: scripts/ci-skip.sh --self-test
+
+      # Pushes to main and the weekly run always check everything.
+      - name: Decide
+        id: skip
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          git rev-parse --verify --quiet 'HEAD^2' >/dev/null
+          git diff --stat 'HEAD^1' HEAD
+          skip=$(scripts/ci-skip.sh 'HEAD^1' HEAD)
+          echo "skip=$skip" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     # z3's prebuilt release binary targets glibc 2.35 (Ubuntu 22.04).
     runs-on: ubuntu-22.04
     # A cold stack build can exceed 30 minutes.
@@ -426,6 +459,7 @@ jobs:
     name: Build + verified-Solidity tests
     if: ${{ always() }}
     needs:
+      - changes
       - build
       - haskell-tests
       - solidity-examples
@@ -437,15 +471,23 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
+      # Or to have been skipped, all of them, because `changes` said so.
       - name: Require every job above to have passed
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS"
+          jq -e '
+            .changes.result == "success" and
+            (del(.changes) | length > 0 and
+              if $skip then all(.[]; .result == "skipped")
+              else all(.[]; .result == "success") end)
+          ' --argjson skip "$(jq '.changes.outputs.skip == "true"' <<<"$NEEDS")" <<<"$NEEDS"
 
   format:
     name: Haskell formatting (ormolu)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
@@ -492,6 +534,8 @@ jobs:
 
   verum-grammar:
     name: Verum grammar conformance (ANTLR)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
@@ -524,6 +568,8 @@ jobs:
 
   sh-lint:
     name: Shell scripts (shellcheck)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -552,6 +598,8 @@ jobs:
 
   docs:
     name: Docs build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
