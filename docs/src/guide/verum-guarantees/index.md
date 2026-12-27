@@ -92,6 +92,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   Let a call that approves something say what it approves, and number the proposals, so that a late approval cannot be used for the next one.
 - **Order and timing.**
   Front-running, delays and the choice of transactions by block producers.
+  Two steps can be in the same block, and any number of blocks can be between them.
 - **Hashes.**
   A commitment needs a random salt; `makeCommitment` adds one.
   Without it, a hash of a value with few possibilities gives the value away, and `unknowable` does not notice.
@@ -141,13 +142,13 @@ Anyone can call the code that a program brings, so the compiler refuses opcodes 
 Some answers are chosen by others.
 Whoever sends a transaction chooses its blobs, and so what `BLOBHASH` gives, and whoever builds the block influences `PREVRANDAO`.
 
-## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/26
+## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/27
 
-Until 2026/12/25, the verifier could prove claims that are false.
+Until 2026/12/27, the verifier could prove claims that are false.
 If you have deployed a contract that an earlier compiler verified, compile its source again.
 If it no longer verifies, read the failure as a possible bug in the deployed contract.
 
-A calculation in a branch was taken to be in range on every path.
+Until 2026/12/25, a calculation in a branch was taken to be in range on every path.
 This program verified, although `amount` can be more than the account has:
 
 ```verum
@@ -180,6 +181,16 @@ fn seven(n: UInt) -> Bool { enforce(n == 7, "n is 7"); true }
 ```
 
 Now they are proved with the invariant.
+
+Until 2026/12/27, each step was assumed to be exactly one block after the step before, and the first to be in block 0.
+So after a time lock, anything was proved:
+
+```verum
+enforce(thisConsensusTime() >= start + 10, "too early")
+assert(this == Host, "only the Host is paid")
+```
+
+Now the verifier assumes only that time does not go back.
 
 Also, `Map.reduce` must not depend on the order of the entries.
 The verifier relied on that without checking it, and now proves it.

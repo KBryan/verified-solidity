@@ -64,6 +64,7 @@ The verifier will not notice if these are missing or wrong:
 | dividing by a number of entries that could be 0 | `invariant Map.count(m, f) == n`, as in `examples/verum/11-village-granary` |
 | `mul overflow` at `muldiv(a, b, c)` | `check(b == 0 or a <= UInt.max / b)`: the product must fit, not only the result |
 | `sub wraparound` at `relativeTime` or `relativeSecs` | compute the deadline in the step before, `enforce` that the sum fits, and use `absoluteTime` |
+| `add overflow` at `thisConsensusTime() + n` | `enforce(thisConsensusTime() <= UInt.max - n)` before it |
 | the average or a share overflows | subtract before dividing: `a + (b - a) / 2` |
 
 Complete programs, each with a rejected variant, are in [`examples/verum`](@{REPO}/tree/main/examples/verum).

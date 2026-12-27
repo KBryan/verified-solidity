@@ -1,0 +1,16 @@
+verum 0.1
+// The number of blocks between two steps is not known, so what follows a time
+// lock can happen, and is not proved for free.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant Host { }
+  api Guest by anyone { start: () -> (), claim: () -> UInt }
+  Host publishes () paying 1000 { }
+  call Guest.start() as k1 { let t1 = thisConsensusTime(); k1(()) }
+  call Guest.claim() as k2 {
+    enforce(thisConsensusTime() >= t1 + 10, "too early")
+    assert(this == Host, "only the Host is paid")
+    transfer 1000 to this
+    k2(1000)
+  }
+}

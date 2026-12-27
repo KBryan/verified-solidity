@@ -1,0 +1,48 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "add overflow"
+  at ./time_lock.verum:11:37:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const thisConsensusTime/95 = <a publication>;
+  //    ^ could = 18446744073709551606
+  //      from: ./time_lock.verum:9:1:dot
+
+  // Theorem Formalization
+
+  const v112 = thisConsensusTime/95 <= (UInt.max - 10);
+  //    ^ would be false
+  assert(v112);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "only the Host is paid"
+  at ./time_lock.verum:12:7:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const this/106 = <an honest join from "Guest_claim">;
+  //    ^ could = <abstract address 0>
+  //      from: ./time_lock.verum:10:1:dot
+
+  // Theorem Formalization
+
+  const v115 = this/106 == <abstract address 1>;
+  //    ^ would be false
+  assert(v115);
+
+  Verifying when NO participants are honest
+Checked 13 theorems; 4 failures (and 2 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

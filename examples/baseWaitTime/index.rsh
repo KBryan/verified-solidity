@@ -9,14 +9,14 @@ export const main = Reach.App(() => {
   A.publish();
 
   var [ lastTime, lastSecs, i ] = [ thisConsensusTime(), baseWaitSecs(), 0 ];
-  invariant(lastTime > baseWaitTime() &&
+  invariant(lastTime >= baseWaitTime() &&
             lastTime == thisConsensusTime() &&
             lastSecs >= baseWaitSecs() &&
             balance() == 0);
   while (i < 5) {
     commit();
     A.publish();
-    assert(thisConsensusTime() > lastTime);
+    assert(thisConsensusTime() >= lastTime);
     [ lastTime, lastSecs, i ] = [ thisConsensusTime(), baseWaitSecs(), i + 1 ];
     continue;
   }

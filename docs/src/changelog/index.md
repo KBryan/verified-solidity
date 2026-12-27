@@ -6,6 +6,13 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/27: **Security:** claims about time could be proved and be false, in `.rsh` and `.verum` programs.
+  The verifier assumed that each step is exactly one block after the step before, and that the first is in block 0, at second 0.
+  So anything could be proved after a check that a number of blocks has passed, also that only one account is paid.
+  Now it assumes only that time does not go back.
+  A program is affected if it uses `{!rsh} thisConsensusTime`, `{!rsh} lastConsensusTime`, `{!rsh} baseWaitTime` or `{!rsh} relativeTime`, or the seconds of its first step: compile it again.
+  Contracts that are already deployed keep the problem.
+  With verified arithmetic, adding to the time may need a bound that it did not need before, such as `{!rsh} enforce(thisConsensusTime() <= UInt.max - n)`.
 + 2026/12/26: The editor knows `muldiv`, `sqrt`, `pow`, `isNone`, `thisConsensusSecs`, `absoluteSecs`, `relativeTime` and `relativeSecs` in `.verum` files, and @{seclink("guide-verum-reference")} lists them.
 + 2026/12/26: A new Verum example, `examples/spending-limit-verum`: a treasury from which one account may spend, up to a limit in each period.
 + 2026/12/26: `{!cmd} reach sol` refuses a program with two different companion contracts of the same name, such as `a/Vault.sol:Vault` and `b/Vault.sol:Vault`.

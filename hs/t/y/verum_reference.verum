@@ -115,7 +115,9 @@ protocol main {
     Info.last = x
     Log.seen(x)
     enforce(balance() == x, "holds x")
+    enforce(thisConsensusTime() <= UInt.max - deadline, "deadline overflows")
     let by = thisConsensusTime() + deadline
+    enforce(thisConsensusSecs() <= UInt.max - deadline, "deadline overflows")
     let bySecs = thisConsensusSecs() + deadline
     let used = Map.new(UInt, Bool)
     let owed = Map.new(UInt)
@@ -147,7 +149,9 @@ protocol main {
 
   // Time limits, and claims about every entry of a map.
   fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
-  A publishes () within absoluteSecs(bySecs) else closeTo(A, fn() { () })
+  A publishes () within absoluteSecs(bySecs) else closeTo(A, fn() { () }) {
+    enforce(thisConsensusTime() <= UInt.max - 10, "deadline overflows")
+  }
   A publishes () within relativeTime(10) else closeTo(A, fn() { () })
   A publishes () {
     loop (times = 0)
