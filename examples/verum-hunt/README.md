@@ -8,7 +8,7 @@ A difference is a **candidate**: the contract is wrong, or the model is, and a p
 **Finding no difference is not proof that the contract is safe.**
 
 This is the first version.
-It handles one contract without a proxy, with ether and no tokens, whose state the model can start from.
+It handles one contract, or one proxy and what it runs, with ether and at most one ERC-20 token.
 
 ## Try it
 
@@ -18,6 +18,9 @@ In one of them an owner can approve their own payment.
 [`reentrancy-vault`](reentrancy-vault) has an adapter for three vaults.
 One can be emptied by an account that withdraws again while it is paid.
 One leaves no gas for a second call, and one allows it and is correct.
+
+[`live-vault`](live-vault) has an adapter for a vault that people already use: it runs behind a proxy, and holds tokens of others.
+In one of the two, giving to oneself makes tokens out of nothing.
 
 ```bash
 scripts/check-verum-hunt.sh      # deploys them to a local chain, hunts, and tries what must be refused
@@ -66,7 +69,50 @@ At the end of each sequence, the target alone gets calls without data and to fun
 If it accepts one that `functions` does not list, the result is `not-covered`.
 A fallback that accepts only some selectors, or some callers, can go unnoticed.
 
-It does not compare events, tokens, or an account that the adapter does not name, except through what the contract holds.
+It does not compare events, or an account that the adapter does not name, except through what the contract holds.
+
+### A contract that is already in use
+
+A deployed contract holds money of people whose accounts the model does not know.
+So new accounts make the calls, and the model begins with what everybody else has in it, as **one number**.
+[`live-vault/index.verum`](live-vault/index.verum) takes that number as `others`, and proves that nobody else can take it.
+If the target and the model do not begin with the same amounts, the result is `cannot-attach`.
+
+**One number does not say whose it is.**
+If the target moves money from one earlier user to another, the sum stays right, and nothing differs.
+So name some of them in `look`, with a view that must not change while they make no calls:
+
+```solidity
+unchanged(abi.encodeWithSignature("balanceOf(address)", somebody));
+```
+
+The report says what the target held, and how many views were watched like this.
+It cannot see a loss of an earlier user whom you do not name.
+
+### A token
+
+```solidity
+useToken(coin, rich, 100);                  // before deployModel, and after the actors
+deployModel(a, 0, abi.encode(0, coin, others));
+openModel(a, 0, others, data);              // if the model takes in the tokens in a second step
+```
+
+Each actor has 100 tokens before each call, taken on the fork from `rich`, an account that has enough at that block.
+All actors let the target and the model take their tokens, so a mistake about allowances is not found.
+What each actor has after a call is compared, and so is what the contract holds.
+
+A token that takes a fee, rounds, or changes balances as time passes gives `cannot-attach`.
+One that changes them only when somebody calls it, as some rebasing tokens do, is not noticed.
+
+### A proxy
+
+If the target is a proxy (EIP-1967 or EIP-1167), the functions of the contract that it runs must be listed too, along with the proxy's own.
+The report has the address and the hash of both.
+After an upgrade, the hash of the proxy is the same and the other is not, and `replay` refuses.
+
+The tool finds the contract behind an EIP-1967 proxy in the slot where the standard puts it.
+A proxy can run something else, so read its code.
+Beacons and diamonds are not supported: they need `assumptions.delegatecall`.
 
 ### Reentering
 

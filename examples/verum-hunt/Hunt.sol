@@ -19,6 +19,11 @@ pragma solidity ^0.8.26;
 // `reenter`, before `both`, plans a call that an account makes from inside, when
 // the target pays it. The model gets the same calls one after another.
 //
+// `useToken`, in attach(), is for a target that holds an ERC-20 token. If the
+// target already holds money, the model must begin with the same amount, as one
+// number; `openModel` is for a model that takes it in a second step. `unchanged`,
+// in look(), watches what belongs to somebody who makes no calls.
+//
 // `when` names the circumstance of the next call, so that hunt.json can accept
 // a harmless difference in that circumstance only.
 //
@@ -35,6 +40,8 @@ interface Vm {
     function envString(string calldata name) external view returns (string memory);
     function envUint(string calldata name) external view returns (uint256);
     function envAddress(string calldata name) external view returns (address);
+    function load(address where, bytes32 slot) external view returns (bytes32);
+    function envBytes32(string calldata name) external view returns (bytes32);
     function getCode(string calldata artifact) external view returns (bytes memory);
     function deal(address who, uint256 balance) external;
     function prank(address sender, address origin) external;
@@ -127,6 +134,20 @@ abstract contract Hunt {
         bool answers;
     }
 
+    // What a call did. `tokens` is what each actor has after it, of the `each`
+    // that they all have before it.
+    struct Result {
+        bool ok;
+        bytes ret;
+        uint256[] paid;
+        uint256[] tokens;
+    }
+
+    address private token;
+    address private holder;
+    uint256 private each;
+    mapping(bytes32 => bytes32) private atStart;
+
     mapping(address => bool) private hasCode;
     Inner private planned;
     // The target accepted a call from inside the last one.
@@ -147,11 +168,23 @@ abstract contract Hunt {
         target = vm.envAddress("HUNT_TARGET");
         // The tool looked at the code too, and must have been given the same.
         line(string.concat("code ", vm.toString(target.codehash)));
+        address runs = vm.envAddress("HUNT_IMPLEMENTATION");
+        if (runs != address(0)) {
+            bytes32 slot = vm.envBytes32("HUNT_SLOT");
+            if (slot != 0) runs = address(uint160(uint256(vm.load(target, slot))));
+            line(string.concat("implementation ", vm.toString(runs), " ", vm.toString(runs.codehash)));
+        }
         try this.begin() {}
         catch (bytes memory why) {
             line(string.concat("cannot-attach ", vm.toString(why)));
             return;
         }
+        line(
+            string.concat(
+                string.concat("holds ", vm.toString(target.balance), " ", vm.toString(token)),
+                string.concat(" ", vm.toString(tokensOf(target)))
+            )
+        );
         for (uint256 i = 0; i < actors.length; i++) {
             line(string.concat("actor ", vm.toString(actors[i]), " ", vm.toString(known[actors[i]])));
         }
@@ -194,6 +227,15 @@ abstract contract Hunt {
         attach();
         require(model != address(0), "attach() deployed no model");
         require(target.balance == model.balance, "the target and the model hold different amounts");
+        require(tokensOf(target) == tokensOf(model), "the target and the model hold different amounts of the token");
+        if (token != address(0)) {
+            require(holder != target && holder != model && !isActor(holder), "take the tokens from somebody else");
+            for (uint256 i = 0; i < actors.length; i++) {
+                approve(actors[i], target);
+                approve(actors[i], model);
+            }
+            allot();
+        }
         look();
         attached = true;
     }
@@ -212,10 +254,8 @@ abstract contract Hunt {
         address who = actors[pick(word, 0, actors.length)];
         bytes memory data = abi.encodePacked(bytes4(uint32(word >> 32)), new bytes(32 * pick(word, 1, 3)));
         for (uint256 value = 0; value < 2; value++) {
-            (bool ok,,) = run(target, who, value, "", 0, address(0));
-            if (ok) line("accepts 0x");
-            (ok,,) = run(target, who, value, data, 0, address(0));
-            if (ok) line(string.concat("accepts ", vm.toString(data)));
+            if (run(target, who, value, "", 0, address(0)).ok) line("accepts 0x");
+            if (run(target, who, value, data, 0, address(0)).ok) line(string.concat("accepts ", vm.toString(data)));
         }
     }
 
@@ -255,6 +295,44 @@ abstract contract Hunt {
         }
         require(a != address(0), "the model refuses to be deployed like this");
         model = a;
+    }
+
+    // The target holds the ERC-20 token `t`. Before each call every actor has
+    // `each_` of it, taken from `from`, who has enough of it at this block. All
+    // of them let the target and the model take it.
+    function useToken(address t, address from, uint256 each_) internal {
+        require(!attached && token == address(0), "one token, in attach()");
+        (token, holder, each) = (t, from, each_);
+        // Tokens that do not move exactly what they are asked to, or that
+        // change by themselves, would look like differences of the target.
+        address other = address(uint160(uint256(keccak256("verum-hunt: another account"))));
+        uint256 start = vm.snapshotState();
+        for (uint256 n = 1; n <= each_; n = n < each_ && n * 7 > each_ ? each_ : n * 7) {
+            move(from, other, n);
+            approve(other, address(this));
+            uint256 had = tokensOf(from);
+            called(address(this), abi.encodeWithSignature("transferFrom(address,address,uint256)", other, from, n));
+            require(tokensOf(from) == had + n && tokensOf(other) == 0, "the token takes a fee, or rounds");
+        }
+        (uint256 a, uint256 b) = (tokensOf(from), tokensOf(target));
+        vm.roll(block.number + 7200);
+        vm.warp(block.timestamp + 1 days);
+        require(tokensOf(from) == a && tokensOf(target) == b, "the token's balances change by themselves");
+        require(vm.revertToState(start), "the state could not be restored");
+    }
+
+    // A call on the model alone, before anything is compared, for a model that
+    // takes in what the target already holds. `by` pays `value` and `tokens`.
+    function openModel(address by, uint256 value, uint256 tokens, bytes memory data) internal {
+        require(!attached && model != address(0), "openModel() is for attach(), after deployModel()");
+        if (tokens > 0) {
+            move(holder, by, tokens);
+            approve(by, model);
+        }
+        vm.deal(by, value);
+        vm.prank(by, by);
+        (bool ok,) = model.call{value: value}(data);
+        require(ok, "the model refuses to begin like this");
     }
 
     // Names what is special about the next call. Say what the state is, and not
@@ -323,13 +401,12 @@ abstract contract Hunt {
         bool answers,
         Inner memory inner
     ) private returns (bool) {
-        (bool okT, bytes memory retT, uint256[] memory paidT, string memory became, bytes memory innerT) =
-            onTarget(who, value, toTarget, inner);
-        (bool okM, bytes memory retM, uint256[] memory paidM) = run(model, who, value, toModel, 0, address(0));
+        (Result memory t, string memory became, bytes memory innerT) = onTarget(who, value, toTarget, inner);
+        Result memory m = run(model, who, value, toModel, 0, address(0));
         line(
             string.concat(
                 string.concat("call ", vm.toString(who), " ", vm.toString(value), " ", vm.toString(toTarget)),
-                string.concat(" ", vm.toString(toModel), " ", vm.toString(okT), " ", vm.toString(okM)),
+                string.concat(" ", vm.toString(toModel), " ", vm.toString(t.ok), " ", vm.toString(m.ok)),
                 string.concat(" ", vm.toString(answers))
             )
         );
@@ -342,56 +419,70 @@ abstract contract Hunt {
                 )
             );
         }
-        if (okT != okM) return differs(okT ? "only-target-accepts" : "only-model-accepts", "");
+        if (t.ok != m.ok) return differs(t.ok ? "only-target-accepts" : "only-model-accepts", "");
         if (inside) {
-            (bool ok, bytes memory ret, uint256[] memory paid) =
-                run(model, inner.by, inner.value, inner.toModel, 0, address(0));
-            if (!ok) return differs("only-target-accepts", "the call from inside");
-            if (inner.answers && keccak256(innerT) != keccak256(ret)) {
-                return differs("different-answer", string.concat(vm.toString(innerT), " / ", vm.toString(ret)));
+            Result memory n = run(model, inner.by, inner.value, inner.toModel, 0, address(0));
+            if (!n.ok) return differs("only-target-accepts", "the call from inside");
+            if (inner.answers && keccak256(innerT) != keccak256(n.ret)) {
+                return differs("different-answer", string.concat(vm.toString(innerT), " / ", vm.toString(n.ret)));
             }
-            for (uint256 i = 0; i < actors.length; i++) paidM[i] += paid[i];
-        }
-        if (okT) {
             for (uint256 i = 0; i < actors.length; i++) {
-                if (paidT[i] != paidM[i]) return differs("paid-differently", amounts(actors[i], paidT[i], paidM[i]));
+                m.paid[i] += n.paid[i];
+                // Both began with `each`. What is spent can be more than that.
+                unchecked {
+                    m.tokens[i] += n.tokens[i] - each;
+                }
+            }
+        }
+        if (t.ok) {
+            for (uint256 i = 0; i < actors.length; i++) {
+                if (t.paid[i] != m.paid[i]) {
+                    return differs("paid-differently", amounts(actors[i], t.paid[i], m.paid[i]));
+                }
+                if (t.tokens[i] != m.tokens[i]) {
+                    return differs(
+                        "paid-differently", string.concat("tokens left, ", amounts(actors[i], t.tokens[i], m.tokens[i]))
+                    );
+                }
             }
             // A call that was reentered may answer with what is true after both.
-            if (answers && !inside && keccak256(retT) != keccak256(retM)) {
-                return differs("different-answer", string.concat(vm.toString(retT), " / ", vm.toString(retM)));
+            if (answers && !inside && keccak256(t.ret) != keccak256(m.ret)) {
+                return differs("different-answer", string.concat(vm.toString(t.ret), " / ", vm.toString(m.ret)));
             }
         }
         if (target.balance != model.balance) {
             return differs("holds-differently", amounts(target, target.balance, model.balance));
         }
+        if (tokensOf(target) != tokensOf(model)) {
+            return differs(
+                "holds-differently", string.concat("tokens, ", amounts(target, tokensOf(target), tokensOf(model)))
+            );
+        }
         look();
-        return okT;
+        return t.ok;
     }
 
     // The call on the target, with the other one inside if there is a payment.
     function onTarget(address who, uint256 value, bytes memory data, Inner memory inner)
         private
-        returns (bool ok, bytes memory ret, uint256[] memory paid, string memory became, bytes memory answer)
+        returns (Result memory r, string memory became, bytes memory answer)
     {
-        if (inner.by == address(0)) {
-            (ok, ret, paid) = run(target, who, value, data, 0, address(0));
-            return (ok, ret, paid, "", "");
-        }
+        if (inner.by == address(0)) return (run(target, who, value, data, 0, address(0)), "", "");
         Reenterer(payable(inner.by)).plan(target, inner.value, inner.toTarget);
-        (ok, ret, paid) = run(target, who, value, data, inner.value, inner.by);
+        r = run(target, who, value, data, inner.value, inner.by);
         (bool made, bool accepted, bytes memory a) = Reenterer(payable(inner.by)).result();
-        if (!ok) {
+        if (!r.ok) {
             // Nothing has happened. If reentering is why, that is no loss to
             // anybody else, so compare the call without it.
-            (ok, ret, paid) = run(target, who, value, data, 0, address(0));
-            return (ok, ret, paid, ok ? "undone" : "not-made", "");
+            r = run(target, who, value, data, 0, address(0));
+            return (r, r.ok ? "undone" : "not-made", "");
         }
         inside = accepted;
         if (!accepted) {
             // It still has what it was given for its call.
-            for (uint256 i = 0; i < actors.length; i++) if (actors[i] == inner.by) paid[i] -= inner.value;
+            for (uint256 i = 0; i < actors.length; i++) if (actors[i] == inner.by) r.paid[i] -= inner.value;
         }
-        return (ok, ret, paid, accepted ? "accepted" : made ? "refused" : "not-made", a);
+        return (r, accepted ? "accepted" : made ? "refused" : "not-made", a);
     }
 
     // The same question to both, which must have the same answer.
@@ -406,6 +497,23 @@ abstract contract Hunt {
         }
         line(string.concat("view ", vm.toString(toTarget)));
         if (!agree) differs("different-view", string.concat(vm.toString(retT), " / ", vm.toString(retM)));
+    }
+
+    // For look(): a view of the target that no call here may change, such as the
+    // balance of somebody who used it before. The model has nothing to compare
+    // it with, because it has all of them as one number.
+    function unchanged(bytes memory toTarget) internal {
+        if (over || bytes(kind).length > 0) return;
+        (bool ok, bytes memory ret) = target.staticcall{gas: GAS}(toTarget);
+        bytes32 now_ = keccak256(abi.encode(ok, ret));
+        bytes32 key = keccak256(toTarget);
+        if (!attached) {
+            require(ok, "a view fails at the start");
+            atStart[key] = now_;
+        }
+        require(atStart[key] != 0, "unchanged() must also be used at the start");
+        line(string.concat("unchanged ", vm.toString(toTarget)));
+        if (atStart[key] != now_) differs("different-view", string.concat("it was to stay the same: ", vm.toString(ret)));
     }
 
     // Says that a call is not made, and why. The report counts these.
@@ -449,15 +557,53 @@ abstract contract Hunt {
     // `more` is what `other` has too, for a call of its own.
     function run(address to, address who, uint256 value, bytes memory data, uint256 more, address other)
         private
-        returns (bool ok, bytes memory ret, uint256[] memory paid)
+        returns (Result memory r)
     {
+        allot();
         for (uint256 i = 0; i < actors.length; i++) vm.deal(actors[i], 0);
         vm.deal(who, value);
         if (more > 0) vm.deal(other, other.balance + more);
         vm.prank(who, who);
-        (ok, ret) = to.call{value: value, gas: GAS}(data);
-        paid = new uint256[](actors.length);
-        for (uint256 i = 0; i < actors.length; i++) paid[i] = actors[i].balance;
+        (r.ok, r.ret) = to.call{value: value, gas: GAS}(data);
+        (r.paid, r.tokens) = (new uint256[](actors.length), new uint256[](actors.length));
+        for (uint256 i = 0; i < actors.length; i++) {
+            (r.paid[i], r.tokens[i]) = (actors[i].balance, tokensOf(actors[i]));
+        }
+    }
+
+    // Gives every actor `each` tokens again.
+    function allot() private {
+        if (token == address(0)) return;
+        for (uint256 i = 0; i < actors.length; i++) {
+            uint256 has = tokensOf(actors[i]);
+            if (has > each) move(actors[i], holder, has - each);
+            if (has < each) move(holder, actors[i], each - has);
+        }
+    }
+
+    function tokensOf(address who) private view returns (uint256) {
+        if (token == address(0)) return 0;
+        (bool ok, bytes memory ret) = token.staticcall(abi.encodeWithSignature("balanceOf(address)", who));
+        require(ok && ret.length == 32, "the token does not tell a balance");
+        return abi.decode(ret, (uint256));
+    }
+
+    function move(address from, address to, uint256 n) private {
+        (uint256 a, uint256 b) = (tokensOf(from), tokensOf(to));
+        require(a >= n, "the account that the tokens come from has too few");
+        called(from, abi.encodeWithSignature("transfer(address,uint256)", to, n));
+        require(tokensOf(from) == a - n && tokensOf(to) == b + n, "the token takes a fee, or rounds");
+    }
+
+    function approve(address who, address spender) private {
+        called(who, abi.encodeWithSignature("approve(address,uint256)", spender, type(uint256).max));
+    }
+
+    // Some tokens return nothing.
+    function called(address by, bytes memory data) private {
+        vm.prank(by, by);
+        (bool ok, bytes memory ret) = token.call(data);
+        require(ok && (ret.length == 0 || abi.decode(ret, (bool))), "the token refuses");
     }
 
     function differs(string memory how, string memory more) private returns (bool) {
