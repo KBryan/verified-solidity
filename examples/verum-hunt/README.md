@@ -28,6 +28,7 @@ A hunt is a file such as [`good.json`](10-multisig-treasury/good.json), and an a
 export VERUM_HUNT_RPC_URL=...    # a secret; an old block needs an archive node
 scripts/verum-hunt.py check hunt.json
 scripts/verum-hunt.py run hunt.json ~/hunts/2026-12-27
+scripts/verum-hunt.py replay ~/hunts/2026-12-27/case.json
 ```
 
 | Field | Meaning |
@@ -37,6 +38,7 @@ scripts/verum-hunt.py run hunt.json ~/hunts/2026-12-27
 | `disclosure` | whom to tell about a finding; required for `own` and `programme` |
 | `model`, `adapter` | paths, from the hunt |
 | `functions` | every function of the target, by signature or selector: `"compared"`, `"view"`, or `{ "ignored": "why" }`. `receive` is a call without data, and `fallback` a call to a function that the target does not have; each is required if the target accepts such a call |
+| `accepted` | differences that are not bugs; see [below](#accept-a-difference) |
 | `assumptions` | texts that the report repeats. `delegatecall` is required if the target can run another contract's code, and `selectors` if a listed function is not found in the bytecode |
 
 `authority` is your statement.
@@ -71,21 +73,51 @@ It does not compare events, tokens, or an account that the adapter does not name
 | `model-rejected` | 3 | the compiler did not verify the model |
 | `cannot-attach` | 3 | the model does not start like the target |
 | `not-covered` | 3 | a compared function was never accepted, or the target accepts calls that are not listed |
+| `not-repeated` | 3 | `replay` did not show the difference of the case |
 | `infrastructure` | 3 | a tool or the RPC failed |
 
-`OUT/report.json` has the calls of the shortest sequence that was seen for each kind of difference, what was compared, and what was not.
+`OUT/report.json` has what was compared, what was not, and the differences.
 It names the block and the hash of the code: after an upgrade it says nothing about the new code.
 The list of functions comes from a search in the bytecode, which can miss some.
-If a run fails after it found something, or takes more than an hour, the finding is in `OUT/unfinished.json`.
-A failure can look like a difference, so run it again.
+
+`OUT/case.json` has the first difference: one that needs no privileged account, if there is one, and then the shortest.
+Others are in `case-2.json` and so on.
+Each sequence is shortened until the difference no longer shows without any one of its steps.
+A case is written also if the run fails after it found something, or takes more than an hour.
+A failure can look like a difference, so `replay` it before you believe one.
 A run that you stop leaves nothing.
 
-A privileged account in the calls of a difference may not be needed for it.
+A privileged account in the calls of a case may not be needed for it: another could perhaps do the same.
 `after` in a call is how many blocks and seconds the adapter let pass before it.
 
-One difference can hide another, because a sequence stops at the first.
-If a difference is harmless, let the adapter leave out that call with `skip` and a reason.
-The report counts what was skipped.
+`replay` makes the calls of a case again, and prints them.
+It refuses if the code is not the same.
+After you correct the model or the adapter, `replay` shows whether that explains the difference, but only a new `run` compares the rest.
+
+### Accept a difference
+
+A sequence stops at the first difference, so a harmless one can hide a bug.
+If you know that one is harmless, say so:
+
+```json
+"accepted": [
+  {
+    "function": "approve(uint256,address,uint256)",
+    "kind": "only-model-accepts",
+    "when": "nothing is proposed",
+    "reason": "the model accepts an approval from an owner, and changes nothing"
+  }
+]
+```
+
+The tool then undoes the call on both contracts, and goes on.
+The report says how often that happened.
+
+`when` is what the adapter said with `when(...)` before the call.
+**Without it, the entry accepts the difference in every circumstance**, and would also hide, for example, an approval that is refused when it should not be.
+
+`skip` in the adapter leaves out a call without making it.
+The report counts these too.
 
 ## If you find something
 

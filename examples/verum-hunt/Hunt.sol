@@ -16,6 +16,9 @@ pragma solidity ^0.8.26;
 //              makes none. All of its choices come from `word`, so that a
 //              sequence can be made again from its words
 //
+// `when` names the circumstance of the next call, so that hunt.json can accept
+// a harmless difference in that circumstance only.
+//
 // Write it from what the target should do. Anything that it leaves out is not
 // tested, so leave out nothing without `skip`.
 //
@@ -37,6 +40,10 @@ interface Vm {
     function snapshotState() external returns (uint256);
     function revertToState(uint256 id) external returns (bool);
     function writeLine(string calldata path, string calldata data) external;
+    function readLine(string calldata path) external view returns (string memory);
+    function parseUint(string calldata text) external pure returns (uint256);
+    function contains(string calldata text, string calldata part) external returns (bool);
+    function deleteStateSnapshot(uint256 id) external returns (bool);
     function toString(address value) external pure returns (string memory);
     function toString(uint256 value) external pure returns (string memory);
     function toString(bytes calldata value) external pure returns (string memory);
@@ -47,6 +54,7 @@ interface Vm {
 abstract contract Hunt {
     Vm constant vm = Vm(address(uint160(uint256(keccak256("hevm cheat code")))));
     string constant LOG = "seen/log";
+    string constant WORDS = "seen/words";
     // More than a block allows on most chains. Without a limit, a call that
     // never ends would never be refused.
     uint256 constant GAS = 60_000_000;
@@ -59,6 +67,10 @@ abstract contract Hunt {
     bool private attached;
     // This sequence has shown a difference, so the rest of it means nothing.
     bool private over;
+    // What the last call showed, if it was a difference.
+    string private kind;
+    string private detail;
+    string private circumstance;
 
     function attach() internal virtual;
     function act(uint256 word) internal virtual;
@@ -83,6 +95,7 @@ abstract contract Hunt {
         for (uint256 i = 0; i < actors.length; i++) {
             line(string.concat("actor ", vm.toString(actors[i]), " ", vm.toString(known[actors[i]])));
         }
+        if (vm.envUint("HUNT_REPLAY") == 1) return replay();
         uint256 sequences = vm.envUint("HUNT_SEQUENCES");
         uint256 calls = vm.envUint("HUNT_CALLS");
         uint256 seed = vm.envUint("HUNT_SEED");
@@ -103,6 +116,19 @@ abstract contract Hunt {
         line("end");
     }
 
+    // The sequences in seen/words: for each, how many words, and the words.
+    function replay() private {
+        uint256 start = vm.snapshotState();
+        for (string memory n = vm.readLine(WORDS); bytes(n).length > 0; n = vm.readLine(WORDS)) {
+            uint256[] memory words = new uint256[](vm.parseUint(n));
+            for (uint256 i = 0; i < words.length; i++) words[i] = vm.parseUint(vm.readLine(WORDS));
+            line("sequence");
+            for (uint256 i = 0; i < words.length && !over; i++) step(words[i]);
+            require(vm.revertToState(start), "the state could not be restored");
+        }
+        line("end");
+    }
+
     function begin() external {
         require(msg.sender == address(this));
         attach();
@@ -114,10 +140,9 @@ abstract contract Hunt {
 
     function sequence(uint256 seed, uint256 s, uint256 calls) private {
         for (uint256 i = 0; i < calls && !over; i++) {
-            uint256 word = uint256(keccak256(abi.encode(seed, s, i)));
-            line(string.concat("word ", vm.toString(word)));
-            act(word);
+            step(uint256(keccak256(abi.encode(seed, s, i))));
         }
+        // Not when a sequence is made again: this is about the target, not about a difference.
         if (!over && actors.length > 0) probe(uint256(keccak256(abi.encode(seed, s, "probe"))));
     }
 
@@ -132,6 +157,12 @@ abstract contract Hunt {
             (ok,,) = run(target, who, value, data);
             if (ok) line(string.concat("accepts ", vm.toString(data)));
         }
+    }
+
+    function step(uint256 word) private {
+        line(string.concat("word ", vm.toString(word)));
+        circumstance = "";
+        act(word);
     }
 
     // What an adapter uses.
@@ -158,14 +189,50 @@ abstract contract Hunt {
         model = a;
     }
 
+    // Names what is special about the next call. Say what the state is, and not
+    // what you expect to happen.
+    function when(string memory what) internal {
+        circumstance = what;
+    }
+
     // The same call on both. `answers`: compare what they return, byte by
-    // byte. True if both accept it and nothing differs.
+    // byte. True if both accept it and nothing differs. After a difference
+    // that hunt.json accepts, both are as they were before the call.
     function both(address who, uint256 value, bytes memory toTarget, bytes memory toModel, bool answers)
         internal
         returns (bool)
     {
         if (over) return false;
         require(attached && isActor(who), "calls are made in act(), by an actor");
+        string memory name = vm.toString(toTarget.length < 4 ? bytes("") : abi.encodePacked(bytes4(toTarget)));
+        string memory accepted = vm.envString("HUNT_ACCEPTED");
+        bool undo = vm.contains(accepted, string.concat("|", name, " "));
+        uint256 before = undo ? vm.snapshotState() : 0;
+        bool ok = compare(who, value, toTarget, toModel, answers);
+        if (bytes(kind).length == 0) {
+            if (undo) vm.deleteStateSnapshot(before);
+            return ok;
+        }
+        string memory what = string.concat(kind, " ", vm.toString(bytes(circumstance)));
+        string memory any = string.concat("|", name, " ", kind, " *|");
+        if (
+            undo
+                && (vm.contains(accepted, string.concat("|", name, " ", what, "|")) || vm.contains(accepted, any))
+        ) {
+            // This also undoes `kind`, and whatever else this contract stored.
+            require(vm.revertToState(before), "the state could not be restored");
+            line(string.concat("accepted ", what));
+            return false;
+        }
+        over = true;
+        line(string.concat("difference ", what, " ", vm.toString(bytes(detail))));
+        return false;
+    }
+
+    function compare(address who, uint256 value, bytes memory toTarget, bytes memory toModel, bool answers)
+        private
+        returns (bool)
+    {
         (bool okT, bytes memory retT, uint256[] memory paidT) = run(target, who, value, toTarget);
         (bool okM, bytes memory retM, uint256[] memory paidM) = run(model, who, value, toModel);
         line(
@@ -188,12 +255,12 @@ abstract contract Hunt {
             return differs("holds-differently", amounts(target, target.balance, model.balance));
         }
         look();
-        return okT && !over;
+        return okT;
     }
 
     // The same question to both, which must have the same answer.
     function same(bytes memory toTarget, bytes memory toModel) internal {
-        if (over) return;
+        if (over || bytes(kind).length > 0) return;
         (bool okT, bytes memory retT) = target.staticcall{gas: GAS}(toTarget);
         (bool okM, bytes memory retM) = model.staticcall{gas: GAS}(toModel);
         bool agree = okT == okM && (!okT || keccak256(retT) == keccak256(retM));
@@ -255,9 +322,8 @@ abstract contract Hunt {
         for (uint256 i = 0; i < actors.length; i++) paid[i] = actors[i].balance;
     }
 
-    function differs(string memory kind, string memory detail) private returns (bool) {
-        over = true;
-        line(string.concat("difference ", kind, " ", vm.toString(bytes(detail))));
+    function differs(string memory how, string memory more) private returns (bool) {
+        (kind, detail) = (how, more);
         return false;
     }
 
