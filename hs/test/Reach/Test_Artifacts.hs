@@ -107,6 +107,26 @@ app decl codes =
       ]
     <> ["  commit();", "  exit();", "});"]
 
+-- | A contract that calls a library in the file that it imports by this path
+importer :: FilePath -> String
+importer x = "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.0;\nimport {L} from \"" <> x <> "\";\ncontract Vault { function net(uint256 a) external pure returns (uint256) { return L.f(a); } }\n"
+
+divider :: Int -> String
+divider n = "// SPDX-License-Identifier: MIT\npragma solidity ^0.8.0;\nlibrary L { function f(uint256 a) internal pure returns (uint256) { return a / " <> show n <> "; } }\n"
+
+-- | An app that uses the companion of a module in each of these folders. They have
+-- the same text, and import a file that divides by the number.
+sameTextIn :: FilePath -> [(String, Int)] -> IO ()
+sameTextIn d ms = do
+  forM_ ms $ \(m, n) -> do
+    createDirectory $ d </> m
+    writeFile (d </> m </> "V.sol") $ importer "./X.sol"
+    writeFile (d </> m </> "X.sol") $ divider n
+    writeFile (d </> m </> "m.rsh") $ unlines ["'reach 0.1';", "export const code = () => " <> code "V.sol:Vault" <> ";"]
+  index d $
+    ["import * as " <> m <> " from './" <> m <> "/m.rsh';" | (m, _) <- ms]
+      <> app "export const main = " [m <> ".code()" | (m, _) <- ms]
+
 code :: String -> String
 code c = "ContractCode({ ETH: '" <> c <> "' })"
 
@@ -159,6 +179,29 @@ spec_artifacts = describe "what a compile leaves in the output folder" $ do
             nothingVerified d
             -- Without --sol there are no copies, so nothing is confused.
             fst <$> reachc d [] ["index.rsh"] `shouldReturn` ExitSuccess
+    it "are refused for contracts with the same text that import different files" $
+      withDir $ \d -> do
+        sameTextIn d [("a", 2), ("b", 3)]
+        r <- sol d [] []
+        r `refusedNaming` ["a/V.sol:Vault", "b/V.sol:Vault"]
+        nothingVerified d
+    it "are refused for one file that imports different files from different folders" $
+      withDir $ \d -> do
+        -- An import without `./` is from the folder of the module that names the
+        -- companion. Without the analysis, only its sources tell the two apart.
+        sameTextIn d [("a", 2)]
+        writeFile (d </> "a" </> "V.sol") $ importer "X.sol"
+        writeFile (d </> "X.sol") $ divider 3
+        index d $ "import * as a from './a/m.rsh';" : app "export const main = " ["a.code()", code "a/V.sol:Vault"]
+        r <- sol d [] ["--companion-check=warn", "--companion-check-no-solver"]
+        r `refusedNaming` ["different companion contracts", "a/V.sol:Vault"]
+        nothingVerified d
+    it "can be one file for contracts that are the same, with what they import" $
+      withDir $ \d -> do
+        sameTextIn d [("a", 2), ("b", 2)]
+        fst <$> sol d [] [] `shouldReturn` ExitSuccess
+        r <- reportOf d "main"
+        map snd (companions r) `shouldBe` replicate 2 (Just "index.main.companion.Vault.sol")
     it "can be one file for the same source, used twice or on two EVMs" $
       withDir $ \d -> do
         writeFile (d </> "V.sol") $ contract "Vault" 1
@@ -271,6 +314,38 @@ spec_artifacts = describe "what a compile leaves in the output folder" $ do
               r <- either fail return =<< eitherDecodeFileStrict (d </> "out" </> f)
               r .:. "vr_verified" `shouldBe` Bool False
             when (mode == ["--sol"]) $ nothingVerified d
+    let family d = do
+          writeFile (d </> "V.sol") $ contract "Vault" 1
+          index d $
+            app "const Kid = " [code "V.sol:Vault"]
+              <> app "export const other = " [code "V.sol:Vault"]
+              <> init (init $ init $ app "export const main = " [])
+              <> ["  const kid = new Contract(Kid)();", "  commit();", "  exit();", "});"]
+    let ofApp a = filter (("index." <> a <> ".") `isPrefixOf`)
+    forM_ [["index.rsh"], ["index.rsh", "main", "other"]] $ \first ->
+      it ("does not stay for an app that the named one deploys, and does for others, after " <> unwords first) $
+        withDir $ \d -> do
+          family d
+          fst <$> reachc d [] ("--sol" : first) `shouldReturn` ExitSuccess
+          by <- forM ["Kid", "main", "other"] $ \a -> from . (.:. "vr_deployedBy") <$> reportOf d a
+          by `shouldBe` [Just ("main" :: String), Nothing, Nothing]
+          others <- ofApp "other" <$> out d
+          length others `shouldBe` 5
+          appendFile (d </> "index.rsh") "("
+          fst <$> reachc d [] ["--sol", "index.rsh", "main"] `shouldReturn` ExitFailure 1
+          out d `shouldReturn` others
+    it "does not stay for an app that the named one deploys, without --sol" $
+      withDir $ \d -> do
+        family d
+        fst <$> reachc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
+        appendFile (d </> "index.rsh") "("
+        fst <$> reachc d [] ["index.rsh", "main"] `shouldReturn` ExitFailure 1
+        filter (".verify.json" `isSuffixOf`) <$> out d `shouldReturn` ["index.other.verify.json"]
+    it "is made again for an app that the named one deploys" $
+      withDir $ \d -> do
+        family d
+        replicateM_ 2 $ fst <$> reachc d [] ["--sol", "index.rsh", "main"] `shouldReturn` ExitSuccess
+        length . ofApp "Kid" <$> out d `shouldReturn` 5
     it "does not stay if the next compile, that fails, is not asked for one" $
       withDir $ \d -> do
         simple d []

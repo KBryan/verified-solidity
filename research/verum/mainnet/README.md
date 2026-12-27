@@ -92,7 +92,7 @@ They made the report, which is what a reviewer relies on, say something false.
 
 | | Defect | Now |
 |---|---|---|
-| D1 | `a/Vault.sol:Vault` and `b/Vault.sol:Vault` were copied to one file, and the report gave it as the source of both. On macOS, `Vault` and `VAULT` too | Refused, if the sources differ |
+| D1 | `a/Vault.sol:Vault` and `b/Vault.sol:Vault` were copied to one file, and the report gave it as the source of both. On macOS, `Vault` and `VAULT` too | Refused, if the sources differ, or the files that they import |
 | D2 | A companion that changed during the proofs was copied as it was afterwards | The copy has the bytes that were compiled, or the compile fails |
 | D3 | SMTChecker read the companion again, so it could analyse another file than was compiled | Its digests are compared with those of the compiled source |
 | D4 | Without `--sol`, an old `verify.json` that said `verified` stayed after a syntax error, a type error, or a failure of solc | Removed before anything can fail |

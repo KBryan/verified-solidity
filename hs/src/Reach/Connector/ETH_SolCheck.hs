@@ -41,7 +41,6 @@ import Control.Monad
 import Control.Monad.IO.Class
 import Data.Aeson as Aeson
 import qualified Data.Aeson.KeyMap as KM
-import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as LB
 import Data.IORef
 import Data.List (intercalate, nub, sort, sortOn)
@@ -50,7 +49,7 @@ import Data.Maybe
 import Data.String
 import qualified Data.Text as T
 import Reach.Connector.ETH_solc (metadataSources)
-import Reach.Inputs (canonicalPath)
+import Reach.Inputs (canonicalPath, pathFrom)
 import Reach.Tools
 import Reach.Util
 import Reach.VerifyReport
@@ -92,7 +91,9 @@ defaultSolCheckCfg = SolCheckCfg False 0 False
 solCheckCfgR :: IORef SolCheckCfg
 solCheckCfgR = unsafePerformIO $ newIORef defaultSolCheckCfg
 
-type Registry = M.Map (FilePath, String, Maybe EvmVersion) SolModuleReport
+-- By file, contract, EVM and sources: from another folder, the same file can
+-- import others, and then it is another contract.
+type Registry = M.Map (FilePath, String, Maybe EvmVersion, [(FilePath, String)]) SolModuleReport
 
 {-# NOINLINE solCheckRegR #-}
 solCheckRegR :: IORef Registry
@@ -308,8 +309,8 @@ solCheckSolcVersion =
       writeIORef solCheckVersionR $ Just v
       return v
 
-mkModule :: FilePath -> String -> Maybe EvmVersion -> FilePath -> [SolPropertyResult] -> T.Text -> SolModuleReport
-mkModule solf cn mevm ka props ver =
+mkModule :: FilePath -> String -> Maybe EvmVersion -> FilePath -> [(FilePath, String)] -> [SolPropertyResult] -> T.Text -> SolModuleReport
+mkModule solf cn mevm ka sources props ver =
   SolModuleReport
     { smr_path = s2t solf
     , smr_contract = s2t cn
@@ -318,6 +319,7 @@ mkModule solf cn mevm ka props ver =
     , smr_artifact = Nothing
     , smr_properties = props
     , smr_srcAbs = ka
+    , smr_sources = sources
     }
 
 -- Record a companion `.sol` source and analyze it. Called (via the ETH
@@ -333,7 +335,9 @@ solCheckRegisterSol solf cn evm compiled = do
     True -> do
       ka <- canonicalizePath solf
       src <- canonicalPath solf
-      let k = (ka, cn, Just evm)
+      -- What it imports has the same name wherever the file itself is.
+      let sources = sort [(if f == solf then "" else f, h) | (f, h) <- compiled]
+      let k = (ka, cn, Just evm, sources)
       reg <- readIORef solCheckRegR
       case M.member k reg of
         True -> return ()
@@ -358,7 +362,7 @@ solCheckRegisterSol solf cn evm compiled = do
                         return $ solCheckResults ds
                       Left m ->
                         return $ solCheckResults ds <> [SolPropertyResult "companion analysis" "unknown" "" (Just $ s2t m)]
-          modifyIORef solCheckRegR $ M.insert k $ mkModule solf cn (Just evm) src props ver
+          modifyIORef solCheckRegR $ M.insert k $ mkModule solf cn (Just evm) src sources props ver
 
 -- Record a pre-compiled (.bin / .json) companion: we cannot analyze bytecode.
 solCheckRegisterOpaque :: FilePath -> Maybe String -> IO ()
@@ -369,9 +373,9 @@ solCheckRegisterOpaque fp mcn = do
     True -> do
       ka <- canonicalizePath fp
       let cn = fromMaybe "" mcn
-      let k = (ka, cn, Nothing)
+      let k = (ka, cn, Nothing, [])
       let props = [SolPropertyResult "companion analysis" "opaque-bytecode" "" Nothing]
-      modifyIORef solCheckRegR $ M.insertWith (\_new old -> old) k $ mkModule fp cn Nothing ka props ""
+      modifyIORef solCheckRegR $ M.insertWith (\_new old -> old) k $ mkModule fp cn Nothing ka [] props ""
 
 -- Drain the registry (one app's worth of ContractCode resolutions).
 solCheckTakeModules :: IO [SolModuleReport]
@@ -394,20 +398,25 @@ solCheckNested m = do
   liftIO $ writeIORef solCheckRegR outer
   return x
 
--- Copies of different sources that would have the same name. Case does not tell
--- them apart, because it does not on every file system.
-solCheckCollisions :: [SolModuleReport] -> IO [(T.Text, [SolModuleReport])]
-solCheckCollisions smrs = do
-  let named = M.fromListWith (flip (<>)) [(T.toLower a, [smr]) | smr <- smrs, Just a <- [smr_artifact smr]]
-  flip filterM (M.toAscList named) $ \(_, ms) ->
-    (> 1) . length . nub <$> mapM BS.readFile (nub $ map smr_srcAbs ms)
+-- Different contracts whose copies would have the same name. Those with the same
+-- text are different too if a file that they import is. Case does not tell names
+-- apart, because it does not on every file system.
+solCheckCollisions :: [SolModuleReport] -> [(T.Text, [SolModuleReport])]
+solCheckCollisions smrs =
+  filter ((> 1) . length . nub . map smr_sources . snd) $
+    M.toAscList $
+      M.fromListWith (flip (<>)) [(T.toLower a, [smr]) | smr <- smrs, Just a <- [smr_artifact smr]]
 
-solCheckCollisionMsg :: [(T.Text, [SolModuleReport])] -> String
-solCheckCollisionMsg cs =
+-- Paths are from the given folder, because modules in two folders can both write
+-- `Vault.sol` and mean another file.
+solCheckCollisionMsg :: FilePath -> [(T.Text, [SolModuleReport])] -> String
+solCheckCollisionMsg dir cs =
   intercalate "\n" $
     ["reachc: different companion contracts would be copied to one file:"]
-      <> concat [["  " <> T.unpack (smr_path m) <> ":" <> T.unpack (smr_contract m) | m <- ms] | (_, ms) <- cs]
-      <> ["    (the copy is named after the contract, without regard to case; rename one of them)"]
+      <> concat [["  " <> pathFrom dir (smr_srcAbs m) <> ":" <> T.unpack (smr_contract m) | m <- ms] | (_, ms) <- cs]
+      <> [ "    (they differ, or a file that they import does; the copy is named after the contract,"
+         , "    without regard to case, so rename one of them)"
+         ]
 
 solCheckSummary :: SolModuleReport -> String
 solCheckSummary (SolModuleReport {..}) =
