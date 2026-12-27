@@ -36,8 +36,8 @@ scripts/verum-hunt.py run hunt.json ~/hunts/2026-12-27
 | `authority` | `kind` is `own`, `programme` (a published bug bounty or security policy), `historical` (an incident that is over and published) or `fixture` (local chain 31337). `programme` and `historical` need the `url` of the page |
 | `disclosure` | whom to tell about a finding; required for `own` and `programme` |
 | `model`, `adapter` | paths, from the hunt |
-| `functions` | every function of the target, by signature or selector: `"compared"`, `"view"`, or `{ "ignored": "why" }`. `receive` is a call without data |
-| `assumptions` | texts that the report repeats. `delegatecall` is required if the target can run another contract's code |
+| `functions` | every function of the target, by signature or selector: `"compared"`, `"view"`, or `{ "ignored": "why" }`. `receive` is a call without data, and `fallback` a call to a function that the target does not have; each is required if the target accepts such a call |
+| `assumptions` | texts that the report repeats. `delegatecall` is required if the target can run another contract's code, and `selectors` if a listed function is not found in the bytecode |
 
 `authority` is your statement.
 The tool cannot check it.
@@ -50,8 +50,14 @@ An adapter is code that runs on your computer, so read one from somebody else be
 
 ### What it compares
 
-After each call: whether it was accepted, the answer, the ether that each named account received, what each contract holds, and the views that the adapter names.
+Each call is a transaction of its own, from an account and not from a contract.
+After it: whether it was accepted, the answer, the ether that each named account received, what each contract holds, and the views that the adapter names.
 After a refused call, what it holds and the views must still agree.
+If the adapter does not compare the answers of a function, the report names it.
+
+At the end of each sequence, the target alone gets calls without data and to functions that it does not have, with and without ether.
+If it accepts one that `functions` does not list, the result is `not-covered`.
+A fallback that accepts only some selectors, or some callers, can go unnoticed.
 
 It does not compare events, tokens, or an account that the adapter does not name, except through what the contract holds.
 
@@ -64,13 +70,18 @@ It does not compare events, tokens, or an account that the adapter does not name
 | `wrong-use` | 2 | the hunt is incomplete or refused |
 | `model-rejected` | 3 | the compiler did not verify the model |
 | `cannot-attach` | 3 | the model does not start like the target |
-| `not-covered` | 3 | a compared function was never accepted |
+| `not-covered` | 3 | a compared function was never accepted, or the target accepts calls that are not listed |
 | `infrastructure` | 3 | a tool or the RPC failed |
 
 `OUT/report.json` has the calls of the shortest sequence that was seen for each kind of difference, what was compared, and what was not.
 It names the block and the hash of the code: after an upgrade it says nothing about the new code.
 The list of functions comes from a search in the bytecode, which can miss some.
-If a run fails after it found something, the finding is in `OUT/unfinished.json`.
+If a run fails after it found something, or takes more than an hour, the finding is in `OUT/unfinished.json`.
+A failure can look like a difference, so run it again.
+A run that you stop leaves nothing.
+
+A privileged account in the calls of a difference may not be needed for it.
+`after` in a call is how many blocks and seconds the adapter let pass before it.
 
 One difference can hide another, because a sequence stops at the first.
 If a difference is harmless, let the adapter leave out that call with `skip` and a reason.
@@ -86,6 +97,8 @@ The report counts what was skipped.
 The tool sends nothing to the chain: Foundry gets the address of a relay that passes on six methods, all of them reads.
 `OUT` can be read only by you, and for a live contract it may not be in a git work tree.
 The RPC provider can still see which contract is being read.
+It is also trusted: if it gives false state, or false code each time, the comparison is about that.
+Compare the hash of the code with another source.
 
 ## What it cannot find
 
