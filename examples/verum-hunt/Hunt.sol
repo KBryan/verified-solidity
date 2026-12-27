@@ -148,6 +148,8 @@ abstract contract Hunt {
     uint256 private each;
     mapping(bytes32 => bytes32) private atStart;
 
+    // The target accepted the call from inside, and the model refused it.
+    bool private modelRefused;
     mapping(address => bool) private hasCode;
     Inner private planned;
     // The target accepted a call from inside the last one.
@@ -367,7 +369,7 @@ abstract contract Hunt {
         // Before the snapshot, so that going back to it does not plan it again.
         Inner memory inner = planned;
         delete planned;
-        inside = false;
+        (inside, modelRefused) = (false, false);
         string memory name = vm.toString(toTarget.length < 4 ? bytes("") : abi.encodePacked(bytes4(toTarget)));
         string memory accepted = vm.envString("HUNT_ACCEPTED");
         bool undo = vm.contains(accepted, string.concat("|", name, " "));
@@ -422,11 +424,18 @@ abstract contract Hunt {
         if (t.ok != m.ok) return differs(t.ok ? "only-target-accepts" : "only-model-accepts", "");
         if (inside) {
             Result memory n = run(model, inner.by, inner.value, inner.toModel, 0, address(0));
-            if (!n.ok) return differs("only-target-accepts", "the call from inside");
-            if (inner.answers && keccak256(innerT) != keccak256(n.ret)) {
+            // Some contracts do nothing where the model refuses. Then everything
+            // below must be as if that call had not been made: its caller still
+            // has what it was given for it.
+            modelRefused = !n.ok;
+            if (n.ok && inner.answers && keccak256(innerT) != keccak256(n.ret)) {
                 return differs("different-answer", string.concat(vm.toString(innerT), " / ", vm.toString(n.ret)));
             }
             for (uint256 i = 0; i < actors.length; i++) {
+                if (modelRefused) {
+                    if (actors[i] == inner.by) m.paid[i] += inner.value;
+                    continue;
+                }
                 m.paid[i] += n.paid[i];
                 // Both began with `each`. What is spent can be more than that.
                 unchecked {
@@ -446,7 +455,7 @@ abstract contract Hunt {
                 }
             }
             // A call that was reentered may answer with what is true after both.
-            if (answers && !inside && keccak256(t.ret) != keccak256(m.ret)) {
+            if (answers && (!inside || modelRefused) && keccak256(t.ret) != keccak256(m.ret)) {
                 return differs("different-answer", string.concat(vm.toString(t.ret), " / ", vm.toString(m.ret)));
             }
         }
@@ -459,6 +468,10 @@ abstract contract Hunt {
             );
         }
         look();
+        if (modelRefused && bytes(kind).length == 0) {
+            inside = false;
+            line("nothing");
+        }
         return t.ok;
     }
 
@@ -609,7 +622,9 @@ abstract contract Hunt {
     function differs(string memory how, string memory more) private returns (bool) {
         // Its own kind, so that no entry for the calls by themselves accepts it.
         if (inside) {
-            (kind, detail) = ("reentering-differs", string.concat(how, bytes(more).length > 0 ? ": " : "", more));
+            string memory what = modelRefused ? "the model refuses the call from inside, which does something: " : "";
+            (kind, detail) =
+                ("reentering-differs", string.concat(what, how, bytes(more).length > 0 ? ": " : "", more));
         } else {
             (kind, detail) = (how, more);
         }

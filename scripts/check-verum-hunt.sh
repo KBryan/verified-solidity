@@ -223,6 +223,7 @@ AT = {n: deploy("src/%s.sol:%s" % (n, n), *OWNERS) for n in list(MISTAKES) + lis
 with open(VAULT + "/Allows.sol") as f:
     allows = f.read()
 ZERO, SENT = "        balances[msg.sender] = 0;\n", '        require(ok, "refused");\n'
+NONE_LEFT, QUIET = '        require(amount > 0, "nothing to withdraw");\n', "        if (amount == 0) return;\n"
 LOCK = "        require(!locked);\n        locked = true;\n"
 VARIANTS = {
     "Locked": [("    function deposit", "    bool locked;\n\n    function deposit"),
@@ -241,6 +242,15 @@ VARIANTS = {
             abi.encodeWithSignature("plan(address,uint256,bytes)", address(0xdead), 0, ""));
         require(!ok, "it takes orders from others");
 """)],
+    # Does nothing instead of refusing: correctly; paid before the update; and
+    # with a loss to somebody else.
+    "Silent": [(NONE_LEFT, QUIET)],
+    "SilentLate": [(ZERO, ""), (NONE_LEFT, QUIET), (SENT, SENT + ZERO)],
+    "SilentHurts": [(NONE_LEFT, QUIET.replace("return;", "{ balances[address(0xA11CE)] /= 2; return; }"))],
+    # The same with ether sent along, which it keeps or gives back.
+    "SilentKeeps": [("withdraw() external", "withdraw() external payable"), (NONE_LEFT, QUIET)],
+    "SilentReturns": [("withdraw() external", "withdraw() external payable"),
+                      (NONE_LEFT, QUIET.replace("return;", "{ payable(msg.sender).transfer(msg.value); return; }"))],
     "Overpays": [("value: amount", "value: amount > 50 ? amount - 1 : amount")],
 }
 for n, changes in VARIANTS.items():
@@ -739,7 +749,7 @@ def test_reentering_the_control_is_found():
     # Somebody else's deposit, one's own, and the theft.
     assert [x["function"] for x in d["calls"]] == ["deposit()", "deposit()", "withdraw()"], d
     assert d["calls"][0]["caller"] != d["calls"][1]["caller"], d
-    assert d["detail"] == "only-target-accepts: the call from inside", d
+    assert d["detail"].startswith("the model refuses the call from inside, which does something: paid-differently: "), d
     expect(c, c.replay(), 1, "from inside, when it is paid")
 
 
@@ -770,6 +780,30 @@ def test_reentering_that_makes_the_first_call_fail():
     c = VaultCase("late", "Late")
     expect(c, c.run(), 0)
     assert "undone" in became(c, WITHDRAW), c.said
+
+
+def silent(name, value=0):
+    c = VaultCase(name + str(value), name)
+    c.hunt["accepted"] = [{"function": "withdraw()", "kind": "only-target-accepts", "reason": "it does nothing"}]
+    c.edit(("reenter(r, 0, withdraw()", "reenter(r, %d, withdraw()" % value))
+    return c
+
+
+def test_reentering_that_does_nothing():
+    c = silent("Silent")
+    expect(c, c.run(), 0, "times the target accepted what the model refuses, and nothing that was compared changed")
+    assert became(c, WITHDRAW) == {"not-made", "nothing"}, c.said
+    c = silent("SilentReturns", 7)
+    expect(c, c.run(), 0)
+    assert "nothing" in became(c, WITHDRAW), c.said
+
+
+def test_reentering_that_looks_like_nothing():
+    for name, value, how in (("SilentLate", 0, "paid-differently"), ("SilentHurts", 0, "different-view"),
+                             ("SilentKeeps", 7, "paid-differently")):
+        c = silent(name, value)
+        expect(c, c.run(), 1, "withdraw(): reentering-differs with withdraw() inside", "which does something: " + how)
+        expect(c, c.replay(), 1)
 
 
 def test_reentering_loses_a_deposit():

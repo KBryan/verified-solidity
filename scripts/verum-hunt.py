@@ -68,7 +68,9 @@ KINDS = ("only-target-accepts", "only-model-accepts", "paid-differently", "diffe
 # What can become of a call from inside another: there was no payment that left
 # enough gas for it; the target refused it, or accepted it; or the target refused
 # the outer call because of it, and accepts that call without it.
-BECAME = ("not-made", "refused", "accepted", "undone")
+# "nothing": the target accepted it and the model did not, and nothing that was
+# compared came of it.
+BECAME = ("not-made", "refused", "accepted", "undone", "nothing")
 EXIT = {NOT_REPEATED: 3, NONE: 0, DIFFERENCE: 1, WRONG_USE: 2, MODEL_REJECTED: 3, CANNOT_ATTACH: 3, NOT_COVERED: 3, INFRASTRUCTURE: 3}
 
 NOT_PROOF = "This is not proof that the contract is safe."
@@ -808,6 +810,12 @@ def understand(lines, target, functions, accepted=()):
             pair[became] += 1
             if answers != "true":
                 seen["answersNotCompared"].add(n)
+        elif k == "nothing":
+            c = calls[-1]
+            pair = seen["reentering"]["%s inside %s" % (c["inside"]["function"], c["function"])]
+            pair[c["inside"]["became"]] -= 1
+            c["inside"]["became"] = "nothing"
+            pair["nothing"] += 1
         elif k in ("difference", "accepted"):
             c, when = calls[-1], text(v[1])
             if c["targetAccepts"] == c["modelAccepts"]:  # they differ in something else, so it was not the same
@@ -824,7 +832,7 @@ def understand(lines, target, functions, accepted=()):
                  # Of the calls that did something. A refused one gives nothing to a thief.
                  # It may not be needed: another account could perhaps do the same.
                  "usesPrivileged": any(c["targetAccepts"] and "undone" not in c and (c["privileged"] or (
-                     "inside" in c and c["inside"]["privileged"] and c["inside"]["became"] == "accepted"))
+                     "inside" in c and c["inside"]["privileged"] and c["inside"]["became"] in ("accepted", "nothing")))
                                         for c in calls)}
             key = (d["kind"], d["function"], inside, when)
             old = seen["differences"].get(key)
@@ -907,6 +915,9 @@ def describe(report):
         lines.append("reentering, %s: tried %d times; the target accepted %d and refused %d, %d made it refuse the "
                      "outer call, and %d could not be made" % (
                          pair, sum(k.values()), k["accepted"], k["refused"], k["undone"], k["not-made"]))
+        if k["nothing"]:
+            lines.append("reentering, %s: %d times the target accepted what the model refuses, and nothing that was compared "
+                         "changed. Something that no view shows could have" % (pair, k["nothing"]))
     if not c["reentering"]:
         lines.append("not compared: calls from inside another call (reentering)")
     n = report["notCompared"]
@@ -1467,6 +1478,13 @@ def self_test():
                 d, = seen["differences"]
                 self.assertEqual((status, d["inside"], d["usesPrivileged"]), (DIFFERENCE, "f()", privileged))
                 self.assertIn("f(): reentering-differs with f() inside", said)
+            start_ = start + [inside % ("0xAa", "accepted"), "nothing"]
+            status, seen, said = self.outcome(start_ + ["end"])
+            self.assertEqual((status, seen["reentering"]["f() inside f()"]), (NONE, dict(dict.fromkeys(BECAME, 0), nothing=1)))
+            self.assertIn("1 times the target accepted what the model refuses", said)
+            # It may have changed something all the same, that shows later.
+            d, = self.outcome(start_ + [start[-1], "difference paid-differently 0x 0x"])[1]["differences"]
+            self.assertTrue(d["usesPrivileged"])
             # An account whose call was refused has done nothing.
             _, seen, _ = self.outcome(start + [inside % ("0xAa", "refused"), "difference paid-differently 0x 0x"])
             d, = seen["differences"]

@@ -132,6 +132,9 @@ It has its own kind, so an entry in `accepted` for the calls by themselves does 
 `reentered()` tells the adapter, after `both`, whether that call was made and accepted by both.
 
 - If the target refuses the call from inside, only the first call is compared.
+- If the target accepts it and the model does not, everything that is compared must be as if it had not been made.
+  Some contracts do nothing instead of refusing, and that is no difference.
+  The report counts these, because a change that no view shows is not seen: compare the balances in `look`.
 - If the target refuses the first call because of the one inside, nothing has happened, and the first call is compared without it.
 - A payment with `transfer` or `send` leaves too little gas for a call, so none is made.
 - The answer of a call that was reentered is not compared, because it may be what is true after both.
