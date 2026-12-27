@@ -1,9 +1,8 @@
 # Fix: the verifier assumes how many blocks are between two steps
 
-Status on 2026-12-27: **implemented, and not reviewed**. A person has to approve it, because it changes `hs/src/Reach/Verify/`.
+Status on 2026-12-27: **approved** by the maintainer, and implemented in #182.
 
-This describes a flaw that can be exploited in deployed contracts.
-Publish it with the fix, and not before: do not push it, or open an issue with its contents, until then.
+This describes a flaw that can be exploited in deployed contracts. It is published with the fix, and not before.
 
 ## Problem
 
