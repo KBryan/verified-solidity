@@ -76,6 +76,13 @@ KEY = "0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80"
 DEV = "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
 # The second one deploys the vaults, so that their addresses stay the same.
 KEY2 = "0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d"
+# The third deploys what is in live-vault, and has the tokens; it and the second
+# and fourth are who used the vault before.
+KEY3 = "0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a"
+KEY4 = "0x7c852118294e51e653712a81e05800f419141751be58f605c371e15141b007a6"
+RICH, EARLIER, EARLIER_TOO = ("0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC", "0x70997970C51812dc3A010C7d01b50e0d17dc79C8",
+                              "0x90F79bf6EB2c4f870365E785982E1f101E93b906")
+LIVE = os.path.join(ROOT, "examples", "verum-hunt", "live-vault")
 VAULT = os.path.join(ROOT, "examples", "verum-hunt", "reentrancy-vault")
 CONTROL = os.path.join(ROOT, "research/verum/evidence/solidity-tools/contracts/control")
 OWNERS = ["0x00000000000000000000000000000000000A11CE", "0x0000000000000000000000000000000000000B0B",
@@ -134,6 +141,30 @@ for n, path in (("BadVault", CONTROL + "/Bad.sol"), ("GoodVault", CONTROL + "/Go
                 ("AllowsVault", VAULT + "/Allows.sol")):
     shutil.copy(path, "%s/deploy/src/%s.sol" % (T, n))
 VAULTS = {n: deploy("src/%s.sol:%s" % (n, n), key=KEY2) for n in ("BadVault", "GoodVault", "AllowsVault")}
+
+
+
+def send(key, to, *call):
+    sh("cast", "send", to, *call, "--rpc-url", RPC, "--private-key", key)
+
+
+def fill(vault):
+    """Two people put 1000 tokens in it, together."""
+    for key, n in ((KEY2, "700"), (KEY4, "300")):
+        send(key, COIN, "approve(address,uint256)", vault, n)
+        send(key, vault, "deposit(uint256)", n)
+
+
+for n in ("Vault", "Proxy", "Coin"):
+    shutil.copy("%s/%s.sol" % (LIVE, n), T + "/deploy/src/Live%s.sol" % n)
+COIN = deploy("src/LiveCoin.sol:Coin", key=KEY3)
+GOOD_CODE, BAD_CODE = (deploy("src/LiveVault.sol:" + n, COIN, key=KEY3) for n in ("GoodVault", "BadVault"))
+PROXIES = {n: deploy("src/LiveProxy.sol:Proxy", at, key=KEY3) for n, at in (("good", GOOD_CODE), ("bad", BAD_CODE))}
+for who, n in ((RICH, 10 ** 24), (EARLIER, 10 ** 6), (EARLIER_TOO, 10 ** 6)):
+    send(KEY3, COIN, "mint(address,uint256)", who, str(n))
+for n in PROXIES:
+    fill(PROXIES[n])
+assert int(rpc("eth_blockNumber"), 16) == 23, "the block of the fixtures in live-vault is another one"
 
 # The corrected contract, each with one change. The first ones are mistakes that
 # must be found: the function and the kind of difference.
@@ -292,8 +323,78 @@ contract %s {
 }
 """ % (n, pays))
     AT[n] = deploy("src/%s.sol:%s" % (n, n), key=KEY2)
+# The vault that is in use, with other mistakes, and with a token that is not plain.
+with open(LIVE + "/Vault.sol") as f:
+    live = f.read().split("// The same, but")[0]
+with open(LIVE + "/Coin.sol") as f:
+    coin = f.read()
+PAYS, TAKES = "token.transfer(msg.sender, amount)", "        balanceOf[msg.sender] += amount;\n        require(token"
+MOVES = "        balanceOf[to] += amount;\n        return true;"
+LIVES = {
+    "PaysLess": [(PAYS, "token.transfer(msg.sender, amount > 50 ? amount - 1 : amount)")],
+    "LosesTokens": [(PAYS, PAYS + ' && token.transfer(address(0xdead), 1)')],
+    # Moves what belongs to one earlier user to another, so the sum is right.
+    "Shuffles": [(TAKES, "        if (balanceOf[%s] > 0) (balanceOf[%s]--, balanceOf[%s]++);\n" % (
+        EARLIER, EARLIER, EARLIER_TOO) + TAKES)],
+}
+COINS = {
+    "Fee": [(MOVES, MOVES.replace("+= amount", "+= amount - amount / 100"), 2)],
+    "FeeOnTaking": [("        balanceOf[from] -= amount;\n        balanceOf[to] += amount;",
+                     "        balanceOf[from] -= amount;\n        balanceOf[to] += amount - amount / 100;", 1)],
+    "Rounds": [(MOVES, MOVES.replace("+= amount", "+= amount / 2 * 2"), 2)],
+    "Grows": [("mapping(address => uint256) public balanceOf;", """mapping(address => uint256) shares;
+    function balanceOf(address who) external view returns (uint256) { return shares[who] + shares[who] * ((block.timestamp - start) / 1 hours) / 1e5; }
+    uint256 start = block.timestamp;""", 1), ("        balanceOf[", "        shares[", 5)],
+}
+for n, changes in LIVES.items():
+    s = live.replace("GoodVault", n)
+    for a, b_ in changes:
+        assert s.count(a) == 1, (n, a)
+        s = s.replace(a, b_)
+    with open("%s/deploy/src/%s.sol" % (T, n), "w") as f:
+        f.write(s)
+    AT[n] = deploy("src/LiveProxy.sol:Proxy", deploy("src/%s.sol:%s" % (n, n), COIN, key=KEY3), key=KEY3)
+    fill(AT[n])
+for n, changes in COINS.items():
+    s = coin.replace("contract Coin", "contract " + n)
+    for a, b_, times in changes:
+        assert s.count(a) == times, (n, a, s.count(a))
+        s = s.replace(a, b_)
+    with open("%s/deploy/src/%s.sol" % (T, n), "w") as f:
+        f.write(s)
+    AT[n] = deploy("src/%s.sol:%s" % (n, n), key=KEY3)
+    send(KEY3, AT[n], "mint(address,uint256)", RICH, str(10 ** 24))
+# EIP-1167: a proxy without storage, that always runs the same code.
+minimal = "0x3d602d80600a3d3981f3363d3d373d3d3d363d73%s5af43d82803e903d91602b57fd5bf3" % GOOD_CODE[2:].lower()
+AT["Minimal"] = json.loads(sh("cast", "send", "--json", "--rpc-url", RPC, "--private-key", KEY3, "--create", minimal))["contractAddress"]
+fill(AT["Minimal"])
+AT["RunsForwards"] = deploy("src/LiveProxy.sol:Proxy", FORWARDS, key=KEY3)
+AT["RunsNothing"] = deploy("src/LiveProxy.sol:Proxy", "0x" + "12" * 20, key=KEY3)
+# Upgraded after BLOCK, to the vault with the mistake.
+AT["Replaced"] = deploy("src/LiveProxy.sol:Proxy", GOOD_CODE, key=KEY3)
+fill(AT["Replaced"])
+AT["TapsBefore"] = deploy("src/Taps.sol:Taps", key=KEY2)
+send(KEY, AT["TapsBefore"], "give()", "--value", "500")
+# Holds ether and tokens.
+with open(T + "/deploy/src/Both.sol", "w") as f:
+    f.write("""// SPDX-License-Identifier: Apache-2.0
+pragma solidity ^0.8.26;
+interface IERC20 { function transferFrom(address from, address to, uint256 amount) external returns (bool); }
+contract Both {
+    function give() external payable {}
+    function take(uint256 n) external {
+        require(n <= address(this).balance);
+        (bool ok,) = msg.sender.call{value: n}("");
+        require(ok);
+    }
+    function put(uint256 n) external { require(IERC20(%s).transferFrom(msg.sender, address(this), n)); }
+}
+""" % COIN)
+AT["Both"] = deploy("src/Both.sol:Both", key=KEY3)
 BLOCK = int(rpc("eth_blockNumber"), 16)
 rpc("anvil_mine", "0x1")
+send(KEY3, AT["Replaced"], "upgradeTo(address)", BAD_CODE)
+UPGRADED = int(rpc("eth_blockNumber"), 16)
 rpc("anvil_setCode", AT["Upgraded"], rpc("eth_getCode", BAD, "latest"))
 STUCK = deploy("src/Stuck.sol:StuckMultisig", *OWNERS)
 BAD_AGAIN = deploy("src/Bad.sol:BadMultisig", *OWNERS)
@@ -745,6 +846,193 @@ def test_reentering_is_named_if_it_is_not_tried():
     c = VaultCase("not-tried", "BadVault")
     c.edit(("k == 1) reenter", "k == 7) reenter"), ("k == 2) reenter", "k == 7) reenter"))
     expect(c, c.run(), 0, "not compared: calls from inside another call (reentering)")
+
+
+# Contracts that people already use, behind a proxy, with a token.
+
+
+class LiveCase(Case):
+    def __init__(self, name, target, block=None):
+        super().__init__(name)
+        shutil.copy(LIVE + "/Adapter.sol", self.dir)
+        with open(LIVE + "/good.json") as f:
+            self.hunt = json.load(f)
+        self.hunt["model"] = LIVE + "/index.verum"
+        self.hunt["target"].update(address=AT[target], block=block or BLOCK)
+
+
+def test_a_vault_in_use_has_its_mistake_found():
+    c, code = fixture("bad", PROXIES["bad"], LIVE)
+    expect(c, code, 1, "give(address,uint256): different-answer", "needs no privileged account")
+    d, = c.report()["differences"]
+    assert [x["function"] for x in d["calls"]] == ["deposit(uint256)", "give(address,uint256)"], d
+    assert not d["usesPrivileged"] and d["calls"][-1]["caller"][2:].lower() in d["calls"][-1]["data"], d
+    expect(c, c.replay(), 1)
+    # The same proxy with other code behind it is another contract.
+    with open(c.out + "/case.json") as f:
+        case = json.load(f)
+    case["hunt"] = LIVE + "/good.json"
+    case["target"]["codeHash"] = sh("cast", "keccak", rpc("eth_getCode", PROXIES["good"], "latest"))
+    with open(c.out + "/case.json", "w") as f:
+        json.dump(case, f)
+    expect(c, c.replay(), 2, "the case is about code")
+
+
+def test_a_vault_in_use_that_is_correct():
+    c, code = fixture("good", PROXIES["good"], LIVE)
+    expect(c, code, 0, "no-difference-found", "it is a proxy (EIP-1967) for " + GOOD_CODE.lower(),
+           "it held 0 wei and 1000 of the token", "but 2 views of it had to stay the same")
+    assert "not compared: tokens" not in c.said, c.said
+    behind = c.report()["target"]["implementation"]
+    assert behind["codeHash"] == sh("cast", "keccak", rpc("eth_getCode", GOOD_CODE, "latest")), behind
+
+
+def test_a_minimal_proxy():
+    c = LiveCase("minimal", "Minimal")
+    del c.hunt["functions"]["upgradeTo(address)"]
+    expect(c, c.run(), 0, "it is a proxy (EIP-1167) for " + GOOD_CODE.lower())
+
+
+def test_tokens_are_compared():
+    for name, function, kind in (("PaysLess", "withdraw(uint256)", "paid-differently"),
+                                 ("LosesTokens", "withdraw(uint256)", "holds-differently")):
+        c = LiveCase("tokens-" + name, name)
+        expect(c, c.run(), 1)
+        assert (function, kind) in [(d["function"], d["kind"]) for d in c.report()["differences"]], c.said
+
+
+def test_what_belongs_to_somebody_who_makes_no_calls():
+    c = LiveCase("shuffles", "Shuffles")
+    expect(c, c.run(), 1, "deposit(uint256): different-view", "it was to stay the same")
+    # Without that, the sum is right and nobody notices. The report says so.
+    c = LiveCase("shuffles-unseen", "Shuffles")
+    c.edit(("        unchanged(balanceOf(EARLIER));\n", ""), ("        unchanged(balanceOf(EARLIER_TOO));\n", ""))
+    expect(c, c.run(), 0, "so whose it is was not compared\n")
+
+
+def test_a_model_that_begins_with_another_sum():
+    c = LiveCase("other-sum", "Replaced")
+    c.edit(("OTHERS = 1000", "OTHERS = 999"))
+    expect(c, c.run(), 3, "cannot-attach", "different amounts of the token")
+
+
+def test_tokens_that_are_not_plain():
+    for name, why in (("Fee", "takes a fee, or rounds"), ("FeeOnTaking", "takes a fee, or rounds"),
+                      ("Rounds", "takes a fee, or rounds"),
+                      ("Grows", "change by themselves")):
+        c = LiveCase("coin-" + name, "Replaced")
+        c.edit(("COIN = " + COIN, "COIN = " + AT[name]))
+        expect(c, c.run(), 3, "cannot-attach", why)
+    c = LiveCase("coin-few", "Replaced")
+    c.edit(("RICH = " + RICH, "RICH = address(0x1234)"))
+    expect(c, c.run(), 3, "cannot-attach", "has too few")
+
+
+def test_tokens_that_are_paid_from_inside():
+    c = LiveCase("tokens-inside", "Both")
+    c.hunt["functions"] = {f: "compared" for f in ("give()", "take(uint256)", "put(uint256)")}
+    c.hunt["model"] = "index.verum"
+    with open(c.dir + "/index.verum", "w") as f:
+        f.write("""verum 0.1
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { token: Token }
+  api Anyone by anyone { give: (UInt) -> (), take: (UInt) -> (), put: (UInt) -> () }
+  at Deployer { let token = reveal(interact.token) }
+  Deployer publishes token {
+    reduce (funds = 0, coins = 0)
+      invariant balance() == funds and balance(token) == coins
+      while true {
+        on api Anyone.give(n)
+          checking { check(n <= UInt.max - funds, "full") }
+          paying [n, [0, token]]
+          as k {
+          k(())
+          next (funds + n, coins)
+        }
+        on api Anyone.take(n)
+          checking { check(n <= funds, "too much") }
+          paying [0, [0, token]]
+          as k {
+          transfer n to this
+          k(())
+          next (funds - n, coins)
+        }
+        on api Anyone.put(n)
+          checking { check(n <= UInt.max - coins, "full") }
+          paying [0, [n, token]]
+          as k {
+          k(())
+          next (funds, coins + n)
+        }
+      }
+  }
+}
+""")
+    with open(c.dir + "/Adapter.sol", "w") as f:
+        f.write("""// SPDX-License-Identifier: Apache-2.0
+pragma solidity ^0.8.26;
+import "../Hunt.sol";
+contract Adapter is Hunt {
+    address r;
+    function attach() internal override {
+        r = reenterer(false);
+        useToken(%s, %s, 50);
+        deployModel(address(0xA11CE), 0, abi.encode(0, %s));
+    }
+    function act(uint256 word) internal override {
+        uint256 k = pick(word, 0, 3);
+        uint256 n = pick(word, 1, 40);
+        uint256 m = pick(word, 2, 60);
+        if (k == 0) both(r, n, abi.encodeWithSignature("give()"), call("Anyone_give(uint256)", n), false);
+        if (k == 1) both(r, 0, call("put(uint256)", m), call("Anyone_put(uint256)", m), false);
+        if (k == 2) {
+            reenter(r, 0, call("put(uint256)", m), call("Anyone_put(uint256)", m), false);
+            both(r, 0, call("take(uint256)", n), call("Anyone_take(uint256)", n), false);
+        }
+    }
+    function call(string memory f, uint256 n) private pure returns (bytes memory) {
+        return abi.encodeWithSignature(f, n);
+    }
+}
+""" % (COIN, RICH, COIN))
+    expect(c, c.run(), 0)
+    assert "accepted" in became(c, "put(uint256) inside take(uint256)"), c.said
+
+
+def test_an_upgrade_is_another_contract():
+    before, after = LiveCase("before", "Replaced"), LiveCase("after", "Replaced", UPGRADED)
+    expect(before, before.run(), 0, "has changed since")
+    expect(after, after.run(), 1)
+    a, b = before.report()["target"], after.report()["target"]
+    assert a["codeHash"] == b["codeHash"], "the proxy itself is the same"
+    assert a["implementation"]["codeHash"] != b["implementation"]["codeHash"]
+    assert (a["codeChangedSince"], b["codeChangedSince"]) == (True, False)
+
+
+def test_functions_behind_a_proxy_must_be_listed():
+    for name in ("give(address,uint256)", "upgradeTo(address)"):
+        c = LiveCase("unlisted-" + name[:4], "Replaced")
+        del c.hunt["functions"][name]
+        expect(c, c.run("check"), 2, sh("cast", "sig", name))
+    c = LiveCase("behind-forwards", "RunsForwards")
+    expect(c, c.run("check"), 2, "behind the proxy can run the code of another contract")
+    c = LiveCase("behind-nothing", "RunsNothing")
+    expect(c, c.run("check"), 2, "where there is no code")
+
+
+def test_ether_from_before():
+    c = VaultCase("ether-before", "TapsBefore")
+    c.hunt["functions"] = {"give()": "compared", "take(uint256)": "compared"}
+    c.hunt["model"] = "index.verum"
+    model = TAP.replace("participant Deployer { }", "participant Deployer { others: UInt }")
+    model = model.replace("  Deployer publishes () {", "  at Deployer { let others = reveal(interact.others) }\n"
+                          "  Deployer publishes others paying others {").replace("funds = 0", "funds = others")
+    with open(c.dir + "/index.verum", "w") as f:
+        f.write(model)
+    with open(c.dir + "/Adapter.sol", "w") as f:
+        f.write(TAP_ADAPTER.replace("0, abi.encode(0)", "500, abi.encode(0, 500)"))
+    expect(c, c.run(), 0, "at the start it held 500 wei.", "not compared: tokens")
 
 
 # Nothing is sent.

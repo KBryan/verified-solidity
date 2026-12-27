@@ -536,19 +536,49 @@ def delegates(code):
     return False
 
 
+# Where a proxy keeps the address of the contract that it runs (EIP-1967), and
+# the whole code of a proxy that always runs the same one (EIP-1167).
+IMPLEMENTATION_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc"
+MINIMAL_PROXY = re.compile(r"0x363d3d373d3d3d363d73([0-9a-f]{40})5af43d82803e903d91602b57fd5bf3", re.I)
+
+
+def code_at(chain, address, at):
+    code = chain.ask("eth_getCode", address, at)
+    if not isinstance(code, str) or not re.fullmatch(r"0x([0-9a-fA-F]{2})*", code):
+        raise Stop(INFRASTRUCTURE, "the RPC gave something else than code")
+    return code.lower()
+
+
+def implementation(chain, address, code, at):
+    """The contract that a proxy runs, and how that was found; or two Nones."""
+    m = MINIMAL_PROXY.fullmatch(code)
+    if m:
+        return "0x" + m.group(1), "EIP-1167"
+    if not delegates(bytes.fromhex(code[2:])):
+        return None, None
+    word = chain.ask("eth_getStorageAt", address, IMPLEMENTATION_SLOT, at)
+    if not isinstance(word, str) or not re.fullmatch(r"0x[0-9a-fA-F]{1,64}", word):
+        raise Stop(INFRASTRUCTURE, "the RPC gave something else than a word of storage")
+    found = int(word, 16) % 2 ** 160
+    return ("0x%040x" % found, "EIP-1967") if found else (None, None)
+
+
 def read_target(hunt, tools, chain):
     given = int(chain.ask("eth_chainId"), 16)
     if given != hunt.chain:
         refuse("the RPC is of chain %d, and the hunt is on chain %d" % (given, hunt.chain))
     at = hex(hunt.block)
-    code = chain.ask("eth_getCode", hunt.address, at)
-    if not isinstance(code, str) or not re.fullmatch(r"0x([0-9a-fA-F]{2})*", code):
-        raise Stop(INFRASTRUCTURE, "the RPC gave something else than code")
+    code = code_at(chain, hunt.address, at)
     if code == "0x":
         refuse("there is no code at %s in block %d" % (hunt.address, hunt.block))
-    if delegates(bytes.fromhex(code[2:])) and "delegatecall" not in hunt.assumptions:
-        refuse("the target can run the code of another contract (DELEGATECALL), whose functions are not looked for. "
-               "Say in `assumptions.delegatecall` what it runs and why its functions are all in `functions`")
+    runs, how = implementation(chain, hunt.address, code, at)
+    behind = code_at(chain, runs, at) if runs else None
+    if behind == "0x":
+        refuse("the target is a proxy for %s, where there is no code" % runs)
+    if delegates(bytes.fromhex((behind or code)[2:])) and "delegatecall" not in hunt.assumptions:
+        refuse("%s can run the code of another contract (DELEGATECALL), whose functions are not looked for. "
+               "Say in `assumptions.delegatecall` what it runs and why its functions are all in `functions`" %
+               ("the contract %s behind the proxy" % runs if runs else "the target"))
 
     selectors = {}
     for name in hunt.functions:
@@ -558,7 +588,8 @@ def read_target(hunt, tools, chain):
         if s in selectors:
             refuse("`%s` and `%s` are the same function" % (selectors[s], name))
         selectors[s] = name
-    found = set(re.findall(r"^0x[0-9a-f]{8}\b", tools.cast("selectors", code), re.M))
+    # A proxy can have functions of its own, such as one that changes what it runs.
+    found = {x for c in (code, behind) if c for x in re.findall(r"^0x[0-9a-f]{8}\b", tools.cast("selectors", c), re.M)}
     unlisted = sorted(found - set(selectors))
     if unlisted:
         refuse("the target has functions that `functions` does not list: " + ", ".join(unlisted))
@@ -566,16 +597,22 @@ def read_target(hunt, tools, chain):
     if missing and not {"selectors", "delegatecall"} & set(hunt.assumptions):
         refuse("not found in the target's code, so other functions could be missed too: " + ", ".join(missing) +
                ". Say in `assumptions.selectors` how you know that `functions` has all of them")
-    now = chain.ask("eth_getCode", hunt.address, "latest")
-    return {"codeHash": tools.cast("keccak", code), "codeChangedSince": now.lower() != code.lower(),
+    now = code_at(chain, hunt.address, "latest")
+    changed = now != code
+    if runs and not changed:
+        latest, _ = implementation(chain, hunt.address, now, "latest")
+        changed = latest != runs or code_at(chain, runs, "latest") != behind
+    return {"codeHash": tools.cast("keccak", code), "codeChangedSince": changed,
+            "implementation": {"address": runs, "codeHash": tools.cast("keccak", behind), "foundBy": how} if runs else None,
             "selectors": selectors, "found": found, "missing": missing}
 
 
 # The comparison.
 
 
-def failure(chain, code, lines, said, code_hash):
-    """Why what was seen is not a comparison, if it is not."""
+def failure(chain, code, lines, said, code_hash, behind=None):
+    """Why what was seen is not a comparison, if it is not. `behind` is the
+    implementation of a proxy, as read_target gives it."""
     refused = sorted(set(chain.refused) - PROBES)
     if refused:
         return "something other than a read was asked of the RPC, and refused: " + ", ".join(refused)
@@ -586,6 +623,10 @@ def failure(chain, code, lines, said, code_hash):
     ran = [ln[5:] for ln in lines if ln.startswith("code ")]
     if ran and ran != [code_hash]:
         return "the RPC gave Foundry other code (%s) than it gave this script (%s)" % (", ".join(ran), code_hash)
+    ran_behind = [ln.lower().split()[1:] for ln in lines if ln.startswith("implementation ")]
+    if ran and ran_behind != ([[behind["address"], behind["codeHash"]]] if behind else []):
+        return "the RPC gave Foundry another implementation of the proxy (%s) than it gave this script (%s)" % (
+            ran_behind, behind)
     if code != 0:
         return "forge failed:\n" + chain.redact(tail(said, 25))
     if "end" not in lines and not any(ln.startswith("cannot-attach ") for ln in lines):
@@ -623,13 +664,16 @@ class Bench:
         with open(words, "w") as f:
             for ws in given or []:
                 f.write("".join("%s\n" % w for w in [len(ws)] + ws))
-        stopped = None
+        stopped, behind = None, self.target["implementation"]
         try:
             r = self.tools.run(
                 "forge", "test", "--match-contract", "^Adapter$", "--match-test", r"^test_hunt\(\)$", cwd=self.dir,
                 limit=COMPARISON_LIMIT, env={
                     "HUNT_RPC": self.relay.url, "HUNT_BLOCK": str(self.hunt.block), "HUNT_TARGET": self.hunt.address,
-                    "HUNT_EVM": self.hunt.evm, "HUNT_ACCEPTED": self.accepted,
+                    "HUNT_EVM": self.hunt.evm,
+                    "HUNT_IMPLEMENTATION": behind["address"] if behind else "0x" + "0" * 40,
+                    "HUNT_SLOT": IMPLEMENTATION_SLOT if behind and behind["foundBy"] == "EIP-1967" else "0x" + "0" * 64,
+                    "HUNT_ACCEPTED": self.accepted,
                     "HUNT_REPLAY": str(int(given is not None)), "HUNT_SEED": str(self.options["seed"]),
                     "HUNT_SEQUENCES": str(self.options["sequences"]), "HUNT_CALLS": str(self.options["calls"])})
         except Stop as e:  # what it found before that still counts
@@ -637,7 +681,8 @@ class Bench:
         with open(log) as f:
             # The last line may be cut short.
             lines = f.read().split("\n")[:-1]
-        return lines, stopped or failure(self.chain, r.returncode, lines, r.stdout, self.target["codeHash"])
+        return lines, stopped or failure(self.chain, r.returncode, lines, r.stdout, self.target["codeHash"],
+                                        self.target["implementation"])
 
     def each(self, given):
         """What each of the given sequences showed, by itself."""
@@ -701,7 +746,7 @@ def understand(lines, target, functions, accepted=()):
             "views": {n: 0 for n, how in functions.items() if how == "view"},
             "skipped": {}, "sequences": 0, "complete": False, "differences": {},
             "accepted": [dict(a, times=0) for a in accepted], "answersNotCompared": set(), "acceptsUnlisted": set(),
-            "reentering": {}}
+            "reentering": {}, "watched": set(), "atStart": {"wei": 0, "token": None, "tokens": 0}}
     privileged, words, calls, waited = {}, [], [], [0, 0]
 
     def name(data, how):
@@ -717,6 +762,13 @@ def understand(lines, target, functions, accepted=()):
             raise Stop(CANNOT_ATTACH, reason(v[0]))
         if k == "code":
             pass  # failure() has compared it
+        elif k == "implementation":
+            pass  # and this
+        elif k == "holds":
+            seen["atStart"] = {"wei": int(v[0]), "token": v[1] if int(v[1], 16) else None, "tokens": int(v[2])}
+        elif k == "unchanged":
+            seen["views"][name(v[0], "view")] += 1
+            seen["watched"].add(v[0])
         elif k == "actor":
             privileged[v[0].lower()] = v[1] == "true"
         elif k == "sequence":
@@ -786,7 +838,7 @@ def understand(lines, target, functions, accepted=()):
         else:
             raise Stop(INFRASTRUCTURE, "the adapter wrote something else: " + k[:40])
     seen["differences"] = sorted(seen["differences"].values(), key=lambda d: (d["usesPrivileged"], len(d["calls"])))
-    for k in ("answersNotCompared", "acceptsUnlisted"):
+    for k in ("answersNotCompared", "acceptsUnlisted", "watched"):
         seen[k] = sorted(seen[k])
     return seen
 
@@ -821,6 +873,9 @@ def describe(report):
     t = report["target"]
     lines = ["%s: %s on chain %d, at block %d, with code %s" % (
         report["status"], t["address"], t["chainId"], t["block"], t["codeHash"])]
+    behind = t["implementation"]
+    if behind:
+        lines.append("it is a proxy (%s) for %s, with code %s" % (behind["foundBy"], behind["address"], behind["codeHash"]))
     if t["codeChangedSince"]:
         lines.append("WARNING: the code at this address has changed since that block. This is about the old code.")
     if report["detail"]:
@@ -841,6 +896,13 @@ def describe(report):
     lines.append("%d calls accepted by both and %d refused by both, in %d sequences" % (
         sum(x["accepted"] for x in c["calls"].values()), sum(x["refused"] for x in c["calls"].values()),
         c["sequences"]))
+    start = c["atStart"]
+    if start["wei"] or start["tokens"]:
+        lines.append("at the start it held %d wei%s. The model has that as one number, so whose it is was not compared%s" % (
+            start["wei"], " and %d of the token %s" % (start["tokens"], start["token"]) if start["token"] else "",
+            ", but %d views of it had to stay the same" % len(c["watched"]) if c["watched"] else ""))
+    if not start["token"]:
+        lines.append("not compared: tokens")
     for pair, k in c["reentering"].items():
         lines.append("reentering, %s: tried %d times; the target accepted %d and refused %d, %d made it refuse the "
                      "outer call, and %d could not be made" % (
@@ -874,14 +936,15 @@ def make_report(hunt, tools, chain, target, claims, seen, status, detail, option
     return {
         "format": "verum-hunt/1", "status": status, "detail": detail, "notice": NOT_PROOF,
         "target": {"chainId": hunt.chain, "address": hunt.address, "block": hunt.block, "evmVersion": hunt.evm,
-                   "codeHash": target["codeHash"], "codeChangedSince": target["codeChangedSince"]},
+                   "codeHash": target["codeHash"], "implementation": target["implementation"],
+                   "codeChangedSince": target["codeChangedSince"]},
         "authority": {"kind": hunt.authority, "url": hunt.authority_url}, "disclosure": hunt.disclosure,
         "assumptions": hunt.assumptions,
         "model": {"sha256": hunt.sha256["model"], "claimsProved": claims}, "adapter": {"sha256": hunt.sha256["adapter"]},
         "differences": seen["differences"], "accepted": seen["accepted"],
         "compared": {"calls": seen["calls"], "views": {n: k for n, k in seen["views"].items() if k},
                      "sequences": seen["sequences"], "callsInEach": options["calls"], "seed": options["seed"],
-                     "reentering": seen["reentering"]},
+                     "reentering": seen["reentering"], "atStart": seen["atStart"], "watched": seen["watched"]},
         "notCompared": {"ignored": {n: how["ignored"] for n, how in hunt.functions.items() if isinstance(how, dict)},
                         "views": [n for n, k in seen["views"].items() if not k], "skipped": seen["skipped"],
                         "answers": seen["answersNotCompared"], "acceptsUnlisted": seen["acceptsUnlisted"],
@@ -921,7 +984,7 @@ def write(out, name, what):
 def case_of(hunt, target, d):
     return {"format": "verum-hunt-case/1", "hunt": hunt.path,
             "target": {"chainId": hunt.chain, "address": hunt.address, "block": hunt.block, "evmVersion": hunt.evm,
-                       "codeHash": target["codeHash"]},
+                       "codeHash": target["codeHash"], "implementation": target["implementation"]},
             "model": hunt.sha256["model"], "adapter": hunt.sha256["adapter"], "difference": d}
 
 
@@ -945,9 +1008,14 @@ def read_case(path):
 
 def replay(case, hunt, target, bench):
     d = case["difference"]
-    if case["target"]["codeHash"] != target["codeHash"]:
-        refuse("the case is about code %s, and the hunt is now about %s" % (
-            case["target"]["codeHash"], target["codeHash"]))
+
+    def codes(t):
+        behind = t.get("implementation")
+        return t["codeHash"] + (" behind a proxy" if behind else ""), behind["codeHash"] if behind else None
+
+    if codes(case["target"]) != codes(target):
+        refuse("the case is about code %s, and the hunt is now about %s" % tuple(
+            c if b is None else "%s (%s)" % (b, c) for c, b in (codes(case["target"]), codes(target))))
     for what, now in hunt.sha256.items():
         if case[what] != now:
             print("note: the %s has changed since the case was written" % what)
@@ -1246,9 +1314,48 @@ def self_test():
                               ("00605bf4", False), ("00f45b00", False), ("", False)):
                 self.assertEqual(delegates(bytes.fromhex(code)), yes, code)
 
+        def test_proxies(self):
+            at, behind = "0x" + "aa" * 20, "0x" + "bb" * 20
+            Stub.answer = lambda b: (200, {"id": 1, "result": "0x" + "0" * 24 + "bb" * 20})
+            self.assertEqual(implementation(self.chain, at, "0x5ff4", "0x1"), (behind, "EIP-1967"))
+            self.assertEqual(implementation(self.chain, at, "0x363d3d373d3d3d363d73" + "cc" * 20 +
+                                            "5af43d82803e903d91602b57fd5bf3", "0x1"), ("0x" + "cc" * 20, "EIP-1167"))
+            # Whatever is in that slot, code that delegates nothing is no proxy.
+            self.assertEqual(implementation(self.chain, at, "0x6001", "0x1"), (None, None))
+            Stub.answer = lambda b: (200, {"id": 1, "result": "0x" + "0" * 64})
+            self.assertEqual(implementation(self.chain, at, "0x5ff4", "0x1"), (None, None))
+            for wrong in ("0x", None, "0x" + "0" * 65, "bb"):
+                Stub.answer = lambda b, wrong=wrong: (200, {"id": 1, "result": wrong})
+                with self.subTest(wrong=wrong), self.assertRaises(Stop):
+                    implementation(self.chain, at, "0x5ff4", "0x1")
+
+        def test_foundry_must_run_the_same_implementation(self):
+            chain = type("C", (), {"refused": [], "failed": {}, "redact": staticmethod(str)})
+            behind = {"address": "0xbb", "codeHash": "0xcc", "foundBy": "EIP-1967"}
+            for lines, given, ok in ((["implementation 0xBB 0xcc"], behind, True), (["implementation 0xBB 0xcd"], behind, False),
+                                     (["implementation 0xBD 0xcc"], behind, False), ([], behind, False), ([], None, True),
+                                     (["implementation 0xBB 0xcc"], None, False)):
+                why = failure(chain, 0, ["code 0xaa"] + lines + ["end"], "", "0xaa", given)
+                self.assertEqual(why is None, ok, (lines, given))
+
+        def test_what_the_target_held_before(self):
+            start = ["actor 0xAa false", "sequence", "call 0xAa 0 0x01020304 0x0a true true true", "end"]
+            token = "0x" + "0" * 38 + "11"
+            said = self.outcome(["holds 0 0x0 0"] + start)[2]
+            self.assertNotIn("at the start", said)
+            self.assertIn("not compared: tokens", said)
+            said = self.outcome(["holds 7 %s 9" % token] + start)[2]
+            self.assertIn("at the start it held 7 wei and 9 of the token " + token, said)
+            self.assertNotIn("not compared: tokens", said)
+            status, seen, said = self.outcome(["holds 7 %s 9" % token, "unchanged 0x05060708", "unchanged 0x05060708"] + start,
+                                              more={"g()": "view"})
+            self.assertEqual((status, seen["watched"], seen["views"]["g()"]), (NONE, ["0x05060708"], 2))
+            self.assertIn("but 1 views of it had to stay the same", said)
+
         def outcome(self, lines, why=None, sequences=1, accepted=(), more=None):
             target = {"selectors": {"0x01020304": "f()", "0x05060708": "g()", "0x": "receive"}, "found": {"0x01020304"},
-                      "codeHash": "0x00", "codeChangedSince": True}
+                      "codeHash": "0x00", "codeChangedSince": True,
+                      "implementation": None}
             functions = dict(good["functions"], **(more or {"receive": {"ignored": "why"}}))
             seen = understand(lines, target, functions, accepted)
             status, detail = conclude(seen, why, sequences)

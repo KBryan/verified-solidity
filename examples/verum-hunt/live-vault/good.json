@@ -1,0 +1,14 @@
+{
+  "target": { "chainId": 31337, "address": "0xBC9129Dc0487fc2E169941C75aABC539f208fb01", "block": 23 },
+  "authority": { "kind": "fixture" },
+  "model": "index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "deposit(uint256)": "compared",
+    "withdraw(uint256)": "compared",
+    "give(address,uint256)": "compared",
+    "balanceOf(address)": "view",
+    "token()": "view",
+    "upgradeTo(address)": { "ignored": "of the proxy: only its admin may change what it runs, who could then do anything" }
+  }
+}

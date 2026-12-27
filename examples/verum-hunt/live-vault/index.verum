@@ -1,0 +1,71 @@
+verum 0.1
+// A vault for one ERC-20 token that people already use. Anyone can deposit,
+// withdraw what they have in it, and give it to another account in the vault.
+//
+// `others` is what everybody had in it when this began, as one number. Nobody
+// here can take it: the accounts are proved to add up to the rest.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { token: Token, others: UInt }
+  api Saver by rule {
+    deposit: (UInt) -> UInt
+    withdraw: (UInt) -> UInt
+    give: (Address, UInt) -> UInt
+  }
+  view Vault { balanceOf: (Address) -> UInt }
+
+  at Deployer { let (token, others) = reveal((interact.token, interact.others)) }
+  Deployer publishes (token, others)
+    checking { check(others < UInt.max, "the sum is exact") }
+  Deployer publishes () paying [0, [others, token]] {
+    let saved = Map.new(UInt)
+    fn balanceOf(who: Address) -> UInt = fromSome(saved[who], 0)
+    Vault.balanceOf = balanceOf
+
+    // Stops at UInt.max instead of overflowing, so below that it is the exact
+    // sum. It is only for the proof, and is not in the contract.
+    fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+
+    reduce (ours = 0)
+      invariant ours < UInt.max - others, "the sum is exact"
+      invariant balance() == 0 and balance(token) == others + ours, "the vault is the balance"
+      invariant Map.reduce(saved, 0, addUp) == ours, "the accounts add up to the rest"
+      while true {
+        on api Saver.deposit(amount)
+          allowing true
+          checking {
+            check(amount > 0, "deposit something")
+            check(amount < UInt.max - others - ours, "the vault is full")
+          }
+          paying [0, [amount, token]]
+          as k {
+          let now = balanceOf(this) + amount
+          saved[this] = now
+          k(now)
+          next ours + amount
+        }
+        on api Saver.withdraw(amount)
+          allowing amount <= balanceOf(this)
+          paying [0, [0, token]]
+          as k {
+          let left = balanceOf(this) - amount
+          saved[this] = left
+          transfer [0, [amount, token]] to this
+          k(left)
+          next ours - amount
+        }
+        on api Saver.give(to, amount)
+          allowing amount <= balanceOf(this)
+          // Always true, as the accounts add up to less. The proof needs it said.
+          checking { check(amount <= UInt.max - balanceOf(to), "too much for one account") }
+          paying [0, [0, token]]
+          as k {
+          saved[this] = balanceOf(this) - amount
+          saved[to] = balanceOf(to) + amount
+          k(balanceOf(this))
+          next ours
+        }
+      }
+  }
+}
