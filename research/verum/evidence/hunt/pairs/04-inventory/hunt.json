@@ -1,0 +1,17 @@
+{
+  "model": "../../../../../../examples/verum/04-inventory/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "takePotion(uint256)": "compared",
+    "takeSword(uint256)": "compared",
+    "points()": "compared"
+  },
+  "accepted": [
+    {
+      "function": "points()",
+      "kind": "different-answer",
+      "when": "the potion was used up",
+      "reason": "the model uses up a dose each time, and the contract only tells the points"
+    }
+  ]
+}

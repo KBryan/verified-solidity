@@ -1,0 +1,17 @@
+{
+  "model": "../../../../../../examples/verum/03-health/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "hit(uint256)": "compared",
+    "drink(uint256)": "compared",
+    "hp()": "view"
+  },
+  "accepted": [
+    {
+      "function": "drink(uint256)",
+      "kind": "only-model-accepts",
+      "when": "the potion is over 50",
+      "reason": "the contract limits a potion to 50, and the model does not"
+    }
+  ]
+}
