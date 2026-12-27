@@ -1,0 +1,11 @@
+{
+  "model": "../../../smartbugs/ports/front_running-reward/mistake.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "setReward()": "compared",
+    "claimReward(uint256)": "compared",
+    "owner()": "view",
+    "claimed()": "view",
+    "reward()": "view"
+  }
+}

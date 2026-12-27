@@ -1,0 +1,29 @@
+{
+  "model": "../../../smartbugs/ports/reentrancy-private_eth_cell/port.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "receive": "compared",
+    "fallback": "compared",
+    "Deposit()": "compared",
+    "Collect(uint256)": "compared",
+    "balances(address)": "view",
+    "MinSum()": "view",
+    "SetMinSum(uint256)": {
+      "ignored": "refused since Initialized() was called, before the block of the hunt"
+    },
+    "SetLogFile(address)": {
+      "ignored": "refused since Initialized() was called, before the block of the hunt"
+    },
+    "Initialized()": {
+      "ignored": "was called before the block of the hunt, and calling it again changes nothing"
+    }
+  },
+  "accepted": [
+    {
+      "function": "Collect(uint256)",
+      "kind": "only-target-accepts",
+      "when": "more than they have",
+      "reason": "the contract does nothing instead of refusing"
+    }
+  ]
+}

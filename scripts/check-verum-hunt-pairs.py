@@ -17,6 +17,7 @@ many hunts run at once (default 4).
 """
 
 import concurrent.futures
+import contextlib
 import json
 import os
 import shutil
@@ -100,15 +101,20 @@ def deploy(pair, twin, rpc, work):
     return next(ln.split()[-1] for ln in out.splitlines() if ln.startswith("Deployed to:"))
 
 
-def run(pair, twin, address, rpc, work):
-    d = os.path.join(work, pair + "-" + twin)
+def file_of(pair):
+    return MULTISIG + "/good.json" if pair == "10-multisig-treasury" else os.path.join(HERE, "pairs", pair, "hunt.json")
+
+
+def run(name, path, address, block, rpc, work):
+    """Runs the hunt in `path` on another target. Gives what is to be recorded, and all that it said."""
+    d = os.path.join(work, name)
     os.mkdir(d)
-    home = MULTISIG if pair == "10-multisig-treasury" else os.path.join(HERE, "pairs", pair)
-    with open(os.path.join(home, "good.json" if home == MULTISIG else "hunt.json")) as f:
+    home = os.path.dirname(path)
+    with open(path) as f:
         hunt = json.load(f)
     for k in ("model", "adapter"):
         hunt[k] = os.path.join(home, hunt[k])
-    hunt.update(target={"chainId": 31337, "address": address, "block": BLOCK}, authority={"kind": "fixture"})
+    hunt.update(target={"chainId": 31337, "address": address, "block": block}, authority={"kind": "fixture"})
     path = os.path.join(d, "hunt.json")
     with open(path, "w") as f:
         json.dump(hunt, f)
@@ -145,6 +151,25 @@ def outcome(pair, twin, r):
     return r["status"]
 
 
+@contextlib.contextmanager
+def local_chain(*options):
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = str(s.getsockname()[1])
+    rpc = "http://127.0.0.1:" + port
+    anvil = subprocess.Popen(["anvil", "--silent", "--port", port, *options])
+    try:
+        for _ in range(120):
+            if subprocess.run(["cast", "chain-id", "--rpc-url", rpc], stdout=subprocess.DEVNULL,
+                              stderr=subprocess.DEVNULL).returncode == 0:
+                break
+            time.sleep(0.25)
+        yield rpc
+    finally:
+        anvil.kill()
+        anvil.wait()
+
+
 def main():
     names = [a for a in sys.argv[1:] if a != "--accept"]
     if any(a.startswith("-") for a in names) or (names and "--accept" in sys.argv):
@@ -152,26 +177,11 @@ def main():
     pairs = [p for p in SETUP if not names or p in names]
     if len(pairs) < len(names):
         sys.exit("there is no such pair")
-    with tempfile.TemporaryDirectory(prefix="verum-hunt-pairs.") as work:
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            port = str(s.getsockname()[1])
-        rpc = "http://127.0.0.1:" + port
-        anvil = subprocess.Popen(["anvil", "--silent", "--port", port])
-        try:
-            for _ in range(120):
-                if subprocess.run(["cast", "chain-id", "--rpc-url", rpc], stdout=subprocess.DEVNULL,
-                                  stderr=subprocess.DEVNULL).returncode == 0:
-                    break
-                time.sleep(0.25)
-            at = {(p, t): deploy(p, t, rpc, work) for p in pairs for t in which(p)}
-            sh("cast", "rpc", "anvil_mine", hex(BLOCK - int(sh("cast", "block-number", "--rpc-url", rpc))),
-               "--rpc-url", rpc)
-            with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", "4"))) as pool:
-                done = dict(zip(at, pool.map(lambda k: run(*k, at[k], rpc, work), at)))
-        finally:
-            anvil.kill()
-            anvil.wait()
+    with tempfile.TemporaryDirectory(prefix="verum-hunt-pairs.") as work, local_chain() as rpc:
+        at = {(p, t): deploy(p, t, rpc, work) for p in pairs for t in which(p)}
+        sh("cast", "rpc", "anvil_mine", hex(BLOCK - int(sh("cast", "block-number", "--rpc-url", rpc))), "--rpc-url", rpc)
+        with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", "4"))) as pool:
+            done = dict(zip(at, pool.map(lambda k: run("-".join(k), file_of(k[0]), at[k], BLOCK, rpc, work), at)))
     got = {"01-hello": {"Bad": {"outcome": "does not compile"}}}
     for (p, t), (r, said) in done.items():
         got.setdefault(p, {})[t] = dict(r, outcome=outcome(p, t, r))

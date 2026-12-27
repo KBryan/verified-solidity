@@ -1,0 +1,550 @@
+{
+ "access_control-constructor_name": {
+  "Corrected": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "fallback": 889,
+    "missing()": 638,
+    "receive": 1781,
+    "withdraw()": 690
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "fallback": 161,
+    "missing()": 108,
+    "receive": 349,
+    "withdraw()": 37
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "withdraw()",
+     "kind": "only-model-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    },
+    {
+     "calls": 1,
+     "function": "missing()",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  }
+ },
+ "access_control-multiowned": {
+  "Corrected": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "deleteOwner(address)": 163,
+    "fallback": 639,
+    "newOwner(address)": 602,
+    "receive": 1306,
+    "withdrawAll()": 593
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "deleteOwner(address)": 58,
+    "fallback": 222,
+    "newOwner(address)": 236,
+    "receive": 425,
+    "withdrawAll()": 226
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "newOwner(address)",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  }
+ },
+ "arithmetic-mapping": {
+  "Corrected": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "init(uint256,uint256)": 883
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "init(uint256,uint256)": 75
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "init(uint256,uint256)",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  }
+ },
+ "arithmetic-multitx": {
+  "Corrected": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "run(uint256)": 3229
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "run(uint256)": 952
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "run(uint256)",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  }
+ },
+ "bad_randomness-guess": {
+  "Original": {
+   "outcome": "not comparable",
+   "why": "not comparable: the answer can be computed, and no call shows that"
+  }
+ },
+ "bad_randomness-old_blockhash": {
+  "Original": {
+   "outcome": "no model",
+   "why": "no model"
+  }
+ },
+ "denial_of_service-auction": {
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "bid()": 1491
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "missed",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "denial_of_service-dos_number": {
+  "Original": {
+   "outcome": "not comparable",
+   "why": "not comparable: the model has no loop"
+  }
+ },
+ "front_running-erc20": {
+  "Original": {
+   "accepted": [
+    {
+     "function": "transfer(address,uint256)",
+     "kind": "only-model-accepts",
+     "times": 121,
+     "when": "to the address zero"
+    },
+    {
+     "function": "approve(address,uint256)",
+     "kind": "only-model-accepts",
+     "times": 331,
+     "when": "to the address zero"
+    },
+    {
+     "function": "transferFrom(address,address,uint256)",
+     "kind": "only-model-accepts",
+     "times": 75,
+     "when": "to the address zero"
+    }
+   ],
+   "acceptedByBoth": {
+    "approve(address,uint256)": 2293,
+    "transfer(address,uint256)": 994,
+    "transferFrom(address,address,uint256)": 650
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "missed",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "front_running-reward": {
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "claimReward(uint256)": 500,
+    "setReward()": 150
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "missed",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "other-crypto_roulette": {
+  "Original": {
+   "outcome": "not comparable",
+   "why": "not comparable: the two draw other numbers"
+  }
+ },
+ "other-open_address_lottery": {
+  "Original": {
+   "outcome": "not comparable",
+   "why": "not comparable: the two draw other numbers"
+  }
+ },
+ "reentrancy-private_eth_cell": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2557,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "Collect(uint256)": 1268,
+    "Deposit()": 1977,
+    "fallback": 618,
+    "receive": 1272
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "Collect(uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": false,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [
+    "Initialized()",
+    "SetLogFile(address)",
+    "SetMinSum(uint256)"
+   ],
+   "outcome": "false alarm",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2557,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "Collect(uint256)": 1268,
+    "Deposit()": 1977,
+    "fallback": 618,
+    "receive": 1272
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "Collect(uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": false,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [
+    "Initialized()",
+    "SetLogFile(address)",
+    "SetMinSum(uint256)"
+   ],
+   "outcome": "differs otherwise",
+   "skipped": 0,
+   "status": "difference"
+  }
+ },
+ "reentrancy-token_bank": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "changeOwner(address)",
+     "kind": "only-target-accepts",
+     "times": 1022,
+     "when": "not the owner"
+    },
+    {
+     "function": "confirmOwner()",
+     "kind": "only-target-accepts",
+     "times": 991,
+     "when": "not the next owner"
+    },
+    {
+     "function": "WithdrawToHolder(address,uint256)",
+     "kind": "only-target-accepts",
+     "times": 1952,
+     "when": "not the owner"
+    },
+    {
+     "function": "WithdrawToHolder(address,uint256)",
+     "kind": "only-target-accepts",
+     "times": 268,
+     "when": "somebody who has nothing"
+    }
+   ],
+   "acceptedByBoth": {
+    "Deposit()": 1251,
+    "WithdrawToHolder(address,uint256)": 317,
+    "changeOwner(address)": 339,
+    "confirmOwner()": 352,
+    "fallback": 402,
+    "receive": 814
+   },
+   "differences": [
+    {
+     "calls": 4,
+     "function": "WithdrawToHolder(address,uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": true,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [
+    "WitdrawTokenToHolder(address,address,uint256)",
+    "WithdrawToken(address,uint256,address)",
+    "initTokenBank()"
+   ],
+   "outcome": "false alarm",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "changeOwner(address)",
+     "kind": "only-target-accepts",
+     "times": 811,
+     "when": "not the owner"
+    },
+    {
+     "function": "confirmOwner()",
+     "kind": "only-target-accepts",
+     "times": 773,
+     "when": "not the next owner"
+    },
+    {
+     "function": "WithdrawToHolder(address,uint256)",
+     "kind": "only-target-accepts",
+     "times": 1552,
+     "when": "not the owner"
+    },
+    {
+     "function": "WithdrawToHolder(address,uint256)",
+     "kind": "only-target-accepts",
+     "times": 222,
+     "when": "somebody who has nothing"
+    }
+   ],
+   "acceptedByBoth": {
+    "Deposit()": 1007,
+    "WithdrawToHolder(address,uint256)": 256,
+    "changeOwner(address)": 271,
+    "confirmOwner()": 277,
+    "fallback": 311,
+    "receive": 656
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "Deposit()",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    },
+    {
+     "calls": 1,
+     "function": "receive",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    },
+    {
+     "calls": 1,
+     "function": "fallback",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    },
+    {
+     "calls": 2,
+     "function": "WithdrawToHolder(address,uint256)",
+     "kind": "only-target-accepts",
+     "usesPrivileged": true,
+     "when": ""
+    },
+    {
+     "calls": 4,
+     "function": "WithdrawToHolder(address,uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": true,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [
+    "WitdrawTokenToHolder(address,address,uint256)",
+    "WithdrawToken(address,uint256,address)",
+    "initTokenBank()"
+   ],
+   "outcome": "differs otherwise",
+   "skipped": 0,
+   "status": "difference"
+  }
+ },
+ "short_addresses-token": {
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "sendCoin(address,uint256)": 8000
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "missed",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "time_manipulation-crowdsale": {
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "isSaleFinished()": 8000
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "missed",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "time_manipulation-lottopollo": {
+  "Corrected": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "draw(uint256)": 7984
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "draw(uint256)",
+     "kind": "paid-differently",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "false alarm",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "draw(uint256)": 2
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "draw(uint256)",
+     "kind": "only-model-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "differs otherwise",
+   "skipped": 0,
+   "status": "difference"
+  }
+ },
+ "unchecked_low_level_calls-block_reward": {
+  "Corrected": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "makeOldFucks(uint32)": 978
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 6039,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "makeOldFucks(uint32)": 418
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "makeOldFucks(uint32)",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 2696,
+   "status": "difference"
+  }
+ },
+ "unchecked_low_level_calls-homey_jar": {
+  "Original": {
+   "outcome": "not comparable",
+   "why": "not comparable: the model has no Command"
+  }
+ }
+}

@@ -75,3 +75,68 @@ scripts/check-verum-hunt-pairs.py    # half a minute; fails if the results are n
 ```
 
 It runs in CI.
+
+# Second benchmark: contracts that others chose
+
+Recorded on 2026-12-27, with the same versions.
+The rules are in the [second part of the protocol](PROTOCOL.md#second-benchmark-contracts-that-others-chose), committed before the adapters and before the first run.
+
+## Answer
+
+**By the rule that was set before, this is little.**
+
+| | |
+|---|---|
+| Labelled mistakes found | **5 of 19** |
+| Of the 8 that the model forbids | **5; fewer than 6 is little** |
+| Corrected contracts with a difference that was not accepted | **3 of 8** |
+
+| Contract | Expected | Got | Corrected |
+|---|---|---|---|
+| access_control-constructor_name | found | **found** | agrees |
+| access_control-multiowned | found | **found** | agrees |
+| arithmetic-mapping | found | **found** | agrees |
+| arithmetic-multitx | found | **found** | agrees |
+| unchecked_low_level_calls-block_reward | found | **found** | agrees |
+| reentrancy-private_eth_cell | found | **not found** (1) | false alarm |
+| reentrancy-token_bank | differs otherwise | differs otherwise (1) (2) | false alarm |
+| time_manipulation-lottopollo | differs otherwise | differs otherwise (3) | false alarm (4) |
+| denial_of_service-auction, front_running-erc20, front_running-reward, short_addresses-token, time_manipulation-crowdsale | missed | missed | |
+| guess, dos_number, roulette, lottery, homey_jar | not comparable | not run | |
+| old_blockhash | no model | not run | |
+
+1. There is a difference when the contract is reentered, but the corrected contract has the same one.
+   Both do nothing when somebody asks for too much, instead of refusing, and the tool takes that for a second payment.
+   **So the difference does not show the mistake**, and somebody who reads it cannot tell the two contracts apart by it.
+   The protocol also gave the wrong kind: the tool calls it `reentering-differs`. With the right name these would have counted as found, and that would have been wrong.
+2. It keeps a deposit of 1 ether or less and gives nothing for it, and lets its owner pay out more than a holder has. Neither is what the label is about.
+3. `draw` is not payable, so the contract refuses all money and cannot be used. The protocol gave another reason, which was a misreading.
+4. In one sequence of 500: the model starts some seconds after the contract, and a call came at exactly 24 hours.
+
+## What this says
+
+- It finds a call that should have been refused, if the model refuses it.
+- It finds nothing that the model gets wrong too. The five misses are the kinds that Verum accepts, and a short call, which no adapter here makes.
+- **It does not find reentrancy in contracts that do nothing instead of refusing**, which is how many contracts from 2017 and 2018 are written. This can probably be corrected in the tool, by comparing what was paid. It was not, because a correction made for these two contracts needs others to be tested on.
+
+## What changed after the first run
+
+The first run gave 0 found, because the script compared an empty circumstance with none.
+Three corrections, and nothing in the tool, the table or the rule:
+
+- The script, for that.
+- Four adapters did not send data with an unknown selector, which these contracts accept. Two corrected contracts were `not-covered` until they did.
+- The corrected `lottopollo` is payable now.
+
+The five were in the first run too, with the same functions and kinds.
+Seeds 2 to 4 find the same five. With them the corrected token bank agrees, because its case is rare: one sequence of 500.
+Both versions of Foundry give the same [`results-smartbugs.json`](results-smartbugs.json).
+
+## Reproducing it
+
+```bash
+git clone https://github.com/smartbugs/smartbugs-curated && git -C smartbugs-curated checkout 230e649123477eff332742a59a1c7cc6dc286cab
+scripts/check-verum-hunt-smartbugs.py smartbugs-curated solcs    # half a minute; fetches old versions of solc into solcs/
+```
+
+It is not run in CI, because it fetches the contracts and the compilers.

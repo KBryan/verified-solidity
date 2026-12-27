@@ -1,0 +1,7 @@
+{
+  "model": "../../../smartbugs/ports/denial_of_service-auction/mistake.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "bid()": "compared"
+  }
+}
