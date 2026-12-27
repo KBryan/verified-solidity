@@ -97,3 +97,85 @@ An adapter may be corrected afterwards if it is wrong about what a function take
 Each correction is listed in the README with what it changed, and both results are given.
 The table above does not change.
 No pair is taken out because of its result.
+
+# Second benchmark: contracts that others chose
+
+Written on 2026-12-27, before any adapter for these contracts existed and before any of these hunts was run.
+
+## What was known already
+
+The author is the same AI agent, which had just read the 19 contracts with their labels, and the ports.
+So this is not a blind test either: only the contracts and their mistakes were chosen by others.
+The ports were written earlier, for [another question](../smartbugs/PROTOCOL.md), and not for this tool.
+
+## Population
+
+The 19 contracts that [the sample of SmartBugs Curated](../smartbugs/PROTOCOL.md) already has, at commit `230e649123477eff332742a59a1c7cc6dc286cab`.
+None is added or taken out.
+The contracts are fetched at that commit and not copied here, because they keep their authors' licences.
+
+## How each is run
+
+- The target is the original source, compiled with the version of solc in `vulnerabilities.json`, or 0.4.11 if that is older.
+  So arithmetic wraps, as it did for the people who used it.
+- The model is the port: `corrected.verum` if there is one, or else `port.verum` or `mistake.verum`, unchanged.
+- Every hunt uses the tool's defaults: seed 1, 500 sequences of 16 calls.
+- The adapter follows the rules of the first benchmark, and these:
+  - Calls are well formed.
+  - One of the actors is a `reenterer`. When a call may pay it, it sometimes makes another call from inside, and the circumstance is then named "from inside".
+  - A contract outside the sample that the target calls works in even blocks and fails in odd ones.
+- For each contract where a difference is expected, there is also a corrected version: the original with the few lines changed that the script lists.
+  The author made these. Whatever differs there and is not accepted is a false alarm.
+
+## Outcomes
+
+As before, with two changes.
+**Found** needs the function, the kind and the circumstance of the table.
+**No model** is for a contract without a port that verifies.
+
+A contract that is not comparable or has no model counts as **not found**: the headline is out of 19.
+
+## Expected
+
+| Contract | Expected | Shown by |
+|---|---|---|
+| access_control-constructor_name | found | `missing`: `only-target-accepts` |
+| access_control-multiowned | found | `newOwner`: `only-target-accepts` |
+| arithmetic-mapping | found | `init`: `only-target-accepts` |
+| arithmetic-multitx | found | `run`: `only-target-accepts` |
+| bad_randomness-guess | not comparable: the answer can be computed, and no call shows that | |
+| bad_randomness-old_blockhash | no model | |
+| denial_of_service-auction | missed: the model has the mistake too | |
+| denial_of_service-dos_number | not comparable: the model has no loop | |
+| front_running-erc20 | missed: the model has the mistake too | |
+| front_running-reward | missed: the model has the mistake too | |
+| other-crypto_roulette | not comparable: the two draw other numbers | |
+| other-open_address_lottery | not comparable: the two draw other numbers | |
+| reentrancy-private_eth_cell | found | `Collect`: `only-target-accepts`, from inside |
+| reentrancy-token_bank | differs otherwise: it pays more than the holder has, with no reentering | |
+| short_addresses-token | missed: calls are well formed | |
+| time_manipulation-crowdsale | missed: the model has the mistake too | |
+| time_manipulation-lottopollo | differs otherwise: it compares the time with itself, and never pays | |
+| unchecked_low_level_calls-block_reward | found | `makeOldFucks`: `only-target-accepts` |
+| unchecked_low_level_calls-homey_jar | not comparable: the model has no `Command` | |
+
+So 6 of 19 are expected to be found.
+The label of the token bank would be shown by `WithdrawToHolder`: `only-target-accepts`, from inside, which needs an owner who is also a holder.
+
+## When it is little
+
+The spec says that the guide may not recommend the tool if this finds little.
+Eight models forbid what the label is about: the two of access control, arithmetic and reentrancy, `block_reward` and the short address.
+**Fewer than 6 of those 8 found is little.**
+
+## Differences expected to be harmless
+
+- `private_eth_cell`, `token_bank`: some calls that the model refuses are accepted, and do nothing.
+- `erc20`: the contract refuses the address zero, and the model does not.
+
+In `token_bank`, a deposit of 1 ether or less is kept, and its sender gets nothing for it.
+That is a loss, so it is not to be accepted.
+
+## Changes after the first run
+
+The same rule as for the first benchmark.
