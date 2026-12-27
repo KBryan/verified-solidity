@@ -32,6 +32,8 @@ export const main = Reach.App(() => {
     assert(balance(nftId) == amt, "balance of NFT is wrong");
     V.min.set(minBid);
     V.nft.set(nftId);
+    enforce(lenInBlocks <= UInt.max);
+    enforce(lastConsensusTime() <= UInt.max - lenInBlocks);
     const end = lastConsensusTime() + lenInBlocks;
     const [
         highestBidder,

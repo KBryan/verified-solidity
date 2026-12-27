@@ -447,8 +447,8 @@ It may only occur in a step.
 
 ``` reach
 load: /examples/simple-nft-auction/index.rsh
-md5: 1f95425a9feb9f5bf1e677461a83df4e
-range: 59-65
+md5: 7bb16f92801fb6fb7345058322e0970c
+range: 61-67
 ```
 
 ## {#ref-programs-step-exprs} Expressions
