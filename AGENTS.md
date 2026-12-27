@@ -130,6 +130,9 @@ cd hs && make hs-format
 scripts/build-ormolu.sh
 ln -s ../../scripts/git-hooks/pre-push .git/hooks/pre-push
 
+# CI skips its checks for a pull request that changes only Markdown in specs/; this tests how it decides
+scripts/ci-skip.sh --self-test
+
 # Shell script lint (requires shellcheck; CI uses SHELLCHECK_VERSION from DEPS)
 make sh-lint
 
