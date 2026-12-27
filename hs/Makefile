@@ -157,10 +157,16 @@ hs-doc: hs-build
 
 # EverestUtil.hs is excluded from formatting: its #ifdef branches split a
 # single expression, which ormolu's CPP masking can never parse.
+#
+# ORMOLU is the path of one that is built already from ormolu-tool/, as in CI.
+# Without it stack builds one, and asks Hackage even if there is nothing to do.
+ORMOLU ?=
 .PHONY: hs-format
 hs-format: expand
+ifeq ($(ORMOLU),)
 	stack --stack-yaml ormolu-tool/stack.yaml build ormolu
-	stack --stack-yaml ormolu-tool/stack.yaml exec -- ormolu \
+endif
+	$(or $(ORMOLU),stack --stack-yaml ormolu-tool/stack.yaml exec -- ormolu) \
 	  --ghc-opt -XBangPatterns \
 	  --ghc-opt -XCPP \
 	  --ghc-opt -XTypeApplications \
