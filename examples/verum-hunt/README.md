@@ -9,15 +9,18 @@ A difference is a **candidate**: the contract is wrong, or the model is, and a p
 
 This is the first version.
 It handles one contract without a proxy, with ether and no tokens, whose state the model can start from.
-It does not try reentrancy.
 
 ## Try it
 
 [`10-multisig-treasury`](10-multisig-treasury) has an adapter for two treasuries with three owners.
 In one of them an owner can approve their own payment.
 
+[`reentrancy-vault`](reentrancy-vault) has an adapter for three vaults.
+One can be emptied by an account that withdraws again while it is paid.
+One leaves no gas for a second call, and one allows it and is correct.
+
 ```bash
-scripts/check-verum-hunt.sh      # deploys both to a local chain, hunts, and tries what must be refused
+scripts/check-verum-hunt.sh      # deploys them to a local chain, hunts, and tries what must be refused
 ```
 
 ## A hunt of your own
@@ -52,7 +55,7 @@ An adapter is code that runs on your computer, so read one from somebody else be
 
 ### What it compares
 
-Each call is a transaction of its own, from an account and not from a contract.
+Each call is a transaction of its own, whose sender is also its origin.
 After it: whether it was accepted, the answer, the ether that each named account received, what each contract holds, and the views that the adapter names.
 After a refused call, what it holds and the views must still agree.
 If the adapter does not compare the answers of a function, the report names it.
@@ -62,6 +65,32 @@ If it accepts one that `functions` does not list, the result is `not-covered`.
 A fallback that accepts only some selectors, or some callers, can go unnoticed.
 
 It does not compare events, tokens, or an account that the adapter does not name, except through what the contract holds.
+
+### Reentering
+
+An account that is paid can have code, and call the target again before the first call ends.
+To try that, name such an account in `attach` with `reenterer`, and plan its call before `both`:
+
+```solidity
+reenter(r, 0, withdraw(), modelWithdraw(), false);
+both(who, 0, withdraw(), modelWithdraw(), false);
+```
+
+If the target pays `r` during `both`, `r` makes the planned call from inside, once.
+If the target accepts that call, the model gets it as well, *after* the first one.
+So a contract that allows reentering and handles it correctly agrees with the model.
+A difference, `reentering-differs`, means that reentering gave something that the same calls one after another do not.
+It has its own kind, so an entry in `accepted` for the calls by themselves does not hide it.
+`reentered()` tells the adapter, after `both`, whether that call was made and accepted by both.
+
+- If the target refuses the call from inside, only the first call is compared.
+- If the target refuses the first call because of the one inside, nothing has happened, and the first call is compared without it.
+- A payment with `transfer` or `send` leaves too little gas for a call, so none is made.
+- The answer of a call that was reentered is not compared, because it may be what is true after both.
+
+The report says how often each of these happened, for each pair of functions.
+**A pair that the target never accepted from inside may only mean that the adapter did not try it well.**
+Only one call is made from inside, and only when ether is paid: not for tokens with hooks, not when a view of another contract is read in between, and not twice.
 
 ### Results
 
