@@ -179,3 +179,53 @@ That is a loss, so it is not to be accepted.
 ## Changes after the first run
 
 The same rule as for the first benchmark.
+
+# Third benchmark: is reentrancy told from a call that does nothing?
+
+Written on 2026-12-27, after the second benchmark and before the tool was changed.
+In the second, two contracts gave the same alarm with their mistake and without it.
+
+## The change
+
+Now a call from inside that the target accepts and the model refuses is a difference at once.
+After the change, what was paid, what is held and what the views say are compared first, with a model that got the outer call only.
+If nothing differs, the call from inside did nothing that can be seen, and it is no difference.
+The report counts such calls, because a change that no view shows is not seen.
+
+## Contracts
+
+The six reentrancy contracts of SmartBugs Curated that come next in the order of [the sample](../smartbugs/PROTOCOL.md): at most 150 non-blank lines, by the SHA-256 of their path, the 3rd to the 8th.
+
+- `0xbaf51e761510c1a11bf48dd87c0307ac8a8c8a4f`
+- `0x7a8721a9d64c74da899424c1b52acbf58ddc9782`
+- `0xcead721ef5b11f1a7b530171aab69b16c5e66b6e`
+- `modifier_reentrancy`
+- `0xaae1f51cf3339f18b6d3f3bdc75a5facd744b0b8`
+- `0xb5e1b1ee15c6fa0e48fce100125569d430f1bd12`
+
+When this was committed, the author had seen their names and lengths in this dataset and had not opened them.
+It knows `modifier_reentrancy` from the public SWC registry: it is about a call without ether, and the tool calls again only when ether is paid.
+None is replaced, whatever it turns out to be.
+They are read only after the change to the tool is made and tested on the tool's own fixtures.
+The tool is not changed after the first run.
+
+## Rules
+
+Those of the second benchmark, and:
+
+- The models are new, written for this. Each states what users are promised, and must verify.
+- **Found** needs a difference `reentering-differs` in a call that pays, and that the corrected version does **not** have a `reentering-differs` for that function.
+- The corrected version moves the update before the payment, and changes nothing else that the original does, so that it still does nothing instead of refusing.
+- A false alarm is any difference of the corrected version that is not accepted.
+
+## Expected
+
+Five of six found, without false alarms; `modifier_reentrancy` not.
+**Fewer than 5, or more than one false alarm, means that the problem is not solved.**
+
+## The second benchmark again
+
+It is run again with the changed tool, and nothing else changed.
+Two counts are given: by its table as it was written, and with the kind of the two reentrancy contracts corrected to `reentering-differs` and the stricter rule for "found" above.
+Its rule for "little" stays: fewer than 6 of 8.
+The second count is made after the results were known, and cannot by itself show that the tool is good.
