@@ -13,6 +13,7 @@
 # With --no-smt-cache, no cached solver answer is read or written.
 # With --allow-oversized, a contract that is too large for Ethereum is a warning
 # and not an error.
+# With --verum-only, the program and all that it imports must be .verum files.
 # With --reproduce, `reachc` verifies a program again from its report; it takes
 # --root and -o, and exits with 0 (reproduced), 1 (different) or 2 (not compared).
 # Companion sources are analyzed with solc's SMTChecker; see the
@@ -24,7 +25,7 @@
 set -eu
 
 usage() {
-  echo "usage: reach-sol [-o OUTDIR] [--diagnostics FILE] [--no-smt-cache] [--allow-oversized] SRC.{rsh,rmo,verum} [EXPORTS...]" >&2
+  echo "usage: reach-sol [-o OUTDIR] [--diagnostics FILE] [--no-smt-cache] [--allow-oversized] [--verum-only] SRC.{rsh,rmo,verum} [EXPORTS...]" >&2
   echo "       reach-sol --reproduce REPORT [--root DIR] [-o DIR]" >&2
   exit 1
 }
@@ -47,6 +48,7 @@ OUTDIR=""
 DIAGNOSTICS=""
 NO_SMT_CACHE=""
 ALLOW_OVERSIZED=""
+VERUM_ONLY=""
 while :; do
   case "${1:-}" in
     -h|--help) usage ;;
@@ -66,6 +68,10 @@ while :; do
       ;;
     --allow-oversized)
       ALLOW_OVERSIZED=1
+      shift
+      ;;
+    --verum-only)
+      VERUM_ONLY=1
       shift
       ;;
     *) break ;;
@@ -102,7 +108,7 @@ if [ -z "$OUTDIR" ]; then
   OUTDIR="$(dirname "$SRC")/build"
 fi
 
-"$REACHC" --sol --disable-reporting ${DIAGNOSTICS:+--diagnostics "$DIAGNOSTICS"} ${NO_SMT_CACHE:+--no-smt-cache} ${ALLOW_OVERSIZED:+--allow-oversized} -o "$OUTDIR" "$SRC" "$@"
+"$REACHC" --sol --disable-reporting ${DIAGNOSTICS:+--diagnostics "$DIAGNOSTICS"} ${NO_SMT_CACHE:+--no-smt-cache} ${ALLOW_OVERSIZED:+--allow-oversized} ${VERUM_ONLY:+--verum-only} -o "$OUTDIR" "$SRC" "$@"
 
 # The artifact root is the source name without its extension (.rsh, .rmo, .verum).
 base="$(basename "$SRC")"

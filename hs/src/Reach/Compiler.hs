@@ -82,6 +82,7 @@ data CompilerConfig = CompilerConfig
   , ccCompanionNoSolver :: Bool
   , ccAllowOversized :: Bool
   , ccAlgoStrict :: Bool
+  , ccVerumOnly :: Bool
   }
 
 all_connectors :: Connectors
@@ -572,7 +573,7 @@ mkCompileProg (CompilerConfig {..}) mparent appDescr outputFile dl = do
 
 printKeywordInfo :: IO ()
 printKeywordInfo = do
-  djp <- gatherDeps_top ReachStdLib False "."
+  djp <- gatherDeps_top ReachStdLib False "." False
   e <- evalBundle False all_connectors djp True
   printBaseKeywordInfo $ M.map sss_val $ evEnv e
 
@@ -622,7 +623,7 @@ compile (CompilerConfig {..}) = do
   -- evaluator so they can be run in order. It mostly exists as a misguided
   -- attempt to risk the IO monad to one place in the compiler, but it is maybe
   -- useful today.
-  djp <- gatherDeps_top source ccInstallPkgs ccDotReachDir
+  djp <- gatherDeps_top source ccInstallPkgs ccDotReachDir ccVerumOnly
   when ccInstallPkgs $ exitSuccess
   -- Next, we run the "top-level" of every module. This is going to visit the
   -- modules in topo-order, but it only evaluates things that are at the

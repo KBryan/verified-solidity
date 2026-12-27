@@ -1,0 +1,8 @@
+verum 0.1
+// Reach in a .verum file is still refused by Verum.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x { assume(x < 9) }
+}

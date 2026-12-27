@@ -1,0 +1,9 @@
+verum 0.1
+// The same, for an import of the whole module.
+import "verum_helper_interface.rsh" as Helper
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {  }
+}

@@ -1,0 +1,9 @@
+verum 0.1
+// The file does not exist, and is refused before it is looked for.
+import "no_such_file.rsh" (f)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {  }
+}
