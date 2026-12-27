@@ -2247,8 +2247,8 @@ Example:
 
 ```reach
 load: /examples/nft-auction-api/index.rsh
-md5: ae17b7d75b615cbac282ca0d776c6735
-range: 48 - 52
+md5: 5c5d9c378482ca0a6bb28327c11e6af9
+range: 50 - 54
 ```
 
 This code takes `{!rsh} absoluteTime` as the `{!rsh} Left` variant tag in the `{!rsh} timeout` method.

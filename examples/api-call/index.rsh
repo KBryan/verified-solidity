@@ -33,6 +33,7 @@ export const main = Reach.App(() => {
 
   k2(x);
   transfer(amtTup[0]).to(A);
+  enforce(thisConsensusTime() <= UInt.max - 1024);
 
   commit();
 

@@ -6,6 +6,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/27: The examples `api-call`, `nft-auction-api`, `simple-nft-auction` and `timeoutception` verify with `{!cmd} reach sol` again.
+  They add to the time, which needs a bound since 0.1.16.
 + 2026/12/27: `--verum-only` refuses a program, with @{seclink("RP0015")}, unless it and everything it imports are `.verum` files.
   Verum's rules do not apply inside an imported `.rsh` or `.rmo` file.
   See @{seclink("guide-verum-only")}.
@@ -25,7 +27,9 @@ If it still verifies, the contract does not have to be replaced because of this.
 Before you change to this version:
 
 + With verified arithmetic, as with `{!cmd} reach sol` and in Verum, adding to the time may need a bound that it did not need before, such as `{!rsh} enforce(thisConsensusTime() <= UInt.max - n)`.
-  Without it, the failure is `add overflow`.
+  Without it, the failure is `add overflow`, or `sub wraparound` at a `{!rsh} relativeTime`.
+  Put the bound in the step that the wait counts from.
+  If a participant publishes `n`, put `{!rsh} enforce(n <= UInt.max)` before the bound.
 + A program that claims that the time increases between two steps is refused, because both can be in one block.
 + `{!cmd} reach sol` refuses a program with two different companion contracts of the same name, and one with a companion contract that changes during the compile.
 

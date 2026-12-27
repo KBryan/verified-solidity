@@ -1259,6 +1259,11 @@ Checked 30 theorems; 6 failures (and 4 omitted repeats) :'(</code></pre></figure
 <td><code>check(deadline &lt;= UInt.max)</code></td>
 </tr>
 <tr>
+<td><code>sub wraparound</code> at a <code>relativeTime</code></td>
+<td>The time plus the wait has no limit</td>
+<td><code>enforce(thisConsensusTime() &lt;= UInt.max - n)</code> in the step before</td>
+</tr>
+<tr>
 <td><code>balance sufficient for transfer</code></td>
 <td>The invariant doesn't mention the balance</td>
 <td><code>invariant balance() == total</code></td>
@@ -3839,7 +3844,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 </ol>
 <h2 id="guarantees-mistakes-in-the-verifier">Mistakes in the verifier</h2>
 <div class="notice" role="note"><p><strong>Compiler 0.1.15 and earlier can prove false claims about block time.</strong> Their verifier assumes that each step is exactly one block after the step before, and that the first is in block 0. So after a check that a number of blocks has passed, it can prove anything, even that only one account is paid. <a href="https://github.com/KBryan/verified-solidity/pull/182">Version 0.1.16 fixes this</a>: it assumes only that time does not go back.</p>
-<p>A program is affected if it uses <code>thisConsensusTime</code>, <code>lastConsensusTime</code>, <code>baseWaitTime</code> or <code>relativeTime</code>, or the seconds of its first step. Compile it again with 0.1.16 or later. If it no longer verifies, read the failure as a possible bug in the deployed contract, which keeps the problem. If the failure is <code>add overflow</code> where you add to the time, put <code>enforce(thisConsensusTime() &lt;= UInt.max - n)</code> before it.</p></div>
+<p>A program is affected if it uses <code>thisConsensusTime</code>, <code>lastConsensusTime</code>, <code>baseWaitTime</code> or <code>relativeTime</code>, or the seconds of its first step. Compile it again with 0.1.16 or later. If it no longer verifies, read the failure as a possible bug in the deployed contract, which keeps the problem. If the failure is <code>add overflow</code> where you add to the time, or <code>sub wraparound</code> at a <code>relativeTime</code>, put <code>enforce(thisConsensusTime() &lt;= UInt.max - n)</code> in the step that the wait counts from. If a participant publishes <code>n</code>, put <code>enforce(n &lt;= UInt.max)</code> before that.</p></div>
 <p>Other mistakes, which also let the verifier prove some false claims, were fixed on 25 and 26 December 2026. If you deployed a contract that an earlier compiler verified, compile its source again. If it no longer verifies, read the failure as a possible bug in the deployed contract. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/guide/verum-guarantees/index.md">full account</a> is in the repository.</p>
 <h2 id="guarantees-going-deeper">Going deeper</h2>
 <ul>
