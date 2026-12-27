@@ -115,7 +115,20 @@ contract Forwards {
 """)
 BAD, GOOD = (deploy("src/%s.sol:%sMultisig" % (n, n), *OWNERS) for n in ("Bad", "Good"))
 FORWARDS = deploy("src/Other.sol:Forwards")
+with open(T + "/deploy/src/Good.sol") as f:
+    good = f.read()
+line = 'require(msg.sender != by, "a different owner approves");'
+assert good.count(line) == 1
+with open(T + "/deploy/src/Stuck.sol", "w") as f:
+    f.write(good.replace("GoodMultisig", "StuckMultisig").replace(line, line + ' require(value > funds, "stuck");'))
 sh("cast", "send", GOOD, "deposit()", "--value", "5", "--rpc-url", RPC, "--private-key", KEY)
+
+STUCK = deploy("src/Stuck.sol:StuckMultisig", *OWNERS)
+BAD_AGAIN = deploy("src/Bad.sol:BadMultisig", *OWNERS)
+
+
+def rpc_block():
+    return int(rpc("eth_blockNumber"), 16)
 
 
 class Flaky(http.server.BaseHTTPRequestHandler):
@@ -165,11 +178,21 @@ class Case:
 
     def run(self, command="run", env=None, out=None, url=RPC):
         path = os.path.join(self.dir, "hunt.json")
-        with open(path, "w") as f:
-            json.dump(self.hunt, f)
-        e = dict(os.environ, VERUM_HUNT_RPC_URL=url, SEQUENCES="40", **(env or {}))
+        self.save()
+        e = {**os.environ, "VERUM_HUNT_RPC_URL": url, "SEQUENCES": "40", **(env or {})}
         r = subprocess.run([sys.executable, TOOL, command, path] + ([out or self.out] if command == "run" else []),
                            env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        self.said = r.stdout
+        return r.returncode
+
+    def save(self):
+        with open(self.dir + "/hunt.json", "w") as f:
+            json.dump(self.hunt, f)
+
+    def replay(self):
+        r = subprocess.run([sys.executable, TOOL, "replay", self.out + "/case.json"],
+                           env=dict(os.environ, VERUM_HUNT_RPC_URL=RPC), stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, universal_newlines=True)
         self.said = r.stdout
         return r.returncode
 
@@ -182,8 +205,8 @@ def expect(c, code, want, *said):
     assert code == want, "exit %d, not %d:\n%s" % (code, want, c.said)
     for s in said:
         assert s in c.said, "%r was not said:\n%s" % (s, c.said)
-    if want != 1:
-        assert want == 0 or not os.path.exists(c.out + "/report.json") or c.report()["status"] == "not-covered"
+    if want == 3 and "infrastructure" in c.said:
+        assert not os.path.exists(c.out + "/report.json"), "an unfinished run left a report"
 
 
 # The fixtures, as they are in the repository.
@@ -201,7 +224,8 @@ def fixture(name, address):
     assert "This is not proof that the contract is safe." in c.said, c.said
     assert stat.S_IMODE(os.stat(c.out).st_mode) == 0o700
     assert stat.S_IMODE(os.stat(c.out + "/report.json").st_mode) == 0o600
-    assert sum(c.report()["notCompared"]["skipped"].values()) > 0
+    accepted, = c.report()["accepted"]
+    assert accepted["times"] > 0 and "accepted, %d times" % accepted["times"] in c.said, c.said
     return c, r.returncode
 
 
@@ -213,6 +237,63 @@ def test_the_mistake_is_found():
     # The owner who approves is the one who proposed.
     proposal = [x for x in d["calls"] if x["function"].startswith("propose") and x["targetAccepts"]][-1]
     assert d["calls"][-1]["caller"] == proposal["caller"], d
+    assert [x["function"] for x in d["calls"]] == ["propose(address,uint256)", APPROVE], "not the shortest"
+    assert stat.S_IMODE(os.stat(c.out + "/case.json").st_mode) == 0o600
+    expect(c, c.replay(), 1, "difference: %s: only-target-accepts" % APPROVE, "target accepts, model refuses")
+
+
+def test_a_difference_is_shortened():
+    c = Case("long")
+    c.hunt["target"]["address"] = BAD
+    # In the only sequence of this seed, the mistake shows at the 15th choice.
+    expect(c, c.run(env={"SEED": "3", "SEQUENCES": "1"}), 1)
+    d, = c.report()["differences"]
+    assert 2 <= len(d["words"]) <= 8, d
+    expect(c, c.replay(), 1)
+    # Without any one of its steps, it does not show.
+    with open(c.out + "/case.json") as f:
+        case = json.load(f)
+    for i in range(len(d["words"])):
+        case["difference"]["words"] = d["words"][:i] + d["words"][i + 1:]
+        with open(c.out + "/case.json", "w") as f:
+            json.dump(case, f)
+        expect(c, c.replay(), 3, "not-repeated")
+
+
+def test_a_case_is_about_one_code():
+    c = Case("replay")
+    c.hunt["target"]["address"] = BAD
+    expect(c, c.run(), 1)
+    c.hunt["target"]["address"] = GOOD
+    c.save()
+    expect(c, c.replay(), 2, "the case is about code")
+    # The same code somewhere else will do. A changed adapter is mentioned.
+    c.hunt["target"].update(address=BAD_AGAIN, block=rpc_block())
+    c.save()
+    with open(c.dir + "/Adapter.sol", "a") as f:
+        f.write("// changed\n")
+    expect(c, c.replay(), 1, "note: the adapter has changed")
+    with open(c.out + "/case.json", "w") as f:
+        f.write("{}")
+    expect(c, c.replay(), 2, "cannot be read as a case")
+
+
+def test_accepting_one_circumstance_hides_no_other():
+    # A treasury that refuses approvals that it should take, so the money is
+    # stuck. The fixture's entry is about another circumstance.
+    c = Case("stuck")
+    c.hunt["target"].update(address=STUCK, block=rpc_block())
+    expect(c, c.run(), 1, "%s: only-model-accepts, in" % APPROVE)
+    # Without `when` the entry is too wide, and the report says so.
+    del c.hunt["accepted"][0]["when"]
+    shutil.rmtree(c.out)
+    expect(c, c.run(), 3, "not-covered", "whenever")
+
+
+def test_without_accepting_it_the_difference_is_reported():
+    c = Case("not-accepted")
+    del c.hunt["accepted"]
+    expect(c, c.run(), 1, "only-model-accepts when nothing is proposed")
 
 
 def test_the_corrected_contract_agrees():

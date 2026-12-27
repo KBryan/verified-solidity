@@ -8,5 +8,13 @@
     "propose(address,uint256)": "compared",
     "approve(uint256,address,uint256)": "compared",
     "count()": "view"
-  }
+  },
+  "accepted": [
+    {
+      "function": "approve(uint256,address,uint256)",
+      "kind": "only-model-accepts",
+      "when": "nothing is proposed",
+      "reason": "the model accepts an approval from an owner, and changes nothing"
+    }
+  ]
 }
