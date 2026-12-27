@@ -422,6 +422,13 @@ jobs:
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verum-testnet.sh
 
+      # The tool that compares deployed contracts with proved models, on
+      # fixtures on a local chain: what it must find, and what it must refuse.
+      # Never run it on a live contract here: the logs are public.
+      - name: Check verum-hunt
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: scripts/check-verum-hunt.sh
+
   # The hardest program for the solver: a post-quantum signature verifier
   # with thousands of nested conditionals. It takes a few minutes, and once
   # took 45 after a change to the verifier that no other check noticed. The
