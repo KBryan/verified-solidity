@@ -31,12 +31,14 @@ Uses `reachc` 0.1.16 or later from PATH, or from `stack exec` in hs/. Needs
 
 import argparse
 import hashlib
+import http.client
 import http.server
 import json
 import os
 import re
 import secrets
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -80,6 +82,8 @@ PROBES = {"anvil_nodeInfo", "eth_getAccountInfo"}
 # proof about a program that waits for a time could be false.
 OLDEST_COMPILER = (0, 1, 16)
 FIXTURE_CHAIN = 31337
+# How long a program may take, and the comparison, in seconds.
+LIMIT = COMPARISON_LIMIT = 3600
 EVM_VERSIONS = ("paris", "shanghai", "cancun", "prague", "osaka")
 
 TOML = """[profile.default]
@@ -90,6 +94,7 @@ cache_path = "cache"
 solc = %s
 offline = true
 ffi = false
+isolate = true
 evm_version = "paris"
 via_ir = true
 optimizer = true
@@ -105,6 +110,11 @@ class Stop(Exception):
     def __init__(self, status, detail):
         super().__init__(detail)
         self.status, self.detail = status, detail
+
+
+def plain(said):
+    """Text from elsewhere, which cannot move the cursor or begin a line."""
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in said)
 
 
 def refuse(detail):
@@ -181,14 +191,16 @@ class Hunt:
         if not isinstance(self.functions, dict):
             refuse("`functions` must be an object")
         for name, how in self.functions.items():
-            if name != "receive" and not re.fullmatch(r"([A-Za-z_$][\w$]*\([\w,()\[\]]*\)|0x[0-9a-f]{8})", name):
-                refuse("`%s` is not a signature such as transfer(address,uint256), a selector, or `receive`" % name)
+            if name not in ("receive", "fallback") and not re.fullmatch(r"([A-Za-z_$][\w$]*\([\w,()\[\]]*\)|0x[0-9a-f]{8})", name):
+                refuse("`%s` is not a signature such as transfer(address,uint256), a selector, `receive` or `fallback`" % name)
             if isinstance(how, dict):
                 only_keys("`functions.%s`" % name, how, ("ignored",))
                 if not is_text(how["ignored"]):
                     refuse("`functions.%s` needs a reason to be ignored" % name)
             elif how not in ("compared", "view"):
                 refuse("`functions.%s` must be \"compared\", \"view\" or { \"ignored\": \"why\" }" % name)
+        if self.functions.get("fallback") == "view":
+            refuse("`functions.fallback` cannot be a view")
         if "compared" not in self.functions.values():
             refuse("no function is compared")
 
@@ -204,6 +216,16 @@ class Hunt:
             if not os.path.isfile(f):
                 refuse("`%s` does not exist: %s" % (k, h[k]))
             setattr(self, k, f)
+
+    def keep(self, work):
+        """Copies the model and the adapter, so that what is proved, run and
+        named in the report is the same, whatever happens to the files."""
+        self.sha256 = {}
+        for k in ("model", "adapter"):
+            d = os.path.join(work, "kept", k)
+            os.makedirs(d)
+            setattr(self, k, shutil.copy(getattr(self, k), d))
+            self.sha256[k] = digest(getattr(self, k))
 
     def may_be_public(self):
         return self.authority in ("fixture", "historical")
@@ -253,9 +275,10 @@ class Chain:
         u = urllib.parse.urlsplit(self.url)
         parts = {self.url, u.netloc, u.path.strip("/"), u.query, u.username or "", u.password or ""}
         parts |= set(u.path.split("/")) | {v for _, v in urllib.parse.parse_qsl(u.query)}
+        parts |= {p.partition("=")[2] for p in u.query.split("&")}  # as written: `+` is not a space there
         parts |= {urllib.parse.unquote(p) for p in parts}
         for p in sorted(parts, key=len, reverse=True):
-            if len(p) >= 6 or p == self.url:
+            if len(p) >= 6 or p and p == self.url:
                 text = text.replace(p, "<rpc>")
         return text
 
@@ -288,8 +311,8 @@ class Chain:
                     raise ValueError("not a JSON-RPC answer")
             if batch and sorted(map(str, (a.get("id") for a in answers))) != sorted(str(a["id"]) for a in clean):
                 raise ValueError("an answer is missing")
-        except (OSError, ValueError, urllib.error.URLError) as e:
-            why = self.redact(str(e))
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            why = plain(self.redact("%s: %s" % (type(e).__name__, e)))
             with self.lock:
                 self.failed.update({k: why for k in keys})
             answers = [{"jsonrpc": "2.0", "id": a["id"], "error": {"code": -32000, "message": why}} for a in clean]
@@ -371,21 +394,40 @@ class Tools:
         for t in ("z3", "solc", "forge", "cast", "reachc"):
             self.at[t] = shutil.which(t)
         if not self.at["reachc"] and shutil.which("stack"):
-            r = subprocess.run(["stack", "exec", "--", "which", "reachc"], cwd=os.path.join(ROOT, "hs"),
-                               stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
-            self.at["reachc"] = r.stdout.strip() if r.returncode == 0 else None
+            # Only one that is built already: stack would install a GHC in silence.
+            try:
+                r = subprocess.run(["stack", "--no-install-ghc", "exec", "--", "which", "reachc"],
+                                   cwd=os.path.join(ROOT, "hs"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                   stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
+                self.at["reachc"] = r.stdout.strip() if r.returncode == 0 else None
+            except subprocess.TimeoutExpired:
+                pass
         for t, where in self.at.items():
             if not where:
                 raise Stop(INFRASTRUCTURE, "%s is not installed" % t)
 
-    def run(self, tool, *args, cwd=None, env=None):
+    def run(self, tool, *args, cwd=None, env=None, limit=LIMIT):
+        """Runs it to its end. If that does not come, or this script is stopped,
+        what it has started is stopped too."""
         clean = {"PATH": os.environ.get("PATH", ""), "HOME": self.home, "TMPDIR": self.work, "LC_ALL": "C.UTF-8"}
         try:
-            return subprocess.run([self.at[tool]] + list(args), cwd=cwd or self.work, env=dict(clean, **(env or {})),
-                                  stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                  universal_newlines=True, errors="replace", timeout=3600)
-        except (OSError, subprocess.TimeoutExpired) as e:
+            p = subprocess.Popen([self.at[tool]] + list(args), cwd=cwd or self.work, env=dict(clean, **(env or {})),
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 universal_newlines=True, errors="replace", start_new_session=True)
+        except OSError as e:
             raise Stop(INFRASTRUCTURE, "%s: %s" % (tool, type(e).__name__))
+        try:
+            said, _ = p.communicate(timeout=limit)
+        except BaseException as e:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            p.communicate()
+            if isinstance(e, subprocess.TimeoutExpired):
+                raise Stop(INFRASTRUCTURE, "%s did not finish in %d seconds" % (tool, limit))
+            raise
+        return subprocess.CompletedProcess(p.args, p.returncode, said)
 
     def cast(self, *args):
         r = self.run("cast", *args)
@@ -401,8 +443,9 @@ class Tools:
         return first
 
 
-def tail(text, n=15):
-    return "\n".join(text.strip().splitlines()[-n:])
+def tail(said, n=15):
+    """The end of what a program said, which cannot be taken for a result."""
+    return "\n".join("  | " + plain(ln) for ln in said.strip().splitlines()[-n:])
 
 
 def new_enough(version):
@@ -481,6 +524,8 @@ def read_target(hunt, tools, chain):
 
     selectors = {}
     for name in hunt.functions:
+        if name == "fallback":
+            continue
         s = "0x" if name == "receive" else name if name.startswith("0x") else tools.cast("sig", name)
         if s in selectors:
             refuse("`%s` and `%s` are the same function" % (selectors[s], name))
@@ -489,15 +534,19 @@ def read_target(hunt, tools, chain):
     unlisted = sorted(found - set(selectors))
     if unlisted:
         refuse("the target has functions that `functions` does not list: " + ", ".join(unlisted))
+    missing = sorted(n for s, n in selectors.items() if s not in found and s != "0x")
+    if missing and not {"selectors", "delegatecall"} & set(hunt.assumptions):
+        refuse("not found in the target's code, so other functions could be missed too: " + ", ".join(missing) +
+               ". Say in `assumptions.selectors` how you know that `functions` has all of them")
     now = chain.ask("eth_getCode", hunt.address, "latest")
     return {"codeHash": tools.cast("keccak", code), "codeChangedSince": now.lower() != code.lower(),
-            "selectors": selectors, "found": found}
+            "selectors": selectors, "found": found, "missing": missing}
 
 
 # The comparison.
 
 
-def failure(chain, code, lines, said):
+def failure(chain, code, lines, said, code_hash):
     """Why what was seen is not a comparison, if it is not."""
     refused = sorted(set(chain.refused) - PROBES)
     if refused:
@@ -506,14 +555,19 @@ def failure(chain, code, lines, said):
     # to it.
     if chain.failed:
         return "the RPC failed: " + sorted(chain.failed.values())[0]
+    ran = [ln[5:] for ln in lines if ln.startswith("code ")]
+    if ran and ran != [code_hash]:
+        return "the RPC gave Foundry other code (%s) than it gave this script (%s)" % (", ".join(ran), code_hash)
     if code != 0:
         return "forge failed:\n" + chain.redact(tail(said, 25))
     if "end" not in lines and not any(ln.startswith("cannot-attach ") for ln in lines):
         return "forge did not finish the comparison:\n" + chain.redact(tail(said, 25))
+    if not ran:
+        return "the adapter did not say which code it called"
     return None
 
 
-def compare(hunt, tools, chain, sol, options):
+def compare(hunt, tools, chain, sol, target, options):
     """Runs the adapter. Gives what it wrote, and whether all of it did."""
     w = os.path.join(tools.work, "foundry")
     for d in ("src", "test/target", "seen"):
@@ -526,24 +580,30 @@ def compare(hunt, tools, chain, sol, options):
     log = os.path.join(w, "seen", "log")
     open(log, "w").close()
     with Relay(chain) as relay:
-        r = tools.run("forge", "test", "--match-contract", "^Adapter$", "--match-test", r"^test_hunt\(\)$", cwd=w, env={
-            "HUNT_RPC": relay.url, "HUNT_BLOCK": str(hunt.block), "HUNT_TARGET": hunt.address, "HUNT_EVM": hunt.evm,
-            "HUNT_SEED": str(options["seed"]), "HUNT_SEQUENCES": str(options["sequences"]),
-            "HUNT_CALLS": str(options["calls"])})
+        stopped = None
+        try:
+            r = tools.run("forge", "test", "--match-contract", "^Adapter$", "--match-test", r"^test_hunt\(\)$", cwd=w,
+                          limit=COMPARISON_LIMIT, env={
+                              "HUNT_RPC": relay.url, "HUNT_BLOCK": str(hunt.block), "HUNT_TARGET": hunt.address,
+                              "HUNT_EVM": hunt.evm, "HUNT_SEED": str(options["seed"]),
+                              "HUNT_SEQUENCES": str(options["sequences"]), "HUNT_CALLS": str(options["calls"])})
+        except Stop as e:  # what it found before that still counts
+            stopped = e.detail
     with open(log) as f:
-        lines = f.read().splitlines()
-    return lines, failure(chain, r.returncode, lines, r.stdout)
+        # The last line may be cut short.
+        lines = f.read().split("\n")[:-1]
+    return lines, stopped or failure(chain, r.returncode, lines, r.stdout, target["codeHash"])
 
 
 def text(hexed):
-    return bytes.fromhex(hexed[2:]).decode("utf-8", "replace")
+    return plain(bytes.fromhex(hexed[2:]).decode("utf-8", "replace"))
 
 
 def reason(hexed):
     """What `require` said, from the bytes of a revert."""
     b = bytes.fromhex(hexed[2:])
     if b[:4] == bytes.fromhex("08c379a0") and len(b) >= 68:
-        return b[68:68 + int.from_bytes(b[36:68], "big")].decode("utf-8", "replace")
+        return plain(b[68:68 + int.from_bytes(b[36:68], "big")].decode("utf-8", "replace"))
     return "it reverted with " + hexed[:74]
 
 
@@ -552,12 +612,13 @@ def understand(lines, target, functions):
     selectors = target["selectors"]
     seen = {"calls": {n: {"accepted": 0, "refused": 0} for n, how in functions.items() if how == "compared"},
             "views": {n: 0 for n, how in functions.items() if how == "view"},
-            "skipped": {}, "sequences": 0, "complete": False, "differences": {}}
-    privileged, words, calls = {}, [], []
+            "skipped": {}, "sequences": 0, "complete": False, "differences": {},
+            "answersNotCompared": set(), "acceptsUnlisted": set()}
+    privileged, words, calls, waited = {}, [], [], [0, 0]
 
     def name(data, how):
         s = data[:10] if len(data) >= 10 else "0x"
-        n = selectors.get(s)
+        n = selectors.get(s, "fallback" if "fallback" in functions and s != "0x" else None)
         if n is None or functions[n] != how:
             refuse("the adapter uses %s as `%s`, and `functions` does not" % (n or s, how))
         return n
@@ -566,11 +627,19 @@ def understand(lines, target, functions):
         k, *v = ln.split(" ")
         if k == "cannot-attach":
             raise Stop(CANNOT_ATTACH, reason(v[0]))
-        if k == "actor":
+        if k == "code":
+            pass  # failure() has compared it
+        elif k == "actor":
             privileged[v[0].lower()] = v[1] == "true"
         elif k == "sequence":
             seen["sequences"] += 1
-            words, calls = [], []
+            words, calls, waited = [], [], [0, 0]
+        elif k == "wait":
+            waited = [a + int(b) for a, b in zip(waited, v)]
+        elif k == "accepts":
+            n = "receive" if v[0] == "0x" else "fallback"
+            if n not in functions:
+                seen["acceptsUnlisted"].add(n)
         elif k == "word":
             words.append(v[0])
         elif k == "skip":
@@ -578,30 +647,38 @@ def understand(lines, target, functions):
         elif k == "view":
             seen["views"][name(v[0], "view")] += 1
         elif k == "call":
-            who, value, to_target, to_model, ok_t, ok_m = v
+            who, value, to_target, to_model, ok_t, ok_m, answers = v
             n = name(to_target, "compared")
             calls.append({"function": n, "caller": who, "privileged": privileged[who.lower()], "value": value,
                           "data": to_target, "modelData": to_model, "targetAccepts": ok_t == "true",
                           "modelAccepts": ok_m == "true"})
+            if any(waited):
+                calls[-1]["after"] = {"blocks": waited[0], "seconds": waited[1]}
+                waited = [0, 0]
+            if answers != "true":
+                seen["answersNotCompared"].add(n)
             if ok_t == ok_m:
                 seen["calls"][n]["accepted" if ok_t == "true" else "refused"] += 1
         elif k == "difference":
             d = {"kind": v[0], "function": calls[-1]["function"], "detail": text(v[1]), "words": list(words),
                  "calls": list(calls), "times": 1,
                  # Of the calls that did something. A refused one gives nothing to a thief.
-                 "needsPrivileged": any(c["privileged"] and c["targetAccepts"] for c in calls)}
+                 # It may not be needed: nothing is left out to find out.
+                 "usesPrivileged": any(c["privileged"] and c["targetAccepts"] for c in calls)}
             key = (d["kind"], d["function"])
             old = seen["differences"].get(key)
             if old:
                 d["times"] += old["times"]
-                if (old["needsPrivileged"], len(old["calls"])) <= (d["needsPrivileged"], len(d["calls"])):
+                if (old["usesPrivileged"], len(old["calls"])) <= (d["usesPrivileged"], len(d["calls"])):
                     d = dict(old, times=d["times"])
             seen["differences"][key] = d
         elif k == "end":
             seen["complete"] = True
         else:
             raise Stop(INFRASTRUCTURE, "the adapter wrote something else: " + k[:40])
-    seen["differences"] = sorted(seen["differences"].values(), key=lambda d: (d["needsPrivileged"], len(d["calls"])))
+    seen["differences"] = sorted(seen["differences"].values(), key=lambda d: (d["usesPrivileged"], len(d["calls"])))
+    for k in ("answersNotCompared", "acceptsUnlisted"):
+        seen[k] = sorted(seen[k])
     return seen
 
 
@@ -613,6 +690,11 @@ def conclude(seen, why, sequences):
         return INFRASTRUCTURE, "only %d of %d sequences were made" % (seen["sequences"], sequences)
     if seen["differences"]:
         return DIFFERENCE, None
+    if seen["acceptsUnlisted"]:
+        return NOT_COVERED, ("the target accepts calls %s, and `functions` does not say what becomes of them. "
+                             "List: %s") % (" and ".join(
+                                 "without data" if n == "receive" else "to functions that it does not have"
+                                 for n in seen["acceptsUnlisted"]), ", ".join(seen["acceptsUnlisted"]))
     never = [n for n, c in seen["calls"].items() if c["accepted"] == 0]
     if never:
         return NOT_COVERED, "never accepted by both, so not compared: " + ", ".join(never)
@@ -631,9 +713,12 @@ def describe(report):
     for d in report["differences"]:
         lines.append("- %s: %s, in %d sequences; the shortest kept has %d calls and %s%s" % (
             d["function"], d["kind"], d["times"], len(d["calls"]),
-            "needs a privileged account" if d["needsPrivileged"] else "needs no privileged account",
+            "a privileged account made some of them, which may not be needed" if d["usesPrivileged"]
+            else "needs no privileged account",
             " (target / model: %s)" % d["detail"] if d["detail"] else ""))
     if report["differences"]:
+        if report["status"] == INFRASTRUCTURE:
+            lines.append("The run failed. A failure can look like a difference, so run it again before you believe one.")
         lines.append("Each is a candidate: the target is wrong, or the model is. Check the model first.")
         if report["authority"]["kind"] in ("own", "programme"):
             lines.append("Keep it private. Do not try it on a public chain. Tell: " + report["disclosure"])
@@ -644,6 +729,7 @@ def describe(report):
     n = report["notCompared"]
     for what, names in (("ignored", ["%s (%s)" % x for x in n["ignored"].items()]), ("views", n["views"]),
                         ("calls without data", ["receive"] if n["callsWithoutData"] else []),
+                        ("the answers of", n["answers"]), ("accepted by the target but not listed", n["acceptsUnlisted"]),
                         ("skipped by the adapter", ["%d x %s" % (k, r) for r, k in n["skipped"].items()])):
         if names:
             lines.append("not compared, %s: %s" % (what, "; ".join(names)))
@@ -665,15 +751,16 @@ def make_report(hunt, tools, chain, target, claims, seen, status, detail, option
                    "codeHash": target["codeHash"], "codeChangedSince": target["codeChangedSince"]},
         "authority": {"kind": hunt.authority, "url": hunt.authority_url}, "disclosure": hunt.disclosure,
         "assumptions": hunt.assumptions,
-        "model": {"sha256": digest(hunt.model), "claimsProved": claims}, "adapter": {"sha256": digest(hunt.adapter)},
+        "model": {"sha256": hunt.sha256["model"], "claimsProved": claims}, "adapter": {"sha256": hunt.sha256["adapter"]},
         "differences": seen["differences"],
         "compared": {"calls": seen["calls"], "views": {n: k for n, k in seen["views"].items() if k},
                      "sequences": seen["sequences"], "callsInEach": options["calls"], "seed": options["seed"]},
         "notCompared": {"ignored": {n: how["ignored"] for n, how in hunt.functions.items() if isinstance(how, dict)},
                         "views": [n for n, k in seen["views"].items() if not k], "skipped": seen["skipped"],
+                        "answers": seen["answersNotCompared"], "acceptsUnlisted": seen["acceptsUnlisted"],
                         "callsWithoutData": hunt.functions.get("receive") != "compared"},
         "selectorsFound": sorted(target["found"]),
-        "listedButNotFound": sorted(n for s, n in target["selectors"].items() if s not in target["found"] and s != "0x"),
+        "listedButNotFound": target["missing"],
         "rpcMethods": dict(sorted(chain.asked.items())), "environment": tools.versions(),
     }
 
@@ -682,6 +769,15 @@ def rpc_url():
     url = os.environ.get("VERUM_HUNT_RPC_URL", "")
     if not is_url(url):
         refuse("VERUM_HUNT_RPC_URL is missing or is not an http(s) URL")
+    try:
+        u = urllib.parse.urlsplit(url)
+        fine = bool(u.hostname) and (u.port is None or u.port > 0)
+    except ValueError:
+        fine = False
+    if "@" in url.split("//", 1)[1].split("/")[0]:
+        refuse("VERUM_HUNT_RPC_URL has a user or a password before the host, which is not supported")
+    if not fine:
+        refuse("VERUM_HUNT_RPC_URL has no host, or a port that is not a number")
     return url
 
 
@@ -692,6 +788,7 @@ def hunt_(command, path, outdir, options):
     out = output(hunt, outdir) if command == "run" else None
     with tempfile.TemporaryDirectory(prefix="verum-hunt.") as work:
         work = os.path.realpath(work)
+        hunt.keep(work)
         tools = Tools(work)
         sol, claims = prove(hunt, tools)
         target = read_target(hunt, tools, chain)
@@ -700,7 +797,7 @@ def hunt_(command, path, outdir, options):
             if target["codeChangedSince"]:
                 print("WARNING: the code at this address has changed since block %d" % hunt.block)
             return 0
-        lines, why = compare(hunt, tools, chain, sol, options)
+        lines, why = compare(hunt, tools, chain, sol, target, options)
         try:
             seen = understand(lines, target, hunt.functions)
         except (ValueError, IndexError, KeyError):
@@ -816,13 +913,16 @@ def self_test():
 
         def test_a_finding_is_not_written_into_a_work_tree(self):
             live = self.hunt({"authority": {"kind": "own"}, "disclosure": "me", "target.chainId": 1})
+            bounty = self.hunt({"authority": {"kind": "programme", "url": "https://x.org/b"}, "disclosure": "me",
+                                "target.chainId": 1})
             repo = os.path.join(self.d, "repo")
             os.makedirs(os.path.join(repo, "sub"))
             open(os.path.join(repo, ".git"), "w").close()  # a file, as in a linked work tree
             os.symlink(os.path.join(repo, "sub"), os.path.join(self.d, "link"))
-            for out in ("repo/sub/out", "link/out"):
-                with self.subTest(out=out), self.assertRaises(Stop):
-                    output(live, os.path.join(self.d, out))
+            for h in (live, bounty):
+                for out in ("repo/sub/out", "link/out"):
+                    with self.subTest(out=out, of=h.authority), self.assertRaises(Stop):
+                        output(h, os.path.join(self.d, out))
             self.assertEqual(os.listdir(os.path.join(repo, "sub")), [])
             output(self.hunt(), os.path.join(repo, "sub", "out"))
             out = output(live, os.path.join(self.d, "out"))
@@ -875,10 +975,16 @@ def self_test():
             self.assertIn("error", self.chain.forward([read, dict(read, id=2)])[0])
 
         def test_what_is_not_a_comparison(self):
+            def failure(chain, code, lines, said):
+                return globals()["failure"](chain, code, ["code 0xaa"] + lines, said, "0xaa")
+
             self.assertIsNone(failure(self.chain, 0, ["end"], ""))
             self.assertIsNone(failure(self.chain, 0, ["cannot-attach 0x"], ""))
             self.assertIn("forge failed", failure(self.chain, 1, ["end"], ""))
             self.assertIn("did not finish", failure(self.chain, 0, ["sequence"], ""))
+            self.assertIn("other code", failure(self.chain, 0, ["code 0xbb", "end"], ""))
+            self.assertIn("other code", globals()["failure"](self.chain, 0, ["code 0xbb", "end"], "", "0xaa"))
+            self.assertIn("which code", globals()["failure"](self.chain, 0, ["end"], "", "0xaa"))
             self.chain.refused = ["anvil_nodeInfo"]
             self.assertIsNone(failure(self.chain, 0, ["end"], ""))
             self.chain.failed = {"x": "gone"}
@@ -893,6 +999,33 @@ def self_test():
             for part in (self.secret, "t0ken", self.url):
                 self.assertNotIn(part, str(e.exception) + str(self.chain.failed))
 
+        def test_a_key_is_a_secret_as_it_is_written(self):
+            chain = Chain("https://x.org/?token=ab+cdEFGH12/ef%3D&x=1")
+            for part in ("ab+cdEFGH12/ef%3D", "ab cdEFGH12/ef="):
+                self.assertEqual(chain.redact("bad: " + part), "bad: <rpc>")
+
+        def test_the_url_of_the_rpc(self):
+            old = os.environ.get("VERUM_HUNT_RPC_URL")
+            self.addCleanup(lambda: os.environ.pop("VERUM_HUNT_RPC_URL") if old is None else
+                            os.environ.update(VERUM_HUNT_RPC_URL=old))
+            for url in ("https://x.org", "http://127.0.0.1:8545/v2/k@y?a=b@c", "http://[::1]:1/"):
+                os.environ["VERUM_HUNT_RPC_URL"] = url
+                self.assertEqual(rpc_url(), url)
+            for url in ("", "ftp://x.org", "https://me:hunter22@x.org/", "https://hunter22@x.org", "https://:80/",
+                        "https://x.org:hunter22/", "http://[::1"):
+                os.environ["VERUM_HUNT_RPC_URL"] = url
+                with self.subTest(url=url), self.assertRaises(Stop) as e:
+                    rpc_url()
+                self.assertNotIn("hunter22", e.exception.detail)
+
+        def test_what_others_say_stays_on_its_line(self):
+            forged = "x\n\x1b[2J\u202eno-difference-found"
+            said = reason("0x08c379a0" + (32).to_bytes(32, "big").hex() + len(forged.encode()).to_bytes(32, "big").hex() +
+                          forged.encode().hex())
+            for t in (said, text("0x" + forged.encode().hex()), plain(forged)):
+                self.assertEqual(t, "x\\n\\x1b[2J\\u202eno-difference-found")
+            self.assertEqual(tail("a\nno-difference-found\x1b"), "  | a\n  | no-difference-found\\x1b")
+
         def test_versions(self):
             for v, ok in (("reachc 0.1.16 - x", True), ("reachc 0.2.0", True), ("reachc 1.0.0", True),
                           ("reachc 0.1.15 - x", False), ("reachc 0.0.99", False), ("", False)):
@@ -905,22 +1038,23 @@ def self_test():
                               ("00605bf4", False), ("00f45b00", False), ("", False)):
                 self.assertEqual(delegates(bytes.fromhex(code)), yes, code)
 
-        def outcome(self, lines, why=None, sequences=1):
+        def outcome(self, lines, why=None, sequences=1, more=None):
             target = {"selectors": {"0x01020304": "f()", "0x05060708": "g()", "0x": "receive"}, "found": {"0x01020304"},
                       "codeHash": "0x00", "codeChangedSince": True}
-            functions = dict(good["functions"], receive={"ignored": "why"})
+            functions = dict(good["functions"], **(more or {"receive": {"ignored": "why"}}))
             seen = understand(lines, target, functions)
             status, detail = conclude(seen, why, sequences)
             report = {"status": status, "detail": detail, "differences": seen["differences"],
                       "target": dict(good["target"], **target), "authority": {"kind": "own"}, "disclosure": "a@x.org",
                       "assumptions": {"x": "y"}, "compared": seen,
                       "notCompared": {"ignored": {}, "views": ["g()"], "skipped": seen["skipped"],
-                                      "callsWithoutData": True}}
+                                      "answers": seen["answersNotCompared"],
+                                      "acceptsUnlisted": seen["acceptsUnlisted"], "callsWithoutData": True}}
             return status, seen, describe(report)
 
         def test_no_difference_needs_a_whole_comparison(self):
             start = ["actor 0xAa true", "actor 0xBb false"]
-            call = "call %s 0 0x01020304 0x0a %s %s"
+            call = "call %s 0 0x01020304 0x0a %s %s true"
             accepted = ["sequence", "word 1", call % ("0xAa", "true", "true")]
             status, _, said = self.outcome(start + accepted + ["skip 0x" + b"a reason".hex(), "end"])
             self.assertEqual(status, NONE)
@@ -935,30 +1069,58 @@ def self_test():
                     status, _, said = self.outcome(start + lines, why, n)
                     self.assertEqual(status, want)
                     self.assertNotEqual(EXIT[status], 0)
-            for bad in ("call 0xAa 0 0x05060708 0x 0x true true", "call 0xAa 0 0x99999999 0x true true",
-                        "view 0x01020304", "call 0xAa 0 0x 0x true true"):
+            for bad in ("call 0xAa 0 0x05060708 0x true true true", "call 0xAa 0 0x99999999 0x true true true",
+                        "view 0x01020304", "call 0xAa 0 0x 0x true true true"):
                 with self.subTest(bad=bad), self.assertRaises((Stop, ValueError)):
                     self.outcome(start + ["sequence", bad])
             with self.assertRaises(Stop) as e:
                 self.outcome(["cannot-attach 0x"])
             self.assertEqual(e.exception.status, CANNOT_ATTACH)
 
+        def test_what_the_target_accepts_must_be_listed(self):
+            start = ["actor 0xAa true", "sequence", "call 0xAa 0 0x01020304 0x0a true true true"]
+            ignored = {"ignored": "why"}
+            for line, name in (("accepts 0x", "receive"), ("accepts 0x99999999", "fallback")):
+                both = {"receive": ignored, "fallback": ignored}
+                self.assertEqual(self.outcome(start + [line, "end"], more=both)[0], NONE)
+                del both[name]
+                status, _, said = self.outcome(start + [line, "end"], more=both)
+                self.assertEqual(status, NOT_COVERED)
+                self.assertIn(name, said)
+                # It does not hide a difference.
+                status, _, said = self.outcome(start + ["difference paid-differently 0x", line, "end"], more=both)
+                self.assertEqual(status, DIFFERENCE)
+                self.assertIn("not listed: " + name, said)
+            other = "call 0xAa 0 0x99999999 0x0a true true true"
+            _, seen, _ = self.outcome(start + [other, "end"], more={"fallback": "compared"})
+            self.assertEqual(seen["calls"]["fallback"]["accepted"], 1)
+            with self.assertRaises(Stop):
+                self.hunt({"functions": {"f()": "compared", "fallback": "view"}})
+
+        def test_the_report_says_what_the_adapter_did(self):
+            _, seen, said = self.outcome([
+                "actor 0xAa true", "sequence", "wait 2 20", "wait 3 40", "call 0xAa 0 0x01020304 0x0a true true false",
+                "call 0xAa 0 0x01020304 0x0a true false true", "difference only-target-accepts 0x", "end"])
+            self.assertEqual([c.get("after") for c in seen["differences"][0]["calls"]], [{"blocks": 5, "seconds": 60}, None])
+            self.assertIn("not compared, the answers of: f()", said)
+            self.assertNotIn("needs a privileged", said)
+
         def test_differences(self):
             start = ["actor 0xAa true", "actor 0xBb false"]
-            owner, other = ("call %s 0 0x01020304 0x0a true false" % w for w in ("0xAa", "0xBb"))
+            owner, other = ("call %s 0 0x01020304 0x0a true false true" % w for w in ("0xAa", "0xBb"))
             differs = "difference only-target-accepts 0x"
-            fine = "call 0xBb 0 0x01020304 0x0a true true"
+            fine = "call 0xBb 0 0x01020304 0x0a true true true"
             status, seen, said = self.outcome(start + ["sequence", owner, differs, "sequence", fine, other, differs,
                                                        "sequence", fine, fine, other, differs, "end"], None, 3)
             self.assertEqual(status, DIFFERENCE)
             d, = seen["differences"]
             # What a stranger can do comes before a shorter one that needs the owner.
-            self.assertEqual((d["times"], len(d["calls"]), d["needsPrivileged"]), (3, 2, False))
+            self.assertEqual((d["times"], len(d["calls"]), d["usesPrivileged"]), (3, 2, False))
             self.assertIn("a@x.org", said)
             self.assertEqual(self.outcome(start + ["sequence", other, differs], "forge failed")[0], INFRASTRUCTURE)
 
         def test_what_is_said_of_the_target(self):
-            start = ["actor 0xAa true", "sequence", "call 0xAa 0 0x01020304 0x0a true %s"]
+            start = ["actor 0xAa true", "sequence", "call 0xAa 0 0x01020304 0x0a true %s true"]
             for ok, more in (("true", []), ("false", ["difference only-target-accepts 0x"])):
                 _, _, said = self.outcome([ln % ok if "%" in ln else ln for ln in start] + more + ["end"])
                 self.assertIn(NOT_PROOF, said)
@@ -967,6 +1129,13 @@ def self_test():
 
     r = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(Tests))
     return 0 if r.wasSuccessful() and r.testsRun else 3
+
+
+def stop(number, _):
+    """Ends the script, but through every `finally`, so that nothing is left."""
+    for n in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(n, signal.SIG_IGN)
+    sys.exit(128 + number)
 
 
 def main():
@@ -996,9 +1165,14 @@ def main():
 
 if __name__ == "__main__":
     os.umask(0o077)
+    for n in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(n, stop)
     try:
         sys.exit(main())
     except Exception:  # not a difference, which is what Python's own 1 would say
-        traceback.print_exc()
+        try:
+            print(Chain(os.environ.get("VERUM_HUNT_RPC_URL", "")).redact(traceback.format_exc()))
+        except ValueError:
+            print("the error is not shown, because it could have the RPC's URL in it")
         print("infrastructure: this script failed, so nothing was compared")
         sys.exit(3)

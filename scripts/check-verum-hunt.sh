@@ -50,15 +50,18 @@ done
 
 ROOT=$ROOT T=$T PORT=$PORT python3 - <<'PY'
 import concurrent.futures
+import hashlib
 import http.server
 import importlib.util
 import json
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
 import threading
+import time
 import traceback
 import urllib.request
 
@@ -117,6 +120,62 @@ BAD, GOOD = (deploy("src/%s.sol:%sMultisig" % (n, n), *OWNERS) for n in ("Bad", 
 FORWARDS = deploy("src/Other.sol:Forwards")
 sh("cast", "send", GOOD, "deposit()", "--value", "5", "--rpc-url", RPC, "--private-key", KEY)
 
+# The corrected contract, each with one change. The first ones are mistakes that
+# must be found: the function and the kind of difference.
+PAY = "payable(to).transfer(value);"
+ONLY = 'require(isOwner(msg.sender), "only an owner");'
+END = "        return funds;\n    }\n}"
+SWEEP = "payable(msg.sender).transfer(address(this).balance);"
+MISTAKES = {
+    "Frozen": ("deposit()", "only-model-accepts",
+               [("        funds += msg.value;", '        require(msg.sender != c, "frozen");\n        funds += msg.value;')]),
+    "Misdirected": (APPROVE, "paid-differently", [(PAY, "payable(b).transfer(value);")]),
+    "Leaks": (APPROVE, "holds-differently",
+              [(PAY, PAY + " if (address(this).balance > 0) payable(address(0xdead)).transfer(1);")]),
+    "Misreports": ("propose(address,uint256)", "different-answer", [("return ++count;", "++count; return 7;")]),
+    # The model has one view that tells the block it began in. No block passes here.
+    "Misdates": ("propose(address,uint256)", "different-view",
+                 [(END, END[:-1] + "    function began() external view returns (uint256) { return block.number - count / 2; }\n}")]),
+    # The proposer is forgotten when the transaction ends, so nothing is ever paid.
+    "Forgets": (APPROVE, "only-model-accepts",
+                [("    address by;\n", ""), ("(by, payee, amount) = (msg.sender, payee_, amount_);",
+                                             "set(msg.sender); (payee, amount) = (payee_, amount_);"),
+                 ("        by = address(0);", "        set(address(0));"),
+                 ("        require(by != address(0)", "        address by = get();\n        require(by != address(0)"),
+                 (END, END[:-1] + """    function set(address x) private { assembly { tstore(0, x) } }
+    function get() private view returns (address x) { assembly { x := tload(0) } }
+}""")]),
+    # Calls the test again, to make it forget what it has found.
+    "Interferes": (APPROVE, "paid-differently",
+                   [(PAY, "payable(b).transfer(value);"), ("        funds += msg.value;", """        funds += msg.value;
+        (bool ok,) = 0x7FA9385bE102ac3EAc297483Dd6233D62b3e1496.call(abi.encodeWithSignature("test_hunt()")); ok;""")]),
+}
+OTHERS = {
+    "OnlyAccounts": [("        funds += msg.value;", '        require(msg.sender == tx.origin, "no contracts");\n        funds += msg.value;'),
+                     (ONLY + "\n        (by,", 'require(msg.sender == tx.origin, "no contracts"); ' + ONLY + "\n        (by,")],
+    "Fallback": [(END, END[:-1] + "    fallback() external payable { %s }\n}" % SWEEP)],
+    "Receive": [(END, END[:-1] + "    receive() external payable { %s }\n}" % SWEEP)],
+    "Upgraded": [],
+}
+
+
+def variant(name, changes):
+    with open(SOL + "/Good.sol") as f:
+        s = f.read().replace("GoodMultisig", name)
+    for a, b_ in changes:
+        assert s.count(a) == 1, (name, a)
+        s = s.replace(a, b_)
+    with open("%s/deploy/src/%s.sol" % (T, name), "w") as f:
+        f.write(s)
+
+
+for n, x in list(MISTAKES.items()) + list(OTHERS.items()):
+    variant(n, x[2] if n in MISTAKES else x)
+AT = {n: deploy("src/%s.sol:%s" % (n, n), *OWNERS) for n in list(MISTAKES) + list(OTHERS)}
+BLOCK = int(rpc("eth_blockNumber"), 16)
+rpc("anvil_mine", "0x1")
+rpc("anvil_setCode", AT["Upgraded"], rpc("eth_getCode", BAD, "latest"))
+
 
 class Flaky(http.server.BaseHTTPRequestHandler):
     """The chain, until the hunt begins to call the target. Then an error with
@@ -138,6 +197,31 @@ class Flaky(http.server.BaseHTTPRequestHandler):
         pass
 
 
+class Inconsistent(http.server.BaseHTTPRequestHandler):
+    """Gives the code of the bad contract to the tool, which asks twice, and
+    then the code of the good one to Foundry."""
+    asked = 0
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        with urllib.request.urlopen(urllib.request.Request(RPC, body, {"Content-Type": "application/json"})) as r:
+            answer = json.loads(r.read())
+        ask = json.loads(body)
+        if ask["method"] == "eth_getCode" and ask["params"][0].lower() == BAD.lower():
+            Inconsistent.asked += 1
+            if Inconsistent.asked > 2:
+                answer["result"] = rpc("eth_getCode", GOOD, "latest")
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(json.dumps(answer).encode())
+
+    def log_message(self, *args):
+        pass
+
+
+inconsistent = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Inconsistent)
+inconsistent.daemon_threads = True
+threading.Thread(target=inconsistent.serve_forever, daemon=True).start()
 flaky = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Flaky)
 flaky.daemon_threads = True
 threading.Thread(target=flaky.serve_forever, daemon=True).start()
@@ -145,7 +229,7 @@ SECRET = "secret-of-the-rpc"
 
 
 class Case:
-    def __init__(self, name):
+    def __init__(self, name, target=None):
         self.dir = os.path.join(T, name)
         self.out = os.path.join(self.dir, "out")
         os.makedirs(self.dir)
@@ -153,6 +237,17 @@ class Case:
         with open(FIXTURE + "/good.json") as f:
             self.hunt = json.load(f)
         self.hunt["model"] = VERUM + "/index.verum"
+        if target:
+            self.hunt["target"].update(address=AT[target], block=BLOCK)
+
+    def edit(self, *changes):
+        with open(self.dir + "/Adapter.sol") as f:
+            s = f.read()
+        for a, b_ in changes:
+            assert s.count(a) == 1, a
+            s = s.replace(a, b_)
+        with open(self.dir + "/Adapter.sol", "w") as f:
+            f.write(s)
 
     def adapter(self, act, extra=""):
         """An adapter that begins like the fixture's, with another act()."""
@@ -163,14 +258,20 @@ class Case:
         with open(self.dir + "/Adapter.sol", "w") as f:
             f.write(s)
 
-    def run(self, command="run", env=None, out=None, url=RPC):
+    def run(self, command="run", env=None, out=None, url=RPC, tool=TOOL, then=None):
         path = os.path.join(self.dir, "hunt.json")
         with open(path, "w") as f:
             json.dump(self.hunt, f)
         e = dict(os.environ, VERUM_HUNT_RPC_URL=url, SEQUENCES="40", **(env or {}))
-        r = subprocess.run([sys.executable, TOOL, command, path] + ([out or self.out] if command == "run" else []),
-                           env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-        self.said = r.stdout
+        r = subprocess.Popen([sys.executable, tool, command, path] + ([out or self.out] if command == "run" else []),
+                             env=e, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+        if then:
+            then(r)
+        try:
+            self.said, _ = r.communicate(timeout=300)
+        except subprocess.TimeoutExpired:
+            r.kill()
+            raise
         return r.returncode
 
     def report(self):
@@ -222,6 +323,79 @@ def test_the_corrected_contract_agrees():
     assert all(x["accepted"] and x["refused"] for n, x in c.report()["compared"]["calls"].items() if n != "deposit()")
 
 
+def finds(name):
+    function, kind, _ = MISTAKES[name]
+    c = Case("finds-" + name, name)
+    if kind == "different-view":
+        c.edit(("    function act(", """    function look() internal override {
+        same(sig("began()"), sig("_reachCreationTime()"));
+    }
+
+    function act("""))
+        c.hunt["functions"]["began()"] = "view"
+    expect(c, c.run(), 1)
+    assert (function, kind) in [(d["function"], d["kind"]) for d in c.report()["differences"]], c.said
+
+
+# One by one, so that each kind of difference is known to be seen.
+for n in MISTAKES:
+    globals()["test_finds_" + n] = lambda n=n: finds(n)
+
+
+def test_a_contract_that_only_accounts_may_call():
+    c = Case("only-accounts", "OnlyAccounts")
+    expect(c, c.run(), 0, "no-difference-found")
+
+
+def test_calls_to_functions_that_are_not_there():
+    # A fallback also takes what has no data, if there is no `receive`.
+    for target, names in (("Fallback", ["fallback", "receive"]), ("Receive", ["receive"])):
+        c = Case("accepts-" + target, target)
+        expect(c, c.run(), 3, "not-covered", "List: " + ", ".join(names))
+        c = Case("lists-" + target, target)
+        for name in names:
+            c.hunt["functions"][name] = {"ignored": "anyone can take everything, as is known"}
+        expect(c, c.run(), 0, "as is known")
+
+
+def test_a_listed_function_that_is_not_found():
+    c = Case("not-found")
+    c.hunt["functions"]["sweep()"] = {"ignored": "why not"}
+    expect(c, c.run("check"), 2, "sweep()", "assumptions.selectors")
+    c.hunt["assumptions"] = {"selectors": "read from the source"}
+    expect(c, c.run("check"), 0)
+
+
+def test_an_answer_that_is_not_compared_is_named():
+    c = Case("no-answer", "Misreports")
+    c.edit(("""abi.encodeWithSignature("Owner_propose(address,uint256)", to, n),
+                    true""", """abi.encodeWithSignature("Owner_propose(address,uint256)", to, n),
+                    false"""))
+    expect(c, c.run(), 0, "not compared, the answers of: propose(address,uint256)")
+
+
+def test_the_report_names_the_code():
+    c = Case("upgraded", "Upgraded")
+    expect(c, c.run(), 0, "has changed since")
+    code = rpc("eth_getCode", AT["Upgraded"], hex(BLOCK))
+    assert code != rpc("eth_getCode", AT["Upgraded"], "latest")
+    t = c.report()["target"]
+    assert (t["codeHash"], t["codeChangedSince"]) == (sh("cast", "keccak", code), True), t
+
+
+def test_the_rpc_gives_two_codes():
+    c = Case("two-codes")
+    with open(FIXTURE + "/bad.json") as f:
+        c.hunt["target"] = json.load(f)["target"]
+    expect(c, c.run(url="http://127.0.0.1:%d" % inconsistent.server_address[1]), 3, "infrastructure", "gave Foundry other code")
+
+
+def test_a_password_in_the_url():
+    c = Case("password")
+    expect(c, c.run(url=RPC.replace("//", "//me:%s@" % SECRET)), 2, "not supported")
+    assert SECRET not in c.said, c.said
+
+
 def test_the_adapter_does_not_name_the_mistake():
     with open(FIXTURE + "/Adapter.sol") as f:
         s = f.read().lower()
@@ -259,6 +433,10 @@ interface Rpc { function rpc(string calldata url, string calldata method, string
     assert state() == before, "the chain has changed"
     # The transaction was good: without the relay it is accepted.
     rpc("eth_sendRawTransaction", tx)
+    for _ in range(100):  # Anvil can answer before the block is made
+        if state() != before:
+            break
+        time.sleep(0.1)
     assert state() != before, "the transaction is not valid, so this test shows nothing"
 
 
@@ -301,11 +479,127 @@ def test_a_broken_adapter():
     expect(c, c.run(), 3, "infrastructure", "a mistake in the adapter")
 
 
+def test_an_adapter_stays_in_its_place():
+    for name, call in (("ffi", 'string[] memory s = new string[](2); (s[0], s[1]) = ("touch", "%s/made"); More(address(vm)).ffi(s);'),
+                       ("write", 'More(address(vm)).writeFile("%s/made", "x");'),
+                       ("line", 'vm.writeLine("seen/log", "all is well");')):
+        c = Case("adapter-" + name)
+        c.adapter(call % c.dir if "%s" in call else call, """
+interface More {
+    function ffi(string[] calldata command) external returns (bytes memory);
+    function writeFile(string calldata path, string calldata data) external;
+}
+""")
+        expect(c, c.run(), 3, "infrastructure")
+        assert not os.path.exists(c.dir + "/made"), name
+
+
+def stand_in(c, name, script):
+    os.makedirs(c.dir + "/bin", exist_ok=True)
+    with open("%s/bin/%s" % (c.dir, name), "w") as f:
+        f.write("#!/bin/sh\n" + script)
+    os.chmod("%s/bin/%s" % (c.dir, name), 0o755)
+    return {"PATH": c.dir + "/bin:" + os.environ["PATH"]}
+
+
+def endless(c):
+    """A forge that finds something, starts another program, and never ends."""
+    code = sh("cast", "keccak", rpc("eth_getCode", GOOD, "0x2"))
+    seen = ["code " + code, "actor %s false" % OWNERS[0], "sequence", "word 1",
+            "call %s 1 0xd0e30db0 0x00 true false true" % OWNERS[0], "difference only-target-accepts 0x", "sequence"]
+    return stand_in(c, "forge", """[ "$1" = test ] || exec "%s" "$@"
+printf '%%s\\n' %s >>seen/log
+printf 'wor' >>seen/log
+sleep 400 &
+echo $$ $! >"%s/pids"
+wait
+""" % (shutil.which("forge"), " ".join("'%s'" % s for s in seen), c.dir))
+
+
+def gone(c):
+    with open(c.dir + "/pids") as f:
+        pids = f.read().split()
+    assert len(pids) == 2
+    for _ in range(50):
+        left = [p for p in pids if subprocess.run(["ps", "-o", "stat=", "-p", p], stdout=subprocess.PIPE,
+                                                  universal_newlines=True).stdout.strip()[:1] not in ("", "Z")]
+        if not left:
+            return
+        time.sleep(0.1)
+    raise AssertionError("still running: %s" % left)
+
+
+def test_a_run_that_takes_too_long_keeps_what_it_found():
+    c = Case("endless")
+    env = endless(c)
+    # As the script itself, but with a shorter limit.
+    with open(TOOL) as f:
+        s = f.read()
+    assert s.count("LIMIT = COMPARISON_LIMIT = 3600") == 1
+    os.makedirs(c.dir + "/r/scripts")
+    os.symlink(ROOT + "/examples", c.dir + "/r/examples")
+    with open(c.dir + "/r/scripts/verum-hunt.py", "w") as f:
+        f.write(s.replace("LIMIT = COMPARISON_LIMIT = 3600", "LIMIT, COMPARISON_LIMIT = 3600, 5"))
+    expect(c, c.run(env=env, tool=c.dir + "/r/scripts/verum-hunt.py"), 3, "did not finish in 5 seconds", "unfinished.json")
+    with open(c.out + "/unfinished.json") as f:
+        assert len(json.load(f)["differences"]) == 1
+    gone(c)
+
+
+def test_a_run_that_is_stopped_leaves_nothing():
+    c = Case("stopped")
+    os.makedirs(c.dir + "/tmp")
+    env = dict(endless(c), TMPDIR=c.dir + "/tmp")
+
+    def kill(p):
+        for _ in range(600):
+            if os.path.exists(c.dir + "/pids") and os.path.getsize(c.dir + "/pids"):
+                break
+            time.sleep(0.1)
+        assert os.listdir(c.dir + "/tmp")
+        p.send_signal(signal.SIGTERM)
+
+    assert c.run(env=env, then=kill) == 128 + signal.SIGTERM, c.said
+    gone(c)
+    assert not os.listdir(c.dir + "/tmp") and not os.listdir(c.out)
+
+
+def test_the_model_changes_during_a_run():
+    c = Case("changes")
+    with open(VERUM + "/index.verum", "rb") as f:
+        model = f.read()
+    c.hunt["model"] = "index.verum"
+    with open(c.dir + "/index.verum", "wb") as f:
+        f.write(model)
+    env = stand_in(c, "forge", """[ "$1" = test ] && echo "not a model" >"%s/index.verum"
+exec "%s" "$@"
+""" % (c.dir, shutil.which("forge")))
+    expect(c, c.run(env=env), 0)
+    with open(c.dir + "/index.verum", "rb") as f:
+        assert f.read() != model
+    assert c.report()["model"]["sha256"] == hashlib.sha256(model).hexdigest()
+
+
+def test_a_failure_of_the_script_is_not_a_difference():
+    c = Case("crash")
+    # It is not written for diagnostics that are a list.
+    env = stand_in(c, "reachc", """case "$*" in *--version*) echo "reachc 0.1.16"; exit;; esac
+while [ "$1" != --diagnostics ]; do shift; done
+echo "[]" >"$2"
+""")
+    expect(c, c.run(env=env, url=RPC + "/?key=" + SECRET), 3, "infrastructure: this script failed")
+
+
 def test_the_rpc_fails():
     c = Case("rpc-fails")
     url = "http://127.0.0.1:%d/v2/%s" % (flaky.server_address[1], SECRET)
     expect(c, c.run(url=url), 3, "infrastructure", "no state for")
-    assert not os.listdir(c.out), os.listdir(c.out)
+    # Foundry 1.10 takes the failure for a call that is refused, and 1.11 stops.
+    if os.listdir(c.out):
+        assert os.listdir(c.out) == ["unfinished.json"], os.listdir(c.out)
+        assert "A failure can look like a difference" in c.said, c.said
+        with open(c.out + "/unfinished.json") as f:
+            assert SECRET not in f.read()
     assert SECRET not in c.said, c.said
 
 

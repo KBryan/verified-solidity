@@ -18,6 +18,10 @@ pragma solidity ^0.8.26;
 //
 // Write it from what the target should do. Anything that it leaves out is not
 // tested, so leave out nothing without `skip`.
+//
+// Each call on the target or the model is a transaction of its own, whose
+// sender is also its origin. This needs `isolate` in foundry.toml, and calls
+// that come from test_hunt() itself and not from a call to this contract.
 
 interface Vm {
     function createSelectFork(string calldata url, uint256 blockNumber) external returns (uint256);
@@ -27,7 +31,7 @@ interface Vm {
     function envAddress(string calldata name) external view returns (address);
     function getCode(string calldata artifact) external view returns (bytes memory);
     function deal(address who, uint256 balance) external;
-    function prank(address sender) external;
+    function prank(address sender, address origin) external;
     function roll(uint256 blockNumber) external;
     function warp(uint256 timestamp) external;
     function snapshotState() external returns (uint256);
@@ -36,6 +40,7 @@ interface Vm {
     function toString(address value) external pure returns (string memory);
     function toString(uint256 value) external pure returns (string memory);
     function toString(bytes calldata value) external pure returns (string memory);
+    function toString(bytes32 value) external pure returns (string memory);
     function toString(bool value) external pure returns (string memory);
 }
 
@@ -50,6 +55,7 @@ abstract contract Hunt {
     address model;
     address[] actors;
     mapping(address => bool) known;
+    bool private started;
     bool private attached;
     // This sequence has shown a difference, so the rest of it means nothing.
     bool private over;
@@ -61,9 +67,14 @@ abstract contract Hunt {
     // What the tool runs.
 
     function test_hunt() public {
+        // Once: the target knows this address, and could call it.
+        require(!started);
+        started = true;
         vm.createSelectFork(vm.envString("HUNT_RPC"), vm.envUint("HUNT_BLOCK"));
         vm.setEvmVersion(vm.envString("HUNT_EVM"));
         target = vm.envAddress("HUNT_TARGET");
+        // The tool looked at the code too, and must have been given the same.
+        line(string.concat("code ", vm.toString(target.codehash)));
         try this.begin() {}
         catch (bytes memory why) {
             line(string.concat("cannot-attach ", vm.toString(why)));
@@ -78,7 +89,15 @@ abstract contract Hunt {
         uint256 start = vm.snapshotState();
         for (uint256 s = 0; s < sequences; s++) {
             line("sequence");
-            this.sequence(seed, s, calls);
+            uint256 free;
+            assembly ("memory-safe") {
+                free := mload(0x40)
+            }
+            sequence(seed, s, calls);
+            // Nothing in memory outlives a sequence, and there can be many.
+            assembly ("memory-safe") {
+                mstore(0x40, free)
+            }
             require(vm.revertToState(start), "the state could not be restored");
         }
         line("end");
@@ -93,12 +112,25 @@ abstract contract Hunt {
         attached = true;
     }
 
-    function sequence(uint256 seed, uint256 s, uint256 calls) external {
-        require(msg.sender == address(this));
+    function sequence(uint256 seed, uint256 s, uint256 calls) private {
         for (uint256 i = 0; i < calls && !over; i++) {
             uint256 word = uint256(keccak256(abi.encode(seed, s, i)));
             line(string.concat("word ", vm.toString(word)));
             act(word);
+        }
+        if (!over && actors.length > 0) probe(uint256(keccak256(abi.encode(seed, s, "probe"))));
+    }
+
+    // Does the target accept a call without data, or to a function that it does
+    // not have? No search in the bytecode would find what that runs.
+    function probe(uint256 word) private {
+        address who = actors[pick(word, 0, actors.length)];
+        bytes memory data = abi.encodePacked(bytes4(uint32(word >> 32)), new bytes(32 * pick(word, 1, 3)));
+        for (uint256 value = 0; value < 2; value++) {
+            (bool ok,,) = run(target, who, value, "");
+            if (ok) line("accepts 0x");
+            (ok,,) = run(target, who, value, data);
+            if (ok) line(string.concat("accepts ", vm.toString(data)));
         }
     }
 
@@ -118,7 +150,7 @@ abstract contract Hunt {
         bytes memory code = abi.encodePacked(vm.getCode("Model.sol:ReachContract"), args);
         address a;
         vm.deal(by, value);
-        vm.prank(by);
+        vm.prank(by, by);
         assembly {
             a := create(value, add(code, 0x20), mload(code))
         }
@@ -139,7 +171,8 @@ abstract contract Hunt {
         line(
             string.concat(
                 string.concat("call ", vm.toString(who), " ", vm.toString(value), " ", vm.toString(toTarget)),
-                string.concat(" ", vm.toString(toModel), " ", vm.toString(okT), " ", vm.toString(okM))
+                string.concat(" ", vm.toString(toModel), " ", vm.toString(okT), " ", vm.toString(okM)),
+                string.concat(" ", vm.toString(answers))
             )
         );
         if (okT != okM) return differs(okT ? "only-target-accepts" : "only-model-accepts", "");
@@ -180,6 +213,7 @@ abstract contract Hunt {
     function wait(uint256 blocks, uint256 secs) internal {
         vm.roll(block.number + blocks);
         vm.warp(block.timestamp + secs);
+        line(string.concat("wait ", vm.toString(blocks), " ", vm.toString(secs)));
     }
 
     // Slices of the word, so that choices are independent. `at` is below 32.
@@ -215,7 +249,7 @@ abstract contract Hunt {
     {
         for (uint256 i = 0; i < actors.length; i++) vm.deal(actors[i], 0);
         vm.deal(who, value);
-        vm.prank(who);
+        vm.prank(who, who);
         (ok, ret) = to.call{value: value, gas: GAS}(data);
         paid = new uint256[](actors.length);
         for (uint256 i = 0; i < actors.length; i++) paid[i] = actors[i].balance;
