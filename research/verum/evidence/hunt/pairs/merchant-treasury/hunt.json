@@ -1,0 +1,10 @@
+{
+  "model": "../../../../../../examples/verum/merchant-treasury/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "pay()": "compared",
+    "spend(uint256)": "compared",
+    "treasury()": "view"
+  },
+  "accepted": []
+}

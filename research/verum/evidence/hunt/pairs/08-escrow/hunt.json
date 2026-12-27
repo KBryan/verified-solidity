@@ -1,0 +1,17 @@
+{
+  "model": "../../../../../../examples/verum/08-escrow/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "decide(bool)": "compared",
+    "expire()": "compared",
+    "over()": "view"
+  },
+  "accepted": [
+    {
+      "function": "expire()",
+      "kind": "only-target-accepts",
+      "when": "a stranger closes",
+      "reason": "the contract lets anybody close after the deadline, and pays the same account"
+    }
+  ]
+}

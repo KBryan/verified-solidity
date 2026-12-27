@@ -1,0 +1,18 @@
+{
+  "model": "../../../../../../examples/verum/11-village-granary/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "join()": "compared",
+    "ration()": {
+      "ignored": "it shares out a fixed 1000, and the model shares out what was donated"
+    }
+  },
+  "accepted": [
+    {
+      "function": "join()",
+      "kind": "only-target-accepts",
+      "when": "it has already joined",
+      "reason": "the contract counts an account each time that it joins, and the model once"
+    }
+  ]
+}

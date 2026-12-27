@@ -1,0 +1,8 @@
+{
+  "model": "../../../../../../examples/verum/02-calculator/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "average(uint256,uint256)": "compared"
+  },
+  "accepted": []
+}
