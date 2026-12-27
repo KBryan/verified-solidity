@@ -109,6 +109,7 @@ run:
   check-verum-lean: "scripts/check-verum-lean.sh"  # proofs, axioms, tests and fixtures of research/verum/formal/lean (needs elan; no compiler)
   check-verum-agent-repair: "scripts/verum-agent-repair.py --self-test"  # the repair harness, without a model; a real run costs money
   check-verum-testnet: "scripts/check-verum-testnet.sh"  # the Base Sepolia driver, on local Anvil chains
+  check-verum-hunt: "scripts/check-verum-hunt.sh"  # the comparison of deployed contracts with proved models, on a local chain
   deploy-verum-testnet: "scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum"  # simulates; --broadcast sends (needs AA_DEPLOYER_KEY)
   check-verified-examples: "scripts/check-verified-examples.sh"  # curated examples/verified-*: --sol, require vr_verified, build .sol with solc
   compile-example: "REACH_DOCKER=0 ./reach compile examples/argz/index.rsh"
