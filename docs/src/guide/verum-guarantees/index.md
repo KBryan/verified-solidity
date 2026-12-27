@@ -107,7 +107,7 @@ A claim that the solver cannot decide counts as a failure, so it is never accept
   See [the next section](##guide-verum-guarantees-evm).
 - **Sums over a `Map`.**
   `Map.sum` cannot be proved, but [another form of the sum can](##vsp-map-invariants).
-  It does not show whose account changed, or who was paid.
+  It does not show whose account changed, or who was paid, and it does not prove a transfer between two accounts.
 - **Imported `.rsh` modules.**
   Verum's refusals, such as the ban on `assume`, do not apply inside them.
   `--verum-only` refuses a program that has any; see @{seclink("guide-verum-only")}.
@@ -234,3 +234,4 @@ on api Bidder.close() as k {
 ```
 
 If several accounts are owed money, let each collect their own in a step of their own, so that one who is absent, or refuses to be paid, blocks only themselves.
+`examples/verum/14-pull-auction` does both: anyone can close it, and the seller and the losing bidders collect what they are owed.

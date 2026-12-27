@@ -1,5 +1,5 @@
 name: Install solc and z3
-description: The versions pinned in DEPS, on PATH, after comparing their checksums. Also sets SOLC_VERSION, Z3_VERSION and MO_SHA256.
+description: The versions pinned in DEPS, on PATH, after comparing their checksums. Also sets SOLC_VERSION, Z3_VERSION, FORGE_VERSION and MO_SHA256.
 runs:
   using: composite
   steps:
@@ -10,6 +10,7 @@ runs:
         {
           echo "SOLC_VERSION=$SOLC_VERSION"
           echo "Z3_VERSION=$Z3_VERSION"
+          echo "FORGE_VERSION=$FORGE_VERSION"
           echo "SOLC_LINUX_SHA256=$SOLC_LINUX_SHA256"
           echo "Z3_LINUX_X64_SHA256=$Z3_LINUX_X64_SHA256"
           echo "MO_SHA256=$MO_SHA256"

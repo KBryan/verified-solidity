@@ -20,6 +20,7 @@ import Reach.AST.DL
 import Reach.AST.DLBase
 import Reach.AST.SL
 import Reach.Connector
+import Reach.Connector.ETH_SolCheck (solCheckNested)
 import Reach.Counter
 import Reach.Eval.Core
 import Reach.Eval.Error
@@ -228,7 +229,9 @@ evalBundle forceVerifyArith cns (JSBundle mods) addToEnvForEditorInfo = do
   (evLifts, _, evEnv) <- evRun $ evalPlus
   return $ Evald {..}
 
-type CompileDLProg = SLVar -> SLVar -> DLProg -> IO ConnectorObject
+-- | Takes the top-level app that this one is compiled for, if it is another, then
+-- how to show it, and the name for its files.
+type CompileDLProg = Maybe SLVar -> SLVar -> SLVar -> DLProg -> IO ConnectorObject
 
 getCompileName :: String -> Maybe String -> App (String, String)
 getCompileName topName appName = case appName of
@@ -286,13 +289,15 @@ prepareDAppCompiles compileDL (Evald {..}) = do
                               newEnv <- liftIO $ makeEnv forceVA cns evIdC evUniC
                               local (const newEnv) m
                             True -> m
-                    dl <-
-                      mNewEnv $
-                        checkUnusedVars $
-                          compileDApp evLifts exports (mCompileApp False) sv
-                    -- Run the rest of the compiler on the DLProg
-                    (displayMsg, fileOutput) <- getCompileName which mname
-                    co <- liftIO $ compileDL displayMsg fileOutput dl
+                    let scoped = if toplevel then id else solCheckNested
+                    co <- scoped $ do
+                      dl <-
+                        mNewEnv $
+                          checkUnusedVars $
+                            compileDApp evLifts exports (mCompileApp False) sv
+                      -- Run the rest of the compiler on the DLProg
+                      (displayMsg, fileOutput) <- getCompileName which mname
+                      liftIO $ compileDL (if toplevel then Nothing else Just which) displayMsg fileOutput dl
                     -- Remember the result so we don't compile the same program twice
                     liftIO $ writeIORef conR co
                     return co

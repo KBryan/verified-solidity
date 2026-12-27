@@ -48,6 +48,7 @@ The verifier will not notice if these are missing or wrong:
   Add `within ... else ...`.
 - Can everyone who is owed money get it?
 - Does a payment to one account block the others if that account refuses it?
+  Let each collect their own, as in `examples/verum/14-pull-auction`.
 - Is each secret committed to before it matters, with an `unknowable`?
 
 @{seclink("guide-verum-guarantees")} explains why.
@@ -59,6 +60,10 @@ The verifier will not notice if these are missing or wrong:
 | adding to a total could overflow | `check(amount <= UInt.max - total)` in `checking` |
 | `sub wraparound` at `within absoluteTime(deadline)` | `check(deadline <= UInt.max)` when the deadline is published |
 | `balance sufficient for transfer` in a loop | `invariant balance() == total`, and `check(amount <= total)` |
+| an account could overflow, or is not covered by the balance | state that [the accounts add up](##vsp-map-invariants) to the total |
+| dividing by a number of entries that could be 0 | `invariant Map.count(m, f) == n`, as in `examples/verum/11-village-granary` |
+| `mul overflow` at `muldiv(a, b, c)` | `check(b == 0 or a <= UInt.max / b)`: the product must fit, not only the result |
+| `sub wraparound` at `relativeTime` or `relativeSecs` | compute the deadline in the step before, `enforce` that the sum fits, and use `absoluteTime` |
 | the average or a share overflows | subtract before dividing: `a + (b - a) / 2` |
 
 Complete programs, each with a rejected variant, are in [`examples/verum`](@{REPO}/tree/main/examples/verum).

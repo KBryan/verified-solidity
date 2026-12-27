@@ -81,6 +81,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                     }
                 ]
             , smr_srcAbs = "/abs/vault.sol"
+            , smr_sources = []
             }
     let ob st by =
           Obligation
@@ -119,7 +120,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   , stuckJson (const "x.rsh:9:3") $ StuckFunds (Just "gold") Nothing False [mempty]
                   ]
             }
-    let vr = mkVerifyReport identity "x.rsh" "main" False True [smr] acc'
+    let vr = mkVerifyReport identity "x.rsh" "main" (Just "market") False True [smr] acc'
     let claim :: String -> String -> Int -> Value
         claim st by n =
           object
@@ -137,6 +138,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
             [ "vr_schemaVersion" .= ("1.0" :: String)
             , "vr_source" .= ("x.rsh" :: String)
             , "vr_app" .= ("main" :: String)
+            , "vr_deployedBy" .= ("market" :: String)
             , "vr_verified" .= False
             , "vr_verifyArithmetic" .= True
             , "vr_theoremCount" .= (6 :: Int)
@@ -273,7 +275,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
     toJSON vr `shouldBe` expected
     checkReport $ toJSON vr
   it "says so when no solver ran and the cache was off" $ do
-    let vr = mkVerifyReport identity "x.rsh" "main" False True [] emptyVerifyReportAccum
+    let vr = mkVerifyReport identity "x.rsh" "main" (Just "market") False True [] emptyVerifyReportAccum
     vr_solver vr `shouldBe` Nothing
     -- Not analyzed, which is not the same as nothing found
     vr_stuckFunds vr `shouldBe` Nothing

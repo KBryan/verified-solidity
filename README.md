@@ -43,8 +43,9 @@ It writes `index.main.sol`, `index.main.abi.json`, `index.main.errors.json` and
 
 If verification fails, the compile exits nonzero with a counterexample witness
 and emits no Solidity — verified-or-absent by construction. See
-`examples/*-verum/` for Verum contracts (an escrow, an arbiter escrow with a
-deadline, a fee splitter and rock-paper-scissors),
+[the list of examples](docs/src/guide/verified-solidity-examples/index.md) for
+Verum contracts to start from (escrows, auctions, a token vault, a treasury, a
+sale and games),
 `docs/src/guide/verified-solidity/` for the output format, and
 `specs/verified-solidity-compiler.md` and `specs/verum-functional-language.md`
 for the design.
@@ -53,7 +54,7 @@ for the design.
 
 Verified means that specific claims were proved, not that the contract is safe.
 
-- **Who may act is up to you.** A contract that lets anyone withdraw can still verify. Write a `check` to enforce each rule, and an `assert` so that the verifier notices if the check is missing.
+- **Who may act is up to you.** A contract that lets anyone withdraw can still verify. In Verum, every `api` says who may call it, as in `api Owner by Merchant`: review those lines first. In a Reach program, write a `check` to enforce each rule, and an `assert` so that the verifier notices if the check is missing.
 - **Getting the money out is not proved.** A contract can lock funds if someone goes silent. Use `within`, and test withdrawals.
 - **Ordering and timing are outside the proof.** This includes front-running and a block producer's choice of time.
 - **Other contracts and tokens are trusted.** `vr_assumptions` in `verify.json` lists the calls and token payments that the proof relies on.

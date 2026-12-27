@@ -79,6 +79,7 @@ assert(area(Square(3)) == 9 and area(Dot) == 0)
 assert(total == 6 and len == 3 and got == 4 and isIt and found)
 assert(biggest == 3 and anyBig and allSmall and isColor(GREEN) and not isColor(2))
 assert(f(1) == 2 and UInt.max >= 1 and product == 6 and folded == 6)
+assert(muldiv(6, 7, 4) == 10 and sqrt(17) == 4 and pow(2, 5, 4) == 32 and isNone(Maybe(UInt).None()))
 assert(doubled[0] == 2 and idx[2] == 2 and digest(1, 2) == d)
 
 protocol main {
@@ -90,7 +91,7 @@ protocol main {
     show: (UInt) -> ()
   }
   participant B { y: UInt }
-  api Caller by anyone { ping: (UInt) -> UInt }
+  api Caller by anyone { ping: (UInt) -> UInt, once: (UInt) -> () }
   view Info { last: UInt }
   events Log { seen(UInt) }
 
@@ -115,6 +116,9 @@ protocol main {
     Log.seen(x)
     enforce(balance() == x, "holds x")
     let by = thisConsensusTime() + deadline
+    let bySecs = thisConsensusSecs() + deadline
+    let used = Map.new(UInt, Bool)
+    let owed = Map.new(UInt)
     let s = Set.new()
     s.insert(A)
     enforce(s.member(A), "A is a member")
@@ -125,7 +129,7 @@ protocol main {
     let (_c, _s) = makeCommitment(interact, x)
     let c = reveal(_c)
   }
-  A publishes c
+  A publishes c within relativeSecs(deadline) else closeTo(A, fn() { () })
   at A {
     let salt = reveal(_s)
   }
@@ -140,4 +144,24 @@ protocol main {
     k(n + y)
   }
   each [A] { interact.show(x) }
+
+  // Time limits, and claims about every entry of a map.
+  fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+  A publishes () within absoluteSecs(bySecs) else closeTo(A, fn() { () })
+  A publishes () within relativeTime(10) else closeTo(A, fn() { () })
+  A publishes () {
+    loop (times = 0)
+      invariant balance() == 0 and Map.size(used) == times
+      invariant Map.count(used, fn(u) => u) == times
+      invariant Map.reduce(owed, 0, addUp) == 0
+      while times < 2 {
+        call Caller.once(id)
+          checking { check(isNone(used[id]), "used once") }
+          as done {
+          used[id] = true
+          done(())
+          next times + 1
+        }
+      }
+  }
 }

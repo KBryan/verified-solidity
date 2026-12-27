@@ -18,6 +18,10 @@
       "description": "The export of the program that this report is about.",
       "type": "string"
     },
+    "vr_deployedBy": {
+      "description": "The app that was being compiled when it needed this one, to deploy it, or null if this one was compiled for itself. Reports made by 0.1.15 do not have this field.",
+      "type": ["string", "null"]
+    },
     "vr_verified": {
       "description": "Whether every theorem was proven, and no companion contract was refused. A timeout is not a proof.",
       "type": "boolean"

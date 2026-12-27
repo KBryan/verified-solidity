@@ -137,6 +137,7 @@ spec_solCheckResults = describe "solCheckResults" $ do
             , smr_artifact = Nothing
             , smr_properties = ps
             , smr_srcAbs = "v.sol"
+            , smr_sources = []
             }
     solCheckFatalProps CCL_Require False (m $ solCheckResults [smtErrorDiag]) `shouldSatisfy` (not . null)
     solCheckFatalProps CCL_Require False (m $ solCheckResults []) `shouldSatisfy` (not . null)
@@ -175,6 +176,7 @@ spec_solCheckLevels = describe "companion-check levels" $ do
             , smr_artifact = Nothing
             , smr_properties = [mkP "violated", mkP "proven", mkP "unknown", mkP "skipped"]
             , smr_srcAbs = "v.sol"
+            , smr_sources = []
             }
     map spr_status (solCheckFatalProps CCL_Warn False m) `shouldBe` []
     map spr_status (solCheckFatalProps CCL_Warn True m) `shouldBe` ["violated"]

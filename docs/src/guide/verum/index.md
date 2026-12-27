@@ -57,7 +57,7 @@ To install the compiler and compile your first contract, from a failing proof to
 
 This is `examples/fee-splitter-verum`, a port of `examples/verified-fee-splitter`.
 Its ABI is the same as the original's, and it checks the same 26 theorems under `reach sol`.
-`examples/rps-verum`, `examples/escrow-verum` and `examples/arbiter-escrow-verum` are larger examples.
+[Verified Solidity examples](##guide-verified-solidity-examples-verum) lists the others, by what you want to write.
 
 ## The expression language
 
@@ -167,11 +167,24 @@ A program that cannot prove it fails verification at the call or the return.
 Refinements are allowed only in function parameters, function results and type aliases used there.
 Reach *assumes* a refinement that appears inside an interface, a function type or a constructor payload, rather than proving it.
 So Verum refuses refinements in those positions.
-In those positions a type that Verum cannot see, one bound by `let` or imported, counts as possibly refined and is refused too; restate it with `type`.
+In those positions a type that Verum cannot see, one bound by `let` or imported, counts as possibly refined and is refused too.
+An alias, `type Local = Imported`, does not help: write the whole type out again with `type`.
+So declare a data type in the file whose `participant` or `api` uses it, and share functions between files instead.
 Reach neither assumes nor proves a refinement of an array's elements or a map's entries, so `array` and `Map.new` refuse one too.
 They may only be called directly, as in `array(T, [a, b])` and `Map.new(T)`: under another name, Verum would not see their type.
 As a value, a refinement type may only be written where it is proved: in `is(v, T)`, and in `Maybe(T).Some(v)` or `Either(T, U).Left(v)`.
 To constrain a value that a participant supplies, `check` it where it is received.
+
+### Sharing code between files
+
+To share Verum code, mark it `pub` and import it, as `examples/sale-verum` does with `terms.verum`:
+
+```verum
+import "terms.verum" (BPS, partOf)
+```
+
+A `.verum` file without a protocol can be compiled on its own, which verifies its functions.
+Refinement types on a `pub fn` are proved in every program that calls it.
 
 ## Protocols
 
@@ -368,6 +381,7 @@ Alice publishes () { transfer balance() to Alice }
   ```
 
   When every case ends, nothing rejoins, and nothing may follow the `fork`.
+  `examples/sale-verum` is a complete program like this one, with tests.
   `then` is for `fork` cases only; a `reduce` case returns to the loop with `next`.
 - `within t else h`, after the last case, is the time limit, as on `publishes`: `h` is an expression such as `closeTo(...)`, or a block of steps that ends the program.
   A case with `when` needs one.

@@ -10,7 +10,9 @@
 -- deep inside evaluation (via conCompileCode, a static field of the
 -- Connector record) while enforcement and reporting happen at the compiler
 -- driver level; reachc compiles one source per process, and apps compile
--- sequentially, so the driver drains the registry per app.
+-- sequentially, so the driver drains the registry per app. Those that are named
+-- outside every app stay in it, because any app can use them, and an app that
+-- another one deploys is compiled with a registry of its own.
 module Reach.Connector.ETH_SolCheck
   ( CompanionCheckLevel (..)
   , parseCompanionCheckLevel
@@ -20,6 +22,10 @@ module Reach.Connector.ETH_SolCheck
   , solCheckRegisterSol
   , solCheckRegisterOpaque
   , solCheckTakeModules
+  , solCheckShareModules
+  , solCheckNested
+  , solCheckCollisions
+  , solCheckCollisionMsg
   , solCheckSolcVersion
   , solCheckSummary
   , solCheckFatalProps
@@ -31,14 +37,19 @@ module Reach.Connector.ETH_SolCheck
   )
 where
 
+import Control.Monad
+import Control.Monad.IO.Class
 import Data.Aeson as Aeson
+import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString.Lazy.Char8 as LB
 import Data.IORef
-import Data.List (intercalate, sortOn)
+import Data.List (intercalate, nub, sort, sortOn)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import Data.String
 import qualified Data.Text as T
+import Reach.Connector.ETH_solc (metadataSources)
+import Reach.Inputs (canonicalPath, pathFrom)
 import Reach.Tools
 import Reach.Util
 import Reach.VerifyReport
@@ -80,9 +91,18 @@ defaultSolCheckCfg = SolCheckCfg False 0 False
 solCheckCfgR :: IORef SolCheckCfg
 solCheckCfgR = unsafePerformIO $ newIORef defaultSolCheckCfg
 
+-- By file, contract, EVM and sources: from another folder, the same file can
+-- import others, and then it is another contract.
+type Registry = M.Map (FilePath, String, Maybe EvmVersion, [(FilePath, String)]) SolModuleReport
+
 {-# NOINLINE solCheckRegR #-}
-solCheckRegR :: IORef (M.Map (FilePath, String, Maybe EvmVersion) SolModuleReport)
+solCheckRegR :: IORef Registry
 solCheckRegR = unsafePerformIO $ newIORef mempty
+
+-- What is in the registry when an app starts
+{-# NOINLINE solCheckSharedR #-}
+solCheckSharedR :: IORef Registry
+solCheckSharedR = unsafePerformIO $ newIORef mempty
 
 {-# NOINLINE solCheckProbeR #-}
 solCheckProbeR :: IORef (Maybe Bool)
@@ -111,16 +131,18 @@ instance FromJSON SolcDiag where
     sd_formatted <- o .:? "formattedMessage" .!= ""
     return $ SolcDiag {..}
 
-newtype SolcDiags = SolcDiags [SolcDiag]
+-- The diagnostics, and what solc says about each contract of each file
+data SolcDiags = SolcDiags [SolcDiag] (M.Map T.Text (M.Map T.Text Object))
 
 instance FromJSON SolcDiags where
   parseJSON = withObject "SolcDiags" $ \o -> do
     ds <- o .:? "errors" .!= []
-    return $ SolcDiags ds
+    SolcDiags ds <$> o .:? "contracts" .!= mempty
 
 -- The standard-json request for an SMTChecker-only run: no code generation is
--- requested, only model-checker diagnostics. The source key is the path as
--- written so diagnostic locations stay relative and reproducible.
+-- requested, only model-checker diagnostics, and the metadata, which has a
+-- digest of each file that solc read. The source key is the path as written so
+-- diagnostic locations stay relative and reproducible.
 solCheckRequest :: Maybe EvmVersion -> Integer -> FilePath -> Value
 solCheckRequest mevm tmo solf =
   object
@@ -146,7 +168,7 @@ solCheckRequest mevm tmo solf =
                      ]
                  )
                , ( "outputSelection"
-                 , object [("*", object [("*", toJSONList (["abi"] :: [String]))])]
+                 , object [("*", object [("*", toJSONList (["abi", "metadata"] :: [String]))])]
                  )
                ]
       )
@@ -223,7 +245,7 @@ diagAt fm =
     (_, rest) ->
       T.dropWhileEnd (== ':') $ T.takeWhile (/= '\n') $ T.drop 4 rest
 
-solCheckRunOn :: Maybe EvmVersion -> Integer -> FilePath -> IO (Either String [SolcDiag])
+solCheckRunOn :: Maybe EvmVersion -> Integer -> FilePath -> IO (Either String SolcDiags)
 solCheckRunOn mevm tmo solf = do
   let bp = takeDirectory solf
   (ec, stdout, stderr) <-
@@ -236,7 +258,7 @@ solCheckRunOn mevm tmo solf = do
           "solc --standard-json exited with code " <> show c
             <> "\nSTDERR:\n"
             <> bunpack stderr
-    (ExitSuccess, Right (SolcDiags ds)) -> return $ Right ds
+    (ExitSuccess, Right ds) -> return $ Right ds
     (ExitSuccess, Left m) ->
       return $
         Left $
@@ -268,7 +290,7 @@ solCheckProbe noSolver =
                   ]
               solCheckRunOn Nothing 10000 f >>= \case
                 Left _ -> return False
-                Right ds ->
+                Right (SolcDiags ds _) ->
                   return $ any ((== "violated") . spr_status) $ solCheckClassify ds
           writeIORef solCheckProbeR $ Just b
           return b
@@ -287,8 +309,8 @@ solCheckSolcVersion =
       writeIORef solCheckVersionR $ Just v
       return v
 
-mkModule :: FilePath -> String -> Maybe EvmVersion -> FilePath -> [SolPropertyResult] -> T.Text -> SolModuleReport
-mkModule solf cn mevm ka props ver =
+mkModule :: FilePath -> String -> Maybe EvmVersion -> FilePath -> [(FilePath, String)] -> [SolPropertyResult] -> T.Text -> SolModuleReport
+mkModule solf cn mevm ka sources props ver =
   SolModuleReport
     { smr_path = s2t solf
     , smr_contract = s2t cn
@@ -297,19 +319,25 @@ mkModule solf cn mevm ka props ver =
     , smr_artifact = Nothing
     , smr_properties = props
     , smr_srcAbs = ka
+    , smr_sources = sources
     }
 
 -- Record a companion `.sol` source and analyze it. Called (via the ETH
 -- connector's ContractCode resolution) with the current directory set to the
 -- referencing source file's directory, so `solf` resolves as written.
-solCheckRegisterSol :: FilePath -> String -> EvmVersion -> IO ()
-solCheckRegisterSol solf cn evm = do
+-- `compiled` has the digest of each file that it was compiled from. The analysis
+-- reads them again, and says nothing about the contract unless they are the same.
+solCheckRegisterSol :: FilePath -> String -> EvmVersion -> [(FilePath, String)] -> IO ()
+solCheckRegisterSol solf cn evm compiled = do
   SolCheckCfg {..} <- readIORef solCheckCfgR
   case scc_enabled of
     False -> return ()
     True -> do
       ka <- canonicalizePath solf
-      let k = (ka, cn, Just evm)
+      src <- canonicalPath solf
+      -- What it imports has the same name wherever the file itself is.
+      let sources = sort [(if f == solf then "" else f, h) | (f, h) <- compiled]
+      let k = (ka, cn, Just evm, sources)
       reg <- readIORef solCheckRegR
       case M.member k reg of
         True -> return ()
@@ -324,8 +352,17 @@ solCheckRegisterSol solf cn evm = do
                 solCheckRunOn (Just evm) scc_timeout solf >>= \case
                   Left err ->
                     return [SolPropertyResult "companion analysis" "unknown" "" (Just $ s2t err)]
-                  Right ds -> return $ solCheckResults ds
-          modifyIORef solCheckRegR $ M.insert k $ mkModule solf cn (Just evm) ka props ver
+                  Right (SolcDiags ds cs) -> do
+                    let md = KM.lookup "metadata" =<< M.lookup (s2t cn) =<< M.lookup (s2t solf) cs
+                    let digests = sort . map snd
+                    case metadataSources solf md of
+                      Right analyzed -> do
+                        unless (digests analyzed == digests compiled) $
+                          ioError $ userError $ solf <> " changed while it was being compiled"
+                        return $ solCheckResults ds
+                      Left m ->
+                        return $ solCheckResults ds <> [SolPropertyResult "companion analysis" "unknown" "" (Just $ s2t m)]
+          modifyIORef solCheckRegR $ M.insert k $ mkModule solf cn (Just evm) src sources props ver
 
 -- Record a pre-compiled (.bin / .json) companion: we cannot analyze bytecode.
 solCheckRegisterOpaque :: FilePath -> Maybe String -> IO ()
@@ -336,16 +373,50 @@ solCheckRegisterOpaque fp mcn = do
     True -> do
       ka <- canonicalizePath fp
       let cn = fromMaybe "" mcn
-      let k = (ka, cn, Nothing)
+      let k = (ka, cn, Nothing, [])
       let props = [SolPropertyResult "companion analysis" "opaque-bytecode" "" Nothing]
-      modifyIORef solCheckRegR $ M.insertWith (\_new old -> old) k $ mkModule fp cn Nothing ka props ""
+      modifyIORef solCheckRegR $ M.insertWith (\_new old -> old) k $ mkModule fp cn Nothing ka [] props ""
 
 -- Drain the registry (one app's worth of ContractCode resolutions).
 solCheckTakeModules :: IO [SolModuleReport]
 solCheckTakeModules = do
   reg <- readIORef solCheckRegR
-  writeIORef solCheckRegR mempty
+  writeIORef solCheckRegR =<< readIORef solCheckSharedR
   return $ sortOn (\m -> (smr_path m, smr_contract m)) $ M.elems reg
+
+-- What is registered so far belongs to every app.
+solCheckShareModules :: IO ()
+solCheckShareModules = writeIORef solCheckSharedR =<< readIORef solCheckRegR
+
+-- Compile an app while another one is being evaluated, without mixing up which
+-- of them named what.
+solCheckNested :: MonadIO m => m a -> m a
+solCheckNested m = do
+  outer <- liftIO $ readIORef solCheckRegR
+  liftIO $ writeIORef solCheckRegR =<< readIORef solCheckSharedR
+  x <- m
+  liftIO $ writeIORef solCheckRegR outer
+  return x
+
+-- Different contracts whose copies would have the same name. Those with the same
+-- text are different too if a file that they import is. Case does not tell names
+-- apart, because it does not on every file system.
+solCheckCollisions :: [SolModuleReport] -> [(T.Text, [SolModuleReport])]
+solCheckCollisions smrs =
+  filter ((> 1) . length . nub . map smr_sources . snd) $
+    M.toAscList $
+      M.fromListWith (flip (<>)) [(T.toLower a, [smr]) | smr <- smrs, Just a <- [smr_artifact smr]]
+
+-- Paths are from the given folder, because modules in two folders can both write
+-- `Vault.sol` and mean another file.
+solCheckCollisionMsg :: FilePath -> [(T.Text, [SolModuleReport])] -> String
+solCheckCollisionMsg dir cs =
+  intercalate "\n" $
+    ["reachc: different companion contracts would be copied to one file:"]
+      <> concat [["  " <> pathFrom dir (smr_srcAbs m) <> ":" <> T.unpack (smr_contract m) | m <- ms] | (_, ms) <- cs]
+      <> [ "    (they differ, or a file that they import does; the copy is named after the contract,"
+         , "    without regard to case, so rename one of them)"
+         ]
 
 solCheckSummary :: SolModuleReport -> String
 solCheckSummary (SolModuleReport {..}) =

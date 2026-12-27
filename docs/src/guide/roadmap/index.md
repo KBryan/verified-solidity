@@ -6,6 +6,12 @@ We welcome your contributions on [GitHub](https://github.com/reach-sh/reach-lang
 
 Last updated: 2022/05/10
 
+:::note
+This is the plan of the original Reach, kept as it was.
+Some of it has been done since in this continuation of Reach: there is a [language server](##guide-verum) for Verum, for example.
+The [changelog](##guide-changelog) says what has changed, and the [Verum guide](##guide-verum) says what is planned for Verum.
+:::
+
 **Short term**:
 + Language - `{!rsh} interact` continuations
 + Networks - Participant fast catch-up
