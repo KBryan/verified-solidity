@@ -14,6 +14,7 @@ The following guides are available:
 + @{seclink("guide-verum-frontend")}
 + @{seclink("guide-verum-guarantees")}
 + @{seclink("guide-verum-agents")}
++ @{seclink("guide-verum-hunt")}
 + @{seclink("guide-diagnostics")}
 + @{seclink("guide-verified-solidity-programming")}
 + @{seclink("guide-verified-solidity")}

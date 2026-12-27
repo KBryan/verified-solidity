@@ -6,6 +6,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/27: Added `scripts/verum-hunt.py`, an experiment that looks for bugs in a deployed contract by comparing it with a proved Verum program on a local fork, and a guide (@{seclink("guide-verum-hunt")}).
+  It found 5 of 19 known mistakes in contracts that others chose, so finding nothing does not show that a contract is safe.
 + 2026/12/27: The examples `api-call`, `nft-auction-api`, `simple-nft-auction` and `timeoutception` verify with `{!cmd} reach sol` again.
   They add to the time, which needs a bound since 0.1.16.
 + 2026/12/27: `--verum-only` refuses a program, with @{seclink("RP0015")}, unless it and everything it imports are `.verum` files.

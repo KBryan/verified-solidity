@@ -62,6 +62,9 @@ Verified means that specific claims were proved, not that the contract is safe.
 
 See [What Verum guarantees](docs/src/guide/verum-guarantees/index.md).
 
+An experiment, [`verum-hunt`](docs/src/guide/verum-hunt/index.md), looks for bugs in contracts that are already deployed, by comparing them with a proved Verum program.
+It found 5 of 19 known mistakes in contracts that others chose, so do not use it to decide that a contract is safe.
+
 **New here?** Start with
 [the getting-started guide](docs/src/guide/verified-solidity-start/index.md):
 installing a release or building from source, a first Verum contract from failing

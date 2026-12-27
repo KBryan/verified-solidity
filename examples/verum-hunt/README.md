@@ -8,6 +8,8 @@ A difference is a **candidate**: the contract is wrong, or the model is, and a p
 **Finding no difference is not proof that the contract is safe.**
 
 This is the first version.
+The [guide](../../docs/src/guide/verum-hunt/index.md) has a first hunt, what the tool found and missed in tests, and what to do with a finding.
+This page is the reference.
 It handles one contract, or one proxy and what it runs, with ether and at most one ERC-20 token.
 
 ## Try it
