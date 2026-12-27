@@ -203,6 +203,9 @@ scripts/check-verum-testnet.sh
 # Test the tool that compares deployed contracts with proved models, on a local Anvil chain
 scripts/check-verum-hunt.sh
 
+# Does that tool notice the mistakes in thirteen pairs of contracts? (research/verum/evidence/hunt)
+scripts/check-verum-hunt-pairs.py
+
 # Look for bugs in one deployed contract; needs VERUM_HUNT_RPC_URL, sends nothing. Never run it on a live contract in CI
 scripts/verum-hunt.py run HUNT.json OUT
 

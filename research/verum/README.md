@@ -17,6 +17,7 @@ This directory records which of them have evidence, and what the evidence is.
 | [proposals/](proposals/README.md) | What might change? Nothing there is supported syntax |
 | [evaluation/](evaluation/README.md) | How do the playground contracts do, layer by layer? |
 | [evidence/](evidence/merchant-treasury/README.md) | Recorded experiments, with the programs |
+| [evidence/hunt](evidence/hunt/README.md) | Does `verum-hunt` notice mistakes that are known to be in a deployed contract? |
 | [evidence/base-sepolia-hello](evidence/base-sepolia-hello/README.md) | Does a verified contract run on a public chain? |
 
 Documentation for users is in `docs/src/guide`: `verum`, `verum-reference`, `verum-guarantees`, `verum-agents` and `compiler-diagnostics`.

@@ -23,6 +23,8 @@ One leaves no gas for a second call, and one allows it and is correct.
 scripts/check-verum-hunt.sh      # deploys them to a local chain, hunts, and tries what must be refused
 ```
 
+[Twelve more pairs](../../research/verum/evidence/hunt/README.md) show what the tool notices, and how many harmless differences had to be accepted.
+
 ## A hunt of your own
 
 A hunt is a file such as [`good.json`](10-multisig-treasury/good.json), and an adapter such as [`Adapter.sol`](10-multisig-treasury/Adapter.sol).

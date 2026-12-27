@@ -10,7 +10,7 @@
       "function": "close()",
       "kind": "only-target-accepts",
       "when": "a stranger closes",
-      "reason": "the contract lets anybody close after the deadline, and pays the same account"
+      "reason": "the contract lets anybody close after the deadline, which no rule forbids; what it then pays is not compared"
     }
   ]
 }
