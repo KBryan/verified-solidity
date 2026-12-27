@@ -433,6 +433,10 @@ interface Rpc { function rpc(string calldata url, string calldata method, string
     assert state() == before, "the chain has changed"
     # The transaction was good: without the relay it is accepted.
     rpc("eth_sendRawTransaction", tx)
+    for _ in range(100):  # Anvil can answer before the block is made
+        if state() != before:
+            break
+        time.sleep(0.1)
     assert state() != before, "the transaction is not valid, so this test shows nothing"
 
 
