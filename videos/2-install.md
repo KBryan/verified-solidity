@@ -36,7 +36,7 @@ sh install.sh
 **Screen:** the output ends like this, with your home directory:
 
 ```
-Installed reachc 0.1.15 (28e5b402d2dad9a0406f271fd4a6c9959df00a8b) - Reach compiler, z3 4.12.5 and solc 0.8.26 in /Users/you/.local/share/reachc/0.1.15
+Installed reachc 0.1.16 (c4e3335ef917ccd197d71aae38faea912cd50a22) - Reach compiler, z3 4.12.5 and solc 0.8.26 in /Users/you/.local/share/reachc/0.1.16
 Add this line to your shell's profile, such as ~/.profile or ~/.zshrc:
   export PATH="/Users/you/.local/bin:$PATH"
 To verify a program: reach-sol index.verum
@@ -69,7 +69,7 @@ reachc --version
 ```
 
 ```
-reachc 0.1.15 (28e5b402d2dad9a0406f271fd4a6c9959df00a8b) - Reach compiler
+reachc 0.1.16 (c4e3335ef917ccd197d71aae38faea912cd50a22) - Reach compiler
 ```
 
 > If you see a version number, you are done. Yours may be newer than mine.
