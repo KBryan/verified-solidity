@@ -16,12 +16,13 @@ lake exe verum-fixtures Fixtures/*.jsonl
 | `Verum/Core/` | Words and checked arithmetic, syntax, values, typing rules, type checker, `eval` and `Eval` |
 | `Verum/Proofs/` | Arithmetic, correspondence, determinism, type safety, soundness of the type checker |
 | `Verum/Compiler/` | The stack machine, the compiler, the simulation (`Preservation`), and the theorems for whole expressions (`Correctness`) |
-| `Verum/Protocol/` | Ledgers and payments; contracts, steps, rollback, reachable worlds |
-| `Verum/Examples/` | Levels 02 and 04 of the playground, the merchant treasury, the coordination example |
+| `Verum/Protocol/` | Ledgers and payments; contracts, steps, rollback, reachable worlds; whole histories (`History`) |
+| `Verum/Examples/` | Levels 02 and 04 of the playground, the merchant treasury, the coordination example, and what holds of the last two over whole histories (`Lifetime`) |
 | `Tests/` | Tests that run in the build, and the audit of axioms |
 | `Import.lean` | What reads the syntax trees of the production parser, and refuses what the core does not have |
 | `Fixtures.lean`, `Fixtures/` | What replays recorded cases, and the cases |
-| `Statements.lean`, `comparator.json` | What the principal theorems say, without proofs |
+| `Statements.lean`, `comparator.json` | What the principal theorems about the language say, without proofs |
+| `StatementsProtocol.lean`, `comparator-protocol.json` | The same for four theorems about protocols. Apart, because the examples need `Proofs/Arithmetic`, which `Statements.lean` states again |
 
 Definitions specific to one example, such as the phases of a job, stay in `Examples`.
 
@@ -41,7 +42,8 @@ The axioms are `propext`, `Quot.sound` and `Classical.choice`, which are Lean's 
 `lake comparator` checks that the theorems in `Verum/` say the same, and use no other axiom.
 So a theorem cannot become weaker by accident.
 If it is meant to change, change both, and explain it in the pull request.
-Nothing imports this file, and the audit does not cover it.
+`StatementsProtocol.lean` has four more, in the same way.
+Nothing imports these files, and the audit does not cover them.
 
 The script runs the comparator without its sandbox, which needs Linux and is for proofs by somebody who is not trusted.
 
@@ -74,22 +76,25 @@ The model takes the functions from `syntax`, and has no copy of its own.
 A case of `transcription` has a `function`, which must be the same expression as the one in `Verum/Examples` that the theorems are about.
 
 A case of `protocol` has `steps`.
-Each has an `action`, `args`, `caller`, `payment` and `time`, and `expect` has what can be seen after it:
+Each has an `action`, `args`, `caller`, `payment` and `time`, may have `refuses`, a list of accounts that take no money during this call, and `expect` has what can be seen after it:
 
 | Key | Is |
 |---|---|
 | `status` | `accepted` or `rejected` |
 | `returns`, `transfers` | of an accepted call |
-| `category` | of a rejected one: `state`, `time`, `caller`, `check` or `payment` |
+| `category` | of a rejected one: `state`, `time`, `caller`, `check`, `payment` or `recipient` |
 | `state`, `terminated` | the state after the call, and whether the program has ended |
 | `balanceChanges` | what each account gained or lost |
+
+The interpreter does not know of accounts that refuse.
+So the fixtures `*-refusals`, whose header has `refusals`, are its sequences, in which the script puts such a call before each one that pays: it must be refused, and nothing else may change.
 
 The initial environment of a protocol is its first step, which is the first publication.
 
 ```bash
 scripts/verum-lean-fixtures.py check     # does the interpreter still do what is recorded?
 scripts/verum-lean-fixtures.py verifier  # does reachc fail to prove what can fail?
-scripts/verum-lean-fixtures.py evm       # does the contract of random-guarded.verum do what is recorded?
+scripts/verum-lean-fixtures.py evm       # do the contracts do what is recorded for random-guarded, random-called and *-refusals?
 scripts/verum-lean-fixtures.py explore 7 # all of it, on other random functions; nothing is recorded
 scripts/verum-lean-fixtures.py write     # record again, after a change that is meant
 ```
@@ -97,7 +102,7 @@ scripts/verum-lean-fixtures.py write     # record again, after a change that is 
 These need `verum-interp` and `reachc`, so the first three run in the job `verum-semantics` of `ci.yml`, and not in the workflow for Lean.
 CI never records anything.
 
-`random-claims.verum` and `random-guarded.verum` are made by `scripts/verum_functions.py` from seed 1.
+`random-claims.verum`, `random-guarded.verum` and `random-called.verum` are made by `scripts/verum_functions.py` from seed 1.
 `check` also tests that they are what it makes.
 
 A disagreement has one of these causes, and the first thing to do is to find out which:

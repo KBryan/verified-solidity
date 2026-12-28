@@ -48,7 +48,7 @@
 | `examples/verum-hunt/` | tool | Adapters and fixtures of `scripts/verum-hunt.py`, which looks for bugs in deployed contracts by comparing them with proved Verum models; checked by `scripts/check-verum-hunt.sh` | `examples/verum-hunt/README.md` |
 | `examples/sale-verum/` | example | Verum `fork` and a Verum library (`terms.verum`), with a Foundry test | `examples/sale-verum/index.verum` |
 | `examples/spending-limit-verum/` | example | Verum treasury with a spending limit per period, with a Foundry test | `examples/spending-limit-verum/index.verum` |
-| `research/verum/mainnet/` | docs | What is known about using the output on Ethereum mainnet, and three assessed contracts; checked by `scripts/check-mainnet-readiness.py` | `research/verum/mainnet/README.md` |
+| `research/verum/mainnet/` | docs | What is known about using the output on Ethereum mainnet, and six assessed contracts; checked by `scripts/check-mainnet-readiness.py` | `research/verum/mainnet/README.md` |
 | `research/verum/` | docs | Verum design principles, capability matrix, trusted base, proposals and recorded evidence | `research/verum/README.md` |
 | `research/verum/formal/lean/` | proofs | Formal semantics of a core of Verum in Lean 4; checked by `scripts/check-verum-lean.sh`; the compiler does not use it | `research/verum/formal/README.md` |
 | `specs/` | docs | Design specs (verified-Solidity compiler, toolchain upgrades) | `specs/verified-solidity-compiler.md` |
@@ -176,8 +176,12 @@ scripts/check-verum-guards.py
 # Compare emitted contracts with the reference interpreter of Verum (hs/app/verum-interp); --self-test checks the check
 scripts/check-verum-differential.sh
 
-# Assess three contracts for use on a chain, on exactly the emitted bytecode; --self-test checks the check (needs anvil)
+# Assess six contracts for use on a chain, on exactly the emitted bytecode; --self-test checks the check (needs anvil)
+# With --evidence FILE.verify.json: which apps and companions belong to the output of any `reachc --sol`, and does it all fit together?
 scripts/check-mainnet-readiness.py
+
+# Compare parser, interpreter, Lean model, verifier and contracts on many seeds (needs elan); --self-test checks the check
+scripts/verum-correspondence.py protocol 1 25 out
 
 # Check the Lean proofs about Verum, their axioms and their fixtures (needs elan; no compiler)
 scripts/check-verum-lean.sh

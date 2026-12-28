@@ -118,7 +118,7 @@ Without that line, `rejected-early-reveal.verum` would compile.
 
 ### 9. Has the verifier been wrong?
 
-Yes, three times that we know of.
+Yes. The first three times that we know of:
 
 - Until 2026-12-19 it reused a fact about a `Map` after a loop variable in it had changed (commit `8404118`).
 - Until 2026-12-25 it took a calculation in a branch to be in range on every path, so `if x >= y { x - y } else { 0 }` proved `x >= y`.
@@ -127,7 +127,12 @@ Yes, three times that we know of.
 - Until 2026-12-25 it took every `Map.reduce` not to depend on the order of the entries.
   The reference asks for that, but nothing checked it.
 
-All were found by hand, by trying to prove something false.
+More were corrected since: products of `muldiv` that do not fit, checks in an invariant that nothing proved, time that was taken to pass one block at a time, and arithmetic on two numbers of the program, for which no claim was made.
+Each has its programs in the [regression matrix](assurance/regression-matrix.md).
+The last was found by random programs, on the first run.
+[25 seeds](evidence/correspondence/README.md) of such programs have found no other.
+
+The first three were found by hand, by trying to prove something false.
 The [spec](../../specs/verifier-branch-soundness.md) has the programs, among them a "verified" bank that lost another account's savings on a simulated EVM.
 No test in the repository noticed, because a test that expects a proof cannot tell a true claim from a false one.
 
