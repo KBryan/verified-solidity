@@ -1,0 +1,14 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verification failed:
+  of theorem unknowable("Bob", x/53)
+  at ./verum_unknowable_duplicate_consensus.verum:11:11:application
+
+  Bob knows of x/53 because it is published.
+
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 6 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

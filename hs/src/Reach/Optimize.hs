@@ -631,8 +631,9 @@ instance Optimize DLExpr where
     DLE_ObjectRef at o k -> DLE_ObjectRef at <$> opt o <*> pure k
     DLE_Interact at fs p m t as -> DLE_Interact at fs p m t <$> opt as
     DLE_Digest at as -> DLE_Digest at <$> opt as
-    DLE_Claim at fs t a m -> do
+    DLE_Claim at fs t0 a m -> do
       a' <- opt a
+      t <- optClaimType t0
       let meh = return $ DLE_Claim at fs t a' m
       isSim <- asks eSimulate
       case (t, a', isSim) of
@@ -940,6 +941,22 @@ rememberVarIsArg at dv a = do
   let e = DLE_Arg at a
   mremember dv (sani e)
   return e
+
+-- | An `unknowable` is outside of the local code that defines its values, so
+-- a value that was merged with an equal one there is renamed only in the focus
+-- of that participant. Names are unique, so any focus that renames it will do.
+-- Only names are followed: a value that is known to be a constant keeps its
+-- own definition.
+optClaimType :: ClaimType -> App ClaimType
+optClaimType = \case
+  CT_Unknowable who whats -> do
+    envs <- liftIO . readIORef =<< asks eEnvsR
+    let renamed v = [v' | Just (v', _) <- map (M.lookup v . ceReplaced) $ M.elems envs, v' /= v]
+    let go = \case
+          DLA_Var v -> DLA_Var $ fromMaybe v $ listToMaybe $ renamed v
+          a -> a
+    return $ CT_Unknowable who $ map go whats
+  t -> return t
 
 optLet :: SrcLoc -> DLLetVar -> DLExpr -> App DLStmt
 optLet at x e = do

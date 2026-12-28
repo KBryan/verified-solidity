@@ -1,0 +1,15 @@
+verum 0.1
+// The same value is computed again after it was published.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { ..hasRandom
+    secret: UInt, m: UInt }
+  participant Bob { }
+  at Alice {
+    let _s = interact.secret
+    let digit = reveal(_s % 10) }
+  Alice publishes digit
+  at Alice { let _b = _s % 10 }
+  unknowable(Bob, Alice(_b))
+  Bob publishes ()
+}
