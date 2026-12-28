@@ -8,8 +8,9 @@ write     ask the interpreter, and write research/verum/formal/lean/Fixtures
 check     ask it again, and compare with the recorded fixtures
 verifier  compare what fails in the fixtures of expressions with the proofs
           that `reachc --sol` cannot find, line by line
-evm       make the recorded calls of random-guarded.verum on the contract that
-          `reachc --sol` emits for it, on a local EVM
+evm       make the recorded calls of random-guarded.verum and random-called.verum
+          on the contracts that `reachc --sol` emits for them, on a local EVM,
+          and those of the two protocols whose recipients refuse to be paid
 explore   make other random functions, and do all of this with them, and the
           Lean model too. Nothing is recorded
 
@@ -45,10 +46,13 @@ PROGRAMS = {
     "treasury": ("examples/verum/merchant-treasury/index.verum", 25),
     "coordination": ("examples/verum/12-agent-coordination/index.verum", 100),
 }
+# The two that pay somebody, again, with recipients that refuse
+REFUSALS = {name + "-refusals": PROGRAMS[name] for name in ("treasury", "coordination")}
 EXPRESSIONS = FIXTURES + "/expressions.verum"
 # Made by verum_functions.py: how, and how many functions
 CLAIMS, GUARDED = FIXTURES + "/random-claims.verum", FIXTURES + "/random-guarded.verum"
-RANDOM = {CLAIMS: (verum_functions.claims, 20), GUARDED: (verum_functions.guarded, 20)}
+CALLED = FIXTURES + "/random-called.verum"
+RANDOM = {CLAIMS: (verum_functions.claims, 20), GUARDED: (verum_functions.guarded, 20), CALLED: (verum_functions.called, 20)}
 # The functions that theorems in Verum/Examples/Calculator.lean are about. The
 # model has the same list, and refuses another one.
 THEOREMS = {
@@ -117,12 +121,34 @@ def step(accounts, s):
     else:
         want["category"] = s["category"]
     return {"action": s["action"], "args": s["args"], "caller": s["caller"], "payment": s["payment"],
-            "time": s["time"], "expect": want}
+            "time": s["time"], "expect": want, **({"refuses": [s["refuses"]]} if "refuses" in s else {})}
 
 
-def protocol(program, count):
+def refusing(steps, accounts):
+    """The steps with, before each accepted call that pays, the same call once
+    for each account that it pays, while that account refuses. Such a call must
+    be refused and change nothing, so that all later calls do what they did:
+    `Contract.play_skip` in Verum/Protocol/History.lean. The interpreter does
+    not know of accounts that refuse. `accounts` is as in `balances`."""
+    found = []
+    for i, s in enumerate(steps):
+        if i and s["status"] == "accepted":
+            for to in sorted({t["to"] for t in s["transfers"]}):
+                call = {k: s["evm"][k] for k in ("signature", "arguments", "line")}
+                evm = dict(found[-1]["evm"], returned="0x", events=[], tokenBalances=["0"] * len(accounts),
+                           balances=[s["payment"] if a == s["caller"] else "0" for a in accounts], **call)
+                found.append(dict(s, status="rejected", category="recipient", refuses=to, evm=evm, after=found[-1]["after"],
+                                  events=[], transfers=[], balanceChanges={}, returns=None, text="%s, refused by %s" % (s["text"], to)))
+        found.append(s)
+    return found
+
+
+def protocol(program, count, refusals=False):
     head, body = traces(["generate", str(SEED), str(count), str(CALLS), program])
-    yield header("protocol", program, seed=SEED, traces=count, calls=CALLS, accounts=sorted(head["accounts"].values()))
+    yield header("protocol", program, seed=SEED, traces=count, calls=CALLS, accounts=sorted(head["accounts"].values()),
+                 **({"refusals": True} if refusals else {}))
+    if refusals:
+        body = [dict(t, steps=refusing(t["steps"], list(head["accounts"].values()))) for t in body]
     for t in body:
         yield {"case": t["number"], "steps": [step(head["accounts"], s) for s in t["steps"]]}
 
@@ -154,18 +180,18 @@ def theorems(program, names):
         yield {"function": f}
 
 
-def asked(program):
+def asked(program, words=WORDS):
     """The first step, and the calls: each function with each pair of numbers."""
     call = {"payment": "0", "tokens": "0", "time": 1000}
     anyone = "0x0000000000000000000000000000000000000b0b"
     head, first = traces(["generate", str(SEED), "1", "1", program], ok=(0, 4, 5))
     start = {k: first[0]["steps"][0][k] for k in ("action", "args", "caller", "payment", "tokens", "time")}
     return start, [{"action": f, "caller": anyone, "args": [{"UInt": str(a)}, {"UInt": str(b)}], **call}
-                   for f in head["functions"] for a in WORDS for b in WORDS]
+                   for f in head["functions"] for a in words for b in words]
 
 
-def expressions(program, **more):
-    start, calls = asked(program)
+def expressions(program, words=WORDS, **more):
+    start, calls = asked(program, words)
     stdin = "\n".join(json.dumps({"number": n, "steps": [start, c]}) for n, c in enumerate(calls))
     _, body = traces(["run", program], stdin=stdin, ok=(0, 4))
     if len(body) != len(calls):
@@ -184,6 +210,8 @@ def everything():
         jobs[name] = lambda program=program, names=names: list(theorems(program, names))
     for name, (program, count) in PROGRAMS.items():
         jobs[name] = lambda program=program, count=count: list(protocol(program, count))
+    for name, (program, count) in REFUSALS.items():
+        jobs[name] = lambda program=program, count=count: list(protocol(program, count, True))
     with concurrent.futures.ThreadPoolExecutor() as ex:
         done = {name: ex.submit(job) for name, job in jobs.items()}
         return {name: "".join(json.dumps(x, separators=(",", ":"), sort_keys=True) + "\n" for x in f.result())
@@ -301,6 +329,38 @@ def evm(program, fixture):
     return bad
 
 
+def evm_refusals():
+    """Make the calls of the fixtures with recipients that refuse on the contracts."""
+    os.environ.setdefault("REACHC", "reachc")
+    os.environ.setdefault("INTERP", "verum-interp")
+    d = importlib.import_module("verum-differential")
+    bad = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        try:
+            batch = []
+            for name, (program, count) in REFUSALS.items():
+                p = d.Program(name, os.path.join(ROOT, program), tmp)
+                p.compile()
+                ran = p.interpret(["generate", str(SEED), str(count), str(CALLS)])
+                batch.append((p, [dict(t, steps=refusing(t["steps"], d.addresses(p.header))) for t in ran]))
+            seen = d.forge(os.path.join(tmp, "foundry"), batch)
+            for p, ran in batch:
+                with open(place(p.name)) as f:
+                    fixture = [json.loads(x)["steps"] for x in list(f)[1:]]
+                if fixture != [[step(p.header["accounts"], s) for s in t["steps"]] for t in ran]:
+                    raise Broken("%s: the fixture is not what the interpreter does: run `check`" % p.name)
+                found = [x for t in ran for x in [d.compare(p, t, seen.get((p.contract, t["number"])))] if x]
+                for x in found:
+                    bad = 1
+                    print("%s: %s: the fixture says %s, and the contract %s" % (x["call"], x["differs"], x["interpreter"], x["contract"]))
+                if not found:
+                    print("evm: %s: %d calls in %d sequences agree, %d of them refused by a recipient"
+                          % (p.name, sum(len(t["steps"]) - 1 for t in ran), len(ran), sum("refuses" in s for t in ran for s in t["steps"])))
+        except d.Stop as e:
+            raise Broken("%s: %s" % (e.status, e.detail))
+    return bad
+
+
 def explore(seed):
     """All comparisons, with functions that are not recorded."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -317,7 +377,7 @@ def explore(seed):
         if r.returncode == 2:
             raise Broken("the model cannot read a program")
         with concurrent.futures.ThreadPoolExecutor() as ex:
-            jobs = [ex.submit(verifier, *files[CLAIMS], False), ex.submit(evm, *files[GUARDED])]
+            jobs = [ex.submit(verifier, *files[CLAIMS], False), ex.submit(evm, *files[GUARDED]), ex.submit(evm, *files[CALLED])]
             bad = [r.returncode] + [j.result() for j in jobs]
         if any(bad):
             keep = tempfile.mkdtemp(prefix="verum-functions-")
@@ -352,7 +412,10 @@ def main():
                     ex.submit(verifier, CLAIMS, place("random-claims"), False)]
             return max(j.result() for j in jobs)
     if args[0] == "evm":
-        return evm(GUARDED, place("random-guarded"))
+        with concurrent.futures.ThreadPoolExecutor() as ex:
+            jobs = [ex.submit(evm, GUARDED, place("random-guarded")), ex.submit(evm, CALLED, place("random-called")),
+                    ex.submit(evm_refusals)]
+            return max(j.result() for j in jobs)
     if args[0] == "write":
         for program, (make, count) in RANDOM.items():
             with open(os.path.join(ROOT, program), "w") as f:

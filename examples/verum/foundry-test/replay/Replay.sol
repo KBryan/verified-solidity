@@ -83,6 +83,8 @@ abstract contract Replay {
         uint256[] choiceState;
         string[] choiceSig;
         bytes[] reads;
+        // For each call, an account that refuses to be paid while it runs, or 0.
+        address[] refuses;
     }
 
     function name() internal pure virtual returns (string memory);
@@ -110,7 +112,8 @@ abstract contract Replay {
             choiceFor: vm.parseJsonUintArray(line, ".choiceFor"),
             choiceState: vm.parseJsonUintArray(line, ".choiceState"),
             choiceSig: vm.parseJsonStringArray(line, ".choiceSig"),
-            reads: vm.parseJsonBytesArray(line, ".reads")
+            reads: vm.parseJsonBytesArray(line, ".reads"),
+            refuses: vm.parseJsonAddressArray(line, ".refuses")
         });
         vm.etch(address(c.token), type(ReplayToken).runtimeCode);
         string memory path = string.concat("seen/", name(), ".jsonl");
@@ -146,8 +149,11 @@ abstract contract Replay {
             ok = app != address(0);
         } else {
             bytes memory data = abi.encodePacked(bytes4(keccak256(bytes(signature(app, c, i)))), c.args[i]);
+            // PUSH1 0, PUSH1 0, REVERT
+            if (c.refuses[i] != address(0)) vm.etch(c.refuses[i], hex"60006000fd");
             vm.prank(who);
             (ok, ret) = app.call{value: c.value[i]}(data);
+            if (c.refuses[i] != address(0)) vm.etch(c.refuses[i], "");
         }
         return (app, string.concat(',"accepted":', ok ? "true" : "false", ',"returned":"', vm.toString(ret), '"', look(app, c)));
     }
@@ -171,7 +177,8 @@ abstract contract Replay {
         out = string.concat(out, '],"held":"', vm.toString(app.balance), '","tokensHeld":"');
         out = string.concat(out, vm.toString(c.token.balanceOf(app)), '"');
         if (app == address(0)) return out;
-        (uint256 step,) = Emitted(app)._reachCurrentState();
+        (uint256 step, bytes memory state) = Emitted(app)._reachCurrentState();
+        out = string.concat(out, ',"at":', vm.toString(step), ',"state":"', vm.toString(state), '"');
         out = string.concat(out, ',"terminated":', step == 0 ? "true" : "false", ',"seen":[');
         for (uint256 r = 0; r < c.reads.length; r++) {
             (bool ok, bytes memory ret) = app.staticcall(c.reads[r]);

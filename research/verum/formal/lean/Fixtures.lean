@@ -328,10 +328,17 @@ def compareStep (m : Model) (accounts : List Address) (want : Json)
 def transferJson (t : Address × Nat) : Read Json := do
   return Json.mkObj [("to", ← (addressJson t.1).getObjVal? "Address"), ("amount", toString t.2)]
 
+/-- Who refuses to be paid while this call runs: nobody, if it does not say. -/
+def refusers (step : Json) : Read (List Address) :=
+  match step.getObjVal? "refuses" with
+  | .ok who => do (← who.getArr?).toList.mapM addressOf
+  | .error _ => .ok []
+
 /-- One sequence of calls. -/
 def protocolCase (m : Model) (accounts : List Address) (j : Json) : Read (Option String) := do
   let steps := (← (← j.getObjVal? "steps").getArr?).toList
   let first :: steps := steps | .error "no steps"
+  if ¬ (← refusers first).isEmpty then .error "the first step pays nobody who could refuse"
   let c ← callOf first
   let (s, held) ← m.start c
   let rich : World m.S := ⟨s, ⟨0, fun _ => plenty⟩⟩
@@ -344,7 +351,8 @@ def protocolCase (m : Model) (accounts : List Address) (j : Json) : Read (Option
   for step in steps do
     n := n + 1
     let c ← callOf step
-    let o := m.contract.call (fun _ _ => true) w (← m.action c) c.msg
+    let refuses ← refusers step
+    let o := m.contract.call (fun a _ => ¬ refuses.contains a) w (← m.action c) c.msg
     let result ← match o with
       | .accepted _ r =>
         (r.transfers.mapM transferJson).map fun ts => accepted (m.answer r.answer) ts

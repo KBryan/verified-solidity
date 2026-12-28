@@ -1,0 +1,62 @@
+verum 0.1
+// Random functions with calls and assertions, that refuse the arguments for
+// which something would fail: the verifier accepts this program.
+// Made by scripts/verum_functions.py. Do not edit it.
+
+fn h0(a: UInt, b: UInt) -> UInt = (if a == a { a } else { a + a })
+fn h1(a: UInt, b: UInt) -> UInt = b
+fn h2(a: UInt, b: UInt) -> UInt = a + 3 - (b + b)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone {
+    c0: (UInt, UInt) -> UInt
+    c1: (UInt, UInt) -> UInt
+    c2: (UInt, UInt) -> UInt
+    c3: (UInt, UInt) -> UInt
+    c4: (UInt, UInt) -> Bool
+    c5: (UInt, UInt) -> UInt
+    c6: (UInt, UInt) -> Bool
+    c7: (UInt, UInt) -> Bool
+    c8: (UInt, UInt) -> UInt
+    c9: (UInt, UInt) -> UInt
+    c10: (UInt, UInt) -> UInt
+    c11: (UInt, UInt) -> UInt
+    c12: (UInt, UInt) -> UInt
+    c13: (UInt, UInt) -> UInt
+    c14: (UInt, UInt) -> UInt
+    c15: (UInt, UInt) -> UInt
+    c16: (UInt, UInt) -> UInt
+    c17: (UInt, UInt) -> UInt
+    c18: (UInt, UInt) -> UInt
+    c19: (UInt, UInt) -> UInt
+  }
+
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.c0(a, b) checking { check(UInt.max > 0); check(1 <= a); check((b % UInt.max) <= (UInt.max - 3)); check((a - 1) <= (UInt.max - (a - 1))); check(((a - 1) + (a - 1)) <= ((b % UInt.max) + 3)); check((7 == 0) or (b <= (UInt.max / 7))); check((a == 0) or ((b * 7) <= (UInt.max / a))) } as k { assert((((a - 1) + (a - 1)) <= ((b % UInt.max) + 3)) or (b <= a)); let s = h2(b % UInt.max, a - 1); k((b * 7) * h1(UInt.max, a)); next () }
+        on api Ops.c1(a, b) checking { check(b <= (UInt.max - a)); check(1_000 > 0); check((not ((b + a) == (b + a))) or (b <= (UInt.max - a))); check(((b + a) == (b + a)) or (b <= (UInt.max - a))); check(((b + a) == (b + a)) or ((b + a) <= (UInt.max - (b + a)))); check(b > 0); check((b == b) or (b <= (UInt.max - b))); check((b / b) <= (UInt.max - 3)); check((if b == b { b } else { b + b }) <= (UInt.max - (if b == b { b } else { b + b }))); check(((if b == b { b } else { b + b }) + (if b == b { b } else { b + b })) <= ((b / b) + 3)) } as k { let s = h0(b + a, a / 1_000); k(h2(b / b, h0(b, s))); next () }
+        on api Ops.c2(a, b) checking { check(a <= (UInt.max - 3)); check(a <= (UInt.max - a)); check((a + a) <= (a + 3)); check(b <= 1_000); check((1_000 - b) <= ((a + 3) - (a + a))) } as k { k(h2(a, a) - (1_000 - b)); next () }
+        on api Ops.c3(a, b) checking { check((a == 0) or (0x10 <= (UInt.max / a))); check(a > 0); check((not ((0x10 * a) == (0x10 * a))) or ((a == 0) or (0x10 <= (UInt.max / a)))); check(((0x10 * a) == (0x10 * a)) or ((a == 0) or (0x10 <= (UInt.max / a)))); check(((0x10 * a) == (0x10 * a)) or ((0x10 * a) <= (UInt.max - (0x10 * a)))); check((not ((if (0x10 * a) == (0x10 * a) { 0x10 * a } else { (0x10 * a) + (0x10 * a) }) < (if (0x10 * a) == (0x10 * a) { 0x10 * a } else { (0x10 * a) + (0x10 * a) }))) or (10 <= (UInt.max - 0x10))); check(((if (0x10 * a) == (0x10 * a) { 0x10 * a } else { (0x10 * a) + (0x10 * a) }) < (if (0x10 * a) == (0x10 * a) { 0x10 * a } else { (0x10 * a) + (0x10 * a) })) or ((a == 0) or (b <= (UInt.max / a)))) } as k { let s = h0(0x10 * a, a % a); k((if s < s { 10 + 0x10 } else { b * a })); next () }
+        on api Ops.c4(a, b) checking { check(b <= (UInt.max - b)); check((not ((b + b) == (b + b))) or (b <= (UInt.max - b))); check(((b + b) == (b + b)) or (b <= (UInt.max - b))); check(((b + b) == (b + b)) or ((b + b) <= (UInt.max - (b + b)))) } as k { assert((b <= (UInt.max - b)) or (a <= b)); let s = h0(b + b, b + b); k(h1(s, a) > s); next () }
+        on api Ops.c5(a, b) checking { check(a <= (UInt.max - 3)); check(b <= (UInt.max - b)); check((b + b) <= (a + 3)); check(b > 0); check(((a + 3) - (b + b)) <= (UInt.max - (b % b))) } as k { k(h2(a, b) + (b % b)); next () }
+        on api Ops.c6(a, b) checking { check(b <= (UInt.max - b)); check((b < a) or (b <= (UInt.max - b))) } as k { assert(((b < a) or (b <= (UInt.max - b))) or (b > 3)); let s = h1(b + b, 2); k((b < a) or ((s <= s) != (s != a))); next () }
+        on api Ops.c7(a, b) checking { check((b == 0) or (b <= (UInt.max / b))); check((a == 0) or (b <= (UInt.max / a))) } as k { let s = h1(b * b, b * a); k((not (a <= b)) == (b == s)); next () }
+        on api Ops.c8(a, b) checking { check((1_000 == 0) or (b <= (UInt.max / 1_000))); check((a == 0) or (b <= (UInt.max / a))); check((not ((b * 1_000) == (b * 1_000))) or ((1_000 == 0) or (b <= (UInt.max / 1_000)))); check(((b * 1_000) == (b * 1_000)) or ((1_000 == 0) or (b <= (UInt.max / 1_000)))); check(((b * 1_000) == (b * 1_000)) or ((b * 1_000) <= (UInt.max - (b * 1_000)))) } as k { k(h0(b * 1_000, b * a)); next () }
+        on api Ops.c9(a, b) checking { check(b <= (UInt.max - b)); check(7 > 0); check((10 / 7) <= (UInt.max - 3)); check(10 > 0); check((((10 / 7) / 10) == 0) or (((10 / 7) + 3) <= (UInt.max / ((10 / 7) / 10)))) } as k { assert((10 > 0) or (a <= a)); let s = h1(b + b, 10 / 7); k((s + 3) * (s / 10)); next () }
+        on api Ops.c10(a, b) checking { check(a <= (UInt.max - a)); check(0 > 0); check((7 == 0) or ((a % 0) <= (UInt.max / 7))); check(0x10 > 0); check((0 % 0x10) > 0) } as k { assert((0x10 > 0) or ((10 == b) and (b < a))); let s = h1(a + a, a % 0); k((s * 7) / (0 % 0x10)); next () }
+        on api Ops.c11(a, b) checking { check(b <= (UInt.max - a)); check((b + a) <= (UInt.max - 3)); check((if a > a { a } else { b }) <= (UInt.max - (if a > a { a } else { b }))); check(((if a > a { a } else { b }) + (if a > a { a } else { b })) <= ((b + a) + 3)) } as k { k(h2(b + a, (if a > a { a } else { b }))); next () }
+        on api Ops.c12(a, b) checking { check(UInt.max > 0); check(UInt.max <= (UInt.max - b)); check((not ((b / UInt.max) == (b / UInt.max))) or (UInt.max > 0)); check(((b / UInt.max) == (b / UInt.max)) or (UInt.max > 0)); check(((b / UInt.max) == (b / UInt.max)) or ((b / UInt.max) <= (UInt.max - (b / UInt.max)))); check((1 == 0) or (a <= (UInt.max / 1))); check(a <= (UInt.max - 3)); check((a * 1) <= (UInt.max - (a * 1))); check(((a * 1) + (a * 1)) <= (a + 3)) } as k { let s = h0(b / UInt.max, UInt.max + b); k(h2(a, a * 1)); next () }
+        on api Ops.c13(a, b) checking { check(a <= (UInt.max - 3)); check(UInt.max <= (UInt.max - UInt.max)); check((UInt.max + UInt.max) <= (a + 3)); check(((a + 3) - (UInt.max + UInt.max)) <= (UInt.max - (if b >= 10 { b } else { b }))) } as k { assert((UInt.max <= (UInt.max - UInt.max)) or (b != b)); k(h2(a, UInt.max) + (if b >= 10 { b } else { b })); next () }
+        on api Ops.c14(a, b) checking { check(b <= a); check(a <= a); check((not ((a - b) == (a - b))) or (b <= a)); check(((a - b) == (a - b)) or (b <= a)); check(((a - b) == (a - b)) or ((a - b) <= (UInt.max - (a - b)))); check((not ((if (a - b) == (a - b) { a - b } else { (a - b) + (a - b) }) >= b)) or ((a == a) or (a <= (UInt.max - a)))) } as k { let s = h0(a - b, a - a); k((if s >= b { h0(a, a) } else { 0x10 })); next () }
+        on api Ops.c15(a, b) checking { check((a == 0) or (1_000 <= (UInt.max / a))); check((1 == 1) or (1 <= (UInt.max - 1))); check((b < (if 1 == 1 { 1 } else { 1 + 1 })) or ((a == 0) or (1_000 <= (UInt.max / a)))); check((b < (if 1 == 1 { 1 } else { 1 + 1 })) or ((1 == 1) or (1 <= (UInt.max - 1)))); check((if 1 == 1 { 1 } else { 1 + 1 }) <= (UInt.max - (if b < (if 1 == 1 { 1 } else { 1 + 1 }) { 10 } else { (if 1 == 1 { 1 } else { 1 + 1 }) }))) } as k { let s = h0(1, 1_000 * a); k(h1(1_000, s) + (if b < s { 10 } else { s })); next () }
+        on api Ops.c16(a, b) checking { check(b <= (UInt.max - b)); check((a == 0) or (b <= (UInt.max / a))); check((not ((b + b) == (b + b))) or (b <= (UInt.max - b))); check(((b + b) == (b + b)) or (b <= (UInt.max - b))); check(((b + b) == (b + b)) or ((b + b) <= (UInt.max - (b + b)))) } as k { assert((b <= (UInt.max - b)) or (b >= a)); k(h0(b + b, b * a)); next () }
+        on api Ops.c17(a, b) checking { check((if 1 >= 2 { b } else { b }) <= (UInt.max - 3)); check(1_000 <= (UInt.max - 1_000)); check((1_000 + 1_000) <= ((if 1 >= 2 { b } else { b }) + 3)); check((b == 0) or ((((if 1 >= 2 { b } else { b }) + 3) - (1_000 + 1_000)) <= (UInt.max / b))) } as k { let s = h2((if 1 >= 2 { b } else { b }), 1_000); k(h1(s * b, (if s < 2 { a } else { a }))); next () }
+        on api Ops.c18(a, b) checking { check((not ((b != b) and (a >= a))) or ((7 == 7) or (7 <= (UInt.max - 7)))); check(((b != b) and (a >= a)) or (b <= (UInt.max - a))) } as k { k((if (b != b) and (a >= a) { h0(7, a) } else { b + a })); next () }
+        on api Ops.c19(a, b) checking { check((a == 0) or (b <= (UInt.max / a))); check((a == 0) or (a <= (UInt.max / a))) } as k { k(h1(b * a, a * a)); next () }
+      }
+  }
+}
