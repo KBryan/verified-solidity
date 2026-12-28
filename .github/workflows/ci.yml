@@ -487,20 +487,17 @@ jobs:
         run: scripts/check-verum-hunt-pairs.py
 
   # The parser, the interpreter, the Lean model, the verifier and the contracts
-  # on 25 seeds, as in research/verum/evidence/correspondence. It takes too long
-  # for each pull request, which has seed 1 in `verum-semantics` and in the
-  # workflow `Verum Lean`. Not in the `needs` of `verified-solidity`, because it
-  # is skipped there; a run by hand or by the schedule fails if it does.
+  # on seed 1, and on 25 seeds when it is started by hand or by the schedule, as
+  # in research/verum/evidence/correspondence.
   verum-correspondence:
-    name: Verum on many seeds (${{ matrix.first }} and the next 4)
+    name: Verum on many seeds (from ${{ matrix.first }})
     needs: build
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        first: [1, 6, 11, 16, 21]
+        first: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 6, 11, 16, 21]' || '[1]') }}
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/provers
@@ -522,14 +519,15 @@ jobs:
         if: ${{ matrix.first == 1 }}
         run: scripts/verum-correspondence.py --self-test
 
-      - name: Compare on five seeds
+      - name: Compare
         env:
+          COUNT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 5 || 1 }}
           JOBS: 4
           OUT: ${{ runner.temp }}/correspondence
         run: |
           status=0
-          scripts/verum-correspondence.py protocol ${{ matrix.first }} 5 "$OUT" || status=$?
-          scripts/verum-correspondence.py functions ${{ matrix.first }} 5 "$OUT" || status=$?
+          scripts/verum-correspondence.py protocol ${{ matrix.first }} "$COUNT" "$OUT" || status=$?
+          scripts/verum-correspondence.py functions ${{ matrix.first }} "$COUNT" "$OUT" || status=$?
           exit "$status"
 
       - name: Upload the results
@@ -586,6 +584,7 @@ jobs:
       - verum-playground
       - learn-verum
       - verum-semantics
+      - verum-correspondence
       - pq-verifier
     runs-on: ubuntu-22.04
     timeout-minutes: 5

@@ -125,7 +125,9 @@ def model(path):
 
 def verdicts(text, tmp):
     """For each function: {kind of failure: (statuses, arguments that the
-    solver found)}, and whether some claims were left out as repeats."""
+    solver found)}, and whether this can be of another function too: a claim is
+    listed once though several make it, and one in a function at the top of the
+    file counts here for all of them."""
     lines = {n: m.group(1).replace(".", "_") for n, x in enumerate(text.splitlines(), 1) if (m := re.search(r"on api (Ops\.\w+)", x))}
     with tempfile.TemporaryDirectory(dir=tmp) as d:
         with open(os.path.join(d, "functions.verum"), "w") as f:
@@ -135,7 +137,7 @@ def verdicts(text, tmp):
              (0, 1), cwd=d)
         with open(os.path.join(d, "d.json")) as f:
             report = json.load(f)
-    found = {f: {} for f in lines.values()}
+    found, shared = {f: {} for f in lines.values()}, False
     if report["outcome"] == "success" and report["verified"]:
         return found, False
     if report["outcome"] not in ("rejected", "undecided"):
@@ -144,7 +146,7 @@ def verdicts(text, tmp):
         if x["severity"] != "error":
             continue
         line = (x["source"] or {}).get("line")
-        # A claim in a function at the top of the file is of all its callers.
+        shared |= line not in lines
         for f in [lines[line]] if line in lines else found:
             kind = F.LABELS.get(x["label"], "assertion") if x["phase"] == "verification" else x["code"]
             statuses, arguments = found[f].setdefault(kind, (set(), []))
@@ -155,7 +157,7 @@ def verdicts(text, tmp):
                      or ('"%s".interact.in()' % f in str(w["expression"]) and re.fullmatch(r"\[(\d+), (\d+) ?\]", str(w["value"]))))
                 if m:
                     arguments.append((int(m.group(1)), int(m.group(2))))
-    return found, any(a["theorems"]["omittedRepeats"] for a in report["apps"])
+    return found, shared or any(a["theorems"]["omittedRepeats"] for a in report["apps"])
 
 
 def nearby(pairs):
@@ -185,7 +187,7 @@ def judge(path, function, failures, found):
     if not failures <= set(found):
         return DISAGREES, "the interpreter fails with %s, and the verifier refuses only %s" % (sorted(failures), sorted(found))
     if failures:
-        return EXPECTED, None
+        return (EXPECTED, None) if failures <= failed else (undecided(found), "the solver did not decide what the interpreter saw to fail")
     if not found:
         return AGREES, None
     pairs = nearby([p for _, ps in found.values() for p in ps])
@@ -200,26 +202,34 @@ def undecided(found):
     return TIMEOUT if any("timeout" in s for s, _ in found.values()) else UNKNOWN
 
 
-def known(codes, cases):
-    """The entry of KNOWN, if all of this is that, and no call gets past its checks."""
-    return min(codes) if codes and set(codes) <= set(KNOWN) and all(c["expect"].get("failure") == "check" for c in cases) else None
+def never(text, function, cases, tmp):
+    """Does no call get past the checks of the function? Those that were tried
+    must not, and the verifier must prove `false` behind the same checks."""
+    if any(c["expect"].get("failure") != "check" for c in cases):
+        return False
+    alone, n = re.subn(r"(on api Ops\.\w+\(a, b\) .*?) ?as k \{.*", r"\1 as k { assert(0 == 1); k(0); next () }", F.alone(text, function))
+    return n == 1 and set(verdicts(alone, tmp)[0][function]) <= set(KNOWN)
+
+
+def known(codes, text, function, cases, tmp):
+    """The entry of KNOWN, if all of this is that."""
+    return min(codes) if codes and set(codes) <= set(KNOWN) and never(text, function, cases, tmp) else None
 
 
 def judge_claims(path, text, cases, tmp):
     failures = {f: {c["expect"]["failure"] for c in cs if c["expect"].get("failure", "check") != "check"} for f, cs in cases.items()}
-    found, repeats = verdicts(text, tmp)
+    found, unclear = verdicts(text, tmp)
     if found.keys() != failures.keys():
         raise F.Broken("the verifier saw other functions")
     outcomes = {}
     for f in found:
         outcomes[f] = judge(path, f, failures[f], found[f])
-        # The verifier lists a claim once, though two functions may make it, and
-        # one in a function at the top counts here for all. So unless this is
-        # clear already, the function is asked for by itself.
-        if outcomes[f][0] != EXPECTED and (repeats or found[f]):
+        # Unless it is clear whose claims these are, ask for the function by
+        # itself: the failure of another could hide that its own was not seen.
+        if unclear or (outcomes[f][0] != EXPECTED and found[f]):
             found[f] = verdicts(F.alone(text, f), tmp)[0][f]
             outcomes[f] = judge(path, f, failures[f], found[f])
-        outcomes[f] += (known(found[f], cases[f]) if outcomes[f][0] == UNEXPECTED else None,)
+        outcomes[f] += (known(found[f], text, f, cases[f], tmp) if outcomes[f][0] == UNEXPECTED else None,)
     return outcomes
 
 
@@ -258,9 +268,9 @@ def on_evm(path, text, cases, tmp, compiled=None):
             # reason is asked for by itself.
             if any(x["code"] in KNOWN for x in d["diagnostics"]):
                 for f in names:
-                    codes = verdicts(F.alone(text, f), tmp)[0][f] if known(KNOWN, cases[f]) else {}
-                    if known(codes, cases[f]):
-                        code = known(codes, cases[f])
+                    codes = verdicts(F.alone(text, f), tmp)[0][f] if all(c["expect"].get("failure") == "check" for c in cases[f]) else {}
+                    code = known(codes, text, f, cases[f], tmp)
+                    if code:
                         refused[f] = (UNEXPECTED, "%s: %s" % (code, KNOWN[code]), code)
                         found.pop(f, None)
                 if set(names) & set(refused) and not found:
@@ -273,7 +283,7 @@ def on_evm(path, text, cases, tmp, compiled=None):
                 if statuses <= {"timeout", "unknown"}:
                     refused[f] = (TIMEOUT if "timeout" in statuses else UNKNOWN, why, None)
                 else:
-                    refused[f] = (UNEXPECTED, why, known({x["code"] for x in xs}, cases[f]))
+                    refused[f] = (UNEXPECTED, why, known({x["code"] for x in xs}, text, f, cases[f], tmp))
     # As the interpreter reads the source that was compiled, or was meant to be.
     start, calls = F.asked(source, WORDS)
     given = [{"number": n, "steps": [start] + [c for c in calls if c["action"] == f]} for n, f in enumerate(names)]
@@ -494,7 +504,7 @@ def one_protocol(name, seeds, out, compiled=None, harness=None):
         r["sequences"], r["evm"], r["refusedBecause"] = len(given), tally(outcomes), dict(because)
         r["variables"] = {v: sorted(w) for v, w in sorted(stored.places.items())}
         r["statesCompared"] = stored.steps
-        if len(set(map(tuple, r["variables"].values()))) != len(r["variables"]) or not r["variables"]:
+        if not r["variables"] or sum(map(len, r["variables"].values())) != len(set().union(*r["variables"].values())):
             r["findings"].append({"where": "evm", "outcome": BROKEN, "what": "two variables cannot be told apart in the contract's state"})
     return r
 
@@ -627,13 +637,21 @@ def self_test(out):
     shared = program("checking { check(3 <= 1) } as k { k(h(b))", "as k { k(a)", top="fn h(x: UInt) -> UInt = if x == x { 1 - 3 } else { x }")
     got, r = outcomes("guarded", shared, "verifier")
     expect("  and where the constant is in a function that it calls", (got, r["evm"], exit_code(r["findings"])), ({UNEXPECTED: 1, AGREES: 1}, {AGREES: n}, 0))
-    expect("  but not for a function that can be called", known({"RC0000"}, [{"expect": {"value": 1}}]), None)
+    # 1000 is not among the numbers that are tried.
+    rare = program("checking { check(a == 1_000); check(3 <= 1 or a == 1_000) } as k { k(if a == 5 { 1 - 3 } else { a })")
+    got, r = outcomes("guarded", rare, "verifier")
+    expect("  but not for a function that can be called", (got, exit_code(r["findings"])), ({UNEXPECTED: 1}, 3))
 
     got, _ = outcomes("claims", program("as k { k(a - b)", "as k { k(a % 7)"), "verifier")
     expect("a claim that is false, and none", got, {EXPECTED: 1, AGREES: 1})
     # Only 1000 and 1001 fail, and they are not among the numbers that are tried.
     got, _ = outcomes("claims", program("as k { k(if a == 1_000 { 7 - b % 10 } else { 0 })"), "verifier")
     expect("a claim that only the solver knows to be false", got, {EXPECTED: 1})
+    fails_too = "fn h(x: UInt, y: UInt) -> UInt = x - y"
+    got, _ = outcomes("claims", program("as k { k(h(a, b))", "as k { k(a - b)", top=fails_too), "verifier",
+                      program("as k { k(h(a, b))", "as k { k(a)", top=fails_too))
+    expect("  also if a function that others call fails in the same way", got, {EXPECTED: 1, DISAGREES: 1})
+    expect("the solver gives up on what is seen to fail", judge("", "", {"underflow"}, {"underflow": ({"timeout"}, [])})[0], TIMEOUT)
     got, r = outcomes("claims", program("as k { k(a - b)"), "verifier", program("as k { k(a)"))
     expect("a false claim that the verifier does not see", got, {DISAGREES: 1})
     expect("  exit code", exit_code(r["findings"]), 1)

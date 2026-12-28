@@ -186,6 +186,7 @@ CI makes its own on Linux, and keeps it as `verum-readiness`.
 
 A program in `.rsh` can deploy other apps, and use contracts in Solidity (companions).
 Verum has neither yet, so for the six contracts the script checks that there are none.
+If there were, each deployed app would have to pass the same checks of its claims, bytecode and size, and `contracts.json` would have to name what it assumes.
 For any output of `reachc --sol`, this says what there is:
 
 ```sh

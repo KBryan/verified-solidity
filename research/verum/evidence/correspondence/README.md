@@ -163,6 +163,7 @@ Foundry was 1.10.1 here, and CI has 1.11.0.
 * **The calls are not independent.** 144 calls of one function are not 144 experiments, and functions of one seed are alike. So no rate of mistakes, and no confidence interval, can be given.
 * **Two protocols**, of one `reduce` each. Both were known while the script was written.
 * **One machine, and one EVM**, that of Foundry.
+* **Claims are told apart by kind.** If one function fails in two places with, say, an underflow, and the verifier reports only one, this is not noticed.
 * **The harness** can be wrong. `--self-test` plants faults: a changed contract, a false claim that is not reported, a solver that gives up, a missing guard, a recipient that does not refuse, a state that is stored wrongly. Each must get its outcome. They are the faults that somebody thought of.
 
 Zero disagreements do not show that the implementations are equivalent.
@@ -179,7 +180,7 @@ scripts/verum-correspondence.py protocol 1 25 out
 
 A seed gives the same programs and calls everywhere.
 Seconds differ, and so can what Z3 decides in 20 of them.
-CI does this once a week, on Linux with the compiler of that commit, and keeps the results as `verum-correspondence-*`.
+CI runs the self-test and seed 1 for each pull request, and all of this once a week, on Linux with the compiler of that commit. It keeps the results as `verum-correspondence-*`.
 
 | File | Has |
 |---|---|

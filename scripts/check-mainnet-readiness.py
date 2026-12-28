@@ -116,7 +116,11 @@ def gate_deployed(e):
     names = sorted(d["app"] for d in r["vr_deploys"])
     if names != sorted(e["acknowledged"]["deploys"]):
         bad.append("the apps that it deploys are not those in the manifest: " + (", ".join(names) or "none"))
-    return bad + deployed_apps(r, e["apps"], e["embedded"], e["unknownFiles"])
+    bad += deployed_apps(r, e["apps"], e["embedded"], e["unknownFiles"])
+    for name, child in sorted(e["apps"].items()):
+        ack = e["acknowledged"]["deploys"].get(name)
+        bad += ["%s: %s" % (name, b) for b in integrity(child) + (unacknowledged(child["report"], ack) if ack else [])]
+    return bad
 
 
 def deployed_apps(r, apps, embedded, unknown):
@@ -133,6 +137,8 @@ def deployed_apps(r, apps, embedded, unknown):
             bad.append(name + ": the report is about another app, or one that was compiled for itself")
         if {f["file"]: f["sha256"] for f in c["vr_outputs"]["files"]} != child["outputs"]:
             bad.append(name + ": the outputs in the report are not the files that are there")
+        if c["vr_options"]["allowOversized"]:
+            bad.append(name + ": it may be over the limits on the size of code")
         if (c["vr_compiler"], c["vr_solc"], c["vr_inputs"]) != (r["vr_compiler"], r["vr_solc"], r["vr_inputs"]):
             bad.append(name + ": compiled with something else, or from something else")
         if c["vr_outputs"]["creationCode"]["sha256"] not in [h for app, hs in embedded.items() if app != name for h in hs]:
@@ -146,6 +152,12 @@ def gate_integrity(e):
         bad.append("the inputs in the report are not the files that were compiled")
     if {f["file"]: f["sha256"] for f in (r["vr_outputs"] or {"files": []})["files"]} != e["outputs"]:
         bad.append("the outputs in the report are not the files that are there")
+    return bad + integrity(e)
+
+
+def integrity(e):
+    """Is the bytecode of a report what solc makes, and small enough?"""
+    r, bad = e["report"], []
     if e["rebuilt"]["creationSha256"] != (r["vr_outputs"] or {}).get("creationCode", {}).get("sha256"):
         bad.append("solc gives other bytecode than the report has")
     if not e["rebuilt"]["sameAbi"]:
@@ -167,6 +179,8 @@ def gate_negative(e):
     for n in e["rejected"]:
         if n["outcome"] != "rejected" or n["emitted"]:
             bad.append(n["program"] + " is not refused, or something was emitted")
+        if not n["expected"]:
+            bad.append(n["program"] + ": the manifest does not say which claims must fail")
         missing = set(n["expected"]) - set(n["failed"])
         if missing:
             bad.append("%s: these claims no longer fail: %s" % (n["program"], ", ".join(sorted(missing))))
@@ -212,8 +226,11 @@ def gate_deployment(e):
 
 
 def gate_assumptions(e):
+    return unacknowledged(e["report"], e["acknowledged"]) + ([] if e["assumptions"] else ["no assumption is stated"])
+
+
+def unacknowledged(r, ack):
     """What the compiler reports as assumed must be in the manifest."""
-    r, ack = e["report"], e["acknowledged"]
     bad = []
     if r["vr_networkAssumptions"] and not ack["networkPayment"]:
         bad.append("not acknowledged: payments never exceed UInt.max")
@@ -224,8 +241,6 @@ def gate_assumptions(e):
         bad.append("the warnings about stuck money are not those in the manifest")
     if sorted(m["smr_path"] for m in r["vr_solidity"]) != sorted(ack["companions"]):
         bad.append("the companion contracts are not those in the manifest")
-    if not e["assumptions"]:
-        bad.append("no assumption is stated")
     return bad
 
 
@@ -268,7 +283,8 @@ def assess(e, manifest):
             gates[name] = {"status": UNKNOWN, "reasons": ["the evidence cannot be read: %r" % x]}
             continue
         gates[name] = {"status": FAIL if bad else PASS, "reasons": bad}
-    critical = [f["id"] for f in manifest["openFindings"] if f["severity"] == "critical"]
+    # Whatever is not known to be small blocks, also a severity with a typo.
+    critical = [f["id"] for f in manifest["openFindings"] if f.get("severity") not in ("medium", "low")]
     gates["openFindings"] = {"status": FAIL if critical else PASS, "reasons": critical}
     compiler = e.get("report", {}).get("vr_compiler", {"version": "0", "commit": None})
     why = []
@@ -330,6 +346,17 @@ def collect_apps(folder, base):
     return outputs, apps, embedded, sorted(there)
 
 
+def rebuild(sol, report):
+    """What solc makes of an emitted file, with the settings of its report."""
+    built = emitted_bytecode.compile_with(emitted_bytecode.read(sol).decode(), json.dumps(report["vr_solc"]["settings"], sort_keys=True))
+    creation, runtime = bytes.fromhex(built["evm"]["bytecode"]["object"]), built["evm"]["deployedBytecode"]
+    return {
+        "creationSha256": emitted_bytecode.digest(creation), "creationBytes": len(creation),
+        "runtimeSha256": emitted_bytecode.digest(bytes.fromhex(runtime["object"])), "runtimeBytes": len(runtime["object"]) // 2,
+        "sameAbi": built["abi"] == read_json(sol[:-len(".sol")] + ".abi.json"),
+    }, creation, runtime
+
+
 def collect_compile(c, e, tmp):
     d, out, r = compile_in(os.path.join(tmp, "one"), c["program"])
     base = os.path.basename(c["program"])[:-len(".verum")] + ".main"
@@ -348,14 +375,9 @@ def collect_compile(c, e, tmp):
     e["differentFiles"] = sorted(f for f in set(one) | set(two) if one.get(f) != two.get(f))
     e["reproduceExit"] = run([REACHC, "--reproduce", os.path.relpath(report, d)], cwd=d).returncode
     sol = os.path.join(out, base + ".sol")
-    built = emitted_bytecode.compile_with(emitted_bytecode.read(sol).decode(), json.dumps(e["report"]["vr_solc"]["settings"], sort_keys=True))
-    creation = bytes.fromhex(built["evm"]["bytecode"]["object"])
-    runtime = built["evm"]["deployedBytecode"]
-    e["rebuilt"] = {
-        "creationSha256": emitted_bytecode.digest(creation), "creationBytes": len(creation),
-        "runtimeSha256": emitted_bytecode.digest(bytes.fromhex(runtime["object"])), "runtimeBytes": len(runtime["object"]) // 2,
-        "sameAbi": built["abi"] == read_json(os.path.join(out, base + ".abi.json")),
-    }
+    e["rebuilt"], creation, runtime = rebuild(sol, e["report"])
+    for app, child in e["apps"].items():
+        child["rebuilt"], _, _ = rebuild(os.path.join(out, base[:-len(e["report"]["vr_app"])] + app + ".sol"), child["report"])
     if runtime.get("immutableReferences"):
         raise NotChecked("it has immutables, so its runtime code depends on the deployment")
     return sol, creation, "0x" + runtime["object"]
@@ -601,18 +623,19 @@ def self_test(manifest):
         "tests": {"T::t": "Success"}, "differential": {"status": "agrees", "soliditySha256": "2"},
         "properties": [{"id": "1", "classification": "PROVED", "claims": ["m"]}, {"id": "2", "classification": "INTEGRATION_TESTED", "tests": ["T::t"]}],
         "deployments": {"paris": {"status": "0x1", "runtimeAsCompiled": True}},
-        "acknowledged": {"networkPayment": False, "companions": [], "other": [], "stuckFunds": [], "deploys": []}, "assumptions": ["a"],
+        "acknowledged": {"networkPayment": False, "companions": [], "other": [], "stuckFunds": [], "deploys": {}}, "assumptions": ["a"],
     }
     review = {"contract": "a", "reviewer": "r", "date": "d", "report": "u", "compilerCommit": "c", "inputs": {"p": "1"}}
     empty = dict(manifest, openFindings=[], independentReviews=[review])
     kid = {"report": dict(good["report"], vr_app="Kid", vr_deployedBy="main", vr_outputs={"files": [{"file": "k", "sha256": "5"}], "creationCode": {"sha256": "6"}}),
-           "outputs": {"k": "5"}}
+           "outputs": {"k": "5"}, "rebuilt": {"creationSha256": "6", "sameAbi": True, "runtimeBytes": 1, "creationBytes": 1}}
+    nothing = {"networkPayment": False, "companions": [], "other": [], "stuckFunds": []}
 
     def deploys(*changes):
         """It deploys an app, as the manifest says, and then something is wrong."""
         def f(e):
             e["report"]["vr_deploys"] = [{"app": "Kid", "unproven": []}]
-            e["acknowledged"]["deploys"], e["apps"], e["embedded"] = ["Kid"], {"Kid": copy.deepcopy(kid)}, {"main": ["6"], "Kid": []}
+            e["acknowledged"]["deploys"], e["apps"], e["embedded"] = {"Kid": nothing}, {"Kid": copy.deepcopy(kid)}, {"main": ["6"], "Kid": []}
             for change in changes:
                 change(e)
         return f
@@ -632,13 +655,19 @@ def self_test(manifest):
             ("a claim is missing", at(["report", "vr_theoremCount"], 3), "compilerVerification"),
             ("the cache was on", at(["report", "vr_cache", "enabled"], True), "compilerVerification"),
             ("companions were not checked", at(["report", "vr_options", "companionCheck"], "warn"), "compilerVerification"),
-            ("an app is deployed that the manifest does not have", deploys(at(["acknowledged", "deploys"], [])), "deployedApps"),
+            ("an app is deployed that the manifest does not have", deploys(at(["acknowledged", "deploys"], {})), "deployedApps"),
             ("a deployed app has no report", deploys(at(["apps"], {})), "deployedApps"),
             ("a deployed app is not verified", deploys(at(["apps", "Kid", "report", "vr_verified"], False)), "deployedApps"),
             ("a companion of a deployed app is not proved", deploys(at(["report", "vr_deploys", 0, "unproven"], [{"path": "V", "contract": "V"}])), "deployedApps"),
             ("the Solidity of a deployed app is another", deploys(at(["apps", "Kid", "outputs", "k"], "9")), "deployedApps"),
             ("other bytecode is deployed", deploys(at(["embedded", "main"], ["9"])), "deployedApps"),
             ("a deployed app is from another compile", deploys(at(["apps", "Kid", "report", "vr_inputs"], [])), "deployedApps"),
+            ("a deployed app assumes something", deploys(at(["apps", "Kid", "report", "vr_assumptions"], [{"ba_kind": "remote"}])), "deployedApps"),
+            ("a deployed app can leave money stuck", deploys(at(["apps", "Kid", "report", "vr_stuckFunds"], [{"sf_needs": "A"}])), "deployedApps"),
+            ("a deployed app has another companion", deploys(at(["apps", "Kid", "report", "vr_solidity"], [{"smr_path": "V", "smr_properties": []}])), "deployedApps"),
+            ("a deployed app may be too large", deploys(at(["apps", "Kid", "report", "vr_options"], dict(good["report"]["vr_options"], allowOversized=True))), "deployedApps"),
+            ("solc makes another deployed app", deploys(at(["apps", "Kid", "rebuilt", "creationSha256"], "9")), "deployedApps"),
+            ("a program with a mistake may fail for any reason", at(["rejected", 0, "expected"], []), "rejectedPrograms"),
             ("a file is there that no report is about", at(["unknownFiles"], ["x"]), "deployedApps"),
             ("the source is another", at(["inputs", "p"], "9"), "artifactIntegrity"),
             ("the Solidity is another", at(["outputs", "f"], "9"), "artifactIntegrity"),
@@ -682,9 +711,11 @@ def self_test(manifest):
         ok = result == "TESTNET_READY" and gates["independentReview"]["status"] == FAIL
         wrong += not ok
         print("%s %s: %s" % ("ok  " if ok else "FAIL", what, result))
-    _, result = assess(good, dict(empty, openFindings=[{"id": "F", "severity": "critical"}]))
-    print("%s a critical finding is open: %s" % ("ok  " if result == "BLOCKED" else "FAIL", result))
-    return 1 if wrong or result != "BLOCKED" else 0
+    for severity, want in (("critical", "BLOCKED"), ("high", "BLOCKED"), ("Critical", "BLOCKED"), (None, "BLOCKED"), ("medium", "MAINNET_CANDIDATE")):
+        _, result = assess(good, dict(empty, openFindings=[{"id": "F", "severity": severity}]))
+        wrong += result != want
+        print("%s a finding is open whose severity is %s: %s" % ("ok  " if result == want else "FAIL", severity, result))
+    return 1 if wrong else 0
 
 
 def main(args):

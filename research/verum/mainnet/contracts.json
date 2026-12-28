@@ -98,7 +98,7 @@
     "stuckFunds": [
      "Buyer"
     ],
-    "deploys": []
+    "deploys": {}
    },
    "assumptions": [
     "Only the buyer can end it, also after the deadline. If the buyer never acts, the deposit stays (warning RW0007).",
@@ -218,7 +218,7 @@
     "companions": [],
     "other": [],
     "stuckFunds": [],
-    "deploys": []
+    "deploys": {}
    },
    "assumptions": [
     "The spender's key is safe. Whoever has it can take the limit of each period.",
@@ -323,7 +323,7 @@
     "companions": [],
     "other": [],
     "stuckFunds": [],
-    "deploys": []
+    "deploys": {}
    },
    "assumptions": [
     "This has the shape of ERC-8001 and does not implement it: no signed intents, hashes, nonces, payloads or interface. No conformance test was run.",
@@ -410,7 +410,7 @@
     "stuckFunds": [
      "Merchant"
     ],
-    "deploys": []
+    "deploys": {}
    },
    "assumptions": [
     "Only the merchant can take money out, and only to the address that deployed. If it is lost, or refuses money, everything stays (warning RW0007).",
@@ -518,7 +518,7 @@
     "companions": [],
     "other": [],
     "stuckFunds": [],
-    "deploys": []
+    "deploys": {}
    },
    "assumptions": [
     "If two owners lose their keys, the money stays, and nothing warns of that. Owners cannot be replaced.",
@@ -626,7 +626,7 @@
     "companions": [],
     "other": [],
     "stuckFunds": [],
-    "deploys": []
+    "deploys": {}
    },
    "assumptions": [
     "It never ends, so what nobody collects stays. The compiler does not warn of it.",

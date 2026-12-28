@@ -158,7 +158,7 @@ What Z3 proves of one program is in none of these classes: it is a proof about R
 | Type inference | FORMALLY_PROVED_MODEL; UNKNOWN for `reachc` | `infer_sound`, `infer_complete`, `type_unique` | Nothing relates it to Reach's checker |
 | Expression evaluation | FORMALLY_PROVED_MODEL, DIFFERENTIALLY_TESTED | `eval_iff`, `eval_deterministic`; the 25 seeds | Constructs [outside the fixtures](production-correspondence.md#coverage) |
 | Compiler lowering | DIFFERENTIALLY_TESTED | calls on the contract: the 25 seeds and the [differential check](../assurance/differential-testing.md) of 17 programs. `Fn.check_correct` is about the research compiler only | A validator that is proved |
-| State transitions | FORMALLY_PROVED_MODEL, DIFFERENTIALLY_TESTED | `call_iff`, `terminal_no_step`; 5000 sequences with every state variable; 17 programs through what can be seen | The models are transcribed by hand |
+| State transitions | FORMALLY_PROVED_MODEL, DIFFERENTIALLY_TESTED | `call_iff`, `terminal_no_step`; 5000 sequences with every state variable while the program is open; 17 programs through what can be seen | The models are transcribed by hand |
 | Payment accounting | FORMALLY_PROVED_MODEL, DIFFERENTIALLY_TESTED | `play_accounting`, `lifetime_accounting`, `reward_paid_once`; every balance after each call | Tokens and fees are not modelled |
 | Authority checks | RUNTIME_ENFORCED, FORMALLY_PROVED_MODEL, INTEGRATION_TESTED | a `require` on the caller; `withdrawal_authority`; `Authority.t.sol` | Whether the program names the right account |
 | Rollback | RUNTIME_ENFORCED, DIFFERENTIALLY_TESTED | the EVM reverts; the stored state, balances and views after each refused call. `play_skip` says what follows in the model, where undoing is a definition | — |

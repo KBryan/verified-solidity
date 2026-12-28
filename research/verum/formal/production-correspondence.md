@@ -66,7 +66,7 @@ That is a statement about these cases, and not about all programs.
 | | Interpreter and model | Interpreter and contract |
 |---|---|---|
 | Accepted or refused | yes, and why | yes; not why |
-| Who the participants are, the phase, the accounting, the deadline | every state variable, by name | every state variable, [as below](#how-the-states-are-matched) |
+| Who the participants are, the phase, the accounting, the deadline | every state variable, by name | every state variable while the program is open, [as below](#how-the-states-are-matched). After the end the contract has none, so there only the payments and the end are compared |
 | What is held, and paid to whom | every account | every account |
 | The answer | yes | yes |
 | The end | yes | yes |
@@ -82,7 +82,7 @@ The representations differ, so they are made comparable like this, and in no oth
 
 * An account of the interpreter, such as `Merchant`, is a fixed address on the EVM. A block number of the interpreter is an offset from the block of the deployment.
 * A number is one word. A `Bool` is 0 or 1. A phase is the place of its name in the `enum` that `reachc` writes, which has the names in alphabetical order.
-* `reachc` decides where a variable is stored, and does not say where. So the script does not assume it. It looks for a word that was equal to the variable after **every** accepted call, in all sequences. If there is none, that is a disagreement. If two variables have the same words, so that they could be confused, the run fails.
+* `reachc` decides where a variable is stored, and does not say where. So the script does not assume it. It looks for a word that was equal to the variable after **every** accepted call, in all sequences. If there is none, that is a disagreement. If two variables share a word, so that they could be confused, the run fails. A word that only happened to be equal every time would not be noticed.
 * The contract stores the variables that the next step needs, as `abi.encode` writes them, and the number of the step. `_reachCurrentState()` gives both. Nothing in the comparison reads the names in the emitted Solidity but those of the `enum`s.
 * A deployment that is refused has no model, because the model begins after it. It is compared between the interpreter and the contract, and counted apart.
 
@@ -95,6 +95,7 @@ on api Ops.never() checking { check(3 <= 1) } as k { k(1 - 3); next () }
 ```
 
 No call passes the check, so all claims hold and Z3 proves them.
+For each such function the script has Z3 prove that no call does; otherwise it is not taken for this limitation.
 `Reach.Optimize` computes `1 - 3` without a limit all the same, and the backend refuses the literal `-2` with `RC0000`.
 Nothing is emitted, so this is safe, and a function that can never be called is of no use.
 It is recorded in `hs/t/n/never_passes_constant.verum`, counted as `UNEXPECTED_REJECTION`, and not corrected, because the change would be in a high-risk part of the compiler and would make nothing safer.
@@ -169,7 +170,7 @@ Its hypothesis `e.armed` says that each `match` has an arm, and `armed_needed` s
 | `reachc` proves a false claim of these functions | `verum-lean-fixtures.py verifier` | `ci.yml` |
 | The contract does something else on these calls | `verum-lean-fixtures.py evm` | `ci.yml` |
 | The model or the contract does something else when a recipient refuses | the fixtures `*-refusals` | `verum-lean.yml`, `ci.yml` |
-| Any of these, on 25 seeds | `verum-correspondence.py` | `ci.yml`, once a week and by hand |
+| Any of these, on 25 seeds | `verum-correspondence.py` | `ci.yml`: one seed for each pull request, and all once a week and by hand |
 | A principal theorem says less | `lake comparator` against `Statements.lean` and `StatementsProtocol.lean` | `verum-lean.yml` |
 | An axiom or an unfinished proof | `Tests/Audit.lean` | `verum-lean.yml` |
 | **The parser and the specification disagree** | nothing here: everything shares the parser | |
