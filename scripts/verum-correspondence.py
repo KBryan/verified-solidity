@@ -207,7 +207,9 @@ def never(text, function, cases, tmp):
     must not, and the verifier must prove `false` behind the same checks."""
     if any(c["expect"].get("failure") != "check" for c in cases):
         return False
-    alone, n = re.subn(r"(on api Ops\.\w+\(a, b\) .*?) ?as k \{.*", r"\1 as k { assert(0 == 1); k(0); next () }", F.alone(text, function))
+    text = F.alone(text, function)
+    answer = "0 == 1" if re.search(r"^\s+\w+: \(UInt, UInt\) -> Bool", text, re.M) else "0"
+    alone, n = re.subn(r"(on api Ops\.\w+\(a, b\) .*?) ?as k \{.*", r"\1 as k { assert(0 == 1); k(%s); next () }" % answer, text)
     return n == 1 and set(verdicts(alone, tmp)[0][function]) <= set(KNOWN)
 
 
@@ -634,6 +636,9 @@ def self_test(out):
     expect("  is known, so the exit code is", exit_code(r["findings"]), 0)
     got, r = outcomes("claims", dead, "verifier")
     expect("  and so it is where claims are judged", (got, exit_code(r["findings"])), ({UNEXPECTED: 1, AGREES: 1}, 0))
+    truth = program("checking { check(3 <= 1) } as k { k(1 - 3 <= a)").replace("-> UInt", "-> Bool")
+    got, r = outcomes("guarded", truth, "verifier")
+    expect("  and where the function gives a Bool", (got, exit_code(r["findings"])), ({UNEXPECTED: 1}, 0))
     shared = program("checking { check(3 <= 1) } as k { k(h(b))", "as k { k(a)", top="fn h(x: UInt) -> UInt = if x == x { 1 - 3 } else { x }")
     got, r = outcomes("guarded", shared, "verifier")
     expect("  and where the constant is in a function that it calls", (got, r["evm"], exit_code(r["findings"])), ({UNEXPECTED: 1, AGREES: 1}, {AGREES: n}, 0))
