@@ -61,6 +61,8 @@ self_test() {
   try false "a spec and code" 'echo x >specs/new.md; echo x >>hs/A.hs'
   try false "only code" 'echo x >>hs/A.hs'
   try false "nothing" ':'
+  # scripts/check-learn-verum.py reads it, and a push to main publishes it.
+  try false "only the Learn Verum guide" 'echo x >docs/Learn-Verum.html'
   try false "a script in specs" 'echo x >specs/a.sh'
   try false "a program in specs" 'echo x >specs/a.verum'
   try false "a file moved into specs" 'mv docs/moves.md specs/moves.md'
