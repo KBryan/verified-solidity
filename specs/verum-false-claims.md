@@ -136,8 +136,8 @@ IMPORTANT: Execute every step in order, top to bottom.
 - `usage: check-verum-false-claims.py FIRST COUNT OUTDIR`, or `--self-test`.
 - Run the interpreter first: 150 sequences of up to 8 calls. Its exit code 4 is a false claim, 0 and 5 are `NOTHING_SEEN`, 2 and 3 are `INVALID_PROGRAM`. Compile only the programs with a false claim; the others can show nothing. This saves about a third of the work.
 - Compile with `--sol --disable-reporting --no-smt-cache --verify-timeout 5000 --diagnostics`.
-- Match claims by line and kind. An invariant that calls a function is also matched by the line of the check in the function.
-- `reachc` lists a repeated claim once. If the diagnostics have omitted repeats and the claim is not among them, compile again with the other claims taken out before calling it a `FALSE_PROOF`.
+- Match claims by line and kind. An invariant that calls a function is also matched by the line of the check in the function. An invariant that a call makes false must be refused after a call. A refusal for the order of a map counts only if the map had two entries.
+- `reachc` lists a repeated claim once. If the diagnostics have omitted repeats and the claim is not among them, compile again with the other assertions as `enforce` before calling it a `FALSE_PROOF`. Do not take them out: the false proof can rest on what they let the verifier assume.
 - Outcomes: `REFUSED`, `UNDECIDED`, `NOTHING_SEEN`, `FALSE_PROOF`, `INVALID_PROGRAM`, `INFRASTRUCTURE_FAILURE`. Exit 0, 1, 2 or 3, as in the other scripts.
 
 ### 4. Show that it notices faults
@@ -153,7 +153,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 - Write the evidence as in `evidence/correspondence`: question, method, versions, results, threats to validity.
 
 ### 6. Add it to CI and to the documents
-- A step in `verum-semantics`: the self-test, then a fixed range of seeds that is the same for each pull request. On the weekly schedule, use the run number as the first seed and four times as many programs.
+- A step in `verum-semantics`: the self-test, then a fixed range of seeds that is the same for each pull request. On the weekly schedule, use four times as many programs, and the run number times that as the first seed, so that no two runs have the same.
 - Do not add a list of known failures: the point is that there are none.
 - CI logs are public. When the scheduled run finds something, print the seed and the kind, and not the program.
 - `AGENTS.md`: the commands. `assurance/README.md`: what is covered now, and the limits below.

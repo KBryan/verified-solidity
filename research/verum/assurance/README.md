@@ -80,7 +80,7 @@ The interpreter and the scripts are not in the trusted base: a mistake in them h
 4. **The interpreter was run on programs that the verifier refuses.** For 13 of the 17 that were tried, it found calls that make the claim false, so those refusals are right, and not caution.
    They include a program that an earlier verifier accepted.
    In the other four the mistake is a type, a missing case, a secret that leaks, and a construct that it does not support.
-5. **Random protocols with false claims were given to the verifier**: of 1000, the interpreter or the way they are made shows 770 to have one, and the verifier refused each of these claims.
+5. **Random protocols with false claims were given to the verifier**: of 1000, the interpreter or the way they are made shows 807 to have one, and the verifier refused each of these claims.
    Six mistakes that it had, in old releases or put back by a patch, were all noticed.
    [The report](../evidence/false-claims/README.md) says what this does not show.
 
