@@ -9,14 +9,17 @@ module Reach.Test_VerumInterp
 where
 
 import Control.Monad
+import qualified Data.Aeson as AE
 import qualified Data.Aeson.Types as A
-import Data.List (isInfixOf, isPrefixOf)
+import qualified Data.ByteString.Lazy.Char8 as BL
+import Data.List (isInfixOf, isPrefixOf, nub, sort)
 import qualified Data.Text as T
 import System.Directory
 import System.FilePath
 import Test.Hspec
 import VerumCalls
 import VerumInterp
+import VerumSyntax
 
 ethereum, algorand :: Integer
 ethereum = 2 ^ (256 :: Integer) - 1
@@ -119,9 +122,9 @@ spec_verumInterp = describe "Verum's reference interpreter" $ do
   it "uses the compiler's lexer, parser and syntax tree, and nothing else of it" $ do
     let dirs = ["app/verum-interp", "app/verum-interp/lib"]
     fs <- concat <$> forM dirs (\d -> map (d </>) . filter ((== ".hs") . takeExtension) <$> listDirectory d)
-    length fs `shouldBe` 3
+    length fs `shouldBe` 4
     used <- concat <$> forM fs (fmap (filter (\l -> "import" `isPrefixOf` l && "Reach" `isInfixOf` l) . lines) . readFile)
-    used
+    sort (nub used)
       `shouldBe` [ "import Reach.Verum.Lexer (lexVerum)"
                  , "import Reach.Verum.Parser (parseVerum)"
                  , "import Reach.Verum.Syntax"
@@ -300,3 +303,19 @@ spec_verumInterp = describe "Verum's reference interpreter" $ do
     "thisConsensusSecs()" `no` "`thisConsensusSecs`"
     "m.size()" `no` "`m.size`"
     "Map.sum(m)" `no` "`Map.sum`"
+
+  it "writes the functions as the parser read them, and gives them no meaning" $ do
+    let written step = syntax "t.verum" (unlines ["verum 0.1", "fn f(a: UInt) -> Bool = " <> step])
+        body e = "{\"body\":{\"expr\":" <> e <> "},\"kind\":\"fn\",\"line\":2,\"name\":\"f\",\"params\":[[\"a\",{\"name\":\"UInt\"}]],\"result\":{\"name\":\"Bool\"}}"
+        is e j = fmap (map AE.toJSON) (written e) `shouldBe` Right [maybe AE.Null id (AE.decode (BL.pack (body j)))]
+    -- Which operator binds first is for the parser to say. A number is as the
+    -- lexer gives it: without `_`, and not yet read.
+    "a + 0x1_0 * 2 < 3" `is` "{\"binary\":[\"<\",{\"binary\":[\"+\",{\"name\":\"a\"},{\"binary\":[\"*\",{\"number\":\"0x10\"},{\"number\":\"2\"}]}]},{\"number\":\"3\"}]}"
+    "not a or b" `is` "{\"binary\":[\"||\",{\"not\":{\"name\":\"a\"}},{\"name\":\"b\"}]}"
+    "[a]" `is` "{\"unsupported\":{\"line\":2,\"what\":\"an array\"}}"
+    written "a +" `shouldSatisfy` either ("line 3: " `isPrefixOf`) (const False)
+
+  it "writes each function of each program that the Lean model reads" $
+    forM_ [("02-calculator/index", 5), ("02-calculator/rejected-average", 2), ("04-inventory/index", 4)] $ \(f, n) -> do
+      src <- readFile ("../examples/verum" </> f <> ".verum")
+      fmap length (syntax f src) `shouldBe` Right (n :: Int)

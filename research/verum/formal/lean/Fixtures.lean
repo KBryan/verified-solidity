@@ -1,5 +1,5 @@
 import Lean.Data.Json
-import Verum
+import Import
 
 /-!
 # Replays fixtures on the model
@@ -89,24 +89,9 @@ def reasonName : Reason → String
   | .funds => "funds"
   | .recipient => "recipient"
 
-/-! ## Expressions: `expressions.verum` -/
+/-! ## Expressions
 
-def a : Expr := .var "a"
-def b : Expr := .var "b"
-
-def functions : List (String × Expr) :=
-  let half := Expr.cmp .gt (.arith .div a b) (.uint 1)
-  [ ("add", .arith .add a b), ("sub", .arith .sub a b), ("mul", .arith .mul a b)
-  , ("div", .arith .div a b), ("rem", .arith .mod a b)
-  , ("less", .cmp .lt a b), ("lessEq", .cmp .le a b)
-  , ("greater", .cmp .gt a b), ("greaterEq", .cmp .ge a b)
-  , ("same", .eq a b), ("differ", .ne a b)
-  , ("both", .and (.cmp .gt b (.uint 0)) half), ("either", .or (.eq b (.uint 0)) half)
-  , ("distance", .ite (.cmp .lt a b) (.arith .sub b a) (.arith .sub a b))
-  , ("order", .arith .add (.arith .sub a b) (.arith .mul a b))
-  , ("bound", .letE "s" (.arith .add a b) (.arith .mul (.var "s") (.var "s")))
-  , ("claimed", .assertE (.cmp .le a b) (.arith .sub b a))
-  , ("checked", .checkE (.cmp .gt b (.uint 0)) (.arith .div a b)) ]
+The functions are those that the production parser read: see `Import`. -/
 
 def word : Value → Option Word
   | .uint w => some w
@@ -123,24 +108,25 @@ def agrees (want : Option (Except Target.Halt Target.Stack)) :
     | some (.error h') => h == h'
     | _ => false
 
-/-- One case, on the evaluator and on both forms of the compiled code. -/
-def expressionCase (j : Json) : Read (Option String) := do
+/-- One case, on the evaluator and on both forms of the compiled code. That
+the last two agree with the first is a theorem, `Fn.check_correct` and
+`compile_erased_correct`, so there a difference would be one of running it. -/
+def expressionCase (functions : Import.Functions) (j : Json) : Read (Option String) := do
   let name ← (← j.getObjVal? "function").getStr?
-  let some e := functions.lookup name | .error s!"unknown function: {name}"
-  let args ← (← j.getObjVal? "args").getArr?
-  let #[x, y] := args | .error "two arguments are needed"
-  let x ← wordOf x
-  let y ← wordOf y
+  let some f := functions.lookup name | .error s!"unknown function: {name}"
+  let args ← (← (← j.getObjVal? "args").getArr?).toList.mapM wordOf
+  if f.params.map (fun p => p.2.same .uint) ≠ args.map (fun _ => true) then
+    .error s!"arguments that are not those of {name}"
   let want ← j.getObjVal? "expect"
-  let layout : Layout := [some "b", some "a"]
-  let some guarded := compile .guarded layout e | .error s!"not compiled: {name}"
-  let some erased := compile .erased layout e | .error s!"not compiled: {name}"
-  let guarded := Target.run guarded [y, x]
-  let erased := Target.run erased [y, x]
-  let source := eval [("a", .uint x), ("b", .uint y)] e
+  let some guarded := compile .guarded f.layout f.body | .error s!"not compiled: {name}"
+  let some erased := compile .erased f.layout f.body | .error s!"not compiled: {name}"
+  let stack := args.reverse
+  let guarded := Target.run guarded stack
+  let erased := Target.run erased stack
+  let source := eval ((f.params.map Prod.fst).zip (args.map .uint)) f.body
   let (got, target, both) : Json × Option (Except Target.Halt Target.Stack) × Bool :=
     match source with
-    | .ok v => (Json.mkObj [("value", valueJson v)], (word v).map fun w => .ok [w, y, x], true)
+    | .ok v => (Json.mkObj [("value", valueJson v)], (word v).map fun w => .ok (w :: stack), true)
     | .error (.fail f) =>
       (Json.mkObj [("failure", failureName f)], some (.error (.revert f.code)), f.classify = .refusal)
     | .error .stuck => (Json.mkObj [("failure", "stuck")], none, false)
@@ -148,6 +134,27 @@ def expressionCase (j : Json) : Read (Option String) := do
   if ¬ agrees target guarded then return some s!"{name}: the guarded code differs: {repr guarded}"
   if both ∧ ¬ agrees target erased then return some s!"{name}: the erased code differs: {repr erased}"
   return none
+
+/-! ## Programs that were transcribed by hand
+
+The theorems about a program are about a function of `Verum/Examples`. This
+compares it with what the production parser reads in the program. -/
+
+def transcribed : List (String × List (String × Fn)) :=
+  [ ("examples/verum/02-calculator/index.verum",
+      [ ("min", Calculator.min), ("max", Calculator.max), ("average", Calculator.average)
+      , ("Calc_divide", Calculator.divide) ])
+  , ("examples/verum/02-calculator/rejected-average.verum", [("average", Calculator.badAverage)]) ]
+
+/-- One function that a theorem is about. -/
+def transcriptionCase (program : String) (functions : Import.Functions) (j : Json) :
+    Read (Option String) := do
+  let name ← (← j.getObjVal? "function").getStr?
+  let some f := (transcribed.lookup program).bind (·.lookup name)
+    | .error s!"no theorem is about {name} of {program}"
+  let some g := functions.lookup name | .error s!"unknown function: {name}"
+  if Import.same f g then return none
+  return some s!"{name}: the program has another function than the theorems: {repr g.body}"
 
 /-! ## Protocols -/
 
@@ -350,10 +357,20 @@ def protocolCase (m : Model) (accounts : List Address) (j : Json) : Read (Option
 
 /-! ## Files -/
 
+/-- The functions of the program, as the production parser read them. -/
+def syntaxOf (head : Json) : Read Import.Functions := do
+  Import.program (← (← head.getObjVal? "syntax").getArr?).toList
+
 /-- What replays a case of a file with this header. -/
 def caseOf (kind program : String) (head : Json) : Read (Json → Read (Option String)) :=
   match kind with
-  | "expression" => .ok expressionCase
+  | "expression" => return expressionCase (← syntaxOf head)
+  | "transcription" => do
+    let some fs := transcribed.lookup program | .error s!"no theorem is about {program}"
+    -- Each of them has a case, so that none is forgotten.
+    let named ← (← (← head.getObjVal? "functions").getArr?).toList.mapM Json.getStr?
+    if named ≠ fs.map Prod.fst then .error s!"theorems are about {fs.map Prod.fst}, and not {named}"
+    return transcriptionCase program (← syntaxOf head)
   | "protocol" => do
     let some m := models.lookup program | .error s!"no model of {program}"
     let accounts ← (← (← head.getObjVal? "accounts").getArr?).toList.mapM addressOf

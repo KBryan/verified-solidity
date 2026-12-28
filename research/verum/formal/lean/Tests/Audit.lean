@@ -81,6 +81,18 @@ elab "#audit " root:ident : command => do
 /-- info: 'Verum.infer_sound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Verum.infer_sound
 
+/-- info: 'Verum.infer_complete' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.infer_complete
+
+/-- info: 'Verum.infer_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.infer_iff
+
+/-- info: 'Verum.type_unique' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.type_unique
+
+/-- info: 'Verum.Fn.check_iff' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.Fn.check_iff
+
 /-- info: 'Verum.cover_selects' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Verum.cover_selects
 
@@ -110,6 +122,9 @@ elab "#audit " root:ident : command => do
 
 /-- info: 'Verum.compile_total' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Verum.compile_total
+
+/-- info: 'Verum.Fn.check_correct' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.Fn.check_correct
 
 /-- info: 'Verum.verified_erasure' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Verum.verified_erasure

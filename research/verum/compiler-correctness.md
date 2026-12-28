@@ -5,12 +5,13 @@ Each statement says how it is known: **proved** (by Z3, for each program), **enf
 No model checker is used, and no part of the compiler is itself proved correct.
 
 A small core of Verum has [a formal semantics](formal/README.md) in Lean, with a proof that a research compiler preserves it; that is not a proof about this compiler.
+[What connects the two](formal/production-correspondence.md) is tested: the model reads functions from the production parser, and the same cases are run on the model, the interpreter and the contract, and compared with what Z3 proves.
 
 ## Guarantees by layer
 
 | Property | Verum | Reach | Backend | Evidence |
 |---|---|---|---|---|
-| Arithmetic safety | Always on; a program cannot turn it off (enforced) | One theorem for each operation that could go wrong (proved); operations that ranges show to be safe are skipped | Proved operations are emitted `unchecked` in Solidity. TEAL's own arithmetic also stops on overflow | level 02, `sol_only` golden tests |
+| Arithmetic safety | Always on; a program cannot turn it off (enforced) | One theorem for each operation that could go wrong (proved); operations that ranges show to be safe, or on numbers with a result that is a `UInt`, are skipped | Proved operations are emitted `unchecked` in Solidity. TEAL's own arithmetic also stops on overflow | level 02, `sol_only` golden tests |
 | Asset conservation | Same as Reach | Transfers are covered by the balance, and it is zero at the end (proved) | The balance is tracked in the contract's state; tokens are measured before and after | levels 06, 08, 09; fuzzed treasury |
 | Authorization | Only what the author writes | `check` is a run-time check that proofs can use; `assert` is proved | `require` on `msg.sender` | level 10; [`limits`](evidence/limits) |
 | Information flow | `reveal` marks what leaves a participant | `unknowable` is decided on a graph of who knows what (proved, for an ideal hash) | A commitment is a hash of the value and a salt | levels 05 and 06 |

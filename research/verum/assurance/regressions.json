@@ -139,6 +139,38 @@
    ]
   },
   {
+   "id": "constant-arithmetic",
+   "area": "Arithmetic range checks",
+   "commits": [
+    "e7f8eb9"
+   ],
+   "property": "Arithmetic on two numbers of the program is accepted only if its exact result is a `UInt`, as for any other arguments.",
+   "cases": [
+    {
+     "program": "hs/t/n/constant_arith_verum.verum",
+     "outcome": "rejected",
+     "category": "arithmetic_overflow",
+     "claims": [
+      "add overflow",
+      "sub wraparound"
+     ]
+    },
+    {
+     "program": "hs/t/n/sol_only_constant_arith.rsh",
+     "outcome": "rejected",
+     "category": "arithmetic_underflow",
+     "claims": [
+      "sub wraparound"
+     ]
+    },
+    {
+     "program": "hs/t/y/constant_arith_verum.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  },
+  {
    "id": "reduce-order",
    "area": "Map reduction order independence",
    "commits": [

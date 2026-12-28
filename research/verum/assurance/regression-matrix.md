@@ -56,6 +56,9 @@ The other corrections were not undone here.
 |  |  |  | [`muldiv_product_verum.verum`](../../../hs/t/n/muldiv_product_verum.verum) | refused: `arithmetic_overflow` (mul overflow) | nothing is emitted |
 |  |  |  | [`sol_only_muldiv_product.rsh`](../../../hs/t/y/sol_only_muldiv_product.rsh) | verifies |  |
 |  |  |  | [`index.rsh`](../../../examples/muldiv-bank/index.rsh) | verifies |  |
+| constant-arithmetic | Arithmetic on two numbers of the program is accepted only if its exact result is a `UInt`, as for any other arguments. | none: always required | [`constant_arith_verum.verum`](../../../hs/t/n/constant_arith_verum.verum) | refused: `arithmetic_overflow` (add overflow; sub wraparound) | nothing is emitted |
+|  |  |  | [`sol_only_constant_arith.rsh`](../../../hs/t/n/sol_only_constant_arith.rsh) | refused: `arithmetic_underflow` (sub wraparound) | nothing is emitted |
+|  |  |  | [`constant_arith_verum.verum`](../../../hs/t/y/constant_arith_verum.verum) | verifies |  |
 | reduce-order | A `Map.reduce` is accepted only if its result is proved not to depend on the order of the entries. | `f130273` (#120) | [`map_reduce_order.rsh`](../../../hs/t/n/map_reduce_order.rsh) | refused: `assertion` (Map.reduce must give the same result for every order of the entries) | nothing is emitted |
 |  |  |  | [`sol_only_reduce_sum.rsh`](../../../hs/t/n/sol_only_reduce_sum.rsh) | refused: `invariant_not_preserved` (sum) | nothing is emitted |
 |  |  |  | [`map_reduce_order.rsh`](../../../hs/t/y/map_reduce_order.rsh) | verifies |  |

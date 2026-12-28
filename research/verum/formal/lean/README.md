@@ -19,7 +19,9 @@ lake exe verum-fixtures Fixtures/*.jsonl
 | `Verum/Protocol/` | Ledgers and payments; contracts, steps, rollback, reachable worlds |
 | `Verum/Examples/` | Levels 02 and 04 of the playground, the merchant treasury, the coordination example |
 | `Tests/` | Tests that run in the build, and the audit of axioms |
+| `Import.lean` | What reads the syntax trees of the production parser, and refuses what the core does not have |
 | `Fixtures.lean`, `Fixtures/` | What replays recorded cases, and the cases |
+| `Statements.lean`, `comparator.json` | What the principal theorems say, without proofs |
 
 Definitions specific to one example, such as the phases of a job, stay in `Examples`.
 
@@ -32,6 +34,16 @@ Definitions specific to one example, such as the phases of a job, stay in `Examp
 
 The axioms are `propext`, `Quot.sound` and `Classical.choice`, which are Lean's own.
 `Tests/Audit.lean` records those of each principal theorem.
+
+## Statements
+
+`Statements.lean` has the statements of eleven theorems, each with `sorry`, and the predicates that they use.
+`lake comparator` checks that the theorems in `Verum/` say the same, and use no other axiom.
+So a theorem cannot become weaker by accident.
+If it is meant to change, change both, and explain it in the pull request.
+Nothing imports this file, and the audit does not cover it.
+
+The script runs the comparator without its sandbox, which needs Linux and is for proofs by somebody who is not trusted.
 
 ## Fixtures
 
@@ -47,13 +59,19 @@ The first line is a header:
 |---|---|
 | `format` | `verum-conformance/1`. Another one is refused |
 | `semantics` | `verum-core/1`, the version of the semantics |
-| `kind` | `expression` or `protocol` |
+| `kind` | `expression`, `transcription` or `protocol` |
+| `syntax` | of the first two: each function, as `verum-interp syntax` writes it |
+| `functions` | of `transcription`: the functions that theorems are about |
 | `program`, `sha256` | the source, and its digest when this was recorded |
 | `accounts` | the accounts whose balances are compared |
 | `origin`, `seed`, `traces`, `calls` | how the cases were made |
 
 A case of `expression` has a `function` of the program, its `args`, and `expect`, which has a `value` or a `failure`: `overflow`, `underflow`, `divByZero`, `assertion` or `check`.
 The evaluator, the guarded code and, where no obligation fails, the erased code must all give it.
+
+The model takes the functions from `syntax`, and has no copy of its own.
+
+A case of `transcription` has a `function`, which must be the same expression as the one in `Verum/Examples` that the theorems are about.
 
 A case of `protocol` has `steps`.
 Each has an `action`, `args`, `caller`, `payment` and `time`, and `expect` has what can be seen after it:
@@ -70,15 +88,23 @@ The initial environment of a protocol is its first step, which is the first publ
 
 ```bash
 scripts/verum-lean-fixtures.py check     # does the interpreter still do what is recorded?
-scripts/verum-lean-fixtures.py verifier  # does reachc fail to prove just what can fail?
+scripts/verum-lean-fixtures.py verifier  # does reachc fail to prove what can fail?
+scripts/verum-lean-fixtures.py evm       # does the contract of random-guarded.verum do what is recorded?
+scripts/verum-lean-fixtures.py explore 7 # all of it, on other random functions; nothing is recorded
 scripts/verum-lean-fixtures.py write     # record again, after a change that is meant
 ```
 
-These need `verum-interp` and `reachc`, so CI for Lean does not run them.
+These need `verum-interp` and `reachc`, so the first three run in the job `verum-semantics` of `ci.yml`, and not in the workflow for Lean.
+CI never records anything.
+
+`random-claims.verum` and `random-guarded.verum` are made by `scripts/verum_functions.py` from seed 1.
+`check` also tests that they are what it makes.
 
 A disagreement has one of these causes, and the first thing to do is to find out which:
 the model is wrong about Verum;
 the interpreter is;
 a program was transcribed wrongly by hand;
+the exporter or `Import.lean` is wrong;
+`reachc` is;
 the program has changed since;
 or the specification allows both, and has to be made clearer.

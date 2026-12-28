@@ -2,7 +2,8 @@
 {-# LANGUAGE NoOverloadedStrings #-}
 
 -- | The reference interpreter of Verum, for scripts/check-verum-differential.sh.
--- It writes a header and then traces, one JSON object on each line.
+-- It writes a header and then traces, one JSON object on each line. `syntax`
+-- runs nothing: it writes each function as the parser of the compiler read it.
 --
 -- Exit codes: 0; 1, this command was not used as it says; 2, a program or a
 -- trace that makes no sense; 3, something that the interpreter does not
@@ -20,6 +21,7 @@ import System.IO
 import Text.Read (readMaybe)
 import VerumCalls
 import VerumInterp
+import VerumSyntax
 
 main :: IO ()
 main =
@@ -44,7 +46,13 @@ main =
       cs <- forM ls $ \l -> either (quit 2) return (A.eitherDecode l >>= A.parseEither decode)
       when (null cs) $ quit 2 "no traces"
       write pr (map (rerun pr) cs)
-    _ -> quit 1 "usage: verum-interp generate SEED TRACES CALLS FILE.verum\n       verum-interp run FILE.verum < TRACES"
+    ["syntax", fp] ->
+      (syntax fp <$> readFile fp) >>= \case
+        Left e -> quit 2 (fp <> ": " <> e)
+        Right fs -> do
+          BL.putStrLn $ A.encode $ syntaxHeader fp
+          forM_ fs $ BL.putStrLn . A.encode
+    _ -> quit 1 "usage: verum-interp generate SEED TRACES CALLS FILE.verum\n       verum-interp run FILE.verum < TRACES\n       verum-interp syntax FILE.verum"
   where
     -- Ethereum's
     largest = 2 ^ (256 :: Integer) - 1

@@ -158,4 +158,24 @@ def compileArgs (m : Mode) (Δ : Layout) : Fields → Option Code
 
 end
 
+/-! ## What it supports -/
+
+mutual
+
+/-- No records, data types or `match`. -/
+def Expr.supported : Expr → Bool
+  | .uint _ | .bool _ | .unit | .var _ => true
+  | .arith _ a b | .cmp _ a b | .eq a b | .and a b | .or a b | .letE _ a b
+  | .assertE a b | .checkE a b => a.supported && b.supported
+  | .not a => a.supported
+  | .ite c t e => c.supported && (t.supported && e.supported)
+  | .call args b => args.supported && b.supported
+  | .record _ | .proj _ _ | .ctor _ _ _ | .matchE _ _ => false
+
+def Fields.supported : Fields → Bool
+  | .nil => true
+  | .cons _ e fs => e.supported && fs.supported
+
+end
+
 end Verum
