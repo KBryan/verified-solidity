@@ -22,9 +22,11 @@ The author of the tool, an AI agent, also wrote the models, and no independent p
   And in 10 of the 12 pairs that were compared, somebody first had to accept a harmless difference.
 - **The second is the one to go by**, and by its own rule the result is little.
   The models forbid 8 of the 19 mistakes; it found 5 of these 8, and the rule asked for 6.
-  Counted again with a wrong name in that rule corrected, it is 7 of 19 and 7 of 8, but that was decided when the results were known.
+  Counted again with the corrected tool, the right name for one kind of difference, and a stricter rule, it is 7 of 19 with one choice of random calls and 6 of 19 with three others.
+  That count was decided when the results were known.
 - **In the third, the five that were found are nearly copies of one contract.**
   It says little about reentrancy in other designs.
+  All six needed an accepted difference too, for between a quarter and a half of the calls.
 
 In these tests it found:
 
@@ -47,7 +49,7 @@ The [results, with every miss](https://github.com/KBryan/verified-solidity/tree/
 
 The repository has two treasuries with three owners.
 A payment needs two of them, but in `Bad.sol` the owner who proposes a payment can also approve it.
-You need `reachc` 0.1.16 or later, `z3`, `solc`, and Foundry's `forge`, `cast` and `anvil`.
+You need `reachc` 0.1.16 or later, `z3`, `solc` 0.8.26 or a later 0.8 on your `PATH`, and Foundry's `forge`, `cast` and `anvil`.
 
 Start a local chain in one terminal, with no options, so that the addresses are those in the example:
 
@@ -108,7 +110,8 @@ Whether you chose the right ones is not proved; see @{seclink("guide-verum-guara
 
 The model does not have to do everything that the contract does.
 But the tool must be told about every function, and a function that the model does not have is not compared.
-Give a reason for each, and read the list again at the end:
+Give a reason for each, and read the list again at the end.
+A `view` is compared only if the adapter names it in `look`, so name every one that shows who has what:
 
 ```json
 "functions": {
@@ -159,8 +162,12 @@ Read what the report lists as not compared.
   At most one ERC-20 token is; one that charges a fee is refused, and a mistake about allowances is not seen.
 - **A loss of somebody who used the contract before**, unless you name them.
   The model has what everybody else holds as one number, so money that moves between two of them changes nothing.
-- A change that no view shows, made by a call from inside a payment.
-  The report counts the calls where this is possible.
+- **A change that nothing compared shows**, until a later call shows it.
+  The tool looks at what is stored only after a call from inside a payment that the model refuses.
+- **A back door.**
+  The functions are found by a search in the bytecode, which can miss some, and a function for unknown calls is tried only with random ones.
+  In a test, a treasury that paid everything to one secret call gave `no-difference-found`.
+  So read the code of a contract whose author you do not trust.
 - Reentering without a payment in ether, or more than once in a call.
 - Bugs that need many steps in the right order.
   By default it tries 500 sequences of 16 random calls.
@@ -170,11 +177,13 @@ Read what the report lists as not compared.
 ## {#guide-verum-hunt-report} Before you start, and if you find something
 
 Hunt only in your own contracts, or in those with a published bug bounty or security policy, and follow its rules.
+An attack that is over and published can be studied too, at a block before it.
 `hunt.json` must say which it is, but the tool cannot check that.
 
 The tool sends no transaction: it gives Foundry the address of a relay that passes on six methods, all of them reads.
 The RPC provider can still see which contract you read.
 Its URL is a secret, so set `VERUM_HUNT_RPC_URL` in your environment, and put it in no file.
+Your shell may keep what you type in one; `read -rs VERUM_HUNT_RPC_URL && export VERUM_HUNT_RPC_URL` asks for it instead.
 An adapter is code that runs on your computer: read one from somebody else before you run it.
 
 If you find something:
@@ -184,4 +193,5 @@ If you find something:
 1. Tell the contact that the project names for this, privately.
    Do not open a public issue or pull request, and do not post it.
 1. Send the calls of `case.json`, the block, and the hash of the code.
+   Do not send the file as it is, because it has a path of your computer.
 1. Publish only after it is corrected, and agree on when with the project.

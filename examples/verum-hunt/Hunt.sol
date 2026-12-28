@@ -35,6 +35,40 @@ pragma solidity ^0.8.26;
 // that come from test_hunt() itself and not from a call to this contract.
 
 interface Vm {
+    struct ChainInfo {
+        uint256 forkId;
+        uint256 chainId;
+    }
+
+    struct StorageAccess {
+        address account;
+        bytes32 slot;
+        bool isWrite;
+        bytes32 previousValue;
+        bytes32 newValue;
+        bool reverted;
+    }
+
+    struct AccountAccess {
+        ChainInfo chainInfo;
+        uint8 kind;
+        address account;
+        address accessor;
+        bool initialized;
+        uint256 oldBalance;
+        uint256 newBalance;
+        bytes deployedCode;
+        uint256 value;
+        bytes data;
+        bool reverted;
+        StorageAccess[] storageAccesses;
+        uint64 depth;
+        uint64 oldNonce;
+        uint64 newNonce;
+    }
+
+    function startStateDiffRecording() external;
+    function stopAndReturnStateDiff() external returns (AccountAccess[] memory);
     function createSelectFork(string calldata url, uint256 blockNumber) external returns (uint256);
     function setEvmVersion(string calldata version) external;
     function envString(string calldata name) external view returns (string memory);
@@ -150,6 +184,8 @@ abstract contract Hunt {
 
     // The target accepted the call from inside, and the model refused it.
     bool private modelRefused;
+    // That call left something stored that was not there before it.
+    bool private stored;
     mapping(address => bool) private hasCode;
     Inner private planned;
     // The target accepted a call from inside the last one.
@@ -369,7 +405,7 @@ abstract contract Hunt {
         // Before the snapshot, so that going back to it does not plan it again.
         Inner memory inner = planned;
         delete planned;
-        (inside, modelRefused) = (false, false);
+        (inside, modelRefused, stored) = (false, false, false);
         string memory name = vm.toString(toTarget.length < 4 ? bytes("") : abi.encodePacked(bytes4(toTarget)));
         string memory accepted = vm.envString("HUNT_ACCEPTED");
         bool undo = vm.contains(accepted, string.concat("|", name, " "));
@@ -425,17 +461,13 @@ abstract contract Hunt {
         if (inside) {
             Result memory n = run(model, inner.by, inner.value, inner.toModel, 0, address(0));
             // Some contracts do nothing where the model refuses. Then everything
-            // below must be as if that call had not been made: its caller still
-            // has what it was given for it.
+            // below must be as if that call had not been made. A refused call
+            // leaves its caller what it was given for it, so `n` is right for that.
             modelRefused = !n.ok;
             if (n.ok && inner.answers && keccak256(innerT) != keccak256(n.ret)) {
                 return differs("different-answer", string.concat(vm.toString(innerT), " / ", vm.toString(n.ret)));
             }
             for (uint256 i = 0; i < actors.length; i++) {
-                if (modelRefused) {
-                    if (actors[i] == inner.by) m.paid[i] += inner.value;
-                    continue;
-                }
                 m.paid[i] += n.paid[i];
                 // Both began with `each`. What is spent can be more than that.
                 unchecked {
@@ -469,6 +501,8 @@ abstract contract Hunt {
         }
         look();
         if (modelRefused && bytes(kind).length == 0) {
+            // It may show much later, or in a call that hunt.json accepts.
+            if (stored) return differs("different-storage", "");
             inside = false;
             line("nothing");
         }
@@ -482,7 +516,9 @@ abstract contract Hunt {
     {
         if (inner.by == address(0)) return (run(target, who, value, data, 0, address(0)), "", "");
         Reenterer(payable(inner.by)).plan(target, inner.value, inner.toTarget);
+        vm.startStateDiffRecording();
         r = run(target, who, value, data, inner.value, inner.by);
+        Vm.AccountAccess[] memory all = vm.stopAndReturnStateDiff();
         (bool made, bool accepted, bytes memory a) = Reenterer(payable(inner.by)).result();
         if (!r.ok) {
             // Nothing has happened. If reentering is why, that is no loss to
@@ -491,11 +527,61 @@ abstract contract Hunt {
             return (r, r.ok ? "undone" : "not-made", "");
         }
         inside = accepted;
-        if (!accepted) {
+        if (accepted) {
+            stored = stores(all, inner.by);
+        } else {
             // It still has what it was given for its call.
             for (uint256 i = 0; i < actors.length; i++) if (actors[i] == inner.by) r.paid[i] -= inner.value;
         }
         return (r, accepted ? "accepted" : made ? "refused" : "not-made", a);
+    }
+
+    // Did the call that `by` made on the target leave any storage, of any
+    // contract, other than it was? What it changes and puts back, such as a
+    // lock, does not count.
+    function stores(Vm.AccountAccess[] memory all, address by) private view returns (bool) {
+        uint256 from = 0;
+        // 0 is a call. The first on the target is the outer one, which `by` may
+        // have made too; from inside, `by` makes one and no other.
+        while (all[from].kind != 0 || all[from].account != target) from++;
+        do from++;
+        while (all[from].kind != 0 || all[from].accessor != by || all[from].account != target);
+        // What it does is deeper, up to the next one that is not. 6 is the
+        // rest of a call, after one that it made.
+        uint256 end = from + 1;
+        while (
+            end < all.length
+                && (all[end].depth > all[from].depth || (all[end].depth == all[from].depth && all[end].kind == 6))
+        ) end++;
+        for (uint256 i = from; i < end; i++) {
+            // 4 is a new contract.
+            if (all[i].kind == 4 && !all[i].reverted) return true;
+            for (uint256 j = 0; j < all[i].storageAccesses.length; j++) {
+                Vm.StorageAccess memory s = all[i].storageAccesses[j];
+                if (s.isWrite && !s.reverted && changes(all, from, end, s.account, s.slot)) return true;
+            }
+        }
+        return false;
+    }
+
+    // Is what the first of these calls found there not what the last one left?
+    function changes(Vm.AccountAccess[] memory all, uint256 from, uint256 end, address account, bytes32 slot)
+        private
+        pure
+        returns (bool)
+    {
+        bool found;
+        bytes32 first;
+        bytes32 last;
+        for (uint256 i = from; i < end; i++) {
+            for (uint256 j = 0; j < all[i].storageAccesses.length; j++) {
+                Vm.StorageAccess memory s = all[i].storageAccesses[j];
+                if (!s.isWrite || s.reverted || s.account != account || s.slot != slot) continue;
+                if (!found) (found, first) = (true, s.previousValue);
+                last = s.newValue;
+            }
+        }
+        return first != last;
     }
 
     // The same question to both, which must have the same answer.

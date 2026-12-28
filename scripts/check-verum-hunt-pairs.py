@@ -105,7 +105,7 @@ def file_of(pair):
     return MULTISIG + "/good.json" if pair == "10-multisig-treasury" else os.path.join(HERE, "pairs", pair, "hunt.json")
 
 
-def run(name, path, address, block, rpc, work):
+def run(name, path, address, block, rpc, work, seed=None):
     """Runs the hunt in `path` on another target. Gives what is to be recorded, and all that it said."""
     d = os.path.join(work, name)
     os.mkdir(d)
@@ -119,6 +119,8 @@ def run(name, path, address, block, rpc, work):
     with open(path, "w") as f:
         json.dump(hunt, f)
     env = {k: v for k, v in os.environ.items() if k not in ("SEED", "SEQUENCES", "CALLS")}
+    if seed:
+        env["SEED"] = seed
     r = subprocess.run([sys.executable, TOOL, "run", path, os.path.join(d, "out")], stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, universal_newlines=True, env=dict(env, VERUM_HUNT_RPC_URL=rpc))
     report = os.path.join(d, "out", "report.json")

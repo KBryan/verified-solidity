@@ -30,15 +30,15 @@
     {
      "function": "Collect(uint256)",
      "kind": "only-target-accepts",
-     "times": 2590,
+     "times": 2587,
      "when": "more than they have"
     }
    ],
    "acceptedByBoth": {
-    "Collect(uint256)": 1296,
-    "Deposit()": 2006,
+    "Collect(uint256)": 1291,
+    "Deposit()": 2002,
     "fallback": 629,
-    "receive": 1292
+    "receive": 1286
    },
    "differences": [
     {
@@ -295,21 +295,21 @@
     {
      "function": "Collect(uint256)",
      "kind": "only-target-accepts",
-     "times": 2690,
+     "times": 2669,
      "when": "more than they have"
     },
     {
      "function": "Collect(uint256)",
      "kind": "only-target-accepts",
-     "times": 172,
+     "times": 169,
      "when": "too early"
     }
    ],
    "acceptedByBoth": {
-    "Collect(uint256)": 981,
-    "Put(uint256)": 1987,
-    "fallback": 621,
-    "receive": 1273
+    "Collect(uint256)": 971,
+    "Put(uint256)": 1974,
+    "fallback": 620,
+    "receive": 1266
    },
    "differences": [
     {

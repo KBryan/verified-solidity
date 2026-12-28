@@ -20,7 +20,7 @@ This directory records which of them have evidence, and what the evidence is.
 | [evidence/hunt](evidence/hunt/README.md) | Does `verum-hunt` notice mistakes that are known to be in a deployed contract? |
 | [evidence/base-sepolia-hello](evidence/base-sepolia-hello/README.md) | Does a verified contract run on a public chain? |
 
-Documentation for users is in `docs/src/guide`: `verum`, `verum-reference`, `verum-guarantees`, `verum-agents` and `compiler-diagnostics`.
+Documentation for users is in `docs/src/guide`: `verum`, `verum-reference`, `verum-guarantees`, `verum-agents`, `verum-hunt` and `compiler-diagnostics`.
 The programs are in `examples/verum`.
 
 ## Which goals have evidence?

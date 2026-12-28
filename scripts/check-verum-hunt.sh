@@ -247,6 +247,22 @@ VARIANTS = {
     "Silent": [(NONE_LEFT, QUIET)],
     "SilentLate": [(ZERO, ""), (NONE_LEFT, QUIET), (SENT, SENT + ZERO)],
     "SilentHurts": [(NONE_LEFT, QUIET.replace("return;", "{ balances[address(0xA11CE)] /= 2; return; }"))],
+    # What it does shows later, or nowhere: it writes something down, also in
+    # a contract of its own. A lock is as it was at the end.
+    "SilentStores": [("    function deposit", "    uint256 asked;\n\n    function deposit"),
+                     (NONE_LEFT, QUIET.replace("return;", "{ asked++; return; }"))],
+    "SilentCreates": [("contract SilentCreates", "contract Empty {}\n\ncontract SilentCreates"),
+                      (NONE_LEFT, QUIET.replace("return;", "{ new Empty(); return; }"))],
+    "SilentLocks": [("    function deposit", "    uint256 locked;\n\n    function deposit"),
+                    (NONE_LEFT, QUIET.replace("return;", "{ locked++; (bool b,) = msg.sender.call(\"\"); locked--; require(b); return; }"))],
+    # It loses ether to somebody who is not watched; and the first call answers
+    # something else because of the one inside.
+    "SilentBurns": [(NONE_LEFT, QUIET.replace(
+        "return;", "{ if (address(this).balance > 0) payable(address(0xdead)).transfer(1); return; }"))],
+    "SilentAnswers": [("    function withdraw() external {", "    uint256 quiet;\n\n    function withdraw() external "
+                       "returns (uint256) {\n        uint256 was = quiet;"),
+                      (NONE_LEFT, QUIET.replace("return;", "{ quiet++; return 0; }")),
+                      (SENT, SENT + "        return amount + quiet - was;\n")],
     # The same with ether sent along, which it keeps or gives back.
     "SilentKeeps": [("withdraw() external", "withdraw() external payable"), (NONE_LEFT, QUIET)],
     "SilentReturns": [("withdraw() external", "withdraw() external payable"),
@@ -386,10 +402,13 @@ fill(AT["Replaced"])
 AT["TapsBefore"] = deploy("src/Taps.sol:Taps", key=KEY2)
 send(KEY, AT["TapsBefore"], "give()", "--value", "500")
 # Holds ether and tokens.
-with open(T + "/deploy/src/Both.sol", "w") as f:
-    f.write("""// SPDX-License-Identifier: Apache-2.0
+both = """// SPDX-License-Identifier: Apache-2.0
 pragma solidity ^0.8.26;
-interface IERC20 { function transferFrom(address from, address to, uint256 amount) external returns (bool); }
+interface IERC20 {
+    function balanceOf(address who) external view returns (uint256);
+    function transfer(address to, uint256 amount) external returns (bool);
+    function transferFrom(address from, address to, uint256 amount) external returns (bool);
+}
 contract Both {
     function give() external payable {}
     function take(uint256 n) external {
@@ -397,10 +416,21 @@ contract Both {
         (bool ok,) = msg.sender.call{value: n}("");
         require(ok);
     }
-    function put(uint256 n) external { require(IERC20(%s).transferFrom(msg.sender, address(this), n)); }
+    function put(uint256 n) external {
+        IERC20 coin = IERC20(COIN);
+        MORE
+        require(coin.transferFrom(msg.sender, address(this), n));
+    }
 }
-""" % COIN)
-AT["Both"] = deploy("src/Both.sol:Both", key=KEY3)
+"""
+# With too many tokens asked for, two do not refuse: they take one from the
+# caller, or lose one of their own.
+for n, more in (("Both", ""),
+                ("BothTakes", "if (n > 50) { coin.transferFrom(msg.sender, address(0xdead), 1); return; }"),
+                ("BothLoses", "if (n > 50) { if (coin.balanceOf(address(this)) > 0) coin.transfer(address(0xdead), 1); return; }")):
+    with open("%s/deploy/src/%s.sol" % (T, n), "w") as f:
+        f.write(both.replace("contract Both", "contract " + n).replace("COIN", COIN).replace("MORE", more))
+    AT[n] = deploy("src/%s.sol:%s" % (n, n), key=KEY3)
 BLOCK = int(rpc("eth_blockNumber"), 16)
 rpc("anvil_mine", "0x1")
 send(KEY3, AT["Replaced"], "upgradeTo(address)", BAD_CODE)
@@ -782,8 +812,11 @@ def test_reentering_that_makes_the_first_call_fail():
     assert "undone" in became(c, WITHDRAW), c.said
 
 
-def silent(name, value=0):
-    c = VaultCase(name + str(value), name)
+OUTER = "both(who, 0, withdraw(), modelWithdraw(), false);"
+
+
+def silent(name, value=0, more=""):
+    c = VaultCase(name + str(value) + more, name)
     c.hunt["accepted"] = [{"function": "withdraw()", "kind": "only-target-accepts", "reason": "it does nothing"}]
     c.edit(("reenter(r, 0, withdraw()", "reenter(r, %d, withdraw()" % value))
     return c
@@ -791,8 +824,18 @@ def silent(name, value=0):
 
 def test_reentering_that_does_nothing():
     c = silent("Silent")
-    expect(c, c.run(), 0, "times the target accepted what the model refuses, and nothing that was compared changed")
+    expect(c, c.run(), 0, "of those that it accepted the model refuses, and the call changed nothing that was compared, and no storage",
+           "not compared, the answers of: deposit(); withdraw()")
     assert became(c, WITHDRAW) == {"not-made", "nothing"}, c.said
+    # There is no answer of the model to compare with, and it was not accepted by both.
+    c = silent("Silent", 0, "answers")
+    c.edit(("reenter(r, 0, withdraw(), modelWithdraw(), false)", "reenter(r, 0, withdraw(), modelWithdraw(), true)"),
+           (OUTER, OUTER + '\n        if (k == 1) require(!reentered(), "both accepted it");'))
+    expect(c, c.run(), 0)
+    assert "nothing" in became(c, WITHDRAW), c.said
+    c = silent("SilentLocks")
+    expect(c, c.run(), 0)
+    assert "nothing" in became(c, WITHDRAW), c.said
     c = silent("SilentReturns", 7)
     expect(c, c.run(), 0)
     assert "nothing" in became(c, WITHDRAW), c.said
@@ -800,9 +843,14 @@ def test_reentering_that_does_nothing():
 
 def test_reentering_that_looks_like_nothing():
     for name, value, how in (("SilentLate", 0, "paid-differently"), ("SilentHurts", 0, "different-view"),
-                             ("SilentKeeps", 7, "paid-differently")):
+                             ("SilentKeeps", 7, "paid-differently"), ("SilentBurns", 0, "holds-differently"),
+                             ("SilentStores", 0, "different-storage"), ("SilentCreates", 0, "different-storage"),
+                             ("SilentAnswers", 0, "different-answer")):
         c = silent(name, value)
+        if name == "SilentAnswers":
+            c.edit((OUTER, OUTER.replace("false", "true")))
         expect(c, c.run(), 1, "withdraw(): reentering-differs with withdraw() inside", "which does something: " + how)
+        assert {x["calls"][-1]["inside"]["became"] for x in c.report()["differences"]} == {"accepted"}, c.said
         expect(c, c.replay(), 1)
 
 
@@ -962,8 +1010,8 @@ def test_tokens_that_are_not_plain():
     expect(c, c.run(), 3, "cannot-attach", "has too few")
 
 
-def test_tokens_that_are_paid_from_inside():
-    c = LiveCase("tokens-inside", "Both")
+def tokens_inside(target):
+    c = LiveCase("tokens-inside-" + target, target)
     c.hunt["functions"] = {f: "compared" for f in ("give()", "take(uint256)", "put(uint256)")}
     c.hunt["model"] = "index.verum"
     with open(c.dir + "/index.verum", "w") as f:
@@ -1030,8 +1078,21 @@ contract Adapter is Hunt {
     }
 }
 """ % (COIN, RICH, COIN))
+    if target != "Both":
+        c.hunt["accepted"] = [{"function": "put(uint256)", "kind": "only-target-accepts", "reason": "it does not refuse"}]
+    return c
+
+
+def test_tokens_that_are_paid_from_inside():
+    c = tokens_inside("Both")
     expect(c, c.run(), 0)
     assert "accepted" in became(c, "put(uint256) inside take(uint256)"), c.said
+
+
+def test_tokens_that_a_call_from_inside_takes():
+    for target, how in (("BothTakes", "paid-differently: tokens left"), ("BothLoses", "holds-differently: tokens")):
+        c = tokens_inside(target)
+        expect(c, c.run(), 1, "which does something: " + how)
 
 
 def test_an_upgrade_is_another_contract():

@@ -17,8 +17,9 @@ PROTOCOL.md there say what counts as found. Where a difference is expected, the 
 compared with the lines in FIXES changed, to look for false alarms.
 
 The results must be those in results-smartbugs.json and results-reentrancy.json;
---accept rewrites them. With
-names, only those are run, and nothing is compared.
+--accept rewrites them, unless a hunt failed. With names, only those are run,
+and with SEED in the environment, another one than the usual 1; then nothing is
+compared.
 
 Not run in CI, because it fetches things. Needs what verum-hunt.py needs,
 `anvil` and `curl`. JOBS is how many hunts run at once (default 4).
@@ -132,7 +133,7 @@ REWARD_SOURCE = "contract Reward { function giveBlockReward() public { require(b
 
 
 def compiler(version, solcs):
-    """The solc of that version, whose hash is the one in the list next to it."""
+    """The solc of that version. If it is fetched, its hash must be the one in the list next to it."""
     system = {"Darwin": "macosx-amd64", "Linux": "linux-amd64"}[platform.system()]
     path = os.path.join(solcs, "solc-" + version)
     if not os.path.exists(path):
@@ -201,13 +202,13 @@ def hunts(names, dataset, solcs, versions):
         sh("cast", "rpc", "anvil_mine", hex(BLOCK - now), "--rpc-url", rpc)
         with concurrent.futures.ThreadPoolExecutor(int(os.environ.get("JOBS", "4"))) as pool:
             return dict(zip(at, pool.map(lambda k: pairs.run(
-                "-".join(k), os.path.join(HUNTS, k[0], "hunt.json"), at[k], BLOCK, rpc, work), at)))
+                "-".join(k), os.path.join(HUNTS, k[0], "hunt.json"), at[k], BLOCK, rpc, work, os.environ.get("SEED")), at)))
 
 
 def main():
     args = [a for a in sys.argv[1:] if a != "--accept"]
     accept, names = "--accept" in sys.argv, args[2:]
-    if len(args) < 2 or any(a.startswith("-") for a in args) or (names and accept) or set(names) - set(TARGETS):
+    if len(args) < 2 or any(a.startswith("-") for a in args) or ((names or os.environ.get("SEED")) and accept) or set(names) - set(TARGETS):
         sys.exit(__doc__)
     dataset, solcs = map(os.path.abspath, args[:2])
     if sh("git", "-C", dataset, "rev-parse", "HEAD") != COMMIT or sh("git", "-C", dataset, "status", "--porcelain"):
@@ -221,6 +222,8 @@ def main():
         if group:
             done.update(hunts(group, dataset, solcs, versions))
 
+    seed = os.environ.get("SEED")
+    failed = [k for k, (r, _) in done.items() if r["status"] not in ("difference", "no-difference-found")]
     got = {} if names else {n: {"Original": {"outcome": why.split(":")[0], "why": why}} for n, why in NOT_RUN.items()}
     for (n, twin), (r, said) in done.items():
         differs = [(x["function"], x["kind"], x["when"]) for x in r.get("differences", [])]
@@ -235,7 +238,8 @@ def main():
             print("%s, %s:\n%s" % (n, twin, said))
     for n, function in [*THIRD.items(), ("reentrancy-private_eth_cell", "Collect(uint256)"),
                         ("reentrancy-token_bank", "WithdrawToHolder(address,uint256)")]:
-        if n in got:
+        # A hunt that failed shows no difference, which says nothing.
+        if n in got and not any((n, t) in failed for t in ("Original", "Corrected")):
             shown = ["reentering-differs" in [x["kind"] for x in got[n][t].get("differences", []) if x["function"] == function]
                      for t in ("Original", "Corrected")]
             told = shown == [True, False]
@@ -245,7 +249,13 @@ def main():
                 o["outcome"] = "found" if told else "differs otherwise" if o.get("differences") else o["outcome"]
     for n, r in sorted(got.items()):
         print("%-40s %-18s %s" % (n, r["Original"]["outcome"], r.get("Corrected", {}).get("outcome", "")))
-    if names:
+    told = [n for n, r in sorted(got.items()) if r.get("toldApart")]
+    if told:
+        print("told apart from the corrected one, by reentering: " + ", ".join(told))
+    if failed:
+        print("these hunts failed: " + ", ".join("%s, %s" % k for k in failed))
+        return 1
+    if names or seed:
         return 0
     ok = True
     for path, part in ((RESULTS, {n: r for n, r in got.items() if n not in THIRD}),
