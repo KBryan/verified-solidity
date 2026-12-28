@@ -433,6 +433,19 @@ jobs:
             ${{ runner.temp }}/differential/cases/
           if-no-files-found: ignore
 
+      # What the Lean model of Verum was compared with is still so: the syntax
+      # trees of the parser, the results of the interpreter, the claims that
+      # the verifier cannot prove, and what a contract does. Lean itself is not
+      # needed: the workflow `Verum Lean` replays the same files on the model.
+      # Nothing is recorded again here. If a file is out of date, see "Fixtures"
+      # in research/verum/formal/lean/README.md.
+      - name: Compare the compiler with the fixtures of the Lean model
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          scripts/verum-lean-fixtures.py check
+          scripts/verum-lean-fixtures.py verifier
+          scripts/verum-lean-fixtures.py evm
+
       # Each mistake that was found in the verifier stays corrected.
       - name: Check the corrections to the verifier
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}

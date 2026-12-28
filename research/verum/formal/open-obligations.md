@@ -11,7 +11,7 @@ In between are these steps, each of which is a piece of work.
 
 | # | Obligation | What it takes |
 |---|---|---|
-| 1 | The parser gives the syntax that the model means | An exporter from `Reach.Verum.Syntax` to a file that Lean reads, so that programs are no longer transcribed by hand. It would touch `hs/`, and needs its owners |
+| 1 | The parser gives the syntax that the model means | **Done for pure functions and API handlers without state**: `verum-interp syntax` writes the tree and `Import.lean` reads it. Left are records, data types, `match` and protocols. That the parser itself is right is not shown by this |
 | 2 | A semantics of the Reach that the lowering writes | A model of the part of Reach that Verum uses: `const`, `switch`, `parallelReduce`, `commit`. Larger than all there is here |
 | 3 | `Reach.Verum.Lower` preserves meaning | Either a model of it in Lean and a proof (and then tests that the model is the Haskell code), or a check of each output by a validator that is proved. The second leaves the Haskell code alone, and is recommended |
 | 4 | The verifier's obligations imply `Verified` | A model of the claims that `Reach.Verify` makes, with `UInt.max` unknown |
@@ -23,7 +23,6 @@ In between are these steps, each of which is a piece of work.
 
 | Obligation | Why it is open |
 |---|---|
-| The type checker accepts everything that has a type | Not needed by any theorem. It would show that a refusal means something |
 | Records, data types and `match` in the compiler | A value would take several words, so the relation between values and the stack has to be generalised |
 | Exhaustiveness as `reachc` judges it | `Arms.cover` refuses some matches with nested patterns that `reachc` accepts |
 | `==` on data types and `()` | [The implementations differ](../../../specs/verum-core-semantics.md#where-the-implementations-differ); the interpreter has to support it first |
@@ -45,11 +44,12 @@ In between are these steps, each of which is a piece of work.
 
 | Gap | What it takes |
 |---|---|
-| Four programs of fourteen are modelled | More models, or obligation 1 |
+| Four programs of fourteen are modelled, and three of them by hand | More models, or the rest of obligation 1 |
 | The fixtures and the model were written by one author, from the same source | Somebody else reads [the semantics](../../../specs/verum-core-semantics.md) against the language reference |
 | Refusing recipients, and callers without funds, are compared with nothing | The interpreter would have to model them |
 
 ## Next
 
-Obligation 1, and then 3 as a validator for the pure functions of the core.
+Obligation 3, as a validator for the pure functions of the core, which can now be read from the production parser.
+[production-correspondence.md](production-correspondence.md#outstanding-by-priority) has the order after that.
 That would be the first theorem that says something about the output of the production compiler.

@@ -1,0 +1,24 @@
+verum 0.1
+
+// Arithmetic on two numbers of the program is arithmetic on UInt too: it
+// fails where it would for arguments, and is not that of all integers.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    below: () -> UInt
+    hidden: (UInt) -> UInt
+    above: () -> UInt
+    quotient: () -> UInt
+    rest: () -> UInt
+  }
+  Owner publishes () {
+    reduce () invariant balance() == 0 while true {
+      on api A.below() as k { k((3 - 7) + 9); next () }
+      on api A.hidden(a) as k { assert(1 - 2 < a); k(a); next () }
+      on api A.above() as k { k((0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff + 1) / 2); next () }
+      on api A.quotient() as k { k(7 / 0); next () }
+      on api A.rest() as k { k(7 % 0); next () }
+    }
+  }
+}

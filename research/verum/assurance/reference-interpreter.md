@@ -72,6 +72,7 @@ The report lists it under `notEvaluated`.
 ```bash
 verum-interp generate SEED SEQUENCES CALLS program.verum   # choose calls, and write a trace of each sequence
 verum-interp run program.verum < traces.jsonl              # make the calls of recorded traces again
+verum-interp syntax program.verum                          # write each function as the parser read it; runs nothing
 ```
 
 Exit codes: 0; 1, wrong use; 2, broken; 3, unsupported; 4, a false claim; 5, a function was never accepted.
@@ -79,4 +80,4 @@ Exit codes: 0; 1, wrong use; 2, broken; 3, unsupported; 4, a false claim; 5, a f
 A trace is one line of JSON.
 Each step has the action, caller, payment, time, arguments, state before and after, status, category and reason of a refusal, returned value, transfers, balance changes, events, and whether the program has ended.
 
-Tests: `hs/test/Reach/Test_VerumInterp.hs`, 17 of them.
+Tests: `hs/test/Reach/Test_VerumInterp.hs`, 19 of them.

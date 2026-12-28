@@ -1,0 +1,61 @@
+verum 0.1
+// Random functions, some of which can fail: the verifier refuses this program.
+// Made by scripts/verum_functions.py. Do not edit it.
+
+fn h0(a: UInt, b: UInt) -> UInt = (if a == a { a } else { a + a })
+fn h1(a: UInt, b: UInt) -> UInt = b
+fn h2(a: UInt, b: UInt) -> UInt = a + 3 - (b + b)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone {
+    f0: (UInt, UInt) -> UInt
+    f1: (UInt, UInt) -> UInt
+    f2: (UInt, UInt) -> Bool
+    f3: (UInt, UInt) -> UInt
+    f4: (UInt, UInt) -> UInt
+    f5: (UInt, UInt) -> UInt
+    f6: (UInt, UInt) -> UInt
+    f7: (UInt, UInt) -> Bool
+    f8: (UInt, UInt) -> UInt
+    f9: (UInt, UInt) -> UInt
+    f10: (UInt, UInt) -> Bool
+    f11: (UInt, UInt) -> UInt
+    f12: (UInt, UInt) -> Bool
+    f13: (UInt, UInt) -> UInt
+    f14: (UInt, UInt) -> UInt
+    f15: (UInt, UInt) -> UInt
+    f16: (UInt, UInt) -> UInt
+    f17: (UInt, UInt) -> Bool
+    f18: (UInt, UInt) -> Bool
+    f19: (UInt, UInt) -> Bool
+  }
+
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.f0(a, b) as k { let s0 = b % UInt.max; let s1 = b - 1; k(7 * s1 + UInt.max - (0x10 / 3 + (1_000 - s1))); next () }
+        on api Ops.f1(a, b) as k { let s0 = 0 * b; let s1 = h2(b, a); k(h0(a - s1 - (s1 - s1), (1_000 - s0) * (s1 - s1))); next () }
+        on api Ops.f2(a, b) as k { k(not (if b != b { b } else { a }) != a - a); next () }
+        on api Ops.f3(a, b) as k { let s0 = a / a; k(0x10); next () }
+        on api Ops.f4(a, b) as k { assert((b < b) == (b < b)); k(h2(a + a, b - b) + (10 - 10 + UInt.max * a)); next () }
+        on api Ops.f5(a, b) as k { assert(a > 0); k(3 + b + h0(b, a) + 10); next () }
+        on api Ops.f6(a, b) as k { let s0 = 0 * b; k((if s0 >= UInt.max { a } else { a }) - 1 - (a - a) * (s0 + 0)); next () }
+        on api Ops.f7(a, b) as k { let s0 = 1_000 + a; assert(not 2 != a); k(a / h1(a, UInt.max) >= a + b + (b - UInt.max)); next () }
+        on api Ops.f8(a, b) as k { let s0 = b / b; let s1 = h2(1, a); k(s0 + h0(s1 - 0, a - s0)); next () }
+        on api Ops.f9(a, b) as k { let s0 = a - b; k(h2(s0, s0 * 2 * (UInt.max / 10))); next () }
+        on api Ops.f10(a, b) checking { check(2 != 0) } as k { let s0 = 2 / a; k(a == s0 - 7 or not 7 <= b and s0 == 10); next () }
+        on api Ops.f11(a, b) as k { let s0 = a * a; k(b); next () }
+        on api Ops.f12(a, b) as k { k((1_000 + a >= a) == ((not UInt.max > 2) != ((a <= b) != (1_000 <= 0x10)))); next () }
+        on api Ops.f13(a, b) checking { check(a > a) } as k { let s0 = UInt.max % 7; assert(not a < b); k((if UInt.max >= s0 { 10 * a } else { a * a }) + (if (1_000 >= a) == (3 > 3) { s0 - b } else { (if a == a { s0 } else { s0 }) })); next () }
+        on api Ops.f14(a, b) checking { check(a >= a) } as k { let s0 = b + b; let s1 = b * a; k(h0((if 7 == a and s1 < s1 { 2 } else { a / 1_000 }), a)); next () }
+        on api Ops.f15(a, b) as k { assert(b >= b); k((if 10 != a or b > 10 { 0 * a + 1 * a } else { UInt.max * (a * b) })); next () }
+        on api Ops.f16(a, b) as k { k(h2((if a <= a { (if a > b { 1 } else { 10 }) } else { h2(b, a) }), a)); next () }
+        on api Ops.f17(a, b) as k { let s0 = b + a; let s1 = s0 * s0; k((2 - UInt.max == h1(s0, s1)) == (h0(s1, a) != 3 + s1)); next () }
+        on api Ops.f18(a, b) as k { assert(b == b or a < a); k(not (b <= 3 or UInt.max < 7) == (a >= b)); next () }
+        on api Ops.f19(a, b) as k { k(UInt.max > a or not b < a or (0 > a) == (a >= b) and (b <= b and a != b)); next () }
+      }
+  }
+}

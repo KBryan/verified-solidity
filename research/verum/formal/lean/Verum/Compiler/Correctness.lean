@@ -1,4 +1,5 @@
 import Verum.Compiler.Preservation
+import Verum.Proofs.TypeChecker
 
 /-!
 # What the preservation proof means for whole expressions
@@ -97,24 +98,6 @@ theorem erasure_needs_verification :
   ⟨.arith .sub (.uint 0) (.uint 1), _, rfl, eval_sound rfl, rfl⟩
 
 /-! ## What the compiler supports -/
-
-mutual
-
-/-- No records, data types or `match`. -/
-def Expr.supported : Expr → Bool
-  | .uint _ | .bool _ | .unit | .var _ => true
-  | .arith _ a b | .cmp _ a b | .eq a b | .and a b | .or a b | .letE _ a b
-  | .assertE a b | .checkE a b => a.supported && b.supported
-  | .not a => a.supported
-  | .ite c t e => c.supported && (t.supported && e.supported)
-  | .call args b => args.supported && b.supported
-  | .record _ | .proj _ _ | .ctor _ _ _ | .matchE _ _ => false
-
-def Fields.supported : Fields → Bool
-  | .nil => true
-  | .cons _ e fs => e.supported && fs.supported
-
-end
 
 /-- Every name of the context has a place in the layout. -/
 def Places (Δ : Layout) (Γ : Ctx) : Prop := ∀ x τ, Γ.lookup x = some τ → ∃ i, Δ.slot x = some i
@@ -220,6 +203,58 @@ theorem compileArgs_total (m : Mode) : (fs : Fields) → {Γ r : Ctx} → {Δ : 
     exact ⟨_, by simp only [compileArgs, he, hs]; rfl⟩
 
 end
+
+mutual
+
+theorem Expr.supported_armed : (e : Expr) → e.supported = true → e.armed = true
+  | .uint _, _ | .bool _, _ | .unit, _ | .var _, _ => rfl
+  | .arith _ a b, h | .cmp _ a b, h | .eq a b, h | .and a b, h | .or a b, h | .letE _ a b, h
+  | .assertE a b, h | .checkE a b, h => by
+    simp only [Expr.supported, Bool.and_eq_true] at h
+    simp only [Expr.armed, a.supported_armed h.1, b.supported_armed h.2, Bool.and_self]
+  | .not a, h => by
+    simp only [Expr.armed, a.supported_armed (by simpa [Expr.supported] using h)]
+  | .ite c t e, h => by
+    simp only [Expr.supported, Bool.and_eq_true] at h
+    simp only [Expr.armed, c.supported_armed h.1, t.supported_armed h.2.1,
+      e.supported_armed h.2.2, Bool.and_self]
+  | .call args b, h => by
+    simp only [Expr.supported, Bool.and_eq_true] at h
+    simp only [Expr.armed, args.supported_armed h.1, b.supported_armed h.2, Bool.and_self]
+  | .record _, h | .proj _ _, h | .ctor _ _ _, h | .matchE _ _, h => by
+    simp [Expr.supported] at h
+
+theorem Fields.supported_armed : (fs : Fields) → fs.supported = true → fs.armed = true
+  | .nil, _ => rfl
+  | .cons _ e fs, h => by
+    simp only [Fields.supported, Bool.and_eq_true] at h
+    simp only [Fields.armed, e.supported_armed h.1, fs.supported_armed h.2, Bool.and_self]
+
+end
+
+/-! ## Functions -/
+
+/-- The parameters of a function on the stack, the last one on top. -/
+def Fn.layout (f : Fn) : Layout := (f.params.map Prod.fst).reverse.map some
+
+/-- **What two tests that run establish for all arguments.** If the type
+checker accepts a function and the compiler supports it, then for all
+arguments of the declared types it has one result, and the guarded code shows
+that one. `verum-fixtures` runs both tests on each function that it reads from
+the production parser; the recorded cases are only some of the arguments. -/
+theorem Fn.check_correct {f : Fn} (hf : f.check = true) (hs : f.body.supported = true) :
+    ∃ c, compile .guarded f.layout f.body = some c ∧
+      ∀ ρ s, Conforms ρ f.params → Matches f.layout ρ s →
+        ∃ r, Eval ρ f.body r ∧ (∀ r', Eval ρ f.body r' → r' = r) ∧ Observes s r (run c s) := by
+  have ht := (Fn.check_sound hf).2
+  obtain ⟨c, hc⟩ := compile_total .guarded f.body ht hs (Δ := f.layout)
+    fun _ _ hx => slot_of_mem (by simpa [Fn.layout] using lookup_key hx)
+  refine ⟨c, hc, fun ρ s hρ hm => ?_⟩
+  have one : ∀ {r}, Eval ρ f.body r → ∀ r', Eval ρ f.body r' → r' = r :=
+    fun h _ h' => eval_deterministic h' h
+  rcases progress ht hρ with ⟨v, he, _⟩ | ⟨g, he⟩
+  · exact ⟨_, he, one he, compile_correct hc hm he⟩
+  · exact ⟨_, he, one he, compile_correct hc hm he⟩
 
 /-! ## Closed expressions -/
 

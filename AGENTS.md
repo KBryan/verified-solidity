@@ -182,7 +182,7 @@ scripts/check-mainnet-readiness.py
 # Check the Lean proofs about Verum, their axioms and their fixtures (needs elan; no compiler)
 scripts/check-verum-lean.sh
 
-# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` compares with reachc
+# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` and `evm` compare with reachc
 scripts/verum-lean-fixtures.py check
 
 # Check that each mistake found in the verifier stays corrected

@@ -1,25 +1,35 @@
 #!/usr/bin/env python3
 """Fixtures for the Lean model of Verum, from the reference interpreter.
 
-usage: scripts/verum-lean-fixtures.py write | check | verifier
+usage: scripts/verum-lean-fixtures.py write | check | verifier | evm
+       scripts/verum-lean-fixtures.py explore SEED
 
 write     ask the interpreter, and write research/verum/formal/lean/Fixtures
 check     ask it again, and compare with the recorded fixtures
 verifier  compare what fails in the fixtures of expressions with the proofs
           that `reachc --sol` cannot find, line by line
+evm       make the recorded calls of random-guarded.verum on the contract that
+          `reachc --sol` emits for it, on a local EVM
+explore   make other random functions, and do all of this with them, and the
+          Lean model too. Nothing is recorded
 
 REACHC and INTERP name the two programs; without them, PATH is searched.
+`evm` and `explore` also need forge, and `explore` needs lake.
 Exit codes: 0, they agree; 1, they do not; 2, something could not be run.
 The format is documented in research/verum/formal/lean/README.md.
 """
 import concurrent.futures
 import hashlib
+import importlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+
+import verum_functions
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LEAN = "research/verum/formal/lean"
@@ -36,6 +46,15 @@ PROGRAMS = {
     "coordination": ("examples/verum/12-agent-coordination/index.verum", 100),
 }
 EXPRESSIONS = FIXTURES + "/expressions.verum"
+# Made by verum_functions.py: how, and how many functions
+CLAIMS, GUARDED = FIXTURES + "/random-claims.verum", FIXTURES + "/random-guarded.verum"
+RANDOM = {CLAIMS: (verum_functions.claims, 20), GUARDED: (verum_functions.guarded, 20)}
+# The functions that theorems in Verum/Examples/Calculator.lean are about. The
+# model has the same list, and refuses another one.
+THEOREMS = {
+    "calculator-theorems": ("examples/verum/02-calculator/index.verum", ["min", "max", "average", "Calc_divide"]),
+    "rejected-average-theorems": ("examples/verum/02-calculator/rejected-average.verum", ["average"]),
+}
 MAX = 2**256 - 1
 WORDS = [0, 1, 2, 7, 2**128 - 1, 2**128, 2**255, MAX - 1, MAX]
 # What the interpreter says, what the verifier says, and the name in the model.
@@ -121,26 +140,48 @@ def outcome(s):
     raise Broken("not a result of an expression: " + json.dumps(s))
 
 
-def expressions():
+def syntax(program):
+    """The functions of a program, as the parser of the compiler read them."""
+    out = sh([os.environ.get("INTERP", "verum-interp"), "syntax", program], (0,)).stdout.splitlines()
+    if json.loads(out[0])["format"] != "verum-syntax/1" or not out[1:]:
+        raise Broken("the interpreter wrote something else than a syntax tree")
+    return [json.loads(x) for x in out[1:]]
+
+
+def theorems(program, names):
+    yield header("transcription", program, functions=names, syntax=syntax(program))
+    for f in names:
+        yield {"function": f}
+
+
+def asked(program):
+    """The first step, and the calls: each function with each pair of numbers."""
     call = {"payment": "0", "tokens": "0", "time": 1000}
     anyone = "0x0000000000000000000000000000000000000b0b"
-    head, first = traces(["generate", str(SEED), "1", "1", EXPRESSIONS], ok=(0, 4, 5))
+    head, first = traces(["generate", str(SEED), "1", "1", program], ok=(0, 4, 5))
     start = {k: first[0]["steps"][0][k] for k in ("action", "args", "caller", "payment", "tokens", "time")}
-    asked = [(f, a, b) for f in head["functions"] for a in WORDS for b in WORDS]
-    stdin = "\n".join(json.dumps({"number": n, "steps": [
-        start, {"action": f, "caller": anyone, "args": [{"UInt": str(a)}, {"UInt": str(b)}], **call}]})
-        for n, (f, a, b) in enumerate(asked))
-    _, body = traces(["run", EXPRESSIONS], stdin=stdin, ok=(4,))
-    if len(body) != len(asked):
+    return start, [{"action": f, "caller": anyone, "args": [{"UInt": str(a)}, {"UInt": str(b)}], **call}
+                   for f in head["functions"] for a in WORDS for b in WORDS]
+
+
+def expressions(program, **more):
+    start, calls = asked(program)
+    stdin = "\n".join(json.dumps({"number": n, "steps": [start, c]}) for n, c in enumerate(calls))
+    _, body = traces(["run", program], stdin=stdin, ok=(0, 4))
+    if len(body) != len(calls):
         raise Broken("not every expression was run")
-    yield header("expression", EXPRESSIONS)
-    for (f, a, b), t in zip(asked, body):
-        yield {"function": f.removeprefix("Ops_"), "args": [{"UInt": str(a)}, {"UInt": str(b)}],
-               "expect": outcome(t["steps"][1])}
+    yield header("expression", program, syntax=syntax(program), **more)
+    for c, t in zip(calls, body):
+        yield {"function": c["action"], "args": c["args"], "expect": outcome(t["steps"][1])}
 
 
 def everything():
-    jobs = {"expressions": lambda: list(expressions())}
+    jobs = {"expressions": lambda: list(expressions(EXPRESSIONS))}
+    for program in RANDOM:
+        name = os.path.basename(program)[:-len(".verum")]
+        jobs[name] = lambda program=program: list(expressions(program, seed=SEED))
+    for name, (program, names) in THEOREMS.items():
+        jobs[name] = lambda program=program, names=names: list(theorems(program, names))
     for name, (program, count) in PROGRAMS.items():
         jobs[name] = lambda program=program, count=count: list(protocol(program, count))
     with concurrent.futures.ThreadPoolExecutor() as ex:
@@ -153,50 +194,172 @@ def place(name):
     return os.path.join(ROOT, FIXTURES, name + ".jsonl")
 
 
-def verifier():
-    """The verifier must fail to prove a claim on the line of a function exactly
-    if the fixtures have a failure of that kind, and prove all the others."""
-    with open(os.path.join(ROOT, EXPRESSIONS)) as f:
-        lines = {m.group(1): n for n, x in enumerate(f, 1) if (m := re.search(r"on api Ops\.(\w+)", x))}
-    recorded = {f: set() for f in lines}
-    with open(place("expressions")) as f:
+def recorded(fixture):
+    """The cases of a fixture of expressions, by function."""
+    found = {}
+    with open(fixture) as f:
         for c in map(json.loads, list(f)[1:]):
-            failure = c["expect"].get("failure")
-            if failure and failure != "check":
-                recorded[c["function"]].add(failure)
+            found.setdefault(c["function"], []).append(c)
+    return found
+
+
+def alone(text, function):
+    """The program without the other functions of its API."""
+    name = function.split("_")[1]
+    kept = []
+    for x in text.splitlines(True):
+        m = re.search(r"on api Ops\.(\w+)", x) or re.match(r"\s+(\w+): \(UInt, UInt\) ->", x)
+        if not m or m.group(1) == name:
+            kept.append(x)
+    return "".join(kept)
+
+
+def refused(text, exact):
+    """What `reachc --sol` cannot prove, by function, and whether it left out
+    claims that are the same as one that it lists."""
+    lines = {n: m.group(1).replace(".", "_") for n, x in enumerate(text.splitlines(), 1)
+             if (m := re.search(r"on api (Ops\.\w+)", x))}
     with tempfile.TemporaryDirectory() as tmp:
         report = os.path.join(tmp, "diagnostics.json")
-        sh([os.environ.get("REACHC", "reachc"), "--disable-reporting", "--sol", "--diagnostics", report,
-            "--dir-dot-reach", os.path.join(tmp, ".reach"), "-o", os.path.join(tmp, "out"),
-            os.path.basename(EXPRESSIONS)], (1,), cwd=os.path.join(ROOT, FIXTURES))
+        with open(os.path.join(tmp, "functions.verum"), "w") as f:
+            f.write(text)
+        sh([os.environ.get("REACHC", "reachc"), "--disable-reporting", "--sol", "--diagnostics", report]
+           + ([] if exact else ["--verify-timeout", "2000"])
+           + ["--dir-dot-reach", os.path.join(tmp, ".reach"), "-o", os.path.join(tmp, "out"), "functions.verum"],
+           (0, 1), cwd=tmp)
         with open(report) as f:
             d = json.load(f)
-    if d["outcome"] != "rejected":
-        raise Broken("reachc: " + d["outcome"])
-    found = {f: set() for f in lines}
-    names = {n: f for f, n in lines.items()}
+    if d["outcome"] not in ("rejected", "success"):
+        raise Broken("reachc: %s: %s" % (d["outcome"], "; ".join(x["message"] for x in d["diagnostics"][:3])))
+    found = {f: set() for f in lines.values()}
     for x in d["diagnostics"]:
-        if x["phase"] != "verification" or x["status"] != "failed" or x["label"] not in LABELS:
+        if x["phase"] != "verification" or x["label"] not in LABELS or (exact and x["status"] != "failed"):
             raise Broken("an unexpected diagnostic: %s, %s" % (x["label"], x["message"]))
-        found[names[x["source"]["line"]]].add(LABELS[x["label"]])
-    bad = [f for f in lines if recorded[f] != found[f]]
+        # A claim in a function at the top of the file is of all its callers.
+        for f in [lines[x["source"]["line"]]] if x["source"]["line"] in lines else found:
+            found[f].add(LABELS[x["label"]])
+    return found, any(a["theorems"]["omittedRepeats"] for a in d["apps"])
+
+
+def verifier(program, fixture, exact):
+    """The verifier must fail to prove a claim on the line of a function if the
+    fixture has a failure of that kind. If `exact`, it must prove all others.
+    For random functions it need not: the arguments that make a claim false may
+    not be among those tried, and the verifier may be unable to decide."""
+    with open(os.path.join(ROOT, program)) as f:
+        text = f.read()
+    failures = {f: {c["expect"]["failure"] for c in cs if c["expect"].get("failure", "check") != "check"}
+                for f, cs in recorded(fixture).items()}
+    found, repeats = refused(text, exact)
+    if found.keys() != failures.keys():
+        raise Broken("the fixture has other functions than " + program)
+    bad = [f for f in found if (failures[f] != found[f] if exact else not failures[f] <= found[f])]
+    # The verifier lists a claim once, though two functions may make it: one
+    # that comes to `false`, say. So ask about such a function by itself.
+    if repeats and not exact:
+        for f in bad:
+            found[f] = refused(alone(text, f), exact)[0][f]
+        bad = [f for f in bad if not failures[f] <= found[f]]
     for f in bad:
-        print("%s: the interpreter fails with %s, the verifier with %s" % (f, sorted(recorded[f]), sorted(found[f])))
+        print("%s: the interpreter fails with %s, the verifier with %s" % (f, sorted(failures[f]), sorted(found[f])))
     if not bad:
-        print("verifier: %d functions agree, %d with an obligation that can fail"
-              % (len(lines), sum(1 for f in found if found[f])))
+        print("verifier: %s: %d functions agree, %d with an obligation that is seen to fail"
+              % (os.path.basename(program), len(found), sum(1 for f in found if failures[f])))
     return 1 if bad else 0
 
 
+def evm(program, fixture):
+    """Make the calls of a fixture on the contract, and compare what each did
+    with what the fixture says, and with everything else that a call must do."""
+    os.environ.setdefault("REACHC", "reachc")
+    os.environ.setdefault("INTERP", "verum-interp")
+    d = importlib.import_module("verum-differential")
+    cases = recorded(fixture)
+    with tempfile.TemporaryDirectory() as tmp:
+        p = d.Program("functions", os.path.join(ROOT, program), tmp)
+        try:
+            p.compile()
+            start, calls = asked(program)
+            given = [{"number": n, "steps": [start] + [c for c in calls if c["action"] == f]} for n, f in enumerate(cases)]
+            ran = p.interpret(["run"], given)
+            seen = d.forge(os.path.join(tmp, "foundry"), [(p, ran)])
+            bad, done = 0, {"accepted": 0, "rejected": 0}
+            for (f, cs), t in zip(cases.items(), ran):
+                if [(c["args"], c["expect"]) for c in cs] != [(s["args"], outcome(s)) for s in t["steps"][1:]]:
+                    raise Broken("%s: the fixture is not what the interpreter does: run `check`" % f)
+                for s in t["steps"][1:]:
+                    done[s["status"]] += 1
+                x = d.compare(p, t, seen.get((p.contract, t["number"])))
+                if x:
+                    bad = 1
+                    print("%s: %s: the fixture says %s, and the contract %s" % (x["call"], x["differs"], x["interpreter"], x["contract"]))
+        except d.Stop as e:
+            raise Broken("%s: %s" % (e.status, e.detail))
+    if not bad:
+        print("evm: %s: %d calls agree, %d accepted and %d refused; the verifier proved %d claims"
+              % (os.path.basename(program), sum(done.values()), done["accepted"], done["rejected"], p.theorems))
+    return bad
+
+
+def explore(seed):
+    """All comparisons, with functions that are not recorded."""
+    with tempfile.TemporaryDirectory() as tmp:
+        files = {}
+        for program, (make, count) in RANDOM.items():
+            path = os.path.join(tmp, os.path.basename(program))
+            with open(path, "w") as f:
+                f.write(make(seed, count))
+            files[program] = (path, path[:-len("verum")] + "jsonl")
+            with open(files[program][1], "w") as f:
+                f.writelines(json.dumps(x) + "\n" for x in expressions(path, seed=seed))
+        r = sh(["lake", "exe", "verum-fixtures"] + [f for _, f in files.values()], (0, 1, 2), cwd=os.path.join(ROOT, LEAN))
+        print(r.stdout + r.stderr, end="")
+        if r.returncode == 2:
+            raise Broken("the model cannot read a program")
+        with concurrent.futures.ThreadPoolExecutor() as ex:
+            jobs = [ex.submit(verifier, *files[CLAIMS], False), ex.submit(evm, *files[GUARDED])]
+            bad = [r.returncode] + [j.result() for j in jobs]
+        if any(bad):
+            keep = tempfile.mkdtemp(prefix="verum-functions-")
+            for fs in files.values():
+                for f in fs:
+                    shutil.copy(f, keep)
+            print("the programs are in " + keep)
+        return max(bad)
+
+
+def same_programs():
+    """The random programs must be what the generator makes of their seed."""
+    bad = 0
+    for program, (make, count) in RANDOM.items():
+        with open(os.path.join(ROOT, program)) as f:
+            if f.read() != make(SEED, count):
+                bad = 1
+                print(program + " is not what scripts/verum_functions.py makes")
+    return bad
+
+
 def main():
-    if len(sys.argv) != 2 or sys.argv[1] not in ("write", "check", "verifier"):
+    args = sys.argv[1:]
+    if len(args) == 2 and args[0] == "explore" and args[1].isdigit():
+        return explore(int(args[1]))
+    if len(args) != 1 or args[0] not in ("write", "check", "verifier", "evm"):
         print(__doc__, file=sys.stderr)
         return 2
-    if sys.argv[1] == "verifier":
-        return verifier()
-    made, bad = everything(), 0
-    for name, text in made.items():
-        if sys.argv[1] == "write":
+    if args[0] == "verifier":
+        with concurrent.futures.ThreadPoolExecutor() as ex:
+            jobs = [ex.submit(verifier, EXPRESSIONS, place("expressions"), True),
+                    ex.submit(verifier, CLAIMS, place("random-claims"), False)]
+            return max(j.result() for j in jobs)
+    if args[0] == "evm":
+        return evm(GUARDED, place("random-guarded"))
+    if args[0] == "write":
+        for program, (make, count) in RANDOM.items():
+            with open(os.path.join(ROOT, program), "w") as f:
+                f.write(make(SEED, count))
+    bad = same_programs()
+    for name, text in everything().items():
+        if args[0] == "write":
             with open(place(name), "w") as f:
                 f.write(text)
         else:
