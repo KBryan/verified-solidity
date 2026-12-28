@@ -459,6 +459,30 @@ jobs:
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verum-regressions.py
 
+      # Random protocols with claims that are false: the verifier must refuse
+      # each claim. The self-test first shows that two old releases, which prove
+      # some, are noticed. The seeds are fixed, except for a run that is started
+      # by hand or by the schedule: that has four times as many, and no two such
+      # runs have the same. There is no list of failures that are allowed.
+      - name: Check that random false claims are refused
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        env:
+          MANY: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+          JOBS: 4
+        run: |
+          scripts/check-verum-false-claims.py --self-test
+          first=1 count=260
+          if [ "$MANY" = true ]; then count=1040 first=$((GITHUB_RUN_NUMBER * 1040)); fi
+          scripts/check-verum-false-claims.py "$first" "$count" "$RUNNER_TEMP/false-claims"
+
+      - name: Upload the results for random false claims
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: verum-false-claims
+          path: ${{ runner.temp }}/false-claims
+          if-no-files-found: ignore
+
       # Vulnerable contracts from SmartBugs Curated, written in Verum: which
       # mistakes are refused, and which are not, must be as recorded in
       # research/verum/evidence/smartbugs/outcomes.json. Then attacks on the
