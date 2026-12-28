@@ -168,7 +168,9 @@
      "outcome": "success"
     }
    ],
-   "pulls": []
+   "pulls": [
+    210
+   ]
   },
   {
    "id": "reduce-order",
