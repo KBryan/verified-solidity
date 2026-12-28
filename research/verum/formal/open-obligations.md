@@ -45,8 +45,10 @@ In between are these steps, each of which is a piece of work.
 | Gap | What it takes |
 |---|---|
 | Four programs of fourteen are modelled, and three of them by hand | More models, or the rest of obligation 1 |
+| Random functions have no `match`, records, refinements or `muldiv` | The generator would make them, and `Import.lean` read them |
 | The fixtures and the model were written by one author, from the same source | Somebody else reads [the semantics](../../../specs/verum-core-semantics.md) against the language reference |
-| Refusing recipients, and callers without funds, are compared with nothing | The interpreter would have to model them |
+| Callers without funds are compared with nothing | The interpreter would have to model them |
+| A disagreement in more than two protocols would be seen only through balances, answers and views | A model for each, or [protocols from the core](../proposals/README.md#5-protocols-from-the-core) |
 
 ## Next
 

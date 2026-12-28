@@ -18,6 +18,7 @@ This directory records which of them have evidence, and what the evidence is.
 | [evaluation/](evaluation/README.md) | How do the playground contracts do, layer by layer? |
 | [evidence/](evidence/merchant-treasury/README.md) | Recorded experiments, with the programs |
 | [evidence/hunt](evidence/hunt/README.md) | Does `verum-hunt` notice mistakes that are known to be in a deployed contract? |
+| [evidence/correspondence](evidence/correspondence/README.md) | Do the parser, the interpreter, the Lean model, the verifier and the contracts agree on 25 seeds? |
 | [evidence/base-sepolia-hello](evidence/base-sepolia-hello/README.md) | Does a verified contract run on a public chain? |
 
 Documentation for users is in `docs/src/guide`: `verum`, `verum-reference`, `verum-guarantees`, `verum-agents`, `verum-hunt` and `compiler-diagnostics`.

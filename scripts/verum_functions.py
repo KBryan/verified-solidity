@@ -4,10 +4,11 @@ scripts/verum-lean-fixtures.py.
 The same seed gives the same text on each machine and with each Python: only
 `random.random()` is used, whose sequence Python promises to keep.
 
-There are two kinds. The functions of `claims` can fail, so the verifier must
+There are three kinds. The functions of `claims` can fail, so the verifier must
 refuse them. In a program with `guards`, a `checking` block refuses exactly the
 arguments for which something would fail, so the verifier must accept it, and
-the contract can be run.
+the contract can be run. Those of `called` are guarded too, and have calls of
+other functions and assertions, so that these are run on a contract as well.
 
 Nothing here says what a function gives. That is for the implementations.
 """
@@ -111,6 +112,41 @@ def replace(e, name, by):
     return tuple(replace(x, name, by) if isinstance(x, tuple) else x for x in e)
 
 
+def inline(e, functions):
+    """`e` with the body of each function in place of its calls. What the
+    arguments need is not there if the body does not use them: see `needs`."""
+    if not isinstance(e, tuple) or e[0] in ("name", "number", "max"):
+        return e
+    parts = tuple(inline(x, functions) if isinstance(x, tuple) else x for x in e[1:])
+    if e[0] != "call":
+        return (e[0],) + parts
+    name, x, y = parts
+    # First to names that no program has: an argument can have a name of the body.
+    body = replace(replace(functions[name], "a", ("name", "<a>")), "b", ("name", "<b>"))
+    return replace(replace(body, "<a>", x), "<b>", y)
+
+
+def needs(e, functions):
+    """As `guards`, for an expression with calls: the arguments are evaluated
+    first, whether the function uses them or not."""
+    k = e[0]
+    if k in ("name", "number", "max"):
+        return []
+    if k == "call":
+        return needs(e[2], functions) + needs(e[3], functions) + guards(inline(e, functions))
+    if k == "not":
+        return needs(e[1], functions)
+    if k in ("if", "and", "or"):
+        c = inline(e[1], functions)
+        found = needs(e[1], functions)
+        if k != "or":
+            found += [("or", ("not", c), g) for g in needs(e[2], functions)]
+        if k != "and":
+            found += [("or", c, g) for g in needs(e[3] if k == "if" else e[2], functions)]
+        return found
+    return needs(e[1], functions) + needs(e[2], functions) + guards(inline(e, functions))
+
+
 def guards(e):
     """What must hold for nothing to fail in `e`, in the order in which it is
     evaluated: each condition can itself be evaluated if those before it hold."""
@@ -189,3 +225,38 @@ def guarded(seed, count):
             "let s = %s; " % show(first) if first else "", show(e)))
     return program(["Random functions that refuse the arguments for which something would fail:",
                     "the verifier accepts this program. Made by scripts/verum_functions.py. Do not edit it."], [], types, cases)
+
+
+def called(seed, count):
+    """As `guarded`, with calls of functions at the top, and assertions. An
+    assertion is `c or t`, where `c` was checked, and `t` can be false or fail:
+    it is not evaluated, because `c` holds."""
+    f, functions, top, types, cases = Functions(seed), {}, [], [], []
+    while len(functions) < 3:
+        i = len(functions)
+        e = f.number(2, ["a", "b"], sorted(functions))
+        if hard(inline(e, functions)) > 1:
+            continue
+        functions["h%d" % i] = inline(e, functions)
+        top.append("fn h%d(a: UInt, b: UInt) -> UInt = %s" % (i, bare(e)))
+    while len(cases) < count:
+        i, calls = len(cases), sorted(functions)
+        first = ("call", f.one(calls), f.number(1, ["a", "b"], []), f.number(1, ["a", "b"], [])) if f.below(2) else None
+        result, make = ("Bool", f.truth) if f.below(4) == 0 else ("UInt", f.number)
+        e = make(2, ["a", "b"] + ["s"] * (first is not None), calls)
+        whole = e if first is None else replace(e, "s", first)
+        conditions = (needs(first, functions) if first else []) + needs(whole, functions)
+        conditions = [c for n, c in enumerate(conditions) if c not in conditions[:n]]
+        text = "; ".join("check(%s)" % show(c) for c in conditions)
+        if not conditions or "(call" in text or hard(inline(whole, functions)) > 1 or len(text) > 800:
+            continue
+        if "call" not in repr(whole):
+            continue
+        known = f.one(conditions)
+        claim = "assert(%s); " % show(("or", known, f.truth(1, ["a", "b"], []))) if f.below(2) else ""
+        types.append(("c%d" % i, result))
+        cases.append("on api Ops.c%d(a, b) checking { %s } as k { %s%sk(%s); next () }" % (
+            i, text, claim, "let s = %s; " % show(first) if first else "", show(e)))
+    return program(["Random functions with calls and assertions, that refuse the arguments for",
+                    "which something would fail: the verifier accepts this program.",
+                    "Made by scripts/verum_functions.py. Do not edit it."], top, types, cases)

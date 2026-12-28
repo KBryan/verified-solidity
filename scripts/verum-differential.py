@@ -29,6 +29,7 @@ VERUM = os.path.join(ROOT, "examples", "verum")
 CASES = os.path.join(ROOT, "research", "verum", "evidence", "differential", "cases")
 # Recorded cases are numbered from here, after the random ones.
 FIRST_CASE = 1000000
+NOBODY = "0x" + 40 * "0"
 
 AGREES = "agrees"
 DISAGREEMENT = "disagreement"
@@ -92,19 +93,22 @@ class Program:
         self.name, self.source, self.out = name, source, os.path.join(out, "programs", name)
         self.compiled = compiled or source
         self.contract = re.sub(r"\W", "_", name)
+        self.diagnostics = None
 
-    def compile(self):
+    def compile(self, flags=(), cache=None):
+        """With more flags for reachc, and another place for the solver's answers."""
         shutil.rmtree(self.out, ignore_errors=True)
         os.makedirs(self.out)
         diagnostics = os.path.join(self.out, "diagnostics.json")
         r = run([os.environ["REACHC"], "--disable-reporting", "--sol", "--diagnostics", diagnostics, "--dir-dot-reach",
-                 os.path.join(self.out, ".reach"), "-o", self.out, os.path.basename(self.compiled)], "reachc",
+                 cache or os.path.join(self.out, ".reach"), *flags, "-o", self.out, os.path.basename(self.compiled)], "reachc",
                 cwd=os.path.dirname(self.compiled))
         try:
             with open(diagnostics) as f:
                 d = json.load(f)
         except (OSError, ValueError):
             raise Stop(INFRASTRUCTURE, "reachc wrote no diagnostics:\n" + tail(r.stdout + r.stderr))
+        self.diagnostics = d
         if d["outcome"] == "rejected":
             raise Stop(REFUSED, ", ".join("line %s: %s" % ((x.get("location") or {}).get("line"), x["category"])
                                           for x in d["diagnostics"] if x["severity"] == "error"))
@@ -168,6 +172,8 @@ def calls(program, trace):
         "time": [str(s["time"]) for s in ss], "sig": sigs, "args": [s["evm"]["arguments"] for s in ss],
         "choiceFor": [str(c[0]) for c in choices], "choiceState": [str(c[1]) for c in choices],
         "choiceSig": [c[2] for c in choices],
+        # Only scripts/verum-correspondence.py has calls with such an account.
+        "refuses": [s.get("refuses", NOBODY) for s in ss],
     }
 
 
@@ -241,7 +247,14 @@ def compare(program, trace, seen):
         d = compare_step(topics, w, g, i == 0)
         if d:
             return {"step": i, "call": w["text"], "differs": d[0], "interpreter": d[1], "contract": d[2]}
+        # What the contract stores, in its own encoding, which no view shows.
+        if i and not g["accepted"] and stored(g) != stored(got[i - 1]):
+            return {"step": i, "call": w["text"], "differs": "stored", "interpreter": stored(got[i - 1]), "contract": stored(g)}
     return None
+
+
+def stored(g):
+    return "%s:%s" % (g["at"], g["state"])
 
 
 def shorten(trace, still):

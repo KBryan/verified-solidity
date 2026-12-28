@@ -1,0 +1,21 @@
+verum 0.1
+// Refused, though nothing is wrong: no call passes the check, so 1 - 3 is never
+// computed and Z3 proves all claims. The optimizer computes it anyway, and the
+// backend has no such literal. No contract is emitted, so this is safe.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner {}
+  api Ops by anyone { never: () -> UInt }
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.never()
+          checking { check(3 <= 1) }
+          as k {
+          k(1 - 3)
+          next ()
+        }
+      }
+  }
+}

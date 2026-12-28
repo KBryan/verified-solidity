@@ -1,10 +1,10 @@
 # Is Verum ready for Ethereum mainnet?
 
-Status on 2026-12-26, for commit `9f35ada` and the corrections that came with this document.
+Status on 2026-12-28, for compiler 0.1.17 (`91f4af2`).
 
 **No contract is a `MAINNET_CANDIDATE`.**
-Three reference contracts are `TESTNET_READY`, which is the result of a script and not an approval.
-Nobody independent has reviewed the compiler or the contracts.
+Six reference contracts are `TESTNET_READY`, which is the result of a script and not an approval.
+Nobody independent has reviewed the compiler or the contracts, and without that a contract can get no better result.
 Nothing here is an audit, and nothing was deployed outside a local machine.
 
 | Document | Answers |
@@ -15,7 +15,25 @@ Nothing here is an audit, and nothing was deployed outside a local machine.
 | [contracts.json](contracts.json) | What must each reference contract do, and how is that known? |
 | [readiness.json](readiness.json) | What did the script find? |
 
-## Baseline
+## What changed since 2026-12-26
+
+The first assessment was of a build of 0.1.15 that did not know its commit.
+It no longer described the compiler: 0.1.16 and 0.1.17 corrected the verifier.
+So everything was done again, with the released 0.1.17.
+
+| | 2026-12-26 | 2026-12-28 | Why |
+|---|---|---|---|
+| Contracts | 3 | 6 | the merchant treasury, the treasury with three owners and the pull auction are new here |
+| Claims, bytecode, ABI, gas of the first three | | the same | their programs have nothing that the corrections are about |
+| Their `.sol` and `.errors.json` | | differ | only in the version of the compiler, which they contain |
+| `vr_queries` | | differ | the solver is asked something else since time is not taken to be exactly one block later ([#182](https://github.com/KBryan/verified-solidity/pull/182)). All claims are still proved |
+| An independent review | mentioned | **required** | with a release, the script said `MAINNET_CANDIDATE` although nobody had reviewed anything. That was a mistake in the script |
+| Apps that a contract deploys | not looked at | checked | `vr_deploys` is new in 0.1.17 |
+| Oldest compiler that is accepted | after 0.1.15 | after 0.1.16 | 0.1.17 corrects claims that were never made |
+
+More was also found out about the compiler, which is in the [report on 25 seeds](../evidence/correspondence/README.md).
+
+## Baseline of 2026-12-26
 
 macOS 26.6.2 on arm64, GHC 9.6.7 (lts-22.44), Z3 4.12.5, solc 0.8.26+commit.8a97fa7a, Foundry 1.10.1, compiler 0.1.15.
 `--sol` gives solc these settings, and records them in the report: `paris`, `viaIR`, optimizer with 1 run, no metadata hash, no revert strings.
@@ -124,25 +142,32 @@ The tests now run in a folder without the contracts, where a missing or differen
 
 ## Reference contracts
 
-[contracts.json](contracts.json) has their properties, evidence and assumptions.
+[contracts.json](contracts.json) has their properties, evidence and assumptions, and [readiness.json](readiness.json) the digests, the settings of solc and each test.
 Gas is for one transaction with the emitted bytecode, on a local EVM.
+No claim failed or was undecided, and no contract uses another one or deploys an app.
 
-| | A: escrow | B: treasury with a limit | C: coordination |
-|---|---|---|---|
-| Program | [08-escrow](../../../examples/verum/08-escrow/index.verum) | [spending-limit-verum](../../../examples/spending-limit-verum/README.md) | [12-agent-coordination](../../../examples/verum/12-agent-coordination/index.verum) |
-| Claims proved | 17 | 161 | 97 |
-| Creation / runtime bytes | 2811 / 1856 | 5892 / 4657 | 11725 / 9098 |
-| Gas to deploy, `paris` | 672 172 | 1 291 917 | 2 368 341 |
-| Gas of calls | decide 99 993 | fund 108 556, spend 142 707, close 97 850 | accept 97 626 and 100 514, execute 131 042 |
-| Random calls compared with the interpreter | 390 | 1054 | 774 |
-| Differences | none | none | none |
-| Result | `TESTNET_READY` | `TESTNET_READY` | `TESTNET_READY` |
+| | A: escrow | B: treasury with a limit | C: coordination | D: merchant treasury | E: three owners | F: pull auction |
+|---|---|---|---|---|---|---|
+| Program | [08-escrow](../../../examples/verum/08-escrow/index.verum) | [spending-limit-verum](../../../examples/spending-limit-verum/README.md) | [12-agent-coordination](../../../examples/verum/12-agent-coordination/index.verum) | [merchant-treasury](../../../examples/verum/merchant-treasury/index.verum) | [10-multisig-treasury](../../../examples/verum/10-multisig-treasury/index.verum) | [14-pull-auction](../../../examples/verum/14-pull-auction/index.verum) |
+| Claims proved | 17 | 161 | 97 | 49 | 87 | 548 |
+| Creation / runtime bytes | 2811 / 1856 | 5892 / 4657 | 11725 / 9098 | 4058 / 3138 | 7443 / 5819 | 6815 / 5580 |
+| Gas to deploy, `paris` | 672 172 | 1 291 917 | 2 368 341 | 885 703 | 1 538 060 | 1 510 159 |
+| Gas of calls | decide 99 993 | fund 108 556, spend 142 707, close 97 850 | accept 97 626 and 100 514, execute 131 042 | pay 94 178, spend 60 420 | deposit 117 473, propose 171 988, approve 123 810 | bid 138 303 and 143 903, collect 83 782, close 114 249 |
+| Tests on the exact bytecode | 13 | 8 | 15 | 12 | 14 | 16 |
+| Random calls compared with the interpreter | 390 | 1054 | 774 | 1600 | 1488 | 1600 |
+| Differences | none | none | none | none | none | none |
+| Lean model, transcribed by hand | — | — | yes | yes | — | — |
+| Independent review | none | none | none | none | none | none |
+| Result | `TESTNET_READY` | `TESTNET_READY` | `TESTNET_READY` | `TESTNET_READY` | `TESTNET_READY` | `TESTNET_READY` |
 
 What stands between them and a real deployment, beside the general points below:
 
 - **A**: only the buyer can end it, so a buyer who never acts leaves the deposit there forever. The compiler warns of it. This escrow should not hold real money.
 - **B**: twice the limit can leave within two blocks, around the end of a period. If the owner and the spender both lose their keys, the money stays, and nothing warns of that.
 - **C**: has the shape of ERC-8001 and does not implement it: there are no signed intents, hashes, nonces or payloads. A worker that refuses money blocks the other's share.
+- **D**: only the merchant can take money out, and only to the address that deployed. If that is lost, or refuses money, everything stays. The compiler warns of it.
+- **E**: if two owners lose their keys, the money stays, and nothing warns of that. Owners cannot be replaced, and one owner can hinder the others by replacing each proposal.
+- **F**: it never ends, so what nobody collects stays, and nothing warns of that. The winner gets nothing from the contract itself.
 
 Nothing had to be added to the language for them.
 
@@ -152,8 +177,39 @@ The script deploys each contract on local chains with the rules of `paris`, `pra
 The code that is then on the chain is, byte for byte, what solc makes from the report.
 It checks the ABI, the digests, and the limits of EIP-170 and EIP-3860.
 The contracts have no libraries, no immutables, and call no other contract except to pay.
-All of this was on one machine.
-[Another pull request](https://github.com/KBryan/verified-solidity/pull/176) reproduces reports between Linux and macOS.
+The arguments of the constructor come after the creation code in the transaction, so they are not in its digest; `contracts.json` has those that were used.
+`reachc` tells solc to append no hash of the metadata, so that the bytecode does not depend on where it was made.
+The assessment that is recorded was made in a fresh clone, in another folder than the ones before it, with the same digests.
+CI makes its own on Linux, and keeps it as `verum-readiness`.
+
+### Which apps and companions belong to it?
+
+A program in `.rsh` can deploy other apps, and use contracts in Solidity (companions).
+Verum has neither yet, so for the six contracts the script checks that there are none.
+If there were, each deployed app would have to pass the same checks of its claims, bytecode and size, and `contracts.json` would have to name what it assumes.
+For any output of `reachc --sol`, this says what there is:
+
+```sh
+scripts/check-mainnet-readiness.py --evidence build/index.main.verify.json
+```
+
+`reachc` uses its cache of solver answers unless it gets `--no-smt-cache`.
+This says so if the cache was on, and fails if an answer came from it.
+
+| Question of a reviewer | Answered by |
+|---|---|
+| Which apps does it deploy, itself or through others? | `vr_deploys` |
+| Which app deploys which? | the bytecode in each `.sol`, whose digest is `creationCode` in the report of the app that is deployed. `vr_deploys` alone does not say |
+| Which companions, and are they proven? | `vr_solidity` of **each** report, and `unproven` in `vr_deploys` |
+| What is assumed? | `vr_assumptions` of each report. A new contract does whatever it likes, as far as the proofs of the one that deploys it are concerned |
+| Do these files belong together? | the digests of the inputs and outputs, the same compiler and settings in each report, and no file that no report is about |
+
+Two gaps are left.
+`vr_deploys` has the names of the apps and not the digests of their reports, so whoever reads only one report cannot tell which build of the other app was meant; the bytecode in the parent can.
+The report has the digest of a companion's source, and not of its bytecode, which a reviewer has to compile.
+
+An app that deploys another stops the compiler with an internal error if it does not say `connectors: [ETH]`, with `--sol` in 0.1.15 to 0.1.17.
+The deployed app may already have been written then, with a report that is right about it; the one that was asked for has neither Solidity nor a report.
 
 ## What the results mean
 
@@ -161,10 +217,15 @@ All of this was on one machine.
 |---|---|
 | `BLOCKED` | A check failed |
 | `RESEARCH_ONLY` | Something could not be checked |
-| `TESTNET_READY` | All checks passed, but the compiler is not a release with these corrections |
-| `MAINNET_CANDIDATE` | All checks passed, with such a release |
+| `TESTNET_READY` | All checks passed, but the compiler is not a release with the corrections in the manifest, or there is no independent review |
+| `MAINNET_CANDIDATE` | All checks passed, with such a release and such a review |
 
-A `MAINNET_CANDIDATE` would still need an independent review; `independentReview` in the result says that there was `none`.
+An independent review is an entry in `independentReviews` in [contracts.json](contracts.json).
+It names one commit of the compiler and the digest of one program, so it counts for nothing else, and a new compiler needs a new one.
+The script cannot tell whether a review was good, or whether the reviewer was independent: a person who adds one says so, in a pull request.
+There is none now.
+
+A `MAINNET_CANDIDATE` would not be an approval to deploy, or a promise that money is safe.
 The script proves nothing itself.
 It fails if a claim or test that [contracts.json](contracts.json) names is gone, but whether these are the right ones is for a person to judge.
 
@@ -172,7 +233,7 @@ It fails if a claim or test that [contracts.json](contracts.json) names is gone,
 
 | Contracts | Responsible today | Why |
 |---|---|---|
-| Finite protocols of a few known parties, on ETH, without calls to other contracts: escrow, treasury, coordination, sale | On a test network, or with money that may be lost | Proved accounting, tests on the exact bytecode, and agreement with a second implementation |
+| Finite protocols of a few known parties, on ETH, without calls to other contracts: escrow, treasury, coordination, sale, auction with pull payments | On a test network, or with money that may be lost | Proved accounting, tests on the exact bytecode, and agreement with a second implementation, for two of them also with a model in Lean |
 | The same with ERC-20 tokens, or accounts in a `Map` | For research and tests | The token is assumed to behave, and most facts about a whole `Map` are outside the proofs. The token vault is tested, and was not assessed here |
 | With companions in Solidity, or calls to other contracts | For research | What the other contract does is assumed |
 | With prices from outside, upgrades, signatures, or a claim to follow an ERC | No | Not supported, or nothing was tested |
@@ -183,13 +244,12 @@ It fails if a claim or test that [contracts.json](contracts.json) names is gone,
 These block it, in this order.
 
 1. An independent review of the compiler after the verifier, and of the contract itself. The step from verified program to Solidity is tested, not proved.
-2. A release with these corrections, so that reports name the compiler.
-3. Wider evidence for the compiler. 17 programs are compared with the interpreter, all written by people who know the compiler. The verifier has been wrong [before](../compiler-correctness.md#9-has-the-verifier-been-wrong), and people found that, not tests.
-4. For each contract: a decision on absent parties and refused payments, a long run on a test network, and a plan for what to do if something is wrong. A contract cannot be changed.
+2. Wider evidence for the compiler. The contracts of 972 random functions and 17 whole programs agree with the interpreter, but no whole program was made at random, and people who know the compiler wrote all 17. The verifier has been wrong [before](../compiler-correctness.md#9-has-the-verifier-been-wrong), and people found most of it, not tests.
+3. For each contract: a decision on absent parties and refused payments, a long run on a test network, and a plan for what to do if something is wrong. A contract cannot be changed.
 
 ## Open questions
 
-1. Do programs that nobody wrote for a test also agree with the interpreter? A generator of well-typed programs would say.
+1. Do whole programs that nobody wrote for a test also agree with the interpreter? For pure functions [972 do](../evidence/correspondence/README.md).
 2. Can a validator, proved in Lean, check each output of the lowering? See below.
 3. Can Z3's answers be checked by something else, with certificates or a second solver?
 4. Can the compiler warn if money stays when two parties are absent?
@@ -197,11 +257,24 @@ These block it, in this order.
 
 ### Lean
 
-The [Lean development](../formal/README.md) already has the theorems that were considered here: bounded arithmetic, preservation of types, selection by `match`, and a compiler that preserves expressions.
-They are about a model, and not about `reachc`.
-One more theorem about the model would not change what is known about a deployed contract, so none was added.
-What would is [obligation 1](../formal/open-obligations.md#next), an exporter from `Reach.Verum.Syntax`, and then a validator for the lowering of pure functions.
-That is separate work, because it touches the compiler.
+The [Lean development](../formal/README.md) is about a model, and not about `reachc`.
+Its functions are read from the production parser, and compared with the contracts on the cases above.
+Four new theorems are about whole histories of a contract, with refused calls among them; two of them are about contracts C and D, as they were transcribed by hand.
+They change nothing about what is proved of a deployed contract.
+A validator for the lowering would.
+
+## Should there be a 0.1.18?
+
+**Not on this evidence.**
+The compiler is what it was in 0.1.17: nothing in `hs/` changed but one golden test, so a release would give the same contracts with another version string.
+No mistake was found that a user has to be protected from.
+The work of this assessment is in the tests, the scripts and the documents, which need no release.
+
+A 0.1.18 would make sense with a change to the compiler, for example one of these, each of which needs a review by a person:
+
+- `vr_deploys` with the digest of each report, or of each creation code;
+- a constant in code that never runs, and the internal error above, reported as what they are;
+- anything that an independent review finds.
 
 ## Commands for a reviewer
 
@@ -209,7 +282,10 @@ That is separate work, because it touches the compiler.
 make -C hs expand hs-build            # then put reachc and verum-interp in PATH
 scripts/check-goldens.py              # all golden and unit tests; needs Docker
 scripts/check-mainnet-readiness.py --self-test
-scripts/check-mainnet-readiness.py out    # out/readiness.json
+scripts/check-mainnet-readiness.py out    # out/readiness.json, in about a minute
+scripts/check-mainnet-readiness.py --evidence build/index.main.verify.json   # of any output of --sol
+scripts/verum-correspondence.py functions 1 25 out   # needs elan
+scripts/verum-correspondence.py protocol 1 25 out
 scripts/check-verum-playground.sh
 scripts/check-verum-differential.sh --self-test
 scripts/check-verum-differential.sh

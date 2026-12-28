@@ -1,0 +1,1805 @@
+{
+ "design": {
+  "arguments": [
+   "0",
+   "1",
+   "2",
+   "7",
+   "18446744073709551615",
+   "18446744073709551616",
+   "340282366920938463463374607431768211455",
+   "340282366920938463463374607431768211456",
+   "57896044618658097711785492504343953926634992332820282019728792003956564819967",
+   "57896044618658097711785492504343953926634992332820282019728792003956564819968",
+   "115792089237316195423570985008687907853269984665640564039457584007913129639934",
+   "115792089237316195423570985008687907853269984665640564039457584007913129639935"
+  ],
+  "functionsInEach": 20,
+  "kinds": [
+   "claims",
+   "guarded",
+   "called"
+  ],
+  "millisecondsForAClaim": 20000
+ },
+ "environment": {
+  "changedFiles": false,
+  "commit": "7a902a25de9e8a731bb52571c8277a7d34eabe7b",
+  "evmVersion": "paris",
+  "forge": "forge Version: 1.10.1",
+  "interpSha256": "aa911999987cb5afeed100b3cce6ae841e221de089d2125c0e61a5836cef69f9",
+  "lean": "Lake version 5.0.0-src+6be762c (Lean version 4.37.1)",
+  "machine": "arm64",
+  "processors": 15,
+  "python": "3.9.6",
+  "reachc": "reachc 0.1.17 (91f4af230f100ce3e8b9d448fa1b096d455e9599) - Reach compiler",
+  "reachcSha256": "af93d4bd72976bd87592ab461cdf204856fc24abda74e5bc42519915fdaccfef",
+  "solc": "Version: 0.8.26+commit.8a97fa7a.Darwin.appleclang",
+  "system": "Darwin",
+  "systemVersion": "25.6.0",
+  "z3": "Z3 version 4.12.5 - 64 bit"
+ },
+ "exitCode": 0,
+ "experiment": "functions",
+ "format": "verum-correspondence/1",
+ "known": {
+  "RC0000": "after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it"
+ },
+ "programs": [
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 38.1,
+   "seed": 1,
+   "sourceSha256": "401f3ed45e1870ed995bfdf30403e3d7ea3ccea80711dc79ad42b6e1d43c11b7",
+   "verifier": {
+    "AGREEMENT": 4,
+    "EXPECTED_REJECTION": 16
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4131,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1687,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 29.6,
+   "seed": 1,
+   "sourceSha256": "2b708ec562df4791bc9d64eb2b63fba4e3772589a1f82579efe646a36f9551ed",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 6776,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1130,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 40.4,
+   "seed": 1,
+   "sourceSha256": "a37ae2814bcde1dc0afc41245cbdd5c6a2abc13d139fdb795ca3ad95aa7f47b8",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 36.2,
+   "seed": 2,
+   "sourceSha256": "18525455e5ef1b8fb8c15d80b8fd8d05353acf5dca1bbf19b4527ae46ceea14a",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4326,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1305,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 29.6,
+   "seed": 2,
+   "sourceSha256": "b319a7ff881be5b23abc9f31f1eea044f7cce9912bef31cd69e4c96d4452ecdf",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 6704,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 639,
+   "findings": [
+    {
+     "function": "Ops_c6",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 80.8,
+   "seed": 2,
+   "sourceSha256": "208dcc96a9ca14cd697a9de4aa74a3952d8dd7be0431bf446921deb75fbb89ff",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 64.6,
+   "seed": 3,
+   "sourceSha256": "c0a764d31335d64896501cfd3c106e3a59b5027647ceebad9ef925fac2a59b58",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 3634,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1912,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 35.5,
+   "seed": 3,
+   "sourceSha256": "163d6f6c0e3078310a3c9c53a2c5f1f26486d2850726a101e2c76430d97ef002",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4665,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 1225,
+   "findings": [
+    {
+     "function": "Ops_c19",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 60.1,
+   "seed": 3,
+   "sourceSha256": "198d6658556f0c48933ae6679a0399e4984ad15e9c97e6f1621971445f374694",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 46.8,
+   "seed": 4,
+   "sourceSha256": "2c38ca23bc39a88b06f89d40083f2c374650eed2f17953c2b840d3136a30188a",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4070,
+   "evm": {
+    "AGREEMENT": 2592
+   },
+   "evmAccepted": 1379,
+   "findings": [
+    {
+     "function": "Ops_g4",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_g15",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 53.3,
+   "seed": 4,
+   "sourceSha256": "55b55d729579802a1cdbb5d0641069e8fa5ebb6160a47469f83874287b1f54b1",
+   "verifier": {
+    "AGREEMENT": 18,
+    "UNEXPECTED_REJECTION": 2
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 9219,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 709,
+   "findings": [
+    {
+     "function": "Ops_c10",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 152.9,
+   "seed": 4,
+   "sourceSha256": "d19de31e6849d2de25e27ef41ac8f12004fc6a763e06f2829bce41f2ea94680f",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 35.5,
+   "seed": 5,
+   "sourceSha256": "efda3ade284fe7c0bd72364f953a6f1dbf2d1ec61d51fdc641a0e8824ada8a1c",
+   "verifier": {
+    "AGREEMENT": 5,
+    "EXPECTED_REJECTION": 15
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4431,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1398,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 29.5,
+   "seed": 5,
+   "sourceSha256": "06bd0471571baaeda2ce241babde4f042bf7104b6624df5e7813b61e24da9fe6",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 7069,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 566,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 58.5,
+   "seed": 5,
+   "sourceSha256": "ab42695bb08f615daa5d61e77210046a1a78603b3ce9c7f8f1b246de0d139540",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 35.0,
+   "seed": 6,
+   "sourceSha256": "ca572852c8de59ae4b152200c77dcd50d0ad6a34b05782f1f8ecc3f7168b7c16",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 17
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4686,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1579,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 31.3,
+   "seed": 6,
+   "sourceSha256": "6081b3280f36ce05769fe3c9ed6604ca4ddd43980a4dd0e5e2c40d6bdaf600eb",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 7314,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1278,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 52.8,
+   "seed": 6,
+   "sourceSha256": "a906215cfc1fd132fc18faa61554432a71223d728c6f6bda5221d78f81198b1b",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 40.9,
+   "seed": 7,
+   "sourceSha256": "f39dccf5353c4292f800e88922a9c0416d41f4d1795ab6d67e1282d54b51487c",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4455,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1350,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 44.0,
+   "seed": 7,
+   "sourceSha256": "e4a0b78eb36b1f79d2bd5ec2c72f182b33480e4bc4463f5d298d772786992486",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 8954,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 849,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 87.9,
+   "seed": 7,
+   "sourceSha256": "e59f3e2d93c32c8a6f9a59fd3b8183f2720d529f067fac9631a93fe593d70845",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 45.0,
+   "seed": 8,
+   "sourceSha256": "5b892b81c7e53db1872a421eb8060728458ef406ddb0eb7603e2bb0255cf6bd1",
+   "verifier": {
+    "AGREEMENT": 4,
+    "EXPECTED_REJECTION": 16
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4126,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1884,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 48.7,
+   "seed": 8,
+   "sourceSha256": "e0d7e2fd78df905fb5838323d3073a1cea2941f548703eb5026e059fa9f8dfbf",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 7021,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 367,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 51.7,
+   "seed": 8,
+   "sourceSha256": "7df7de0715d6aa0b661a7923cffb53bc1741af66ac8c71ac0a9cbae160811fc2",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [
+    {
+     "function": "Ops_f12",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "refused with ['RC0000'], and nothing was seen to fail",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 50.2,
+   "seed": 9,
+   "sourceSha256": "8ca8b3e2eaf168c51b7ef9bed5ce820510df67475e58aaef64b9e4073eb2e364",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 16,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 3747,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1533,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 40.3,
+   "seed": 9,
+   "sourceSha256": "5c4df267e0ff0176825add9b0f80e099fca056f237ade7b82e9e9808a4cab1e0",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 5540,
+   "evm": {
+    "AGREEMENT": 2592
+   },
+   "evmAccepted": 1071,
+   "findings": [
+    {
+     "function": "Ops_c11",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c12",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 92.5,
+   "seed": 9,
+   "sourceSha256": "f06b3d1e396c3afcc1d191ddfbbdbbe235d02be5699f3a5bc29a588cc0945d43",
+   "verifier": {
+    "AGREEMENT": 18,
+    "UNEXPECTED_REJECTION": 2
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 53.0,
+   "seed": 10,
+   "sourceSha256": "ac9d936addd3455d3dab249b6376d22ee7dc1cdb27e6d6582e377a67fb25347d",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4950,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1461,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 37.4,
+   "seed": 10,
+   "sourceSha256": "320adac1578e3637a0a7737f2b8a1bc167efde7aac2db405af1e881862e33506",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 6304,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1135,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 45.3,
+   "seed": 10,
+   "sourceSha256": "c68dcf6599b0720884a6b434f21a89063469cab587440adce7bceba7a3c843ad",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 41.2,
+   "seed": 11,
+   "sourceSha256": "c2cf6618b36bdf9e59729562b19200c46faff843dbbbf1ca925ac751b957952a",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 17
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4669,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1502,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 31.8,
+   "seed": 11,
+   "sourceSha256": "e97d6532f7f8b483b42919f616dd8706efb6301a55f68809d7cdd12fbc1b1115",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4861,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1414,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 31.3,
+   "seed": 11,
+   "sourceSha256": "0d5e6b6078934babde526f1f6d48372f9477bd70ff9c9c293262daea6da0b8e1",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 44.2,
+   "seed": 12,
+   "sourceSha256": "1062ba3a95a334907b9ccc6294ea767efdfcd7d669c3d885ba6d0a83470bace6",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4202,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1785,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 31.4,
+   "seed": 12,
+   "sourceSha256": "c3cd912d6fb1a9efd96632acb9413fd7746adecce1800ce469b3fbc80962e450",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 5373,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 48,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 32.0,
+   "seed": 12,
+   "sourceSha256": "698365178a07a6b5935bcb46856f8e01cee86997281351757c01ad7f452ea5b7",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 37.7,
+   "seed": 13,
+   "sourceSha256": "dab71ad8e0d0bd41128a2ba7d046e192f979ce41326ceb810e1c910ba635e9e6",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 17
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4626,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1612,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 31.8,
+   "seed": 13,
+   "sourceSha256": "f2465f2593d781f6735b1a4393afb3d0b27bffcee5278aca391b52f0ca9521f8",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 804,
+   "evm": {
+    "AGREEMENT": 864
+   },
+   "evmAccepted": 247,
+   "findings": [
+    {
+     "function": "Ops_c0",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c1",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c2",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c3",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c4",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c6",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c7",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c8",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c12",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c14",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c15",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c16",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c17",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c19",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 63.6,
+   "seed": 13,
+   "sourceSha256": "64ec55d1fd2e1336b793f6a8367d019a5f2badfbea30c826c59e324c8f3584e3",
+   "verifier": {
+    "AGREEMENT": 6,
+    "UNEXPECTED_REJECTION": 14
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 37.9,
+   "seed": 14,
+   "sourceSha256": "6831bfdca39945090df4fdd09f9ee20a68a43fd7a8204606af56d3a8da86b9e1",
+   "verifier": {
+    "AGREEMENT": 4,
+    "EXPECTED_REJECTION": 16
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4721,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1232,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 47.1,
+   "seed": 14,
+   "sourceSha256": "e921eee3d01d70d1a3e3e485b7ebd67251db3332cfc53432d680de45b1abafcd",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 7761,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 842,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 49.3,
+   "seed": 14,
+   "sourceSha256": "4f79fa0696bf83b9eb3e28a2df39258dbe6f7c611ee6036b1439a47d0846a132",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 54.6,
+   "seed": 15,
+   "sourceSha256": "4e68c2677b1512e156cb92d1597f1114243a3c7e8a80827dcbcb0fe3c0a3cb63",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 17
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4516,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1566,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 35.7,
+   "seed": 15,
+   "sourceSha256": "058dd27f61263126a9ed34b21a9a206c8fc0882455d8368cd17a8210a5581951",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4871,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 1537,
+   "findings": [
+    {
+     "function": "Ops_c17",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 71.0,
+   "seed": 15,
+   "sourceSha256": "2c0a693198e9f728e02791f17720c3c131ce47bf03e0216c55cc485267c67577",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 33.9,
+   "seed": 16,
+   "sourceSha256": "063bc37fa907332c8797c3d217700f1762d8bf6d207756305671fb3b746c9cb3",
+   "verifier": {
+    "AGREEMENT": 7,
+    "EXPECTED_REJECTION": 13
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4603,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1203,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 49.1,
+   "seed": 16,
+   "sourceSha256": "522af7b93d93ce16419217a208d0b6e03eb97ecbd6457016db15034b3b01c78d",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 5754,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1267,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 45.8,
+   "seed": 16,
+   "sourceSha256": "f80c88e621e768dc0a7e70206e234767eaff6bc91f8ce50d7c0bbc7a28e485ef",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 45.2,
+   "seed": 17,
+   "sourceSha256": "145de1080e81366f85a50e400df8cd21ffacef96733001f18f67ec29a9500f83",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 17
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4532,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1562,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 39.1,
+   "seed": 17,
+   "sourceSha256": "98ca99d779a6b984321b7df56e3b6a031b099f425ff65f593924d378e3c58eac",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 6583,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 591,
+   "findings": [
+    {
+     "function": "Ops_c19",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 93.4,
+   "seed": 17,
+   "sourceSha256": "2863095c77e93576f52360d26650df2f593942ae17a31b85569666e1c3a12e63",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 49.1,
+   "seed": 18,
+   "sourceSha256": "8b14e08bd182007a37406bf4415bbcc3558c705fb6b4307be8848120ede30881",
+   "verifier": {
+    "AGREEMENT": 4,
+    "EXPECTED_REJECTION": 16
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4217,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1348,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 34.1,
+   "seed": 18,
+   "sourceSha256": "b8fe5e838bebc2fe7c338be29c423d83816584f9c6ddaa614e57718c0c26eb3d",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 7594,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 841,
+   "findings": [
+    {
+     "function": "Ops_c1",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 92.9,
+   "seed": 18,
+   "sourceSha256": "774a894804e37d507b44ea7b21398e89bdc6c0447a83c62054af038726e173e1",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 41.2,
+   "seed": 19,
+   "sourceSha256": "c76d731b4e8dfa704f9dc9ea204e79da5de7ba8dd7ae5f357188c3eba02facb3",
+   "verifier": {
+    "AGREEMENT": 4,
+    "EXPECTED_REJECTION": 16
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4786,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1758,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 46.2,
+   "seed": 19,
+   "sourceSha256": "de510127337b0b6174eb152ddf1456db64f48a19a202f34eb974767a619d25aa",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 8137,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 468,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 48.7,
+   "seed": 19,
+   "sourceSha256": "55d3da81d20eb33da0ac388662296926d9f3f7c314f5db86ce77aa5182bf799b",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 35.6,
+   "seed": 20,
+   "sourceSha256": "ed4c4c9280cf1fe66aaa811af0cecdb0448c85fa54ca7dae551499470feee7e5",
+   "verifier": {
+    "AGREEMENT": 4,
+    "EXPECTED_REJECTION": 16
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4091,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1855,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 32.2,
+   "seed": 20,
+   "sourceSha256": "439fae4959e63a69f51133e3d29d4bdd319cd3826bece655dfcfe1f2cc7dedcc",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 6907,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 733,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 41.7,
+   "seed": 20,
+   "sourceSha256": "565d0a94bb04ca7540ebc0525e827d85ff711cfa892f529494b4db82bbbb3648",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 38.8,
+   "seed": 21,
+   "sourceSha256": "e5c484a7decceee0b47e1887de8ea109cc1c23b5a543af6f4c6faece913df5c1",
+   "verifier": {
+    "AGREEMENT": 5,
+    "EXPECTED_REJECTION": 15
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4101,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1458,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 37.7,
+   "seed": 21,
+   "sourceSha256": "3bfdf71bb12e81c6bfbe1da356f75555bfd3449b7778e4b48997bfe30db938f2",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 6793,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 1095,
+   "findings": [
+    {
+     "function": "Ops_c17",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 101.8,
+   "seed": 21,
+   "sourceSha256": "12c7c1daa87e74ce33ecc49004b8750991da8bb5b00500d57d8562217719cfc6",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 43.3,
+   "seed": 22,
+   "sourceSha256": "cea93c3849b854ad21e28042dded07fc14e784130e70bd2a860b50abee2d3e05",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 17
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4838,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1412,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 47.6,
+   "seed": 22,
+   "sourceSha256": "674f1fe3b150ea90723b072b4af9bdd9f2577540fbf177e3fb89ec11ef99bed1",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 9023,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1077,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 54.4,
+   "seed": 22,
+   "sourceSha256": "f4a998328766f0fc241d06f6f0b71739ecd226e06cfd0d367fd65afbd298a2fc",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 46.5,
+   "seed": 23,
+   "sourceSha256": "4985d45f9f603cf1ce4369bdbb9ddd76fe36d4c0f5ae89f4b1a34ddc0e616533",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 3878,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1760,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 28.9,
+   "seed": 23,
+   "sourceSha256": "2994f2dbe85a9ceb53e0969c2db9ef7bd1d6baa62c09f8a9d049a4fa317ab930",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4473,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 1240,
+   "findings": [
+    {
+     "function": "Ops_c13",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 59.9,
+   "seed": 23,
+   "sourceSha256": "13c2e23dba990c078658be8e1898f7f0e81ad843444afa15dd1f9184254da7ff",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 37.6,
+   "seed": 24,
+   "sourceSha256": "541b5c3a9f9521f9bb12f8301f895be8d74d116f370e4e34ffa6555fee721701",
+   "verifier": {
+    "AGREEMENT": 3,
+    "EXPECTED_REJECTION": 17
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 3572,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1850,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 37.8,
+   "seed": 24,
+   "sourceSha256": "b30ac6c5989b83f43a9cb483009d1158b8bbe58bc1d22cf3e781f320f3f97c33",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 7363,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1019,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 68.1,
+   "seed": 24,
+   "sourceSha256": "53b98c9ce49cb095e93f91ebbc84f88814c9a0ac0783f6057b60b920de1b19ca",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 42.3,
+   "seed": 25,
+   "sourceSha256": "ed37110d8bd930dd4cc9d2dcd992e514c2c3693dc7a0e3cdd8e352473be8f107",
+   "verifier": {
+    "AGREEMENT": 6,
+    "EXPECTED_REJECTION": 14
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4150,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1702,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 41.5,
+   "seed": 25,
+   "sourceSha256": "f6a0cc71c78ef542d8a41c63a2c642fc760f987a604e99bb6ae1ef3f6d38a243",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 9700,
+   "evm": {
+    "AGREEMENT": 2592
+   },
+   "evmAccepted": 529,
+   "findings": [
+    {
+     "function": "Ops_c10",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_c19",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 86.9,
+   "seed": 25,
+   "sourceSha256": "1bdfe98bcd0d01419423f691016ef3831e9c3821fc82f373a221c7f74ebff0e5",
+   "verifier": {
+    "AGREEMENT": 18,
+    "UNEXPECTED_REJECTION": 2
+   }
+  }
+ ],
+ "seconds": 464,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25
+ ],
+ "totals": {
+  "claimsProved": 273621,
+  "differentFunctions": 1492,
+  "evmAccepted": 61010,
+  "evmCalls": 139968,
+  "expressionCases": 216000,
+  "functions": 1500,
+  "outcomes": {
+   "evm": {
+    "AGREEMENT": 139968
+   },
+   "model": {
+    "AGREEMENT": 216000
+   },
+   "verifier": {
+    "AGREEMENT": 1057,
+    "EXPECTED_REJECTION": 414,
+    "UNEXPECTED_REJECTION": 29
+   }
+  },
+  "programs": 75,
+  "programsNotCompared": 0
+ }
+}

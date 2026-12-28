@@ -1,6 +1,6 @@
 # What a deployed contract rests on
 
-Status on 2026-12-26.
+Status on 2026-12-28.
 [compiler-correctness.md](../compiler-correctness.md) has the reasons, and [the Lean document](../formal/trusted-computing-base.md) says what the theorems rest on.
 This one is for somebody who decides about a deployment.
 
@@ -30,10 +30,11 @@ This one is for somebody who decides about a deployment.
 | Transactions are included in time | A deadline passes |
 | Whoever deploys gives the right arguments | The wrong account has the rights. Nothing can be corrected |
 | Keys are safe | Whoever has one can do what its owner can |
-| Other contracts and tokens do what the program says of them | Any. `vr_assumptions` lists them; the three reference contracts have none |
+| Other contracts and tokens do what the program says of them | Any. `vr_assumptions` lists them; the six reference contracts have none |
 
-## What this work removed
+## What was removed
 
-Before it, the report's list of companions had to be trusted, as had the assumption that nobody changed a file during a compile, and that the bytecode in the report does what Foundry's own build of the source does.
+Before 2026-12-26, the report's list of companions had to be trusted, as had the assumption that nobody changed a file during a compile, and that the bytecode in the report does what Foundry's own build of the source does.
 These are now checked.
-Nothing else in the tables became smaller.
+Since 2026-12-28 it is also checked that every app that a contract deploys has a report of its own, and that the bytecode in the parent is the one in that report.
+Nothing else in the tables became smaller: more tests make a mistake less likely, and remove no part.

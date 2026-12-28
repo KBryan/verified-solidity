@@ -1,7 +1,7 @@
 # Proposals
 
 Nothing on this page is supported syntax or behaviour, except proposal 2, which is done.
-Each proposal comes from friction met while writing the playground or in the recorded agent runs.
+Proposals 1 to 4 come from friction met while writing the playground or in the recorded agent runs.
 No other proposal has been prototyped, so the complexity estimates are judgements.
 
 They start from the escrow, which works today as [level 08](../../../examples/verum/08-escrow/index.verum):
@@ -21,6 +21,7 @@ Two things here are not part of the requirement: every name is written three tim
 | 2. Say who may call an `api` | yes | yes | no | done |
 | 3. Publish from the interface | no | yes | no | measure with agents first |
 | 4. Exact columns | no | yes, for tools | no | do when lowering changes |
+| 5. Protocols from the core | evidence only | no | no | after a validator for the lowering |
 
 ## 1. Bound published numbers
 
@@ -87,6 +88,23 @@ What follows is the original proposal.
 - **Verification:** none.
 - **Complexity:** medium for a map; large for lowering directly.
 - **Compatibility:** the text of errors changes, and so do golden tests.
+
+## 5. Protocols from the core
+
+This is research, and changes neither the language nor the compiler.
+
+- **Existing:** two contracts have a model in Lean, which a person transcribed.
+  On [5000 sequences](../evidence/correspondence/README.md) it does what the interpreter and the contract do, state by state, but the theorems are about the transcription.
+- **Proposed:** `verum-interp syntax` also writes the handlers of a `reduce`: its state, its `checking`, its `allowing`, its payments and transfers.
+  `Import.lean` reads them as a `Contract`, whose bodies are expressions of the core with addresses and transfers.
+- **First step:** the merchant treasury, because it needs only one address, two handlers and one transfer.
+  It is done when `Treasury.contract` is shown to be the contract that was read, as level 02 is today, and `lifetime_accounting` holds of that.
+- **Then:** the coordination example, which needs a phase, a deadline and an end.
+  Several steps, `Map`, `parallel` and tokens are a larger piece of work, and should wait until somebody needs them.
+- **What it would show:** that the theorems are about the program as the production parser reads it.
+- **What it would not show:** anything about the lowering, the verifier, or the emitted contract. Those stay tested.
+- **Complexity:** medium, in `hs/app/verum-interp` and in Lean. Nothing in a high-risk file.
+- **Rejected:** more models by hand. Each could be transcribed wrongly, and each would have to be kept up to date.
 
 ## Not proposed
 

@@ -1,0 +1,165 @@
+{
+ "design": {
+  "callsInEach": 16,
+  "sequencesForASeed": 100
+ },
+ "environment": {
+  "changedFiles": false,
+  "commit": "7a902a25de9e8a731bb52571c8277a7d34eabe7b",
+  "evmVersion": "paris",
+  "forge": "forge Version: 1.10.1",
+  "interpSha256": "aa911999987cb5afeed100b3cce6ae841e221de089d2125c0e61a5836cef69f9",
+  "lean": "Lake version 5.0.0-src+6be762c (Lean version 4.37.1)",
+  "machine": "arm64",
+  "processors": 15,
+  "python": "3.9.6",
+  "reachc": "reachc 0.1.17 (91f4af230f100ce3e8b9d448fa1b096d455e9599) - Reach compiler",
+  "reachcSha256": "af93d4bd72976bd87592ab461cdf204856fc24abda74e5bc42519915fdaccfef",
+  "solc": "Version: 0.8.26+commit.8a97fa7a.Darwin.appleclang",
+  "system": "Darwin",
+  "systemVersion": "25.6.0",
+  "z3": "Z3 version 4.12.5 - 64 bit"
+ },
+ "exitCode": 0,
+ "experiment": "protocol",
+ "format": "verum-correspondence/1",
+ "known": {},
+ "programs": {
+  "coordination": {
+   "accepted": 4856,
+   "calls": 19928,
+   "claimsProved": 97,
+   "deploymentsRefused": 119,
+   "evm": {
+    "AGREEMENT": 2500
+   },
+   "findings": [],
+   "model": {
+    "AGREEMENT": 2381
+   },
+   "program": "examples/verum/12-agent-coordination/index.verum",
+   "refusedBecause": {
+    "caller": 2051,
+    "check": 2861,
+    "payment": 767,
+    "recipient": 2436,
+    "state": 4546,
+    "time": 2411
+   },
+   "sequences": 2500,
+   "soliditySha256": "01c570347a7a2cec0c99349a221c5ae44f1530825e523d85a2b218fd7da8e618",
+   "sourceSha256": "b3c25e2c394b3dc36a8f1ec2e7d6e775ca209eada93ad1d8c8a66a2c34e738e3",
+   "statesCompared": 4934,
+   "variables": {
+    "Proposer": [
+     0
+    ],
+    "deadline": [
+     4
+    ],
+    "first": [
+     1
+    ],
+    "one": [
+     6
+    ],
+    "phase": [
+     7
+    ],
+    "second": [
+     2
+    ],
+    "share": [
+     3
+    ],
+    "two": [
+     12
+    ]
+   }
+  },
+  "treasury": {
+   "accepted": 30607,
+   "calls": 52867,
+   "claimsProved": 49,
+   "deploymentsRefused": 31,
+   "evm": {
+    "AGREEMENT": 2500
+   },
+   "findings": [],
+   "model": {
+    "AGREEMENT": 2469
+   },
+   "program": "examples/verum/merchant-treasury/index.verum",
+   "refusedBecause": {
+    "caller": 4871,
+    "check": 1722,
+    "payment": 2304,
+    "recipient": 13363
+   },
+   "sequences": 2500,
+   "soliditySha256": "17308082d05dbdca5220a18619a9802ed45ed1021d897a8191550867386b7fc1",
+   "sourceSha256": "e1529ab684bc728a4fe5089d1bded58ac7f0f6c52db0f4e4240df96d40110b32",
+   "statesCompared": 33076,
+   "variables": {
+    "Merchant": [
+     0
+    ],
+    "treasury": [
+     1,
+     2
+    ]
+   }
+  }
+ },
+ "seconds": 45,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14,
+  15,
+  16,
+  17,
+  18,
+  19,
+  20,
+  21,
+  22,
+  23,
+  24,
+  25
+ ],
+ "totals": {
+  "accepted": 35463,
+  "calls": 72795,
+  "claimsProved": 146,
+  "deploymentsRefused": 150,
+  "outcomes": {
+   "evm": {
+    "AGREEMENT": 5000
+   },
+   "model": {
+    "AGREEMENT": 4850
+   }
+  },
+  "refusedBecause": {
+   "caller": 6922,
+   "check": 4583,
+   "payment": 3071,
+   "recipient": 15799,
+   "state": 4546,
+   "time": 2411
+  },
+  "sequences": 5000
+ }
+}

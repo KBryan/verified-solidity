@@ -248,13 +248,21 @@ jobs:
             )
           done
 
-      # Evidence about three contracts, not an approval: see
+      # Evidence about six contracts, not an approval: see
       # research/verum/mainnet/README.md.
       - name: Assess the reference contracts
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: |
           scripts/check-mainnet-readiness.py --self-test
           scripts/check-mainnet-readiness.py "$RUNNER_TEMP/readiness"
+
+      - name: Upload the assessment
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: verum-readiness
+          path: ${{ runner.temp }}/readiness/readiness.json
+          if-no-files-found: ignore
 
       # The curated examples in docs/src/guide/verified-solidity-examples:
       # each must verify under --sol and its .sol must build with solc.
@@ -478,6 +486,58 @@ jobs:
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verum-hunt-pairs.py
 
+  # The parser, the interpreter, the Lean model, the verifier and the contracts
+  # on seed 1, and on 25 seeds when it is started by hand or by the schedule, as
+  # in research/verum/evidence/correspondence.
+  verum-correspondence:
+    name: Verum on many seeds (from ${{ matrix.first }})
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        first: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '[1, 6, 11, 16, 21]' || '[1]') }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - uses: ./.github/actions/compiler
+      - *foundry
+      - *foundry-again
+
+      - name: Install elan
+        run: |
+          . ./DEPS
+          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/elan.tar.gz" \
+            "https://github.com/leanprover/elan/releases/download/v${ELAN_VERSION}/elan-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${ELAN_LINUX_SHA256}  $RUNNER_TEMP/elan.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/elan.tar.gz" -C "$RUNNER_TEMP" elan-init
+          "$RUNNER_TEMP/elan-init" -y --no-modify-path --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      - name: Does the comparison notice what it should?
+        if: ${{ matrix.first == 1 }}
+        run: scripts/verum-correspondence.py --self-test
+
+      - name: Compare
+        env:
+          COUNT: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 5 || 1 }}
+          JOBS: 4
+          OUT: ${{ runner.temp }}/correspondence
+        run: |
+          status=0
+          scripts/verum-correspondence.py protocol ${{ matrix.first }} "$COUNT" "$OUT" || status=$?
+          scripts/verum-correspondence.py functions ${{ matrix.first }} "$COUNT" "$OUT" || status=$?
+          exit "$status"
+
+      - name: Upload the results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: verum-correspondence-${{ matrix.first }}
+          path: ${{ runner.temp }}/correspondence
+          if-no-files-found: error
+
   # The hardest program for the solver: a post-quantum signature verifier
   # with thousands of nested conditionals. It takes a few minutes, and once
   # took 45 after a change to the verifier that no other check noticed. The
@@ -524,6 +584,7 @@ jobs:
       - verum-playground
       - learn-verum
       - verum-semantics
+      - verum-correspondence
       - pq-verifier
     runs-on: ubuntu-22.04
     timeout-minutes: 5

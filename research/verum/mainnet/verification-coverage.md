@@ -1,6 +1,6 @@
 # What is proved, tested or assumed
 
-Status on 2026-12-26, for Verum compiled with `--sol`.
+Status on 2026-12-28, for Verum compiled with `--sol`.
 
 | Class | Means |
 |---|---|
@@ -25,14 +25,15 @@ What is tested is never called proved.
 | Balance sufficiency | PROVED | Claim `balance sufficient for transfer` | About the balance that the contract tracks. That the account has at least as much is tested: `Balance.t.sol` |
 | Token conservation | ASSUMED | The tracked amounts are PROVED. Transfers are checked at run time by what the token returns and by balances; `Vault` tests in `Playground.t.sol` | A token with a fee or changing balances: [`test_known_limit_a_token_with_a_fee…`](../../../examples/verum/foundry-test/test/Playground.t.sol) |
 | Participant authorisation | RUNTIME_ENFORCED | `require` on the caller, and claims about `by` and `allowing`; each function and caller in `Authority.t.sol` | Whether the program names the right account |
-| State-transition correctness | DIFFERENTIALLY_TESTED | Stated invariants are PROVED. The rest: [differential testing](../assurance/differential-testing.md), 100 sequences for each of 17 programs | Rules that nobody stated; sequences longer than 16 calls |
-| Withdrawal availability | UNKNOWN | For the playground INTEGRATION_TESTED in `Liveness.t.sol`; warning RW0007 for one absent party | Two absent parties, and recipients that refuse |
+| State-transition correctness | DIFFERENTIALLY_TESTED | Stated invariants are PROVED. The rest: [differential testing](../assurance/differential-testing.md), 100 sequences for each of 17 programs | Rules that nobody stated; sequences longer than 16 calls. For two programs, [5000 sequences and every state variable](../evidence/correspondence/README.md) |
+| Withdrawal availability | UNKNOWN | For the playground INTEGRATION_TESTED in `Liveness.t.sol`; warning RW0007 for one absent party | Two absent parties, and recipients that refuse: such a call is refused and changes nothing, which is tested, but nothing says that another way is left |
 | Contract termination | UNKNOWN | Each step is finite, which the compiler enforces. That nothing is left at the end is PROVED | Whether the end is reached |
 | External contract behaviour | ASSUMED | `vr_assumptions` lists each. Companions are analysed by SMTChecker | What a `Refine` says of an answer is tested at run time, and not proved |
 | Transaction ordering | UNKNOWN | [SmartBugs ports](../evidence/smartbugs/README.md) | Front-running and delay are for the author |
 | Deadline semantics | INTEGRATION_TESTED | `Liveness.t.sol` tries the block before, at and after each; the interpreter agrees | Time is a block number. Its length is ASSUMED |
-| Compiler translation correctness | DIFFERENTIALLY_TESTED | The same 17 programs, and [mutations that the check finds](../assurance/differential-testing.md#can-it-find-anything) | All other programs. The parser is shared by both sides |
+| Compiler translation correctness | DIFFERENTIALLY_TESTED | The same 17 programs, [972 random functions](../evidence/correspondence/README.md), and [mutations that the check finds](../assurance/differential-testing.md#can-it-find-anything) | All other programs. The parser is shared by both sides |
 | solc correctness | ASSUMED | The tests run what it makes | |
+| Which apps a contract deploys | INTEGRATION_TESTED | `vr_deploys`, the gate `deployedApps`, `Test_Artifacts.hs` | What they do is ASSUMED |
 | Deployment artefact integrity | INTEGRATION_TESTED | `Test_Artifacts.hs`, `Test_Reproduce.hs`, `scripts/check-mainnet-readiness.py` | A compiler that is itself tampered with; other machines |
 
 ## How the comparison works, and what it is not

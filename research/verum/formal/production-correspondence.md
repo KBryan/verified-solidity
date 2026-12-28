@@ -1,6 +1,6 @@
 # The model and the production compiler
 
-Status on 2026-12-27, for `verum-core/1` and compiler 0.1.17.
+Status on 2026-12-28, for `verum-core/1` and compiler 0.1.17.
 
 The [proof matrix](proof-matrix.md) says what is proved of the model.
 This document says what connects the model to `reachc`, what kind of evidence each connection is, and where there is none.
@@ -35,8 +35,10 @@ In each row, the same functions, arguments and expected results are used in ever
 | `expressions` | 18, by hand | 1458 cases | not run: `reachc` refuses the program | exactly the 8 functions with a failure |
 | `random-claims` | 20, seed 1 | 1620 cases | not run: `reachc` refuses the program | all 15 functions with a failure |
 | `random-guarded` | 20, seed 1 | 1620 cases | 1620 calls: 924 accepted, 696 refused | none fails, and `reachc` proves 4131 claims |
+| `random-called` | 20, seed 1, that call 3 others | 1620 cases | 1620 calls: 600 accepted, 1020 refused | none fails, and `reachc` proves 6776 claims |
 | `calculator-theorems`, `rejected-average-theorems` | 5 that theorems are about | equal as syntax trees | [`check-verum-differential.sh`](../assurance/differential-testing.md) | `reachc` accepts the first program and refuses the second |
 | the four protocols | hand-written models | 175 sequences | the same script | |
+| `treasury-refusals`, `coordination-refusals` | the same two models, with recipients that refuse to be paid | 125 sequences | 1418 calls, 244 of them refused by a recipient | |
 
 Each function is called with each pair of these nine numbers: 0, 1, 2, 7, 2^128 − 1, 2^128, 2^255, 2^256 − 2 and 2^256 − 1.
 There were no disagreements and no unsupported cases on the recorded seed after the [correction below](#what-it-found).
@@ -48,7 +50,57 @@ Some are written with no more parentheses than the grammar needs, so that preced
 In `random-guarded`, a `checking` block refuses exactly what would fail, so the verifier has to prove everything and the contract can be run.
 At most one operation of each function is hard for the solver, so that a run ends.
 
+## Many seeds, and whole histories
+
+`scripts/verum-correspondence.py` does this for 25 seeds, and the [report](../evidence/correspondence/README.md) has the method, the results and their limits.
+It has two parts.
+
+* **Functions**: 1500 random functions, each called with 144 pairs of numbers, by the interpreter and the model. The verifier judges each, and the contract makes the same calls for 972 of them. Of the others, 500 may fail and so are only for the verifier, and `reachc` refuses 28.
+* **Protocols**: 5000 sequences of calls on the treasury and the coordination example, by the interpreter, the model and the contract.
+
+No disagreement was found.
+That is a statement about these cases, and not about all programs.
+
+### What is compared after each call of a protocol
+
+| | Interpreter and model | Interpreter and contract |
+|---|---|---|
+| Accepted or refused | yes, and why | yes; not why |
+| Who the participants are, the phase, the accounting, the deadline | every state variable, by name | every state variable while the program is open, [as below](#how-the-states-are-matched). After the end the contract has none, so there only the payments and the end are compared |
+| What is held, and paid to whom | every account | every account |
+| The answer | yes | yes |
+| The end | yes | yes |
+| After a refused call | nothing has changed | nothing has changed, in the whole stored state too |
+
+Before each accepted call that pays somebody, the same call is made while that account refuses money.
+It must be refused and change nothing, and the original must then do what it did without it.
+In the model this is a theorem, `Contract.play_skip`, and for the contract it is a test.
+
+### How the states are matched
+
+The representations differ, so they are made comparable like this, and in no other way.
+
+* An account of the interpreter, such as `Merchant`, is a fixed address on the EVM. A block number of the interpreter is an offset from the block of the deployment.
+* A number is one word. A `Bool` is 0 or 1. A phase is the place of its name in the `enum` that `reachc` writes, which has the names in alphabetical order.
+* `reachc` decides where a variable is stored, and does not say where. So the script does not assume it. It looks for a word that was equal to the variable after **every** accepted call, in all sequences. If there is none, that is a disagreement. If two variables share a word, so that they could be confused, the run fails. A word that only happened to be equal every time would not be noticed.
+* The contract stores the variables that the next step needs, as `abi.encode` writes them, and the number of the step. `_reachCurrentState()` gives both. Nothing in the comparison reads the names in the emitted Solidity but those of the `enum`s.
+* A deployment that is refused has no model, because the model begins after it. It is compared between the interpreter and the contract, and counted apart.
+
 ## What it found
+
+On 2026-12-28 the 25 seeds found no wrong result, and one program that is refused though nothing is wrong with it:
+
+```verum
+on api Ops.never() checking { check(3 <= 1) } as k { k(1 - 3); next () }
+```
+
+No call passes the check, so all claims hold and Z3 proves them.
+For each such function the script has Z3 prove that no call does; otherwise it is not taken for this limitation.
+`Reach.Optimize` computes `1 - 3` without a limit all the same, and the backend refuses the literal `-2` with `RC0000`.
+Nothing is emitted, so this is safe, and a function that can never be called is of no use.
+It is recorded in `hs/t/n/never_passes_constant.verum`, counted as `UNEXPECTED_REJECTION`, and not corrected, because the change would be in a high-risk part of the compiler and would make nothing safer.
+
+The rest of this section is about 2026-12-27.
 
 The first random programs made `reachc` 0.1.16 fail.
 The evaluator computed an operation on two literals with integers that have no limits, and made no claim about it.
@@ -117,11 +169,14 @@ Its hypothesis `e.armed` says that each `match` has an arm, and `armed_needed` s
 | The model gives another result | `verum-fixtures` | `verum-lean.yml` |
 | `reachc` proves a false claim of these functions | `verum-lean-fixtures.py verifier` | `ci.yml` |
 | The contract does something else on these calls | `verum-lean-fixtures.py evm` | `ci.yml` |
-| A principal theorem says less | `lake comparator` against `Statements.lean` | `verum-lean.yml` |
+| The model or the contract does something else when a recipient refuses | the fixtures `*-refusals` | `verum-lean.yml`, `ci.yml` |
+| Any of these, on 25 seeds | `verum-correspondence.py` | `ci.yml`: one seed for each pull request, and all once a week and by hand |
+| A principal theorem says less | `lake comparator` against `Statements.lean` and `StatementsProtocol.lean` | `verum-lean.yml` |
 | An axiom or an unfinished proof | `Tests/Audit.lean` | `verum-lean.yml` |
 | **The parser and the specification disagree** | nothing here: everything shares the parser | |
 
-`check-verum-lean.sh` tests the checks: 34 wrong fixtures, among them a swapped branch, `<=` for `<` and a missing `checking`, a theorem with one more assumption, and a definition that asks for more, must each be refused.
+`check-verum-lean.sh` tests the checks: 37 wrong fixtures, among them a swapped branch, `<=` for `<` and a missing `checking`, two theorems with one more assumption, and a definition that asks for more, must each be refused.
+`verum-correspondence.py --self-test` plants faults for each outcome that it can give.
 
 ## Coverage
 
@@ -174,12 +229,16 @@ The files are in [`lean/Verum`](lean/Verum).
 | | `Verum.Fn.check_correct` | `Compiler/Correctness` | [above](#the-theorem) | two tests | DIFFERENTIALLY_TESTED on the functions read | the same |
 | Protocol transitions | `Verum.Protocol.Contract.call_iff`, `Verum.Protocol.Contract.step_deterministic`, `Verum.Protocol.Contract.terminal_no_step` | `Protocol/Transitions` | a call has one outcome, and none is accepted after the end | the same recipients | DIFFERENTIALLY_TESTED: four programs | one `reduce` |
 | Payment accounting | `Verum.Protocol.Contract.Step.conserves` | `Protocol/Transitions` | a step makes and destroys no money | the list has everybody involved | DIFFERENTIALLY_TESTED: balances | no fees, no tokens |
-| Rollback | `Verum.Protocol.Contract.rejected_preserves` | `Protocol/Transitions` | a refused call changes nothing | — | RUNTIME_ENFORCED by the EVM | **follows from the definition** |
+| | `Verum.Protocol.Contract.play_accounting` | `Protocol/History` | the same over any list of calls, refused ones among them | — | DIFFERENTIALLY_TESTED: 5000 sequences | no fees, no tokens |
+| Rollback | `Verum.Protocol.Contract.play_skip` | `Protocol/History` | a call that is not accepted can be left out anywhere: the same world and payments at the end | — | DIFFERENTIALLY_TESTED: 15799 calls that a recipient refuses, put into recorded sequences | rests on the next row |
+| | `Verum.Protocol.Contract.rejected_preserves` | `Protocol/Transitions` | a refused call changes nothing | — | RUNTIME_ENFORCED by the EVM | **follows from the definition** |
 | Specific contracts | `Verum.Treasury.treasury_invariant_preserved`, `Verum.Treasury.withdrawal_authority`, `Verum.Treasury.no_fault` | `Examples/Treasury` | balance = treasury, in every reachable world | no ether is forced in | Z3 proves it of the program; RUNTIME_ENFORCED for the caller | transcribed by hand |
+| | `Verum.Treasury.lifetime_accounting` | `Examples/Lifetime` | from the start, all that was paid in was paid to the merchant or is there | — | DIFFERENTIALLY_TESTED | the same |
+| | `Verum.Coordination.reward_paid_once` | `Examples/Lifetime` | from the start, nothing is paid while the job is open, and just the reward when it is over | — | DIFFERENTIALLY_TESTED | the same |
 | | `Verum.Coordination.executed_accepted`, `Verum.Coordination.reward_accounting`, `Verum.Coordination.no_fault` | `Examples/Coordination` | only what both accepted is executed | — | the same | the same |
 | | `Verum.Calculator.average_correct`, `Verum.Calculator.average_verified`, `Verum.Calculator.badAverage_not_verified` | `Examples/Calculator` | `average` is the mean and never fails; `(a + b) / 2` can | — | DIFFERENTIALLY_TESTED; **the function is the parser's** | |
 
-The audit covers every declaration of `Verum`, and not only these: 3499, of which 1686 are theorems, most of them made by Lean itself.
+The audit covers every declaration of `Verum`, and not only these: 3593, of which 1740 are theorems, most of them made by Lean itself.
 There is no `sorry`, `admit`, `sorryAx`, `native_decide`, `unsafe`, `partial` or axiom of our own.
 `verified_erasure` is not vacuous: `average_verified` gives an instance of its hypothesis, and `badAverage_not_verified` something that does not satisfy it.
 
@@ -199,7 +258,8 @@ The organisation of the Lean work for [EIP-8141](https://github.com/ethereum/EIP
 A change that makes a theorem weaker must now change `Statements.lean` too, where a reviewer sees it.
 That file writes out predicates like `Observes` again, so that they cannot become weaker either.
 It imports the language and the research compiler, so a change of those is noticed only by the fixtures.
-The theorems about protocols are not in it.
+[`StatementsProtocol.lean`](lean/StatementsProtocol.lean) does the same for four theorems about protocols: `play_skip`, `play_accounting`, `lifetime_accounting` and `reward_paid_once`.
+The others about protocols are in neither.
 
 ## Reproduce it
 
@@ -210,9 +270,12 @@ scripts/verum-lean-fixtures.py check        # needs verum-interp
 scripts/verum-lean-fixtures.py verifier     # needs reachc, z3 and solc
 scripts/verum-lean-fixtures.py evm          # and forge
 scripts/verum-lean-fixtures.py explore 7    # all of it, on other functions; needs lake too
+scripts/verum-correspondence.py --self-test          # does the comparison notice what it should?
+scripts/verum-correspondence.py functions 1 25 out   # 10 minutes with JOBS=9 on 15 cores
+scripts/verum-correspondence.py protocol 1 25 out    # under a minute
 ```
 
-Seeds 2, 7 and 8 were explored on 2026-12-27 without a disagreement.
+Seeds 1 to 25 were compared on 2026-12-28 without a disagreement.
 With `reachc` as it was before the correction, seed 2 fails.
 
 ## Outstanding, by priority

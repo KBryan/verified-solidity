@@ -1,9 +1,9 @@
 {
- "format": "verum-readiness-manifest/1",
- "compilerAfter": "0.1.15",
- "compilerAfterWhy": "Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6).",
+ "format": "verum-readiness-manifest/2",
+ "compilerAfter": "0.1.16",
+ "compilerAfterWhy": "Up to 0.1.16, the verifier claimed nothing about arithmetic on two numbers of the program, and a contract could read an array in a branch that was not taken (docs/src/changelog/index.md, 0.1.17).",
  "openFindings": [],
- "independentReview": "none",
+ "independentReviews": [],
  "hardforks": [
   "paris",
   "prague",
@@ -97,7 +97,8 @@
     "other": [],
     "stuckFunds": [
      "Buyer"
-    ]
+    ],
+    "deploys": {}
    },
    "assumptions": [
     "Only the buyer can end it, also after the deadline. If the buyer never acts, the deposit stays (warning RW0007).",
@@ -216,7 +217,8 @@
     "networkPayment": true,
     "companions": [],
     "other": [],
-    "stuckFunds": []
+    "stuckFunds": [],
+    "deploys": {}
    },
    "assumptions": [
     "The spender's key is safe. Whoever has it can take the limit of each period.",
@@ -320,12 +322,316 @@
     "networkPayment": true,
     "companions": [],
     "other": [],
-    "stuckFunds": []
+    "stuckFunds": [],
+    "deploys": {}
    },
    "assumptions": [
     "This has the shape of ERC-8001 and does not implement it: no signed intents, hashes, nonces, payloads or interface. No conformance test was run.",
     "After the deadline only the proposer can end it.",
     "Execution pays both workers in one step, so a worker that refuses money blocks it, until the deadline refunds the proposer.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ]
+  },
+  {
+   "name": "merchant",
+   "title": "Contract D: merchant treasury",
+   "program": "examples/verum/merchant-treasury/index.verum",
+   "rejected": [
+    {
+     "program": "examples/verum/merchant-treasury/rejected-overspend.verum",
+     "claims": [
+      "balance sufficient for transfer"
+     ]
+    }
+   ],
+   "integration": {
+    "kind": "playground",
+    "level": "merchant-treasury",
+    "contracts": "^Treasury(Test|Authority|Balance|Liveness|Wallets|Differential)$",
+    "benchmark": "^TreasuryBenchmark$"
+   },
+   "constructor": [
+    "0"
+   ],
+   "value": "0",
+   "properties": [
+    {
+     "id": "M1",
+     "property": "Only the merchant spends",
+     "classification": "RUNTIME_ENFORCED",
+     "claims": [
+      "only Merchant may call Owner.spend"
+     ],
+     "tests": [
+      "TreasuryAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "id": "M2",
+     "property": "A payment never exceeds what is held",
+     "classification": "PROVED",
+     "claims": [
+      "balance sufficient for transfer"
+     ]
+    },
+    {
+     "id": "M3",
+     "property": "What is recorded is what is held",
+     "classification": "PROVED",
+     "claims": [
+      "the treasury is the balance"
+     ]
+    },
+    {
+     "id": "M4",
+     "property": "What was paid in is held or was paid to the merchant",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "TreasuryTest::testFuzz_never_overspends",
+      "TreasuryDifferential::testFuzz_agrees"
+     ]
+    },
+    {
+     "id": "M5",
+     "property": "The merchant can take everything out",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "TreasuryLiveness::test_the_merchant_can_empty_it"
+     ]
+    }
+   ],
+   "acknowledged": {
+    "networkPayment": true,
+    "companions": [],
+    "other": [],
+    "stuckFunds": [
+     "Merchant"
+    ],
+    "deploys": {}
+   },
+   "assumptions": [
+    "Only the merchant can take money out, and only to the address that deployed. If it is lost, or refuses money, everything stays (warning RW0007).",
+    "It never ends, so whoever pays in cannot get the money back.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ]
+  },
+  {
+   "name": "multisig",
+   "title": "Contract E: treasury with three owners",
+   "program": "examples/verum/10-multisig-treasury/index.verum",
+   "rejected": [
+    {
+     "program": "examples/verum/10-multisig-treasury/rejected-one-owner.verum",
+     "claims": [
+      "two owners agreed"
+     ]
+    }
+   ],
+   "integration": {
+    "kind": "playground",
+    "level": "10-multisig-treasury",
+    "contracts": "^Multisig(Test|Authority|Balance|Liveness|Wallets|Differential)$",
+    "benchmark": "^MultisigBenchmark$"
+   },
+   "constructor": [
+    "0",
+    "0x00000000000000000000000000000000000a11ce",
+    "0x0000000000000000000000000000000000000b0b",
+    "0x000000000000000000000000000000000000ca01"
+   ],
+   "value": "0",
+   "properties": [
+    {
+     "id": "O1",
+     "property": "Only an owner proposes or approves",
+     "classification": "RUNTIME_ENFORCED",
+     "claims": [
+      "the `allowing` rule of Owner.propose",
+      "the `allowing` rule of Owner.approve"
+     ],
+     "tests": [
+      "MultisigAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "id": "O2",
+     "property": "Two different owners agreed on every payment",
+     "classification": "RUNTIME_ENFORCED",
+     "tests": [
+      "MultisigTest::test_two_owners_are_needed",
+      "MultisigAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "id": "O3",
+     "property": "An approval is for one payment, and is used once",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "MultisigLiveness::test_a_replaced_proposal_cannot_use_the_approval",
+      "MultisigLiveness::test_a_repeated_proposal_cannot_use_a_late_approval"
+     ]
+    },
+    {
+     "id": "O4",
+     "property": "A payment never exceeds what is held",
+     "classification": "PROVED",
+     "claims": [
+      "balance sufficient for transfer"
+     ]
+    },
+    {
+     "id": "O5",
+     "property": "What is recorded is what is held",
+     "classification": "PROVED",
+     "claims": [
+      "the treasury is the balance"
+     ]
+    },
+    {
+     "id": "O6",
+     "property": "Any one owner may be absent",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "MultisigLiveness::test_any_one_owner_is_absent"
+     ]
+    },
+    {
+     "id": "O7",
+     "property": "The three owners are different accounts",
+     "classification": "RUNTIME_ENFORCED",
+     "claims": [
+      "three different owners"
+     ],
+     "tests": [
+      "MultisigTest::test_the_owners_are_different"
+     ]
+    }
+   ],
+   "acknowledged": {
+    "networkPayment": true,
+    "companions": [],
+    "other": [],
+    "stuckFunds": [],
+    "deploys": {}
+   },
+   "assumptions": [
+    "If two owners lose their keys, the money stays, and nothing warns of that. Owners cannot be replaced.",
+    "An owner can replace a proposal at any time, and so can hinder the other two.",
+    "The contract knows three addresses. It cannot tell whether they are three people.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ]
+  },
+  {
+   "name": "auction",
+   "title": "Contract F: auction with pull payments",
+   "program": "examples/verum/14-pull-auction/index.verum",
+   "rejected": [
+    {
+     "program": "examples/verum/14-pull-auction/rejected-collects-twice.verum",
+     "claims": [
+      "what is owed adds up"
+     ]
+    },
+    {
+     "program": "examples/verum/14-pull-auction/rejected-forgets-the-loser.verum",
+     "claims": [
+      "what is owed adds up"
+     ]
+    }
+   ],
+   "integration": {
+    "kind": "playground",
+    "level": "14-pull-auction",
+    "contracts": "^PullAuction(Test|Authority|Balance|Liveness|Wallets|Differential)$",
+    "benchmark": "^PullAuctionBenchmark$"
+   },
+   "constructor": [
+    "0",
+    "5",
+    "1000000"
+   ],
+   "value": "0",
+   "properties": [
+    {
+     "id": "P1",
+     "property": "What is held is the highest bid and all that is owed",
+     "classification": "PROVED",
+     "claims": [
+      "the contract holds the highest bid and what it owes"
+     ]
+    },
+    {
+     "id": "P2",
+     "property": "What is owed to each adds up to what is owed",
+     "classification": "PROVED",
+     "claims": [
+      "what is owed adds up"
+     ]
+    },
+    {
+     "id": "P3",
+     "property": "A payment never exceeds what is held",
+     "classification": "PROVED",
+     "claims": [
+      "balance sufficient for transfer"
+     ]
+    },
+    {
+     "id": "P4",
+     "property": "A loser gets each losing bid, once",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "PullAuctionTest::test_losers_and_the_seller_collect",
+      "PullAuctionTest::test_all_of_ones_losing_bids_add_up"
+     ]
+    },
+    {
+     "id": "P5",
+     "property": "A bidder or seller who refuses money blocks nobody else",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "PullAuctionTest::test_a_leader_that_refuses_money_blocks_nobody",
+      "PullAuctionLiveness::test_a_seller_who_refuses_money_blocks_only_themselves"
+     ]
+    },
+    {
+     "id": "P6",
+     "property": "No bid from the deadline on, and no closing before it",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "PullAuctionLiveness::test_the_deadline",
+      "PullAuctionAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "id": "P7",
+     "property": "Everybody can leave, in any order",
+     "classification": "INTEGRATION_TESTED",
+     "tests": [
+      "PullAuctionLiveness::testFuzz_everyone_can_leave_in_any_order"
+     ]
+    }
+   ],
+   "acknowledged": {
+    "networkPayment": true,
+    "companions": [],
+    "other": [],
+    "stuckFunds": [],
+    "deploys": {}
+   },
+   "assumptions": [
+    "It never ends, so what nobody collects stays. The compiler does not warn of it.",
+    "It sells nothing by itself: that the winner gets the goods is outside the contract.",
+    "A bid in the last block before the deadline cannot be answered.",
     "A recipient accepts the payment; a step that pays one that refuses is refused.",
     "Whoever orders transactions can delay a call past a deadline, or put another before it.",
     "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",

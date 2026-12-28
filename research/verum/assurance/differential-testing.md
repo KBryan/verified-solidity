@@ -14,9 +14,10 @@ The comparison is in `scripts/verum-differential.py`.
 ## What is compared
 
 For every call: whether it is accepted; the answer; the ether and tokens of each account, and what the contract holds; events, with their values; every view and every entry of a map that can be read; and whether the program has ended.
-After a refused call, all of it must be unchanged.
+After a refused call, all of it must be unchanged, and so must the whole state that the contract stores.
 
-Not compared: gas, the text of an error, the reason for a refusal, and internal state that no view shows.
+Not compared: gas, the text of an error, the reason for a refusal, and, after an accepted call, internal state that no view shows.
+For two programs, [`verum-correspondence.py`](../formal/production-correspondence.md#many-seeds-and-whole-histories) compares that state too, and makes calls whose recipient refuses the money.
 The contract could refuse for another reason than the interpreter, and this would not notice.
 
 ## Results
