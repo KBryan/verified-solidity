@@ -1,7 +1,7 @@
 {
  "format": "verum-readiness-manifest/2",
  "compilerAfter": "0.1.16",
- "compilerAfterWhy": "The verifier of 0.1.16 and before could lose the claims after an array read in a branch, and folded constants with arithmetic that has no limit (research/verum/compiler-correctness.md, section 9).",
+ "compilerAfterWhy": "Up to 0.1.16, the verifier claimed nothing about arithmetic on two numbers of the program, and a contract could read an array in a branch that was not taken (docs/src/changelog/index.md, 0.1.17).",
  "openFindings": [],
  "independentReviews": [],
  "hardforks": [
