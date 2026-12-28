@@ -16,7 +16,8 @@
 # research/verum/evidence/differential/cases are run too.
 #
 # OUTDIR gets report.json, and a short case for each disagreement. --replay
-# runs one such case, and prints each call. --self-test checks this check.
+# runs one such case, and prints each call. --self-test checks this check,
+# always with the same calls.
 #
 # Exit codes: 0, everything agrees; 1, a disagreement, or a proved claim that
 # is false; 2, this command was not used as it says; 3, something could not be

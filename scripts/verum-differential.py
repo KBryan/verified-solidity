@@ -516,7 +516,9 @@ def self_test(options, out):
             bad.append(what)
 
     known = programs()
-    options.sequences, options.calls = 20, 12
+    # Not SEED: a case is made short by removing calls, and how short depends on
+    # the calls it starts from, so what part 3 expects holds for one seed.
+    options.seed, options.sequences, options.calls = 1, 20, 12
 
     # 1. A result that is changed in any one way is noticed.
     chosen = [Program(n, known[n], out) for n in ("07-merchant-shop", "13-token-vault")]
