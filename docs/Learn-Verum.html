@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Learn Verum</title>
+<meta name="description" content="Learn Verum, a small language for smart contracts that are proved before they become Solidity. A book, worked examples, exercises, a reference and an error index.">
+<link rel="canonical" href="https://kbryan.github.io/verified-solidity/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Learn Verum">
+<meta property="og:description" content="Learn Verum, a small language for smart contracts that are proved before they become Solidity. A book, worked examples, exercises, a reference and an error index.">
+<meta property="og:url" content="https://kbryan.github.io/verified-solidity/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Learn Verum">
+<meta name="twitter:description" content="Learn Verum, a small language for smart contracts that are proved before they become Solidity. A book, worked examples, exercises, a reference and an error index.">
 <meta name="claude:search" content="The full guide to Verum, a verified smart contract language: a 16-chapter book, 16 worked examples, 12 exercises with solutions, a language reference, an error index and toolchain notes. Readers pick a page from the top menu or search. Pink and teal documentation site, similar to Rust's learn page, the Rust book and Rustlings.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
@@ -1460,7 +1469,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
   <i class="k">call</i> <i class="t">Guest</i>.wave() <i class="k">as</i> answer { answer(<i class="n">42</i>) }
 }</code></pre></figure><h2 id="example-hello-refused">The version that is refused</h2><p>The view is declared as a number and given text.</p><div class="out"><p><b>Invalid program</b> <code>invalid_program</code></p><p class="at">Line 10: <code>Host publishes () { Hello.greeting = "Hello, Verum" }</code></p><p>These types are mismatched:
   expected: UInt from &lt;builtin&gt;
-       got: Bytes(12) from ./rejected-type.verum:11:35:string</p></div><details class="more"><summary>Show that program</summary><figure class="code"><figcaption><span class="no">Refused</span><span><a href="https://github.com/KBryan/verified-solidity/blob/main/examples/verum/01-hello/rejected-type.verum">examples/verum/01-hello/rejected-type.verum</a></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
+       got: Bytes(12) from ./rejected-type.verum:10:35:string</p></div><details class="more"><summary>Show that program</summary><figure class="code"><figcaption><span class="no">Refused</span><span><a href="https://github.com/KBryan/verified-solidity/blob/main/examples/verum/01-hello/rejected-type.verum">examples/verum/01-hello/rejected-type.verum</a></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
 <i class="c">// A type error: the view holds a number, and is given text.</i>
 
 <i class="k">protocol</i> main {
@@ -3731,7 +3740,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <li>An imported type can't be used in a <code>participant</code>, <code>api</code>, <code>view</code> or <code>events</code> declaration.</li>
 <li>A top-level <code>let</code> computed from <code>UInt.max</code> can't be used in the <code>checking</code> of an API call (0.1.16). Write the expression there.</li>
 </ul></article></section>
-<section class="view" id="guarantees" data-g="guarantees" data-t="What "verified" means"><article><h1>What "verified" means</h1><p class="lede">Exactly which claims are proved, which are checked, and which are yours.</p><h2 id="guarantees-the-short-version">The short version</h2>
+<section class="view" id="guarantees" data-g="guarantees" data-t="What &quot;verified&quot; means"><article><h1>What "verified" means</h1><p class="lede">Exactly which claims are proved, which are checked, and which are yours.</p><h2 id="guarantees-the-short-version">The short version</h2>
 <p>"Verified" means that specific claims were proved about your program. It doesn't mean that the contract is safe, or that it does what you meant.</p>
 <h2 id="guarantees-property-by-property">Property by property</h2>
 <table class="stack">
@@ -3830,6 +3839,18 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <li><strong>Meaning.</strong> A proof that two owners approved says nothing about whether they saw the same payment. Have an approval name what it approves.</li>
 <li><strong>Imported <code>.rsh</code> files.</strong> Verum's refusals don't apply inside them.</li>
 <li><strong>The tools.</strong> The compiler, Z3, <code>solc</code> and the chain are trusted. The proof is about your program. Its translation to Solidity is tested, not proved.</li>
+</ul>
+<h2 id="guarantees-reentrancy">Reentrancy</h2>
+<p>A reentrant call comes back into a contract while one of its functions is still running. In Solidity you stop it with <code>nonReentrant</code>. Verum has no word for that, because the compiler does it.</p>
+<p><strong>What the contract does.</strong> If a program pays ether, uses a token or calls another contract, each of its steps holds a lock until the new state is saved. Until then, every call that would start another step reverts, whichever function it calls. While ether or a token is being sent, views revert too, so nobody can read the state from before the step. The lock adds about 3,200 gas to a step.</p>
+<p><strong>What is proved.</strong> Not this. The lock is a check on chain. The proofs are about steps that run one at a time, and the lock is what makes that true of the contract. Tests attack it through each function that starts a step.</p>
+<p><strong>ERC-777 and other tokens with hooks.</strong> Such a token calls the sender or the recipient during a transfer. The transfer works, but the hook can't start a step of your contract or read its views. If the hook insists and reverts, so does the whole step.</p>
+<p>These are still yours:</p>
+<ul>
+<li><strong>Views during a call to another contract.</strong> You can only make such a call through a <a href="#book-modules-reaching-below-verum">Reach module</a>. The other contract can't start a step, but it can read your views, and they show the state from before the step. This is read-only reentrancy. Don't call a contract that relies on your views, directly or through others.</li>
+<li><strong>What another contract does.</strong> The lock protects only the contract that holds it. The other one is trusted to behave as declared.</li>
+<li><strong>Recipients who refuse.</strong> A recipient that reverts takes the whole step with it, and every other payment in the step. <a href="#book-races-losers-should-not-hold-up-winners">Let people collect what they are owed</a>.</li>
+<li><strong>Old contracts.</strong> Compilers before 0.1.14 don't hold the lock while a token is sent. In a test, such a contract was proved to allow at most three claims, and paid nine. A contract that is already deployed doesn't change.</li>
 </ul>
 <h2 id="guarantees-why-nothing-is-assumed-quietly">Why nothing is assumed quietly</h2>
 <p>These rules decide what goes into the language:</p>
@@ -4049,7 +4070,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 </tr>
 <tr>
 <td><code>nonReentrant</code></td>
-<td>Always on. No step starts while another runs</td>
+<td><a href="#guarantees-reentrancy">Always on</a>. No step starts while another runs</td>
 </tr>
 </tbody>
 </table>
@@ -4176,9 +4197,12 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 {
 const $=i=>document.getElementById(i),views=[...document.querySelectorAll('.view')],wide=matchMedia('(min-width:1000px)')
 const sides=()=>document.querySelectorAll('.side details').forEach(d=>d.open=wide.matches);sides();wide.addEventListener('change',sides)
+const er=[...document.querySelectorAll('.errs li')];er.forEach((l,n)=>l.id='errors-message-'+(n+1))
+const ef=()=>{const q=$('ef').value.trim().toLowerCase();let n=0;er.forEach(l=>{const y=l.textContent.toLowerCase().includes(q);l.hidden=!y;n+=y});$('ec').textContent=q?(n?n+' of '+er.length+' messages':'No message has that word.'):''};$('ef').oninput=ef
 function route(){
   const id=location.hash.slice(1),el=(id&&$(id))||$('learn'),v=el.closest('.view')||$('learn')
-  views.forEach(x=>x.hidden=x!==v)
+  document.title=(v.id==='learn'?'':v.dataset.t+' - ')+'Learn Verum'
+  views.forEach(x=>x.hidden=x!==v);if(el.hidden){$('ef').value='';ef()}
   document.querySelectorAll('.top nav a').forEach(a=>a.dataset.n===v.dataset.g?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))
   $('hits').hidden=true;$('q').value=''
   if(el===v)scrollTo(0,0);else el.scrollIntoView()
@@ -4188,15 +4212,31 @@ document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');i
   if(!e.target.closest('.srch'))$('hits').hidden=true
   const b=e.target.closest('.copy');if(b){const t=b.closest('.code').querySelector('pre').textContent;const say=s=>{b.textContent=s;setTimeout(()=>b.textContent='Copy',1500)};try{navigator.clipboard.writeText(t+'\n').then(()=>say('Copied'),()=>say('Select it instead'))}catch{say('Select it instead')}}})
 for(let n=0;n<4;n++)$('b'+n).onclick=()=>{for(let k=0;k<4;k++){$('p'+k).hidden=k!==n;$('b'+k).setAttribute('aria-pressed',k===n)}}
-const idx=[];views.forEach(v=>{const t=v.dataset.t;idx.push([t,v.id,'Page',v.querySelector('.lede')?.textContent||''])
-  v.querySelectorAll('h2[id]').forEach(h=>idx.push([h.textContent,h.id,t,'']))
-  if(v.id==='reference'){let h='';v.querySelectorAll('h2,tbody tr').forEach(e=>{if(e.tagName==='H2')h=e;else if(h)idx.push([e.cells[0].textContent,h.id,'Reference: '+h.textContent,e.cells[e.cells.length-1].textContent])})}})
+// What can be found: a name, where it leads, the page it is on, a description, and body text.
+const idx=[],add=(name,id,page,desc='',body='')=>idx.push({name,id,page,desc,body}),clean=s=>s.replace(/\s+/g,' ').trim()
+// Text with a space between blocks, without what is not prose or has entries of its own.
+const skip='nav,button,.rows,.errs,.exl,.jump',words=e=>[...e.childNodes].map(n=>n.nodeType===3?n.data:n.nodeType!==1||n.matches(skip)?' ':/^(A|B|CODE|EM|I|MARK|STRONG)$/.test(n.tagName)?words(n):' '+words(n)+' ').join('')
+views.forEach(v=>{const t=v.dataset.t,art=v.querySelector('article')
+  // Tables whose rows are entries: a word and its meaning.
+  if(/^(reference|solidity|errors)$/.test(v.id)){let h;v.querySelectorAll('h2,table').forEach(e=>{if(e.tagName==='H2')return h=e;if(!h)return;e.classList.add('rows')
+    e.querySelectorAll('tbody tr').forEach(r=>add(clean(r.cells[0].textContent),h.id,v.id==='reference'?'Reference: '+h.textContent:t,clean([...r.cells].slice(1).map(c=>c.textContent).join('. '))))})}
+  let at=[t,v.id,'Page',v.querySelector('.lede')?.textContent||''],body=''
+  const done=()=>add(...at,clean(body))
+  if(art)for(const e of art.children){if(e.matches('h2[id]')){done();at=[e.textContent,e.id,t,''];body=''}else if(!e.matches('h1,.lede,'+skip))body+=' '+words(e)}
+  done()})
+const codes={};er.forEach(l=>{const c=l.querySelector('.ec').textContent,m=clean(l.querySelector('p').textContent);codes[c]=(codes[c]||0)+1;add('',l.id,'Error index: '+c,m)})
+for(const c in codes)add(c,'errors-messages','Error index',codes[c]+(codes[c]>1?' messages have':' message has')+' this code')
+// Names first, then descriptions, then body text, where a word must start with what was typed, then the messages of the error index.
+const cut=(s,n)=>s.length>n?s.slice(0,n).replace(/\s\S*$/,'')+' …':s
+const find=q=>{const w=new RegExp('(?<![\\p{L}\\p{N}_])'+q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'iu')
+  return idx.map(i=>{const n=i.name.toLowerCase(),k=i.body.search(w);return[n.startsWith(q)?0:n.includes(q)?1:i.desc.toLowerCase().includes(q)?n?2:4:k>=0?3:9,i,k]}).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,12)}
 $('q').oninput=()=>{const q=$('q').value.trim().toLowerCase(),u=$('hits');u.replaceChildren();u.hidden=!q;if(!q)return
-  const r=idx.map(i=>[i[0].toLowerCase().startsWith(q)?0:i[0].toLowerCase().includes(q)?1:i[3].toLowerCase().includes(q)?2:9,i]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]).slice(0,12)
-  for(const[,i]of r){const l=document.createElement('li'),a=document.createElement('a'),s=document.createElement('small');a.href='#'+i[1];a.textContent=i[0];s.textContent=i[2]==='Page'?i[3]:i[2];a.append(s);l.append(a);u.append(l)}
+  const r=find(q)
+  for(const[n,i,k]of r){const l=document.createElement('li'),a=document.createElement('a'),s=document.createElement('small');a.href='#'+i.id;a.textContent=i.name||cut(i.desc,110)
+    const about=n===3?(k>30?'… ':'')+cut(i.body.slice(k>30?Math.min(k,i.body.indexOf(' ',k-30)+1):0),110):i.name?cut(i.desc,110):''
+    s.textContent=[i.page==='Page'?'':i.page,about].filter(Boolean).join(': ');a.append(s);l.append(a);u.append(l)}
   if(!r.length){const p=document.createElement('p');p.textContent='Nothing found. Try one word, such as deadline or Map.';u.append(p)}}
 $('q').onkeydown=e=>{if(e.key==='Escape'){$('hits').hidden=true}if(e.key==='Enter'){const a=$('hits').querySelector('a');if(a){location.hash=a.hash;$('q').blur()}}}
-const er=[...document.querySelectorAll('.errs li')],ef=()=>{const q=$('ef').value.trim().toLowerCase();let n=0;er.forEach(l=>{const y=l.textContent.toLowerCase().includes(q);l.hidden=!y;n+=y});$('ec').textContent=q?(n?n+' of '+er.length+' messages':'No message has that word.'):''};$('ef').oninput=ef
 const bx=[...document.querySelectorAll('.done input')],key='verum-exercises';let saved=[];try{saved=JSON.parse(localStorage.getItem(key))||[]}catch{}
 const pr=()=>{const n=bx.filter(b=>b.checked).length;$('prog').textContent=n?n+' of '+bx.length+' done':''}
 bx.forEach(b=>{b.checked=saved.includes(b.id);b.onchange=()=>{try{localStorage.setItem(key,JSON.stringify(bx.filter(x=>x.checked).map(x=>x.id)))}catch{}pr()}});pr()

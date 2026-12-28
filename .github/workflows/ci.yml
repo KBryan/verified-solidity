@@ -375,6 +375,25 @@ jobs:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
 
+  learn-verum:
+    name: Learn Verum guide
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - uses: ./.github/actions/compiler
+
+      # docs/Learn-Verum.html, which static.yml publishes: each program that it
+      # labels "Verified" verifies with that number of theorems, each that it
+      # labels "Refused" is refused for the reason it shows, and links resolve.
+      # The self-test first shows that a wrong label or reason is noticed.
+      - name: Check the programs and the links of the guide
+        run: |
+          scripts/check-learn-verum.py --self-test
+          scripts/check-learn-verum.py
+
   verum-semantics:
     name: Verum semantics, corrections and attacks
     needs: build
@@ -490,6 +509,7 @@ jobs:
       - algorand-values
       - algorand-calls
       - verum-playground
+      - learn-verum
       - verum-semantics
       - pq-verifier
     runs-on: ubuntu-22.04
