@@ -272,6 +272,44 @@ spec_verumInterp = describe "Verum's reference interpreter" $ do
     find (treasury "true" "held") `shouldBe` Right [("A_take", "a claim that the verifier proves is false, line 8: an invariant")]
     find (treasury "true" "held - n") `shouldBe` Right []
 
+  it "says that a check in an invariant is a false claim, and one in a step refuses the call" $ do
+    let src inv body =
+          unlines
+            [ "verum 0.1"
+            , "fn seven(n: UInt) -> Bool { enforce(n == 7, \"n is 7\"); true }"
+            , "protocol main {"
+            , "  setOptions({ connectors: [ETH] })"
+            , "  participant Host { }"
+            , "  api A by anyone { put: (UInt) -> UInt }"
+            , "  Host publishes () {"
+            , "    reduce (n = 7)"
+            , "      invariant balance() == 0"
+            , "      invariant " <> inv
+            , "      while true {"
+            , "        on api A.put(m) as k {"
+            , "          " <> body
+            , "          k(m)"
+            , "          next m"
+            , "        }"
+            , "      }"
+            , "  }"
+            , "}"
+            ]
+        puts inv body = do
+          l <- deploy ethereum (src inv body) (to "Host@7" 1 0 [])
+          return $ play l [to "A_put" 2 0 [VUInt 7], to "A_put" 2 0 [VUInt 8]]
+    case puts "seven(n)" "" of
+      Right [ok, bad] -> do
+        ok `shouldBe` "7"
+        bad `shouldBe` "a claim that the verifier proves is false, line 10: a check in an invariant: enforce: n is 7"
+      r -> expectationFailure $ show r
+    case puts "true" "enforce(seven(m))" of
+      Right [ok, bad] -> do
+        ok `shouldBe` "7"
+        bad `shouldSatisfy` isInfixOf "n is 7"
+        bad `shouldNotSatisfy` isInfixOf "a claim that the verifier proves is false"
+      r -> expectationFailure $ show r
+
   it "makes the same calls from the same seed, and others from another" $ do
     src <- readFile "../examples/verum/foundry-test/operations.verum"
     let calls seed = do

@@ -69,7 +69,7 @@ The other corrections were not undone here.
 | invariant-claims | An `enforce`, `require` or `verifyMuldiv` in an invariant is proved, because the contract does not check it. | `cfce752` (#172) | [`sol_only_invariant_enforce.rsh`](../../../hs/t/n/sol_only_invariant_enforce.rsh) | refused: `assertion` | nothing is emitted |
 |  |  |  | [`sol_only_invariant_require.rsh`](../../../hs/t/n/sol_only_invariant_require.rsh) | refused: `assertion` | nothing is emitted |
 |  |  |  | [`sol_only_invariant_verify.rsh`](../../../hs/t/n/sol_only_invariant_verify.rsh) | refused: `assertion` (muldiv overflow) | nothing is emitted |
-|  |  |  | [`verum_invariant_enforce.verum`](../../../hs/t/n/verum_invariant_enforce.verum) | refused: `assertion` (n is 7) | nothing is emitted |
+|  |  |  | [`verum_invariant_enforce.verum`](../../../hs/t/n/verum_invariant_enforce.verum) | refused: `assertion` (n is 7) | the interpreter finds the claim false |
 |  |  |  | [`sol_only_invariant_claims.rsh`](../../../hs/t/y/sol_only_invariant_claims.rsh) | verifies |  |
 | block-time | Nothing is known about the time of a step, except that it is not before the step before it. | `243466e` (#182) | [`time_lock.verum`](../../../hs/t/n/time_lock.verum) | refused: `assertion` (only the Host is paid; add overflow) | nothing is emitted |
 |  |  |  | [`time_between_steps.rsh`](../../../hs/t/n/time_between_steps.rsh) | refused: `assertion` (a later block; at most one block later; at most a second later) | nothing is emitted |
