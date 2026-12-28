@@ -1,6 +1,7 @@
 # Proof matrix
 
-Status on 2026-12-25, for `verum-core/1` and compiler 0.1.14.
+Status on 2026-12-27, for `verum-core/1` and compiler 0.1.16.
+[production-correspondence.md](production-correspondence.md) says more about the last column.
 
 | Class | Means |
 |---|---|
@@ -36,7 +37,8 @@ All of them use only the axioms `propext`, `Quot.sound` and `Classical.choice`, 
 | An assertion that holds can be left out | core | KERNEL_CHECKED | `assert_erasable` | the assertion holds | — |
 | A match that covers its type chooses an arm | patterns of the core | KERNEL_CHECKED | `cover_selects`, `match_progress` | well typed | Fixtures `inventory` |
 | Exactly one arm is chosen | the same | KERNEL_CHECKED | `evalArms_deterministic` | None | the same |
-| The type checker accepts all that has a type | core | OPEN | | | |
+| The type checker accepts all that has a type | core | KERNEL_CHECKED | `infer_complete`, `infer_iff` | each `match` has an arm; `armed_needed` shows why | none with `reachc`'s checker |
+| A type is unique | the same | KERNEL_CHECKED | `type_unique` | the same | — |
 
 ## Compiler
 
@@ -50,14 +52,16 @@ About the research compiler, and not about `reachc`.
 | For verified expressions the two do the same | the same, well typed | KERNEL_CHECKED | `verified_erasure` | `Verified Γ e` | the same |
 | Without verification they need not | `0 - 1` | KERNEL_CHECKED | `erasure_needs_verification` | None | the same |
 | Every supported expression is compiled | the same, well typed | KERNEL_CHECKED | `compile_total` | None | — |
-| Both agree with the evaluator when run | 18 functions, 1458 cases | DIFFERENTIALLY_TESTED | | | Fixtures `expressions` |
-| Z3 proves only what is true | `reachc` | ASSUMED | | | [`compiler-correctness.md`](../compiler-correctness.md) |
+| A function that passes two tests has one result for all arguments, and its guarded code gives it | no records, data types or `match` | KERNEL_CHECKED | `Fn.check_correct` | `Fn.check`, `Expr.supported`, which are run | `Import.lean` tests both for each function of the production parser |
+| Both agree with the evaluator when run | 58 functions, 4698 cases | DIFFERENTIALLY_TESTED | | | Fixtures `expressions`, `random-claims`, `random-guarded`; the last also on an EVM |
+| Z3 proves only what is true | `reachc` | ASSUMED | | | [`compiler-correctness.md`](../compiler-correctness.md); no claim that a fixture shows to be false is proved |
 | The lowering of Verum to Reach preserves meaning | `reachc` | OPEN | | | tested only |
 | Records, data types and `match` | research compiler | UNSUPPORTED | | | |
 
 ## Programs
 
 About hand-written models of four programs of `examples/verum`.
+Those of level 02 are compared with the syntax tree of the production parser.
 
 | Property | Scope | Status | Lean theorem | Assumptions | Production correspondence |
 |---|---|---|---|---|---|

@@ -5,6 +5,8 @@ module Reach.VerifyReport
   , SolPropertyResult (..)
   , EvmVersion
   , SolModuleReport (..)
+  , DeployedApp (..)
+  , unprovenCompanions
   , BoundaryAssumption (..)
   , ClaimStatus (..)
   , SettledBy (..)
@@ -137,6 +139,29 @@ instance ToJSON SolModuleReport where
       , "smr_artifact" .= smr_artifact
       , "smr_properties" .= smr_properties
       ]
+
+-- An app that the program deploys, itself or through another one, and the
+-- companions of that app that are not proven: the path and the contract of each.
+data DeployedApp = DeployedApp
+  { da_app :: T.Text
+  , da_unproven :: [(T.Text, T.Text)]
+  }
+  deriving (Eq, Show)
+
+instance ToJSON DeployedApp where
+  toJSON (DeployedApp {..}) =
+    object
+      [ "app" .= da_app
+      , "unproven" .= [object ["path" .= p, "contract" .= c] | (p, c) <- da_unproven]
+      ]
+
+-- Only `proven` is a proof, and a companion without results has none.
+unprovenCompanions :: [SolModuleReport] -> [(T.Text, T.Text)]
+unprovenCompanions smrs =
+  [ (smr_path, smr_contract)
+  | SolModuleReport {..} <- smrs
+  , null smr_properties || any ((/= "proven") . spr_status) smr_properties
+  ]
 
 -- A place where the proofs rely on another contract. For the kinds remote,
 -- contractNew, contractFromAddress and evmRead, the verifier treats its
@@ -410,6 +435,8 @@ data VerifyReport = VerifyReport
   , -- The app that was being compiled when it needed this one, to deploy it.
     -- Nothing (null) if this one was compiled for itself.
     vr_deployedBy :: Maybe T.Text
+  , -- Each has a report of its own, and this one is not about them.
+    vr_deploys :: [DeployedApp]
   , vr_verified :: Bool
   , -- Whether arithmetic overflow/underflow/division were proven safe
     -- (always true under --sol; otherwise setOptions({verifyArithmetic})).
@@ -444,6 +471,7 @@ instance ToJSON VerifyReport where
       , "vr_source" .= vr_source
       , "vr_app" .= vr_app
       , "vr_deployedBy" .= vr_deployedBy
+      , "vr_deploys" .= vr_deploys
       , "vr_verified" .= vr_verified
       , "vr_verifyArithmetic" .= vr_verifyArithmetic
       , "vr_theoremCount" .= vr_theoremCount
@@ -470,8 +498,8 @@ instance ToJSON VerifyReport where
     where
       RunIdentity {..} = vr_identity
 
-mkVerifyReport :: RunIdentity -> T.Text -> T.Text -> Maybe T.Text -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
-mkVerifyReport vr_identity vr_source vr_app vr_deployedBy vr_verified vr_verifyArithmetic vr_solidity (VerifyReportAccum {..}) =
+mkVerifyReport :: RunIdentity -> T.Text -> T.Text -> Maybe T.Text -> [DeployedApp] -> Bool -> Bool -> [SolModuleReport] -> VerifyReportAccum -> VerifyReport
+mkVerifyReport vr_identity vr_source vr_app vr_deployedBy vr_deploys vr_verified vr_verifyArithmetic vr_solidity (VerifyReportAccum {..}) =
   VerifyReport
     { vr_theoremCount = vra_succ + vra_fail + vra_time
     , vr_succeeded = vra_succ

@@ -6,9 +6,12 @@
 #
 # It builds the project, with warnings as errors: that checks each proof, runs
 # the tests, and audits the axioms. Then Lean's kernel checks the compiled
-# proofs again, and recorded results of the reference interpreter are replayed.
+# proofs again, and compares the principal theorems with Statements.lean, which
+# says what each must say. Recorded results of the reference interpreter are
+# replayed, on the syntax trees that the parser of the compiler made.
 # Last, it tests that these checks find what they are for: an unfinished
-# proof, an axiom, a proof by running code, and fixtures that are wrong.
+# proof, an axiom, a proof by running code, a theorem or a definition that says
+# less than it did, and fixtures that are wrong.
 #
 # --independent also has the proofs checked by nanoda, a checker that shares
 # no code with Lean's kernel. It writes a file of 400 MB, and deletes it.
@@ -59,6 +62,15 @@ done <"$TMP/want"
 say "kernel: the compiled proofs, again"
 lake env leanchecker Verum || die "the kernel refuses a compiled proof"
 
+# There is no sandbox, which would need Linux: it is for judging code that
+# somebody else wrote. This is for a change that nobody meant.
+statements() { lake comparator --inadvisably-no-sandbox "$@" 2>&1; }
+
+say "statements: the principal theorems say what Statements.lean says"
+statements >"$TMP/statements" || { cat "$TMP/statements"; die "a theorem has another statement"; }
+grep -q 'Your solution is okay!' "$TMP/statements" || { cat "$TMP/statements"; die "the comparator says something else"; }
+echo "$(grep -c '"Verum\..*"' comparator.json) theorems, compared"
+
 say "fixtures: recorded results of the reference interpreter"
 lake exe verum-fixtures Fixtures/*.jsonl || die "the model and a fixture disagree"
 python3 - "$ROOT" <<'PY' || die "a program has changed since its fixture was recorded"
@@ -101,6 +113,40 @@ refused partial 'opaque' true <<'LEAN'
 partial def f (n : Nat) : Nat := f (n + 1)
 #audit Verum
 LEAN
+# weakened NAME FILE OLD NEW...: a copy of the project, with each OLD replaced.
+# It must still be proved, and the comparator must refuse it.
+mkdir "$TMP/copy"
+cp -R Statements.lean Verum.lean Verum lakefile.lean lake-manifest.json lean-toolchain .lake "$TMP/copy/"
+cat >"$TMP/one.json" <<'JSON'
+{"challenge_module": "Statements", "solution_module": "Verum.Compiler.Correctness",
+ "theorem_names": ["Verum.verified_erasure"],
+ "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"]}
+JSON
+weakened() {
+  name=$1
+  shift
+  python3 - Verum/Compiler/Correctness.lean "$TMP/copy/Verum/Compiler/Correctness.lean" "$@" <<'PY'
+import sys
+text, pairs = open(sys.argv[1]).read(), sys.argv[3:]
+for old, new in zip(pairs[::2], pairs[1::2]):
+    assert old in text, old
+    text = text.replace(old, new)
+open(sys.argv[2], "w").write(text)
+PY
+  (cd "$TMP/copy" && lake build Verum.Compiler.Correctness) >"$TMP/$name" 2>&1 ||
+    { cat "$TMP/$name"; die "self-test: $name is not proved, so it tests nothing"; }
+  if (cd "$TMP/copy" && statements --config "$TMP/one.json") >"$TMP/$name" 2>&1; then
+    die "self-test: $name was accepted"
+  fi
+  grep -qE 'do(es)? not match' "$TMP/$name" || { cat "$TMP/$name"; die "self-test: $name was refused for another reason"; }
+}
+weakened theorem-with-an-assumption \
+  '(hm : Matches Δ ρ s) : run c s = run c'"'"' s' '(hm : Matches Δ ρ s) (_ : Γ = []) : run c s = run c'"'"' s'
+weakened definition-that-asks-for-more \
+  'Prop := ∀ ρ, Conforms ρ Γ → Holds ρ e' 'Prop := (∀ ρ, Conforms ρ Γ → Holds ρ e) ∧ Γ = []' \
+  '(hv ρ hρ)' '(hv.1 ρ hρ)'
+echo "a weaker theorem and a stronger hypothesis, both noticed"
+
 python3 - "$TMP" <<'PY' || die "self-test: a wrong fixture is not noticed"
 import json, os, subprocess, sys
 def lines(n):
@@ -135,7 +181,37 @@ def expect(wanted, new):
     return f
 def head(k, v):
     return lambda ls: ls[0].__setitem__(k, v)
+def syntax(name, change):
+    """Changes the syntax tree of a function, as a parser that errs would."""
+    def f(ls):
+        old = next(x for x in ls[0]["syntax"] if x["name"] == name)
+        new = json.loads(change(json.dumps(old)))
+        assert new != old
+        ls[0]["syntax"][ls[0]["syntax"].index(old)] = new
+    return f
+def swap(old, new):
+    return lambda t: t.replace(old, new, 1)
+def other_branch(t):
+    x = json.loads(t)
+    x["body"]["expr"]["if"][1:] = reversed(x["body"]["expr"]["if"][1:])
+    return json.dumps(x)
+def unguarded(t):
+    return json.dumps(dict(json.loads(t), checking=None))
 cases = [
+    (1, "expressions", syntax("Ops_add", swap('"+"', '"-"'))),
+    (1, "expressions", syntax("Ops_less", swap('"<"', '"<="'))),
+    (1, "expressions", syntax("Ops_both", swap('"&&"', '"||"'))),
+    (1, "expressions", syntax("Ops_claimed", swap('"assert"', '"check"'))),
+    (1, "expressions", syntax("Ops_checked", unguarded)),
+    (1, "random-guarded", syntax("Ops_g0", unguarded)),
+    (1, "calculator-theorems", syntax("min", other_branch)),
+    (1, "calculator-theorems", syntax("average", swap('"2"', '"3"'))),
+    (1, "rejected-average-theorems", syntax("average", swap('"+"', '"-"'))),
+    (2, "calculator-theorems", lambda ls: ls[0]["functions"].pop()),
+    (2, "expressions", syntax("Ops_add", swap('"+"', '"^"'))),
+    (2, "expressions", syntax("Ops_add", swap('{"name": "a"}', '{"unsupported": {"line": 1, "what": "it"}}'))),
+    (2, "expressions", syntax("Ops_less", swap('{"name": "Bool"}', '{"name": "UInt"}'))),
+    (2, "expressions", head("syntax", [])),
     (1, "treasury", step(put(["expect", "returns"], {"UInt": "123456"}), accepted)),
     (1, "treasury", step(put(["expect", "state", "treasury"], {"UInt": "123456"}), accepted)),
     (1, "treasury", step(put(["expect", "terminated"], True), accepted)),

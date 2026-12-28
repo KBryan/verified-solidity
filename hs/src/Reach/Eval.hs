@@ -11,8 +11,9 @@ import Control.Monad.Extra
 import Control.Monad.Reader
 import qualified Data.ByteString as B
 import Data.IORef
-import Data.List.Extra (groupSort)
+import Data.List.Extra (groupSort, nubOrdOn)
 import qualified Data.Map.Strict as M
+import Data.Maybe (fromMaybe)
 import qualified Data.Set as S
 import Language.JavaScript.Parser
 import Reach.AST.Base
@@ -31,6 +32,7 @@ import Reach.Pandemic
 import Reach.Parser
 import Reach.UnsafeUtil (unsafeNub)
 import Reach.Util
+import Reach.VerifyReport (DeployedApp (..))
 import Reach.Warning
 
 compileDApp :: DLStmts -> DLSExports -> CompileProg -> SLVal -> App DLProg
@@ -229,9 +231,10 @@ evalBundle forceVerifyArith cns (JSBundle mods) addToEnvForEditorInfo = do
   (evLifts, _, evEnv) <- evRun $ evalPlus
   return $ Evald {..}
 
--- | Takes the top-level app that this one is compiled for, if it is another, then
--- how to show it, and the name for its files.
-type CompileDLProg = Maybe SLVar -> SLVar -> SLVar -> DLProg -> IO ConnectorObject
+-- | Takes the top-level app that this one is compiled for, if it is another, the
+-- apps that this one deploys, how to show it, and the name for its files. Also
+-- gives what the report of an app that deploys this one says about it.
+type CompileDLProg = Maybe SLVar -> [DeployedApp] -> SLVar -> SLVar -> DLProg -> IO (ConnectorObject, DeployedApp)
 
 getCompileName :: String -> Maybe String -> App (String, String)
 getCompileName topName appName = case appName of
@@ -258,8 +261,12 @@ getCompileName topName appName = case appName of
   where
     backticks s = '`' : s <> "`"
 
-prepareDAppCompiles :: Monad m => CompileDLProg -> Evald IO ConnectorObject -> m (S.Set SLVar, SLVar -> IO ConnectorObject)
+prepareDAppCompiles :: MonadIO m => CompileDLProg -> Evald IO ConnectorObject -> m (S.Set SLVar, SLVar -> IO ConnectorObject)
 prepareDAppCompiles compileDL (Evald {..}) = do
+  -- What the app that is being evaluated deploys, so far
+  deploysR <- liftIO $ newIORef []
+  -- Each app that was compiled, by its result, with those that it deploys
+  compiledR <- liftIO $ newIORef []
   let tops =
         M.keysSet $
           flip M.filter evEnv $
@@ -272,8 +279,12 @@ prepareDAppCompiles compileDL (Evald {..}) = do
         let mCompileApp toplevel = \case
               sv@(SLV_Prim (SLPrim_App_Delay _ _ _ conR mname)) -> do
                 con <- liftIO $ readIORef conR
+                -- The app that needed this one deploys all of these.
+                let noteDeployed = liftIO $ do
+                      ds <- fromMaybe [] . lookup conR <$> readIORef compiledR
+                      modifyIORef deploysR $ \was -> nubOrdOn da_app $ was <> ds
                 case (con == mempty, toplevel) of
-                  (False, False) -> return con
+                  (False, False) -> noteDeployed >> return con
                   -- This `App` may have been already compiled under a different variable name.
                   -- However, we always compile apps at the toplevel because
                   -- we want the output files to be written with a certain name.
@@ -290,16 +301,25 @@ prepareDAppCompiles compileDL (Evald {..}) = do
                               local (const newEnv) m
                             True -> m
                     let scoped = if toplevel then id else solCheckNested
-                    co <- scoped $ do
+                    outer <- liftIO $ readIORef deploysR
+                    liftIO $ writeIORef deploysR []
+                    (co, ds) <- scoped $ do
                       dl <-
                         mNewEnv $
                           checkUnusedVars $
                             compileDApp evLifts exports (mCompileApp False) sv
                       -- Run the rest of the compiler on the DLProg
                       (displayMsg, fileOutput) <- getCompileName which mname
-                      liftIO $ compileDL (if toplevel then Nothing else Just which) displayMsg fileOutput dl
+                      liftIO $ do
+                        ds <- readIORef deploysR
+                        (co, me) <- compileDL (if toplevel then Nothing else Just which) ds displayMsg fileOutput dl
+                        return (co, me : ds)
                     -- Remember the result so we don't compile the same program twice
-                    liftIO $ writeIORef conR co
+                    liftIO $ do
+                      writeIORef conR co
+                      modifyIORef compiledR ((conR, ds) :)
+                      writeIORef deploysR outer
+                    unless toplevel noteDeployed
                     return co
               _ -> impossible "Expected Reach.App"
         getdapp >>= mCompileApp True

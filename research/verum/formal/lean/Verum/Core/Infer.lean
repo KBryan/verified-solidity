@@ -118,4 +118,29 @@ def Fn.check (f : Fn) : Bool :=
   | some τ => τ.same f.result
   | none => false
 
+mutual
+
+/-- Each `match` in the expression has an arm. -/
+def Expr.armed : Expr → Bool
+  | .uint _ | .bool _ | .unit | .var _ => true
+  | .arith _ a b | .cmp _ a b | .eq a b | .and a b | .or a b | .letE _ a b
+  | .assertE a b | .checkE a b => a.armed && b.armed
+  | .not a | .proj a _ | .ctor _ _ a => a.armed
+  | .ite c t e => c.armed && (t.armed && e.armed)
+  | .call args b => args.armed && b.armed
+  | .record fs => fs.armed
+  | .matchE _ .nil => false
+  | .matchE e (.cons p g b rest) => e.armed && (Arms.cons p g b rest).armed
+
+def Fields.armed : Fields → Bool
+  | .nil => true
+  | .cons _ e fs => e.armed && fs.armed
+
+/-- The same for the expressions in arms, of which there may be none. -/
+def Arms.armed : Arms → Bool
+  | .nil => true
+  | .cons _ g b rest => g.armed && (b.armed && rest.armed)
+
+end
+
 end Verum

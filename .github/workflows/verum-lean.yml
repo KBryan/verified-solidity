@@ -9,6 +9,7 @@ on:
       - research/verum/formal/**
       # The programs that the fixtures are about.
       - examples/verum/02-calculator/index.verum
+      - examples/verum/02-calculator/rejected-average.verum
       - examples/verum/04-inventory/index.verum
       - examples/verum/12-agent-coordination/index.verum
       - examples/verum/merchant-treasury/index.verum
@@ -21,6 +22,7 @@ on:
       - research/verum/formal/**
       # The programs that the fixtures are about.
       - examples/verum/02-calculator/index.verum
+      - examples/verum/02-calculator/rejected-average.verum
       - examples/verum/04-inventory/index.verum
       - examples/verum/12-agent-coordination/index.verum
       - examples/verum/merchant-treasury/index.verum

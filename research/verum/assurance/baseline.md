@@ -87,7 +87,7 @@ The figures for `13-token-vault` are the same.
 ## Constructs and limits
 
 [capability-matrix.md](../capability-matrix.md) lists the constructs of the language and how well each is tested.
-Known limits: no proof that a step can happen or that money can be withdrawn, no proof that the right account is named, few facts about a whole `Map`, and one open bug on Algorand, where an array read is moved out of its branch.
+Known limits: no proof that a step can happen or that money can be withdrawn, no proof that the right account is named, and few facts about a whole `Map`. At this commit an array read could also be moved out of its branch, so that the contract refused the call; that is fixed since (#205).
 
 ## The verification report
 

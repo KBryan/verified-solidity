@@ -12,6 +12,7 @@ The theorems are about a model of the language, a model of two contracts, and a 
 | [Verum Core](../../../specs/verum-core-semantics.md) | What is the semantics, and how does it relate to the compiler? |
 | [proof-matrix.md](proof-matrix.md) | What is proved, what is tested, what is assumed? |
 | [trusted-computing-base.md](trusted-computing-base.md) | What must be right for this to mean anything? |
+| [production-correspondence.md](production-correspondence.md) | What connects the model to `reachc`, and how strong is it? |
 | [open-obligations.md](open-obligations.md) | What is not proved, and what would it take? |
 | [lean/](lean/README.md) | How is it built, checked and extended? |
 
@@ -23,6 +24,8 @@ The theorems are about a model of the language, a model of two contracts, and a 
 4. If no obligation can fail, the code without tests does the same as the code with them. This is the argument on which `reachc --sol` rests when it emits `unchecked` arithmetic, made for a small language.
 5. In a model of the merchant treasury, the contract holds what the treasury says, in every state that can be reached.
 6. In a model of the coordination example, only a job that both workers accepted is executed, and nothing follows its end.
+
+7. A function that the production parser read, and that passes two tests, has one result for all arguments, and its code in the research compiler gives it.
 
 ## How to reproduce it
 
@@ -43,6 +46,7 @@ Each kind of evidence covers what another leaves out.
 | Z3, in each compile | one program, as Reach's intermediate program | its claims hold, for all inputs |
 | Lean, here | the model of the language, and two models of programs | theorems, for all expressions or states |
 | [Reference interpreter](../assurance/README.md) | the compiler and the emitted Solidity | agreement on the calls that were tried |
-| [Fixtures](lean/README.md#fixtures) | this model and the interpreter | agreement on the cases that were recorded |
+| [Fixtures](lean/README.md#fixtures) | this model and the interpreter, on functions as the production parser read them | agreement on the cases that were recorded |
+| The same fixtures, on `reachc` | the verifier and the emitted contract | no false claim among them is proved, and the contract agrees on the calls |
 
 It is milestone 8 of the [assurance programme](../../../specs/verum-compiler-assurance.md).

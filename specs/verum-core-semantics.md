@@ -29,7 +29,8 @@ That they describe Verum is supported by reading the compiler and by [tests](#ev
 | `ctor` | `Potion { doses: 1 }`, `Empty` | `ECtorRec`, `EName` |
 | `matchE` | `match e { p if g => b }` | `EMatch`, `Arm`, `MPat` |
 
-A program is written in this syntax by hand; there is no translation from `.verum` files.
+`Import.lean` reads functions in this syntax from the [production parser](../research/verum/formal/production-correspondence.md), except records, data types and `match`.
+The models of whole programs are written by hand.
 An API step, a payment, a transfer and a loop are not expressions: see [Protocols](#protocols).
 
 `call` has the body of the function in place.
@@ -147,6 +148,8 @@ The same programs are run on the interpreter and as emitted Solidity on a local 
 On 2026-12-25 the model agreed with the interpreter on 1458 cases of 18 functions and on 175 sequences of calls to four programs.
 The interpreter agreed with the emitted Solidity on 100 sequences for each of the four, which include those 175 (`SEED=1`, `CALLS=16`).
 `reachc --sol` failed to prove a claim in just the 8 functions where the cases have a failed obligation, and of the same categories.
+Since 2026-12-27 the model takes these functions from the production parser, and 40 random functions were added, with 3240 cases.
+20 of them are also run as a contract; see [production-correspondence.md](../research/verum/formal/production-correspondence.md).
 These are examples that agree, and not a proof.
 
 ## Where the implementations differ
@@ -164,6 +167,9 @@ None is known to make an accepted program do something wrong.
 The language reference asks only that both sides of `==` have the same type, so data types are allowed.
 The interpreter and the model are both narrower than the language here.
 So neither found that compiler 0.1.14 also compared payloads that are not in use, and could give `false` for equal values ([#141](https://github.com/KBryan/verified-solidity/issues/141)), which has been corrected since.
+
+On 2026-12-27 the random functions found that `reachc` made no claim for an operation on two literals, so that `(3 - 7) + 9` was accepted.
+The interpreter and the model both say `underflow`, as the reference does, and `reachc` has been [corrected](../research/verum/formal/production-correspondence.md#what-it-found).
 
 ## Not in the core
 

@@ -8,6 +8,20 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 + 2026/12/27: Added `scripts/verum-hunt.py`, an experiment that looks for bugs in a deployed contract by comparing it with a proved Verum program on a local fork, and a guide (@{seclink("guide-verum-hunt")}).
   It found 5 of 19 known mistakes in contracts that others chose, so finding nothing does not show that a contract is safe.
++ 2026/12/27: The new field `vr_deploys` in `verify.json` names each app that this one deploys, with the companion contracts of that app that are not proven.
+  Before, with `--companion-check=warn`, only the report of the deployed app showed them.
++ 2026/12/27: **Security:** where arithmetic is verified, as with `{!cmd} reach sol` and in Verum, arithmetic on two numbers of the program is verified too.
+  Before, the compiler computed it on integers without limits and claimed nothing, so `{!rsh} (3 - 7) + 9` was accepted as `{!rsh} 5`, and `{!rsh} assert(3 - 7 < 0)` was proved.
+  Such a program is now refused with `sub wraparound`, `add overflow` or `mul overflow`.
+  A program without such an operation gives the same contract as before.
+  A division of a number by `{!rsh} 0` stopped the compiler with an internal error.
+  Now it is refused with `div by zero`, or, where arithmetic is not verified, fails when it is reached.
++ 2026/12/27: An array is read or written in a branch only when that branch is taken.
+  Before, `{!rsh} i < 3 ? a[i] : 7` could read the array before it checked `{!rsh} i < 3`, in `.rsh` and `.verum` programs.
+  With an index outside of the array, the contract then refused the call instead of using the other value.
+  This affects Algorand, and Ethereum when the value that is read is used more than once, or is read in a function given to `{!rsh} map`.
+  Nothing false was proved because of it, but a call that is refused can leave a contract stuck.
+  Contracts that are already deployed keep the problem: compile again a program that reads or writes an array, at an index that is not constant, in a conditional expression or in an `{!rsh} if` that only computes a value.
 + 2026/12/27: The examples `api-call`, `nft-auction-api`, `simple-nft-auction` and `timeoutception` verify with `{!cmd} reach sol` again.
   They add to the time, which needs a bound since 0.1.16.
 + 2026/12/27: `--verum-only` refuses a program, with @{seclink("RP0015")}, unless it and everything it imports are `.verum` files.

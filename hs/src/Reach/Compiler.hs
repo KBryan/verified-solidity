@@ -137,7 +137,9 @@ deployedBy dir root forApp = do
         _ -> return Nothing
 
 mkCompileProg :: CompilerConfig -> CompileDLProg
-mkCompileProg (CompilerConfig {..}) mparent appDescr outputFile dl = do
+mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
+  unproven_r <- newIORef []
+  let asDeployed = DeployedApp (T.pack outputFile) <$> readIORef unproven_r
   let ccOutput' = wrapOutput (T.pack outputFile <> ".") ccOutput
   let interOut l x = mayOutput (ccOutput' False l) $ flip LTIO.writeFile x
   -- We are now inside the main part of the compiler that actually does
@@ -169,7 +171,7 @@ mkCompileProg (CompilerConfig {..}) mparent appDescr outputFile dl = do
   let clearArtifacts = removeArtifacts ccSolOnly solArtDir (takeBaseName ccSource) (== outputFile)
   when (ccSolOnly || not ccStopAfterEval) clearArtifacts
   case ccStopAfterEval of
-    True -> return mempty
+    True -> (,) mempty <$> asDeployed
     False -> do
       -- A DL program can contain control flow and function calls like:
       --
@@ -344,6 +346,7 @@ mkCompileProg (CompilerConfig {..}) mparent appDescr outputFile dl = do
                   True -> smr {smr_artifact = Just $ T.pack $ takeFileName $ compFp smr}
                   False -> smr
           let companions = map markArt companions0
+          writeIORef unproven_r $ unprovenCompanions companions
           forM_ companions $ putStrLn . solCheckSummary
           let fatals =
                 concatMap
@@ -388,7 +391,7 @@ mkCompileProg (CompilerConfig {..}) mparent appDescr outputFile dl = do
                       _ -> return Nothing
                   let (_, vrf) = ccOutput' True "verify.json"
                   writeVerifyReport vrf $
-                    mkVerifyReport (RunIdentity {..}) (T.pack ccSource) (T.pack outputFile) (T.pack <$> mparent) ok dlo_verifyArithmetic companions acc
+                    mkVerifyReport (RunIdentity {..}) (T.pack ccSource) (T.pack outputFile) (T.pack <$> mparent) deploys ok dlo_verifyArithmetic companions acc
           VerifyReportAccum {..} <- readIORef acc_r
           recordApp $
             AppResult
@@ -569,7 +572,7 @@ mkCompileProg (CompilerConfig {..}) mparent appDescr outputFile dl = do
         False -> do
           loud $ "running backend js"
           backend_js ccOutput' crs $ plp_epp p
-      return crs
+      (,) crs <$> asDeployed
 
 printKeywordInfo :: IO ()
 printKeywordInfo = do

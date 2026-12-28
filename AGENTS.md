@@ -167,6 +167,9 @@ scripts/check-verified-examples.sh
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
 
+# Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
+scripts/check-learn-verum.py
+
 # Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
 scripts/check-verum-guards.py
 
@@ -179,7 +182,7 @@ scripts/check-mainnet-readiness.py
 # Check the Lean proofs about Verum, their axioms and their fixtures (needs elan; no compiler)
 scripts/check-verum-lean.sh
 
-# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` compares with reachc
+# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` and `evm` compare with reachc
 scripts/verum-lean-fixtures.py check
 
 # Check that each mistake found in the verifier stays corrected

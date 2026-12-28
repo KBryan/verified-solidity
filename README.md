@@ -8,6 +8,8 @@ immutable, protocol steps are syntax, `match` is exhaustive, type annotations
 and refinement types are checked, and arithmetic overflow, underflow and
 division by zero are proved impossible on every compile.
 
+New to Verum? Start with the website: **[Learn Verum](https://kbryan.github.io/verified-solidity/)**.
+
 This is an actively maintained, independent continuation of the
 [Reach](https://github.com/reach-sh/reach-lang) language and verifying compiler
 (Apache-2.0; see `LICENSE` and `NOTICE`), with a modernized toolchain

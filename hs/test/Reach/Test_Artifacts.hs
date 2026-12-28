@@ -271,6 +271,29 @@ spec_artifacts = describe "what a compile leaves in the output folder" $ do
         sources m `shouldBe` one
         sources k `shouldBe` [("W.sol", ())]
         mapM_ (copiesAreSources d) [m, k]
+    let deploying kid k = init (init $ init k) <> ["  const kid = new Contract(" <> kid <> ")();", "  commit();", "  exit();", "});"]
+    let deploys r = [(from $ x .:. "app", [(from $ y .:. "path", from $ y .:. "contract") | y <- from $ x .:. "unproven"]) | x <- from $ r .:. "vr_deploys"] :: [(String, [(String, String)])]
+    let generations d = do
+          forM_ (zip ["V", "W", "X"] [1 ..]) $ \(n, i) -> writeFile (d </> n <> ".sol") $ contract n i
+          index d $
+            app "const Baby = " [code "X.sol:X"]
+              <> deploying "Baby" (app "const Kid = " [code "W.sol:W"])
+              <> deploying "Kid" (app "export const aa = " [code "V.sol:V"])
+              <> deploying "Kid" (app "export const bb = " [])
+    let names = ["Baby", "Kid", "aa", "bb"]
+    it "are named for the app that deploys theirs, if they are not proven" $
+      withDir $ \d -> do
+        generations d
+        fst <$> sol d [] ["--companion-check=warn", "--companion-check-no-solver"] `shouldReturn` ExitSuccess
+        let baby = ("Baby", [("X.sol", "X")])
+        let kid = ("Kid", [("W.sol", "W")])
+        -- `bb` finds `Kid` compiled already, and says the same about it.
+        map deploys <$> mapM (reportOf d) names `shouldReturn` [[], [baby], [kid, baby], [kid, baby]]
+    it "are not named for the app that deploys theirs, if they are proven" $
+      withDir $ \d -> do
+        generations d
+        fst <$> sol d [] [] `shouldReturn` ExitSuccess
+        map deploys <$> mapM (reportOf d) names `shouldReturn` [[], [("Baby", [])], [("Kid", []), ("Baby", [])], [("Kid", []), ("Baby", [])]]
     it "include one that is outside every app, for each app" $
       withDir $ \d -> do
         writeFile (d </> "V.sol") $ contract "Vault" 1

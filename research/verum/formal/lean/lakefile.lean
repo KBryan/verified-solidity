@@ -10,10 +10,18 @@ package «verum-formal» where
 @[default_target]
 lean_lib Verum
 
+/-- What reads the syntax tree of the production parser. -/
+lean_lib Import
+
 /-- Tests that run while they are compiled, and the audit of axioms. -/
 @[default_target]
 lean_lib Tests where
   globs := #[.submodules `Tests]
+
+/-- What the principal theorems say, without their proofs, for `lake comparator`.
+It is not built by default, and here a `sorry` is not an error. -/
+lean_lib Statements where
+  moreLeanArgs := #["-DwarningAsError=false"]
 
 /-- Replays recorded traces of the Haskell reference interpreter. -/
 @[default_target]

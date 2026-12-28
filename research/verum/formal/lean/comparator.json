@@ -1,0 +1,18 @@
+{
+  "challenge_module": "Statements",
+  "solution_module": "Verum",
+  "theorem_names": [
+    "Verum.arith_iff",
+    "Verum.eval_iff",
+    "Verum.eval_deterministic",
+    "Verum.type_preservation",
+    "Verum.progress",
+    "Verum.infer_iff",
+    "Verum.compile_correct",
+    "Verum.compile_erased_correct",
+    "Verum.verified_erasure",
+    "Verum.erasure_needs_verification",
+    "Verum.Fn.check_correct"
+  ],
+  "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"]
+}

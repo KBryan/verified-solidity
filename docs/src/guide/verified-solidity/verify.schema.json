@@ -22,6 +22,40 @@
       "description": "The app that was being compiled when it needed this one, to deploy it, or null if this one was compiled for itself. Reports made by 0.1.15 do not have this field.",
       "type": ["string", "null"]
     },
+    "vr_deploys": {
+      "description": "Each app of the program that this one deploys, itself or through another one. This report is not about them: each has a report of its own. Reports made by 0.1.16 and before do not have this field.",
+      "type": "array",
+      "items": {
+        "description": "An app that is deployed.",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Its name, as in vr_app of its report.",
+            "type": "string"
+          },
+          "unproven": {
+            "description": "Its companion contracts for which some property is not proven. It is empty if the companions were not analyzed because vr_options.companionCheck is \"off\".",
+            "type": "array",
+            "items": {
+              "description": "A companion contract, as in vr_solidity of the report of its app.",
+              "type": "object",
+              "properties": {
+                "path": {
+                  "description": "The file, as the program names it.",
+                  "type": "string"
+                },
+                "contract": {
+                  "description": "The contract in the file. It is empty if the program does not name one.",
+                  "type": "string"
+                }
+              },
+              "required": ["path", "contract"]
+            }
+          }
+        },
+        "required": ["app", "unproven"]
+      }
+    },
     "vr_verified": {
       "description": "Whether every theorem was proven, and no companion contract was refused. A timeout is not a proof.",
       "type": "boolean"

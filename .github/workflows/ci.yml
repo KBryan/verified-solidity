@@ -225,7 +225,8 @@ jobs:
             "erc8001-atomic-swap:--companion-check off" \
             "sol-loop-aliasing:" \
             "sol-map-read-before-write:" \
-            "sol-range-map-writes:"; do
+            "sol-range-map-writes:" \
+            "array-read-in-branch:"; do
             ex="${spec%%:*}"
             flags="${spec#*:}"
             echo "::group::$ex"
@@ -318,6 +319,16 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
+      # An array must be read only in the branch that is taken.
+      - name: Test the guarded array reads of an Algorand contract on a node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/array-read-in-branch
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          ./algod-test/run.py
+
       # What a remote call returns must be made a value of its type, or refused.
       - name: Test the remote calls of an Algorand contract on a node
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
@@ -364,6 +375,25 @@ jobs:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
 
+  learn-verum:
+    name: Learn Verum guide
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - uses: ./.github/actions/compiler
+
+      # docs/Learn-Verum.html, which static.yml publishes: each program that it
+      # labels "Verified" verifies with that number of theorems, each that it
+      # labels "Refused" is refused for the reason it shows, and links resolve.
+      # The self-test first shows that a wrong label or reason is noticed.
+      - name: Check the programs and the links of the guide
+        run: |
+          scripts/check-learn-verum.py --self-test
+          scripts/check-learn-verum.py
+
   verum-semantics:
     name: Verum semantics, corrections and attacks
     needs: build
@@ -402,6 +432,19 @@ jobs:
             ${{ runner.temp }}/differential/report.json
             ${{ runner.temp }}/differential/cases/
           if-no-files-found: ignore
+
+      # What the Lean model of Verum was compared with is still so: the syntax
+      # trees of the parser, the results of the interpreter, the claims that
+      # the verifier cannot prove, and what a contract does. Lean itself is not
+      # needed: the workflow `Verum Lean` replays the same files on the model.
+      # Nothing is recorded again here. If a file is out of date, see "Fixtures"
+      # in research/verum/formal/lean/README.md.
+      - name: Compare the compiler with the fixtures of the Lean model
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          scripts/verum-lean-fixtures.py check
+          scripts/verum-lean-fixtures.py verifier
+          scripts/verum-lean-fixtures.py evm
 
       # Each mistake that was found in the verifier stays corrected.
       - name: Check the corrections to the verifier
@@ -479,6 +522,7 @@ jobs:
       - algorand-values
       - algorand-calls
       - verum-playground
+      - learn-verum
       - verum-semantics
       - pq-verifier
     runs-on: ubuntu-22.04

@@ -366,8 +366,12 @@ floatIf :: (DLStmt -> b -> b) -> SrcLoc -> DLVar -> DLArg -> DLTail -> DLTail ->
 floatIf mkk at ansDv c tt ft k = do
   case isPure tt && isPure ft of
     True ->
+      -- The branch may be what makes an operation valid. Outside of
+      -- `x >= y ? x - y : 0`, the verifier would take the result to be in range
+      -- on every path, and conclude that `x >= y`. Outside of
+      -- `i < 3 ? a[i] : 0`, the contract would fail when `i` is 3.
       case (liftPure ansDv tt, liftPure ansDv ft) of
-        (Just (ta, t_lifts), Just (fa, f_lifts)) | not (any conditional $ t_lifts <> f_lifts) -> do
+        (Just (ta, t_lifts), Just (fa, f_lifts)) | not (hasSideCondition $ t_lifts <> f_lifts) -> do
           mVal <- updateVarSet ansDv mSub1
           -- Track that we successfully lifted this assignment
           let asn v = DL_Let at (DLV_Let DVC_Many v) $ DLE_PrimOp at IF_THEN_ELSE [c, ta, fa]
@@ -384,12 +388,6 @@ floatIf mkk at ansDv c tt ft k = do
   where
     meh = return $ mkk (DL_LocalIf at (Just ansDv) c tt ft) k
     mSub1 = Just . maybe 0 (\x -> x - 1)
-    -- The branch may be what makes such an operation valid, as in
-    -- `x >= y ? x - y : 0`. Outside of it, the verifier would take the result
-    -- to be in range on every path, and conclude that `x >= y`.
-    conditional = \case
-      DL_Let _ _ (DLE_PrimOp _ op _) -> hasSideCondition op
-      _ -> False
 
 float :: IsCom a => (DLStmt -> a -> a) -> a -> App a
 float mk t =
@@ -552,8 +550,8 @@ instance Optimize DLExpr where
         (ADD t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticN t $ (+) lhs rhs
         (SUB t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticN t $ (-) lhs rhs
         (MUL t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticN t $ (*) lhs rhs
-        (DIV t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticN t $ (div) lhs rhs
-        (MOD t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticN t $ (mod) lhs rhs
+        (DIV t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) | rhs /= 0 -> staticN t $ (div) lhs rhs
+        (MOD t _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) | rhs /= 0 -> staticN t $ (mod) lhs rhs
         (PLT _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticB $ (<) lhs rhs
         (PLE _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticB $ (<=) lhs rhs
         (PEQ _, [(DLA_Literal (DLL_Int _ _ lhs)), (DLA_Literal (DLL_Int _ _ rhs))]) -> staticB $ (==) lhs rhs
