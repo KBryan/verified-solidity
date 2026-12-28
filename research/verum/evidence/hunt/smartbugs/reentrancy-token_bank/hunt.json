@@ -1,0 +1,49 @@
+{
+  "model": "../../../smartbugs/ports/reentrancy-token_bank/port.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "receive": "compared",
+    "fallback": "compared",
+    "Deposit()": "compared",
+    "changeOwner(address)": "compared",
+    "confirmOwner()": "compared",
+    "WithdrawToHolder(address,uint256)": "compared",
+    "Holders(address)": "view",
+    "MinDeposit()": "view",
+    "initTokenBank()": {
+      "ignored": "was called before the block of the hunt; it sets the same minimum, and an owner that no rule reads"
+    },
+    "WithdrawToken(address,uint256,address)": {
+      "ignored": "sends other tokens, which the model leaves out"
+    },
+    "WitdrawTokenToHolder(address,address,uint256)": {
+      "ignored": "sends other tokens, which the model leaves out"
+    }
+  },
+  "accepted": [
+    {
+      "function": "changeOwner(address)",
+      "kind": "only-target-accepts",
+      "when": "not the owner",
+      "reason": "the contract does nothing instead of refusing"
+    },
+    {
+      "function": "confirmOwner()",
+      "kind": "only-target-accepts",
+      "when": "not the next owner",
+      "reason": "the contract does nothing instead of refusing"
+    },
+    {
+      "function": "WithdrawToHolder(address,uint256)",
+      "kind": "only-target-accepts",
+      "when": "not the owner",
+      "reason": "the contract does nothing instead of refusing"
+    },
+    {
+      "function": "WithdrawToHolder(address,uint256)",
+      "kind": "only-target-accepts",
+      "when": "somebody who has nothing",
+      "reason": "the contract does nothing instead of refusing"
+    }
+  ]
+}

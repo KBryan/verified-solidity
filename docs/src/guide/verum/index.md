@@ -20,6 +20,7 @@ The normative grammar is `hs/grammar/Verum.g4`.
 
 New to Verum?
 The [tutorial](##tut-verum) builds a game step by step, the [reference](##guide-verum-reference) lists every form, type and built-in function, and [Frontends](##guide-verum-frontend) shows the JavaScript that runs a program.
+An experiment uses Verum to look for bugs in contracts that are [already deployed](##guide-verum-hunt).
 
 ## A first program
 

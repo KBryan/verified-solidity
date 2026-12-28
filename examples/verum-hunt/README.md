@@ -8,6 +8,8 @@ A difference is a **candidate**: the contract is wrong, or the model is, and a p
 **Finding no difference is not proof that the contract is safe.**
 
 This is the first version.
+The [guide](../../docs/src/guide/verum-hunt/index.md) has a first hunt, what the tool found and missed in tests, and what to do with a finding.
+This page is the reference.
 It handles one contract, or one proxy and what it runs, with ether and at most one ERC-20 token.
 
 ## Try it
@@ -132,9 +134,13 @@ It has its own kind, so an entry in `accepted` for the calls by themselves does 
 `reentered()` tells the adapter, after `both`, whether that call was made and accepted by both.
 
 - If the target refuses the call from inside, only the first call is compared.
+- If the target accepts it and the model does not, everything that is compared must be as if it had not been made, and it must leave all storage as it was.
+  Some contracts do nothing instead of refusing, and that is no difference.
+  If it only stores something, the difference says `different-storage`: this may be harmless, such as a count of failed calls, or show much later.
+  The report counts the calls that did nothing, and names their function under the answers that were not compared.
 - If the target refuses the first call because of the one inside, nothing has happened, and the first call is compared without it.
 - A payment with `transfer` or `send` leaves too little gas for a call, so none is made.
-- The answer of a call that was reentered is not compared, because it may be what is true after both.
+- The answer of a call that was reentered is not compared if both accept the call from inside, because it may be what is true after both.
 
 The report says how often each of these happened, for each pair of functions.
 **A pair that the target never accepted from inside may only mean that the adapter did not try it well.**

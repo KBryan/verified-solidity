@@ -213,6 +213,9 @@ scripts/check-verum-hunt.sh
 # Does that tool notice the mistakes in thirteen pairs of contracts? (research/verum/evidence/hunt)
 scripts/check-verum-hunt-pairs.py
 
+# And in contracts that others chose? Fetches them and old versions of solc, so it is not in CI
+scripts/check-verum-hunt-smartbugs.py DATASET SOLCS
+
 # Look for bugs in one deployed contract; needs VERUM_HUNT_RPC_URL, sends nothing. Never run it on a live contract in CI
 scripts/verum-hunt.py run HUNT.json OUT
 

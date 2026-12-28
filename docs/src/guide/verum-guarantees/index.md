@@ -203,6 +203,9 @@ Add `check(x <= UInt.max)`, which always holds when the contract runs.
 The verifier itself is not proved correct.
 Test what matters, as well as proving it.
 
+These are claims about a Verum program.
+They say nothing about another contract that was compared with it; see @{seclink("guide-verum-hunt")}.
+
 ## {#guide-verum-guarantees-stuck} The warning about stuck money
 
 The compiler gives warning @{seclink("RW0007")} when a program can hold money and no step pays it out, or none can without one named account.

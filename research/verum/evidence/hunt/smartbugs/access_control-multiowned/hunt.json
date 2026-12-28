@@ -1,0 +1,13 @@
+{
+  "model": "../../../smartbugs/ports/access_control-multiowned/corrected.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "receive": "compared",
+    "fallback": "compared",
+    "newOwner(address)": "compared",
+    "deleteOwner(address)": "compared",
+    "withdrawAll()": "compared",
+    "root()": "view",
+    "owners(address)": "view"
+  }
+}

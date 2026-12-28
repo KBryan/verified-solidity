@@ -1,0 +1,7 @@
+{
+  "model": "../../../smartbugs/ports/arithmetic-mapping/corrected.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "init(uint256,uint256)": "compared"
+  }
+}

@@ -4,6 +4,11 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/27: Added `scripts/verum-hunt.py`, an experiment that looks for bugs in a deployed contract by comparing it with a proved Verum program on a local fork, and a guide (@{seclink("guide-verum-hunt")}).
+  It found 5 of 19 known mistakes in contracts that others chose, so finding nothing does not show that a contract is safe.
+
 ## 0.1.17: 2026/12
 
 This version corrects two mistakes in the compiler.

@@ -1,0 +1,52 @@
+verum 0.1
+// Everybody has a balance that is locked until a time they choose. Who has less
+// than `minSum` cannot take anything. The balances are proved to be covered.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Deployer { minSum: UInt }
+  api Holder by anyone {
+    put: (UInt, UInt) -> ()
+    collect: (UInt) -> ()
+  }
+  view Wallet { acc: (Address) -> Tuple(UInt, UInt) }
+
+  at Deployer { let minSum = reveal(interact.minSum) }
+  Deployer publishes minSum {
+    let saved = Map.new(UInt)
+    let locked = Map.new(UInt)
+    fn held(who: Address) -> UInt = fromSome(saved[who], 0)
+    fn until(who: Address) -> UInt = fromSome(locked[who], 0)
+    fn acc(who: Address) -> Tuple(UInt, UInt) = (until(who), held(who))
+    Wallet.acc = acc
+
+    // Stops at UInt.max instead of overflowing. It is only for the proof.
+    fn addUp(a, b) = if b <= UInt.max and a <= UInt.max - b { a + b } else { UInt.max }
+
+    reduce (total = 0)
+      invariant total < UInt.max, "the sum is exact"
+      invariant balance() == total, "the balances are covered"
+      invariant Map.reduce(saved, 0, addUp) == total, "the balances add up"
+      while true {
+        on api Holder.put(amount, unlock)
+          checking { check(amount < UInt.max - total, "full") }
+          paying amount
+          as k {
+          let now = thisConsensusSecs()
+          saved[this] = held(this) + amount
+          locked[this] = if unlock > now { unlock } else { now }
+          k(())
+          next total + amount
+        }
+        on api Holder.collect(amount)
+          checking { check(amount <= held(this) and held(this) >= minSum, "not enough") }
+          as k {
+          enforce(thisConsensusSecs() > until(this), "locked")
+          saved[this] = held(this) - amount
+          transfer amount to this
+          k(())
+          next total - amount
+        }
+      }
+  }
+}

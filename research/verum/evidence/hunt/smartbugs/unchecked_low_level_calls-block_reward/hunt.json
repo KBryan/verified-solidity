@@ -1,0 +1,7 @@
+{
+  "model": "../../../smartbugs/ports/unchecked_low_level_calls-block_reward/port.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "makeOldFucks(uint32)": "compared"
+  }
+}

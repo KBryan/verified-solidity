@@ -1,0 +1,8 @@
+{
+  "model": "../../../smartbugs/ports/arithmetic-multitx/corrected.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "run(uint256)": "compared",
+    "count()": "view"
+  }
+}

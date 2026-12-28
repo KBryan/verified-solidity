@@ -1,0 +1,10 @@
+{
+  "model": "../../../smartbugs/ports/access_control-constructor_name/corrected.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "receive": "compared",
+    "fallback": "compared",
+    "missing()": "compared",
+    "withdraw()": "compared"
+  }
+}
