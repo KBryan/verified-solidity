@@ -253,6 +253,18 @@ def on_evm(path, text, cases, tmp, compiled=None):
                 f = lines.get((x["source"] or {}).get("line"))
                 if x["severity"] == "error" and f:
                     found.setdefault(f, []).append(x)
+            # The place of a constant can be in a function that others call, and
+            # reachc stops at the first. So each function that could be the
+            # reason is asked for by itself.
+            if any(x["code"] in KNOWN for x in d["diagnostics"]):
+                for f in names:
+                    codes = verdicts(F.alone(text, f), tmp)[0][f] if known(KNOWN, cases[f]) else {}
+                    if known(codes, cases[f]):
+                        code = known(codes, cases[f])
+                        refused[f] = (UNEXPECTED, "%s: %s" % (code, KNOWN[code]), code)
+                        found.pop(f, None)
+                if set(names) & set(refused) and not found:
+                    continue
             if not found:
                 raise F.Broken("reachc refuses the program, and not a function: " + e.detail)
             for f, xs in found.items():
@@ -612,6 +624,9 @@ def self_test(out):
     expect("  is known, so the exit code is", exit_code(r["findings"]), 0)
     got, r = outcomes("claims", dead, "verifier")
     expect("  and so it is where claims are judged", (got, exit_code(r["findings"])), ({UNEXPECTED: 1, AGREES: 1}, 0))
+    shared = program("checking { check(3 <= 1) } as k { k(h(b))", "as k { k(a)", top="fn h(x: UInt) -> UInt = if x == x { 1 - 3 } else { x }")
+    got, r = outcomes("guarded", shared, "verifier")
+    expect("  and where the constant is in a function that it calls", (got, r["evm"], exit_code(r["findings"])), ({UNEXPECTED: 1, AGREES: 1}, {AGREES: n}, 0))
     expect("  but not for a function that can be called", known({"RC0000"}, [{"expect": {"value": 1}}]), None)
 
     got, _ = outcomes("claims", program("as k { k(a - b)", "as k { k(a % 7)"), "verifier")
