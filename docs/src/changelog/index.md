@@ -16,6 +16,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Before, the copy in the output folder could differ from what was compiled and analyzed, and `verify.json` said that the program was verified.
 + 2026/12/26: `verify.json` lists the companion contracts of each app.
   Before, those of an app that deploys another app were listed for the other one, and one that is named outside every app was listed only for the first.
++ 2026/12/27: The new field `vr_deploys` in `verify.json` names each app that this one deploys, with the companion contracts of that app that are not proven.
+  Before, with `--companion-check=warn`, only the report of the deployed app showed them.
 + 2026/12/26: Every compile removes the `verify.json` of an earlier compile of the same app.
   Before, without `--sol`, one that said `verified` could stay after a compile that failed.
   It also removes that of an app that this one deployed in the earlier compile, and with `--sol` the other files of both.

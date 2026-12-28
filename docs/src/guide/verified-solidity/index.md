@@ -61,6 +61,11 @@ In that case there is no `verify.json` either.
 + `vr_deployedBy` — the app that was being compiled when it needed this one, to deploy it with `{!rsh} new Contract`.
   It is `null` if this app was compiled for itself.
   Reports made by 0.1.15 do not have this field.
++ `vr_deploys` — each app of the program that this one deploys, itself or through another one.
+  `vr_verified` and `vr_solidity` are not about them: each has a `verify.json` of its own, so read that too.
+  `unproven` lists the companion contracts of that app for which some property is not proven, which `--companion-check=warn` accepts.
+  With `--companion-check=off` nothing is analyzed, so it is empty.
+  Reports made by 0.1.15 do not have this field.
 + `vr_verifyArithmetic` — whether arithmetic safety was among the proven theorems (always `true` under `--sol`).
 + `vr_theoremCount`, `vr_succeeded`, `vr_failed`, `vr_timedOut`, `vr_omittedRepeats` — theorem counts.
 + `vr_modes` — one entry per honesty mode checked (e.g. "ALL participants are honest", "NO participants are honest"), each with its failure count.
