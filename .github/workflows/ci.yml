@@ -20,8 +20,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A pull request that changes only Markdown in specs/ needs no other job.
+  # The jobs that wait for no other ask this one, and the rest wait for them.
+  # There is no `paths` filter above, because main requires some of these jobs:
+  # one that never starts keeps a pull request waiting, and one that is skipped
+  # does not. If this job fails, everything runs.
+  changes:
+    name: What needs checking
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.skip.outputs.skip }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # For a pull request this is a merge into main; its first parent is
+          # main, so the difference is what the pull request changes.
+          fetch-depth: 2
+
+      - name: Test the script that decides
+        run: scripts/ci-skip.sh --self-test
+
+      # Pushes to main and the weekly run always check everything.
+      - name: Decide
+        id: skip
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          git rev-parse --verify --quiet 'HEAD^2' >/dev/null
+          git diff --stat 'HEAD^1' HEAD
+          skip=$(scripts/ci-skip.sh 'HEAD^1' HEAD)
+          echo "skip=$skip" | tee -a "$GITHUB_OUTPUT"
+
   build:
     name: Build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     # z3's prebuilt release binary targets glibc 2.35 (Ubuntu 22.04).
     runs-on: ubuntu-22.04
     # A cold stack build can exceed 30 minutes.
@@ -192,7 +225,8 @@ jobs:
             "erc8001-atomic-swap:--companion-check off" \
             "sol-loop-aliasing:" \
             "sol-map-read-before-write:" \
-            "sol-range-map-writes:"; do
+            "sol-range-map-writes:" \
+            "array-read-in-branch:"; do
             ex="${spec%%:*}"
             flags="${spec#*:}"
             echo "::group::$ex"
@@ -285,6 +319,16 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
+      # An array must be read only in the branch that is taken.
+      - name: Test the guarded array reads of an Algorand contract on a node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/array-read-in-branch
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          ./algod-test/run.py
+
       # What a remote call returns must be made a value of its type, or refused.
       - name: Test the remote calls of an Algorand contract on a node
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
@@ -331,6 +375,25 @@ jobs:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: python3 scripts/check-verum-guards.py "$RUNNER_TEMP/verum"
 
+  learn-verum:
+    name: Learn Verum guide
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/provers
+      - uses: ./.github/actions/compiler
+
+      # docs/Learn-Verum.html, which static.yml publishes: each program that it
+      # labels "Verified" verifies with that number of theorems, each that it
+      # labels "Refused" is refused for the reason it shows, and links resolve.
+      # The self-test first shows that a wrong label or reason is noticed.
+      - name: Check the programs and the links of the guide
+        run: |
+          scripts/check-learn-verum.py --self-test
+          scripts/check-learn-verum.py
+
   verum-semantics:
     name: Verum semantics, corrections and attacks
     needs: build
@@ -370,6 +433,19 @@ jobs:
             ${{ runner.temp }}/differential/cases/
           if-no-files-found: ignore
 
+      # What the Lean model of Verum was compared with is still so: the syntax
+      # trees of the parser, the results of the interpreter, the claims that
+      # the verifier cannot prove, and what a contract does. Lean itself is not
+      # needed: the workflow `Verum Lean` replays the same files on the model.
+      # Nothing is recorded again here. If a file is out of date, see "Fixtures"
+      # in research/verum/formal/lean/README.md.
+      - name: Compare the compiler with the fixtures of the Lean model
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          scripts/verum-lean-fixtures.py check
+          scripts/verum-lean-fixtures.py verifier
+          scripts/verum-lean-fixtures.py evm
+
       # Each mistake that was found in the verifier stays corrected.
       - name: Check the corrections to the verifier
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
@@ -388,6 +464,19 @@ jobs:
       - name: Check the testnet driver
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: scripts/check-verum-testnet.sh
+
+      # The tool that compares deployed contracts with proved models, on
+      # fixtures on a local chain: what it must find, and what it must refuse.
+      # Never run it on a live contract here: the logs are public.
+      - name: Check verum-hunt
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: scripts/check-verum-hunt.sh
+
+      # The same tool on thirteen pairs of contracts, with a mistake and without
+      # it. The results must be those in research/verum/evidence/hunt.
+      - name: Check verum-hunt on the thirteen pairs
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: scripts/check-verum-hunt-pairs.py
 
   # The hardest program for the solver: a post-quantum signature verifier
   # with thousands of nested conditionals. It takes a few minutes, and once
@@ -426,26 +515,36 @@ jobs:
     name: Build + verified-Solidity tests
     if: ${{ always() }}
     needs:
+      - changes
       - build
       - haskell-tests
       - solidity-examples
       - algorand-values
       - algorand-calls
       - verum-playground
+      - learn-verum
       - verum-semantics
       - pq-verifier
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:
+      # Or to have been skipped, all of them, because `changes` said so.
       - name: Require every job above to have passed
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<<"$NEEDS"
-          jq -e 'length > 0 and all(.[]; .result == "success")' <<<"$NEEDS"
+          jq -e '
+            .changes.result == "success" and
+            (del(.changes) | length > 0 and
+              if $skip then all(.[]; .result == "skipped")
+              else all(.[]; .result == "success") end)
+          ' --argjson skip "$(jq '.changes.outputs.skip == "true"' <<<"$NEEDS")" <<<"$NEEDS"
 
   format:
     name: Haskell formatting (ormolu)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
@@ -459,19 +558,41 @@ jobs:
           install -m 755 scripts/vendor/mo/mo "$HOME/.local/bin/mo"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
+      # Only the program, so that a run that has it needs neither stack nor
+      # Hackage: `stack build` asks Hackage even if there is nothing to build,
+      # and the job failed when that did not answer. The program uses libraries
+      # of the image, so the image is in the key.
+      - name: Cache ormolu
+        id: ormolu
+        uses: actions/cache@v5
+        with:
+          path: ~/.local/ormolu
+          key: ormolu-ubuntu-22.04-${{ hashFiles('hs/ormolu-tool/stack.yaml', 'hs/ormolu-tool/stack.yaml.lock') }}
+
+      # The rest is to build it, when it is not in the cache.
       - uses: haskell-actions/setup@v2
+        if: ${{ steps.ormolu.outputs.cache-hit != 'true' }}
         with:
           enable-stack: true
           stack-no-global: true
 
       - name: Cache stack (ormolu)
+        if: ${{ steps.ormolu.outputs.cache-hit != 'true' }}
         uses: actions/cache@v5
         with:
           path: ~/.stack
           key: stack-ormolu-${{ runner.os }}-${{ hashFiles('hs/ormolu-tool/stack.yaml', 'hs/ormolu-tool/stack.yaml.lock') }}
 
+      - name: Build ormolu
+        if: ${{ steps.ormolu.outputs.cache-hit != 'true' }}
+        run: |
+          stack="stack --stack-yaml hs/ormolu-tool/stack.yaml"
+          $stack build ormolu
+          mkdir -p "$HOME/.local/ormolu"
+          cp "$($stack path --snapshot-install-root)/bin/ormolu" "$HOME/.local/ormolu/"
+
       - name: Run make hs-format
-        run: make -C hs hs-format
+        run: make -C hs hs-format ORMOLU="$HOME/.local/ormolu/ormolu"
 
       - name: Fail on formatting changes
         run: |
@@ -492,6 +613,8 @@ jobs:
 
   verum-grammar:
     name: Verum grammar conformance (ANTLR)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     steps:
@@ -524,6 +647,8 @@ jobs:
 
   sh-lint:
     name: Shell scripts (shellcheck)
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
@@ -552,6 +677,8 @@ jobs:
 
   docs:
     name: Docs build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.skip != 'true' }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:

@@ -1,0 +1,9 @@
+verum 0.1
+// --verum-only refuses .rmo modules too.
+import "Err_Parse_Rmo.rmo" (f)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x {  }
+}

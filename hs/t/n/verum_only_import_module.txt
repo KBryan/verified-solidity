@@ -1,0 +1,8 @@
+reachc: error[RP0015]: `--verum-only` refuses the import `verum_helper_interface.rsh`, because Verum's rules do not apply in it. Write it in Verum, or compile without `--verum-only`
+
+  ./verum_only_import_module.verum:3:20:import from
+
+  3| import "verum_helper_interface.rsh" as Helper
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0015-rp0015
+

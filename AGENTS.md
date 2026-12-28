@@ -13,7 +13,7 @@
 **Primary Language**: Haskell (stack/GHC 9.6.7, resolver lts-22.44) for the compiler and CLI; TypeScript for the JS runtime/standard library
 **Framework**: None (compiler + language toolchain); legacy distribution is via Docker images (`reachsh/reach`, `reachsh/reach-cli`, `reachsh/runner`, etc.); the verified-Solidity path needs no Docker
 **Repository Type**: Monorepo
-**Current Version**: 0.1.15 — see `VERSION`. A tag `v<VERSION>` on `main` makes a draft release (`.github/workflows/release.yml`)
+**Current Version**: 0.1.16 — see `VERSION`. A tag `v<VERSION>` on `main` makes a draft release (`.github/workflows/release.yml`)
 **Toolchain pins** (`DEPS`): solc 0.8.26, z3 4.12.5; stack v2.15+ required
 
 ---
@@ -45,6 +45,7 @@
 | `examples/verified-solidity-interop/` | example | Companion-Solidity example: hand-written `Vault.sol` deployed/called from Reach, SMTChecker-verified | `examples/verified-solidity-interop/index.rsh` |
 | `examples/verified-*/` | example | Curated set that verifies under `--sol` (escrow, ERC-20, ERC-721, name registry, games, DeFi), catalogued in `docs/src/guide/verified-solidity-examples/`; checked by `scripts/check-verified-examples.sh` | `examples/verified-escrow/index.rsh` |
 | `examples/verum/` | example | Verum playground: fourteen levels and a merchant treasury, each with a `rejected-*.verum` variant and behavioural tests; checked by `scripts/check-verum-playground.sh` and `scripts/check-verum-guards.py` | `examples/verum/README.md` |
+| `examples/verum-hunt/` | tool | Adapters and fixtures of `scripts/verum-hunt.py`, which looks for bugs in deployed contracts by comparing them with proved Verum models; checked by `scripts/check-verum-hunt.sh` | `examples/verum-hunt/README.md` |
 | `examples/sale-verum/` | example | Verum `fork` and a Verum library (`terms.verum`), with a Foundry test | `examples/sale-verum/index.verum` |
 | `examples/spending-limit-verum/` | example | Verum treasury with a spending limit per period, with a Foundry test | `examples/spending-limit-verum/index.verum` |
 | `research/verum/mainnet/` | docs | What is known about using the output on Ethereum mainnet, and three assessed contracts; checked by `scripts/check-mainnet-readiness.py` | `research/verum/mainnet/README.md` |
@@ -129,6 +130,9 @@ cd hs && make hs-format
 scripts/build-ormolu.sh
 ln -s ../../scripts/git-hooks/pre-push .git/hooks/pre-push
 
+# CI skips its checks for a pull request that changes only Markdown in specs/; this tests how it decides
+scripts/ci-skip.sh --self-test
+
 # Shell script lint (requires shellcheck; CI uses SHELLCHECK_VERSION from DEPS)
 make sh-lint
 
@@ -163,6 +167,9 @@ scripts/check-verified-examples.sh
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
 
+# Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
+scripts/check-learn-verum.py
+
 # Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
 scripts/check-verum-guards.py
 
@@ -175,7 +182,7 @@ scripts/check-mainnet-readiness.py
 # Check the Lean proofs about Verum, their axioms and their fixtures (needs elan; no compiler)
 scripts/check-verum-lean.sh
 
-# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` compares with reachc
+# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` and `evm` compare with reachc
 scripts/verum-lean-fixtures.py check
 
 # Check that each mistake found in the verifier stays corrected
@@ -195,6 +202,15 @@ scripts/verum-agent-repair.py --self-test
 
 # Test the Base Sepolia driver on local Anvil chains (no real key, no public network)
 scripts/check-verum-testnet.sh
+
+# Test the tool that compares deployed contracts with proved models, on a local Anvil chain
+scripts/check-verum-hunt.sh
+
+# Does that tool notice the mistakes in thirteen pairs of contracts? (research/verum/evidence/hunt)
+scripts/check-verum-hunt-pairs.py
+
+# Look for bugs in one deployed contract; needs VERUM_HUNT_RPC_URL, sends nothing. Never run it on a live contract in CI
+scripts/verum-hunt.py run HUNT.json OUT
 
 # Deploy a verified Verum program to Base Sepolia; simulates unless given --broadcast
 scripts/verum-testnet.sh deploy examples/verum/01-hello/index.verum
@@ -314,6 +330,7 @@ cd hs && make watch-reachc     # or watch, watch-reach-cli
 | `AA_DEPLOYER_KEY` | Private key that `scripts/verum-testnet.sh` signs with; test funds only | For testnet deploys |
 | `AA_SEPOLIA_RPC_URL` | RPC of **Ethereum** Sepolia (not Base), from which `verum-testnet.sh fund` bridges | For `fund` |
 | `BASE_SEPOLIA_RPC_URL` | RPC of Base Sepolia; default `https://sepolia.base.org` | No |
+| `VERUM_HUNT_RPC_URL` | RPC of the chain that `scripts/verum-hunt.py` reads; a secret, and an archive node for old blocks | For `verum-hunt.py` |
 | `ETHERSCAN_API_KEY` | Publishes source on Basescan (`verum-testnet.sh verify --broadcast`) | For `verify --broadcast` |
 
 ---

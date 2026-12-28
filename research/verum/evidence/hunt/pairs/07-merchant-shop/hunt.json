@@ -1,0 +1,22 @@
+{
+  "model": "../../../../../../examples/verum/07-merchant-shop/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "buy(uint256)": "compared",
+    "left()": "view"
+  },
+  "accepted": [
+    {
+      "function": "buy(uint256)",
+      "kind": "only-target-accepts",
+      "when": "the quantity is not 1",
+      "reason": "the contract takes one price for any quantity, and the model the price of each"
+    },
+    {
+      "function": "buy(uint256)",
+      "kind": "only-model-accepts",
+      "when": "the quantity is not 1",
+      "reason": "the contract takes one price for any quantity, and the model the price of each"
+    }
+  ]
+}

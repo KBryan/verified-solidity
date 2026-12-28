@@ -11,6 +11,7 @@ Each part says what goes wrong if it is wrong, and what speaks for it.
 | Lean's elaborator | A theorem could say something else than its text seems to | Reading the definitions. It is not trusted for the proofs |
 | `propext`, `Quot.sound`, `Classical.choice` | The logic would be inconsistent | They are the standard axioms of Lean. The audit finds no other one in any declaration |
 | Dependencies | — | There are none but Lean's own library, whose theorems the checkers check too |
+| Statements | A theorem could come to say less, and still be proved | `lake comparator` compares eleven of them with `Statements.lean`. The language and the research compiler are imported there, so a change of those is not noticed. The self-test weakens a theorem and a definition, and both are refused |
 | The audit | An unfinished proof could be reported as finished | The script gives it a `sorry`, a hidden `sorry`, an axiom, a proof by `native_decide` and a `partial` definition, and each is refused |
 
 Lean's compiler is not trusted for any theorem.
@@ -22,9 +23,12 @@ None of this is proved.
 
 | Part | If it is wrong | What speaks for it |
 |---|---|---|
-| The semantics is that of Verum | The theorems are about another language | Written from the compiler's source, and compared with the reference interpreter on 1458 cases of 18 functions |
+| The semantics is that of Verum | The theorems are about another language | Written from the compiler's source, and compared with the reference interpreter on 4698 cases of 58 functions, 40 of them random |
 | Verum has no other definition | There is nothing to compare with but implementations | Verum's reference is prose; what a program means is in the end what `reachc` does |
-| Parser | The model has none. A program is transcribed by hand, and could be transcribed wrongly | Fixtures of the same programs agree |
+| Parser | The model, the interpreter and `reachc` all read what it gives, so none of them would notice a mistake | Tests of the parser, and reading |
+| `verum-interp syntax` and `Import.lean` | The model would have another function than the program | Each refuses by name what it does not know. The results of the function that was read are compared with those of the interpreter, which does not use them. 14 wrong fixtures of this kind are refused |
+| Transcriptions by hand: level 04, the treasury and the coordination example | The theorems would be about another program | Fixtures of the same programs agree. Those of level 02 are compared with the parser's tree |
+| The scripts that record and compare | A disagreement could be missed | `check-verum-lean.sh` and `check-verum-differential.sh --self-test` give them wrong input. CI never records again |
 | The interpreter | Fixtures could record a mistake | It is [compared with the emitted Solidity](../assurance/differential-testing.md) on the same calls. It shares the parser with the compiler, so a mistake there would be seen by neither |
 | Recipients, funds, rollback | Contracts could be stuck or drained in ways that are not modelled | The model lets every recipient refuse. That a refused call changes nothing is taken from the EVM |
 | No reentrancy | A step could begin inside another | The emitted contract refuses that; it is not modelled |
@@ -44,6 +48,20 @@ These are the same with and without this work, and no theorem here removes any o
 | The EVM and the chain | Running it |
 
 [compiler-correctness.md](../compiler-correctness.md) says more about each.
+
+What there is besides trust, what is not proved, and what would need less trust:
+
+| Part | Independent evidence | Not proved | Would reduce it |
+|---|---|---|---|
+| Language specification | Three readings agree: compiler, interpreter, model | That the prose says the same | Somebody else reads it |
+| Parser | None: it is shared | All | A second parser |
+| Lowering | Calls on the contract and on the interpreter | All | A validator that is proved |
+| Interpreter | The model and the contracts agree with it | All | It is only for tests |
+| Lean definitions, kernel | Fixtures; nanoda | That they are Verum | — |
+| Claims, and Z3 | False claims of the fixtures and of the regression cases are not proved. **A kind of claim that was never made was found on 2026-12-27** | All | A model of the claims; certificates |
+| Solidity generator, `solc`, EVM | Calls on a local EVM | All | A formal semantics of the EVM |
+| Fixtures and test scripts | Self-tests | That the cases are enough | Other seeds |
+| Files that are deployed | [`check-mainnet-readiness.py`](../mainnet/README.md), `reachc --reproduce` | — | — |
 
 ## The target machine is not the EVM
 

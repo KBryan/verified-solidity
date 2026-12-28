@@ -2718,14 +2718,14 @@ However, the correct thing to do is to declare at least one `{!rsh} Participant`
 
 ```reach
 load: /examples/api-call/index.rsh
-md5: 5bb3b74980f2ba84d75c68edc5b9e4e5
+md5: 6a2db835090acdbe4b8caf57c58f802c
 range: 4 - 7
 ```
 
 ```reach
 load: /examples/api-call/index.rsh
-md5: 5bb3b74980f2ba84d75c68edc5b9e4e5
-range: 47 - 49
+md5: 6a2db835090acdbe4b8caf57c58f802c
+range: 48 - 50
 ```
 
 :::note
@@ -3520,6 +3520,26 @@ loop (count = 0)
 ```
 
 The [Verum guide](##guide-verum) lists every refused construct and the reason for it.
+
+## {#RP0015} RP0015
+
+This error indicates that the program was compiled with `--verum-only`, and is not made of `.verum` files only.
+The error points at the import of the other file, which can be in a file that your program imports.
+If the program itself is not a `.verum` file, the error says so.
+
+For example, `--verum-only` refuses this import, because none of the rules of [Verum](##guide-verum) apply inside a `.rsh` file:
+
+```
+import "helpers.rsh" (triple)
+```
+
+You can fix this error by writing the imported code in Verum:
+
+```
+import "helpers.verum" (triple)
+```
+
+If you need the other file, compile without `--verum-only`, and review that file as Reach.
 
 ## {#RX0000} RX0000
 

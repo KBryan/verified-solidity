@@ -73,6 +73,12 @@ algoStrictArgs :: FilePath -> [String]
 algoStrictArgs afp =
   ["--algo-strict" | "algo_strict" `isPrefixOf` takeBaseName afp]
 
+-- Fixtures named verum_only* may consist of .verum files only. So may the one
+-- that is named for the error.
+verumOnlyArgs :: FilePath -> [String]
+verumOnlyArgs afp =
+  ["--verum-only" | any (`isPrefixOf` takeBaseName afp) ["verum_only", "Err_Parse_NotVerum"]]
+
 solOnlyArtifacts :: FilePath -> FilePath -> IO Output
 solOnlyArtifacts dir afp =
   case solOnlyArgs afp of
@@ -119,7 +125,7 @@ testCompileOut cwd afp = do
   (ec, outs, errs) <-
     withCurrentDirectory dir $ do
       rfp <- makeRelativeToCurrentDirectory cfp
-      readProcessWithExitCode "reachc" (["--disable-reporting"] <> solOnlyArgs afp <> algoStrictArgs afp <> [rfp]) ""
+      readProcessWithExitCode "reachc" (["--disable-reporting"] <> solOnlyArgs afp <> algoStrictArgs afp <> verumOnlyArgs afp <> [rfp]) ""
   arts <- solOnlyArtifacts dir afp
   let out = bpack outs
   let err = bpack errs

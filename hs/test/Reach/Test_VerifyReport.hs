@@ -311,6 +311,11 @@ spec_solCommandLine = describe "reachc --sol flag" $ do
     co_algoStrict (cta_co off) `shouldBe` False
     on <- withArgs ["--algo-strict", "x.rsh"] $ getCompilerArgs "test"
     co_algoStrict (cta_co on) `shouldBe` True
+  it "parses --verum-only" $ do
+    off <- withArgs ["--sol", "x.verum"] $ getCompilerArgs "test"
+    co_verumOnly (cta_co off) `shouldBe` False
+    on <- withArgs ["--sol", "--verum-only", "x.verum"] $ getCompilerArgs "test"
+    co_verumOnly (cta_co on) `shouldBe` True
   it "parses --no-smt-cache" $ do
     cta <- withArgs ["--sol", "--no-smt-cache", "x.rsh"] $ getCompilerArgs "test"
     co_noSmtCache (cta_co cta) `shouldBe` True

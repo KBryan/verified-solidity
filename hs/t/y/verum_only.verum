@@ -1,0 +1,9 @@
+verum 0.1
+// With --verum-only, a program can import Verum.
+import "verum_only_lib.verum" (same)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x: UInt }
+  at A { let x = reveal(interact.x) }
+  A publishes x { assert(same(x) == x, "same") }
+}

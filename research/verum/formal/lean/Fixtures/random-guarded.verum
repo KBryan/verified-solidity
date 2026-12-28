@@ -1,0 +1,57 @@
+verum 0.1
+// Random functions that refuse the arguments for which something would fail:
+// the verifier accepts this program. Made by scripts/verum_functions.py. Do not edit it.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Ops by anyone {
+    g0: (UInt, UInt) -> UInt
+    g1: (UInt, UInt) -> UInt
+    g2: (UInt, UInt) -> UInt
+    g3: (UInt, UInt) -> Bool
+    g4: (UInt, UInt) -> UInt
+    g5: (UInt, UInt) -> Bool
+    g6: (UInt, UInt) -> UInt
+    g7: (UInt, UInt) -> UInt
+    g8: (UInt, UInt) -> UInt
+    g9: (UInt, UInt) -> UInt
+    g10: (UInt, UInt) -> Bool
+    g11: (UInt, UInt) -> UInt
+    g12: (UInt, UInt) -> UInt
+    g13: (UInt, UInt) -> UInt
+    g14: (UInt, UInt) -> Bool
+    g15: (UInt, UInt) -> UInt
+    g16: (UInt, UInt) -> UInt
+    g17: (UInt, UInt) -> Bool
+    g18: (UInt, UInt) -> UInt
+    g19: (UInt, UInt) -> Bool
+  }
+
+  Owner publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.g0(a, b) checking { check((a == 0) or (a <= (UInt.max / a))); check(a <= (UInt.max - a)); check((a + a) <= (a * a)) } as k { k((a * a) - (a + a)); next () }
+        on api Ops.g1(a, b) checking { check((3 == 0) or (3 <= (UInt.max / 3))); check(b <= (UInt.max - b)); check((b + b) <= (3 * 3)) } as k { k((3 * 3) - (b + b)); next () }
+        on api Ops.g2(a, b) checking { check((a == 0) or (a <= (UInt.max / a))); check((if b >= UInt.max { 10 } else { 0x10 }) <= (a * a)) } as k { k((a * a) - (if b >= UInt.max { 10 } else { 0x10 })); next () }
+        on api Ops.g3(a, b) checking { check(a <= (UInt.max - b)) } as k { k((a + b) > 1_000); next () }
+        on api Ops.g4(a, b) checking { check(b <= b); check(a <= (UInt.max - (b - b))); check(a <= b); check((b - a) <= (a + (b - b))) } as k { let s = b - b; k((a + s) - (b - a)); next () }
+        on api Ops.g5(a, b) checking { check((a == 0) or (0x10 <= (UInt.max / a))) } as k { k(a < (0x10 * a)); next () }
+        on api Ops.g6(a, b) checking { check(a > 0) } as k { let s = 1_000 % a; k(s); next () }
+        on api Ops.g7(a, b) checking { check(10 > 0) } as k { let s = a % 10; k(s); next () }
+        on api Ops.g8(a, b) checking { check(3 > 0) } as k { let s = a % 3; k(a); next () }
+        on api Ops.g9(a, b) checking { check(b > 0); check(b <= a); check((a - b) <= (7 / b)) } as k { k((7 / b) - (a - b)); next () }
+        on api Ops.g10(a, b) checking { check(a <= (UInt.max - b)); check(a <= b) } as k { let s = a + b; k((b - a) > b); next () }
+        on api Ops.g11(a, b) checking { check(1_000 > 0); check(a <= (UInt.max - a)); check((b % 1_000) <= (UInt.max - (a + a))) } as k { k((b % 1_000) + (a + a)); next () }
+        on api Ops.g12(a, b) checking { check((not ((b == 3) or (b <= 0x10))) or (3 > 0)); check(((b == 3) or (b <= 0x10)) or (a <= (UInt.max - 2))) } as k { k((if (b == 3) or (b <= 0x10) { a / 3 } else { a + 2 })); next () }
+        on api Ops.g13(a, b) checking { check(b > 0); check(UInt.max <= (UInt.max - 1)); check(0 > 0); check((UInt.max % 0) > 0) } as k { let s = b % b; k((UInt.max + 1) % (UInt.max % 0)); next () }
+        on api Ops.g14(a, b) checking { check(a > 0) } as k { k((b % a) == b); next () }
+        on api Ops.g15(a, b) checking { check((not (UInt.max != a)) or (a <= (UInt.max - b))) } as k { k((if UInt.max != a { a + b } else { a })); next () }
+        on api Ops.g16(a, b) checking { check(b > 0); check((if 10 >= 2 { b } else { UInt.max }) <= (UInt.max - (a / b))) } as k { k((if 10 >= 2 { b } else { UInt.max }) + (a / b)); next () }
+        on api Ops.g17(a, b) checking { check((b == 0) or (a <= (UInt.max / b))) } as k { let s = a * b; k((b == b) and (a != b)); next () }
+        on api Ops.g18(a, b) checking { check((a == 0) or (b <= (UInt.max / a))); check(7 <= b); check((a == 0) or (2 <= (UInt.max / a))); check((2 * a) > 0) } as k { let s = b * a; k((b - 7) / (2 * a)); next () }
+        on api Ops.g19(a, b) checking { check((a == 0) or (7 <= (UInt.max / a))) } as k { let s = 7 * a; k((not (b == 1)) != ((a < a) or (b < a))); next () }
+      }
+  }
+}

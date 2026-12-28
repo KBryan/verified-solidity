@@ -204,9 +204,9 @@ These are the ones Verum programs use most:
 | `interact.f` | `at` and `each` blocks | A value or function from the participant's frontend. |
 | `this` | Anywhere | The participant running the code, or the caller in a consensus block. |
 | `balance()` | Consensus blocks | The contract's balance. |
-| `thisConsensusTime()`, `thisConsensusSecs()` | Consensus blocks | The time of this consensus step: the number of its block, or its timestamp in seconds. |
+| `thisConsensusTime()`, `thisConsensusSecs()` | Consensus blocks | The time of this consensus step: the number of its block, or its timestamp in seconds. Two steps can be in the same block. |
 | `absoluteTime(t)`, `absoluteSecs(t)` | `within` | A time limit at block `t`, or at timestamp `t`. |
-| `relativeTime(n)`, `relativeSecs(n)` | `within` | A time limit `n` blocks or seconds after the last step. This verifies only near the start of a program, and if `n` has a bound. Elsewhere, use `absoluteTime` with a deadline that you computed and checked, as in [the tutorial](##tut-verum-4). |
+| `relativeTime(n)`, `relativeSecs(n)` | `within` | A time limit `n` blocks or seconds after the last step. This verifies only if that step has shown that the sum fits, as with `enforce(thisConsensusTime() <= UInt.max - n)`. It is often simpler to use `absoluteTime` with a deadline that you computed and checked, as in [the tutorial](##tut-verum-4). |
 | `closeTo(P, f)` | `within` | Ends the program: any participant of the program can publish, `P` receives the balance, and `f` runs. |
 | `makeCommitment(interact, x)` | `at` blocks | Returns a commitment to `x` and a random salt. Needs `..hasRandom` in the interface. |
 | `checkCommitment(c, salt, x)` | Consensus blocks | Checks that `salt` and `x` match the commitment `c`. |

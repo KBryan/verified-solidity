@@ -1,0 +1,17 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 7 theorems; No failures!
+reach-sol: artifacts in ./build:
+  ./build/index.main.sol
+  ./build/index.main.abi.json
+  ./build/index.main.errors.json
+  ./build/index.main.verify.json
+exit status 0
+build:
+index.main.abi.json
+index.main.errors.json
+index.main.sol
+index.main.verify.json

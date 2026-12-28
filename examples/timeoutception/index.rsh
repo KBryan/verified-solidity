@@ -27,6 +27,8 @@ export const main = Reach.App(
   [Participant('A', Player)],
   (A) => {
     A.publish();
+    // Up to four timeouts follow, one after another
+    enforce(thisConsensusTime() <= UInt.max - 4 * DELAY);
     commit();
 
     const goThunk = (k) => () => go(A, k);

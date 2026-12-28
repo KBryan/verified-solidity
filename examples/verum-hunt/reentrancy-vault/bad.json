@@ -1,0 +1,11 @@
+{
+  "target": { "chainId": 31337, "address": "0x8464135c8F25Da09e49BC8782676a84730C318bC", "block": 7 },
+  "authority": { "kind": "fixture" },
+  "model": "index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "deposit()": "compared",
+    "withdraw()": "compared",
+    "balances(address)": "view"
+  }
+}

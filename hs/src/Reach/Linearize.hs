@@ -713,9 +713,11 @@ df_step = \case
     let tt = dr_time recv
     ls <- fmap snd <$> fluidRefm FV_thisConsensusSecs
     let ts = dr_secs recv
+    -- Two steps can be in the same block, so neither the time nor the seconds
+    -- have to increase between them.
     k' <-
       df_con $
-        DK_Com (DKC_Let at DLV_Eff (DLE_TimeOrder at (PGT UI_Word) lt tt)) $
+        DK_Com (DKC_Let at DLV_Eff (DLE_TimeOrder at (PGE UI_Word) lt tt)) $
           DK_Com (DKC_Let at DLV_Eff (DLE_TimeOrder at (PGE UI_Word) ls ts)) $
             dr_k recv
     let recv' = recv {dr_k = k'}

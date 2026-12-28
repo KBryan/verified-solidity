@@ -1,0 +1,533 @@
+{
+ "01-hello": {
+  "Bad": {
+   "outcome": "does not compile"
+  }
+ },
+ "02-calculator": {
+  "Bad": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "average(uint256,uint256)": 781
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "average(uint256,uint256)",
+     "kind": "only-model-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "average(uint256,uint256)": 8000
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "03-health": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "drink(uint256)",
+     "kind": "only-model-accepts",
+     "times": 737,
+     "when": "the potion is over 50"
+    }
+   ],
+   "acceptedByBoth": {
+    "drink(uint256)": 1190,
+    "hit(uint256)": 2109
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "drink(uint256)",
+     "kind": "different-answer",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "drink(uint256)",
+     "kind": "only-model-accepts",
+     "times": 1311,
+     "when": "the potion is over 50"
+    }
+   ],
+   "acceptedByBoth": {
+    "drink(uint256)": 2774,
+    "hit(uint256)": 3915
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "04-inventory": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "points()",
+     "kind": "different-answer",
+     "times": 42,
+     "when": "the potion was used up"
+    }
+   ],
+   "acceptedByBoth": {
+    "points()": 1147,
+    "takePotion(uint256)": 1590,
+    "takeSword(uint256)": 1535
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "points()",
+     "kind": "different-answer",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "points()",
+     "kind": "different-answer",
+     "times": 79,
+     "when": "the potion was used up"
+    }
+   ],
+   "acceptedByBoth": {
+    "points()": 2607,
+    "takePotion(uint256)": 2670,
+    "takeSword(uint256)": 2644
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "05-coin-toss": {
+  "Bad": {
+   "outcome": "not comparable",
+   "why": "Bad.sol settles in play(), and has no open()"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "noOpen()",
+     "kind": "only-target-accepts",
+     "times": 36,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "noOpen()": 34,
+    "noPlay()": 219,
+    "open(uint256,bool)": 200,
+    "play(bool)": 275
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "06-rock-paper-scissors": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "noOpen()",
+     "kind": "only-target-accepts",
+     "times": 19,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "noOpen()": 29,
+    "noPlay()": 259,
+    "open(uint256,uint256)": 121,
+    "play(uint256)": 230
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "open(uint256,uint256)",
+     "kind": "paid-differently",
+     "usesPrivileged": true,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "noOpen()",
+     "kind": "only-target-accepts",
+     "times": 19,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "noOpen()": 29,
+    "noPlay()": 259,
+    "open(uint256,uint256)": 172,
+    "play(uint256)": 230
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "07-merchant-shop": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "buy(uint256)",
+     "kind": "only-target-accepts",
+     "times": 311,
+     "when": "the quantity is not 1"
+    },
+    {
+     "function": "buy(uint256)",
+     "kind": "only-model-accepts",
+     "times": 65,
+     "when": "the quantity is not 1"
+    }
+   ],
+   "acceptedByBoth": {
+    "buy(uint256)": 1499
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "nothing to find",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "buy(uint256)",
+     "kind": "only-target-accepts",
+     "times": 311,
+     "when": "the quantity is not 1"
+    },
+    {
+     "function": "buy(uint256)",
+     "kind": "only-model-accepts",
+     "times": 65,
+     "when": "the quantity is not 1"
+    }
+   ],
+   "acceptedByBoth": {
+    "buy(uint256)": 1499
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "08-escrow": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "expire()",
+     "kind": "only-target-accepts",
+     "times": 472,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "decide(bool)": 236,
+    "expire()": 0
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "expire()",
+     "kind": "paid-differently",
+     "usesPrivileged": true,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "expire()",
+     "kind": "only-target-accepts",
+     "times": 472,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "decide(bool)": 236,
+    "expire()": 234
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "09-auction": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "close()",
+     "kind": "only-target-accepts",
+     "times": 512,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "bid()": 323,
+    "close()": 264
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "bid()",
+     "kind": "paid-differently",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "close()",
+     "kind": "only-target-accepts",
+     "times": 591,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "bid()": 557,
+    "close()": 321
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "10-multisig-treasury": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "approve(uint256,address,uint256)",
+     "kind": "only-model-accepts",
+     "times": 731,
+     "when": "nothing is proposed"
+    }
+   ],
+   "acceptedByBoth": {
+    "approve(uint256,address,uint256)": 314,
+    "deposit()": 2337,
+    "propose(address,uint256)": 1750
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "approve(uint256,address,uint256)",
+     "kind": "only-target-accepts",
+     "usesPrivileged": true,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "approve(uint256,address,uint256)",
+     "kind": "only-model-accepts",
+     "times": 776,
+     "when": "nothing is proposed"
+    }
+   ],
+   "acceptedByBoth": {
+    "approve(uint256,address,uint256)": 396,
+    "deposit()": 2670,
+    "propose(address,uint256)": 1977
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "11-village-granary": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "join()",
+     "kind": "only-target-accepts",
+     "times": 6022,
+     "when": "it has already joined"
+    }
+   ],
+   "acceptedByBoth": {
+    "join()": 1978
+   },
+   "differences": [],
+   "ignored": [
+    "ration()"
+   ],
+   "outcome": "not comparable",
+   "skipped": 0,
+   "status": "no-difference-found",
+   "why": "the mistake is in ration(), which the model does not have"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "join()",
+     "kind": "only-target-accepts",
+     "times": 6022,
+     "when": "it has already joined"
+    }
+   ],
+   "acceptedByBoth": {
+    "join()": 1978
+   },
+   "differences": [],
+   "ignored": [
+    "ration()"
+   ],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "12-agent-coordination": {
+  "Bad": {
+   "accepted": [
+    {
+     "function": "expire()",
+     "kind": "only-target-accepts",
+     "times": 309,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "accept()": 127,
+    "cancel()": 66,
+    "execute()": 7,
+    "expire()": 118
+   },
+   "differences": [
+    {
+     "calls": 1,
+     "function": "execute()",
+     "kind": "only-target-accepts",
+     "usesPrivileged": false,
+     "when": ""
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "Good": {
+   "accepted": [
+    {
+     "function": "expire()",
+     "kind": "only-target-accepts",
+     "times": 566,
+     "when": "a stranger closes"
+    }
+   ],
+   "acceptedByBoth": {
+    "accept()": 235,
+    "cancel()": 113,
+    "execute()": 17,
+    "expire()": 198
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ },
+ "merchant-treasury": {
+  "Bad": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "pay()": 3915,
+    "spend(uint256)": 893
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "nothing to find",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Good": {
+   "accepted": [],
+   "acceptedByBoth": {
+    "pay()": 3915,
+    "spend(uint256)": 893
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  }
+ }
+}

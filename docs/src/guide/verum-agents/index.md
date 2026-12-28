@@ -9,7 +9,7 @@ Give the agent this page, the [guide](##guide-verum) and the [reference](##guide
 1. Compile:
 
    ```cmd
-   $ scripts/reach-sol -o out --diagnostics out.json index.verum
+   $ scripts/reach-sol --verum-only -o out --diagnostics out.json index.verum
    ```
 
 1. Read `outcome` in `out.json`, not only the exit status.
@@ -29,7 +29,7 @@ The fields are described in @{seclink("guide-diagnostics")}.
 
 - Never delete or weaken an `assert`, `invariant`, refinement or `unknowable` to make a program compile.
   If one is wrong, say so and explain why.
-- Do not import an `.rsh` module to get around a refusal.
+- Do not import an `.rsh` module to get around a refusal, and do not drop `--verum-only`, which refuses such an import.
 - Prefer `check` where a value is received.
   It refuses the call when it runs, and the proofs can rely on it afterwards.
 - Treat `suggestion` as general advice.
@@ -64,6 +64,7 @@ The verifier will not notice if these are missing or wrong:
 | dividing by a number of entries that could be 0 | `invariant Map.count(m, f) == n`, as in `examples/verum/11-village-granary` |
 | `mul overflow` at `muldiv(a, b, c)` | `check(b == 0 or a <= UInt.max / b)`: the product must fit, not only the result |
 | `sub wraparound` at `relativeTime` or `relativeSecs` | compute the deadline in the step before, `enforce` that the sum fits, and use `absoluteTime` |
+| `add overflow` at `thisConsensusTime() + n` | `enforce(thisConsensusTime() <= UInt.max - n)` before it |
 | the average or a share overflows | subtract before dividing: `a + (b - a) / 2` |
 
 Complete programs, each with a rejected variant, are in [`examples/verum`](@{REPO}/tree/main/examples/verum).

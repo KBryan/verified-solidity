@@ -1,0 +1,20 @@
+{
+  "target": { "chainId": 31337, "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3", "block": 2 },
+  "authority": { "kind": "fixture" },
+  "model": "../../verum/10-multisig-treasury/index.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "deposit()": "compared",
+    "propose(address,uint256)": "compared",
+    "approve(uint256,address,uint256)": "compared",
+    "count()": "view"
+  },
+  "accepted": [
+    {
+      "function": "approve(uint256,address,uint256)",
+      "kind": "only-model-accepts",
+      "when": "nothing is proposed",
+      "reason": "the model accepts an approval from an owner, and changes nothing"
+    }
+  ]
+}

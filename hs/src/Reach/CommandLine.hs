@@ -43,6 +43,7 @@ data CompilerOpts = CompilerOpts
   , co_noSmtCache :: Bool
   , co_allowOversized :: Bool
   , co_algoStrict :: Bool
+  , co_verumOnly :: Bool
   }
 
 newtype SupportToolArgs = SupportToolArgs {sta_so :: SupportOpts}
@@ -131,7 +132,10 @@ compiler =
                      <> help "With --sol, accept a contract that is over Ethereum's limits on the size of code"))
            <*> (switch
                   (long "algo-strict"
-                     <> help "Fail, instead of warning, if the program certainly will not work on Algorand")))
+                     <> help "Fail, instead of warning, if the program certainly will not work on Algorand"))
+           <*> (switch
+                  (long "verum-only"
+                     <> help "Refuse a program that is not a .verum file, or that imports one that is not")))
 
 getCompilerArgs :: String -> IO CompilerToolArgs
 getCompilerArgs versionCliDisp = do

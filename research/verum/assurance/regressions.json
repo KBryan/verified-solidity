@@ -139,6 +139,40 @@
    ]
   },
   {
+   "id": "constant-arithmetic",
+   "area": "Arithmetic range checks",
+   "commits": [
+    "e7f8eb9"
+   ],
+   "property": "Arithmetic on two numbers of the program is accepted only if its exact result is a `UInt`, as for any other arguments.",
+   "cases": [
+    {
+     "program": "hs/t/n/constant_arith_verum.verum",
+     "outcome": "rejected",
+     "category": "arithmetic_overflow",
+     "claims": [
+      "add overflow",
+      "sub wraparound"
+     ]
+    },
+    {
+     "program": "hs/t/n/sol_only_constant_arith.rsh",
+     "outcome": "rejected",
+     "category": "arithmetic_underflow",
+     "claims": [
+      "sub wraparound"
+     ]
+    },
+    {
+     "program": "hs/t/y/constant_arith_verum.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    210
+   ]
+  },
+  {
    "id": "reduce-order",
    "area": "Map reduction order independence",
    "commits": [
@@ -249,6 +283,59 @@
    ],
    "pulls": [
     172
+   ]
+  },
+  {
+   "id": "block-time",
+   "area": "Time between steps",
+   "commits": [
+    "243466e"
+   ],
+   "property": "Nothing is known about the time of a step, except that it is not before the step before it.",
+   "cases": [
+    {
+     "program": "hs/t/n/time_lock.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "only the Host is paid",
+      "add overflow"
+     ]
+    },
+    {
+     "program": "hs/t/n/time_between_steps.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "a later block",
+      "at most one block later",
+      "at most a second later"
+     ]
+    },
+    {
+     "program": "hs/t/n/time_first_step.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "the first block",
+      "in 1970"
+     ]
+    },
+    {
+     "program": "hs/t/n/time_loop.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "a later block"
+     ]
+    },
+    {
+     "program": "hs/t/y/time_order.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    182
    ]
   },
   {
