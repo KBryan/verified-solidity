@@ -112,7 +112,7 @@ So the generator was adjusted to a mistake that was known, and 19 of 56 says not
 A reviewer, a language model that had not written the script and was asked to break it, found three ways in which a false proof was reported as `REFUSED`.
 Each was reproduced, corrected, and is in the self-test:
 
-- `reachc` does not list a claim that is the same as an earlier one. The program was then compiled again without the claims that were listed, but the false proof could rest on them. This hid the false proof of seed 260 in 0.1.14 and 0.1.15. Now they are made checks, so that they can still be assumed.
+- `reachc` does not list a claim that is the same as an earlier one. The program was then compiled again without the claims that were listed, but the false proof could rest on them. This hid the false proof of seed 24 in 0.1.14 and 0.1.15. Now they are made checks, so that they can still be assumed.
 - An invariant counted as refused if it was refused at the start of the loop, although a call made it false.
 - A refusal for the order of the entries counted when the map had only one.
 
