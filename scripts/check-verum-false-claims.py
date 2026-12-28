@@ -11,10 +11,12 @@ OUTDIR        gets results.json, and findings/ with a program for each finding
 
 For `steps`, `invariants` and `maps`, the reference interpreter makes random
 calls until a claim is false. That claim must be among those that `reachc`
-refuses, for any others may be false too. Only the first false claim of a run
+refuses, for any others may be false too: an invariant that a call makes false
+must be refused after a call. Only the first false claim of a run
 counts: the verifier may assume a claim after it, so a later one can be proved
 from it. The interpreter does not see one claim, that `Map.reduce` does not
-depend on the order. Refusing that refuses the invariant with the reduction.
+depend on the order. Refusing that refuses the invariant with the reduction, if
+the map had two entries.
 For `secrets`, the claim is false because of how the program is made.
 
   REFUSED                 reachc shows that the claim can be false
@@ -98,8 +100,9 @@ def compile_(text, tmp):
 
 
 def first_false(text, tmp):
-    """The first false claim that the interpreter comes across, as (line, label,
-    calls), or None. An invariant has no label."""
+    """The first false claim that the interpreter comes across, or None:
+    {"line", "label", "calls", "entries"}. An invariant has no label. `entries`
+    is how many a map can have had, in the programs of `maps`."""
     with tempfile.TemporaryDirectory(dir=tmp) as d:
         with open(os.path.join(d, "p.verum"), "w") as f:
             f.write(text)
@@ -112,26 +115,32 @@ def first_false(text, tmp):
     m = re.search(r" is false, line (\d+): (?:an invariant|(?:a check in an invariant: \w+|assert): (.+))$", said[0]) if said else None
     if r.returncode != 4 or not m:
         raise Broken("verum-interp: exit %d: %s" % (r.returncode, said[0] if said else ""))
-    return int(m.group(1)), m.group(2), [x.strip() for x in said[1:] if x.strip()]
+    failing = next(t for t in map(json.loads, r.stdout.splitlines()[1:]) if t["steps"] and t["steps"][-1]["status"] == "stopped")
+    # The last call was stopped by the claim, and what it wrote counts.
+    writers = {s["caller"] for s in failing["steps"] if s["action"] == "G_put" and s["status"] in ("accepted", "stopped")}
+    return {"line": int(m.group(1)), "label": m.group(2), "calls": [x.strip() for x in said[1:] if x.strip()], "entries": len(writers)}
 
 
 def errors(report):
     return [d for d in report["diagnostics"] if d["severity"] == "error"]
 
 
-def about(d, line, label, kind):
+def about(d, seen, kind):
     """Is this error a refusal of the claim? One in a function is also at the
     line that calls it."""
-    if line not in [(d["source"] or {}).get("line")] + [c["calledAt"]["line"] for c in d["callStack"]]:
+    label = seen["label"]
+    if seen["line"] not in [(d["source"] or {}).get("line")] + [c["calledAt"]["line"] for c in d["callStack"]]:
         return False
     if kind == "secrets":
         return d["category"] == "information_leak"
     if label is not None:
         return d["category"] == "assertion" and d["label"] == label
-    return d["category"].startswith("invariant") or d["label"] == ORDER
+    # It has to be refused where it is false: at the start, or after a call.
+    where = "invariant_not_established" if len(seen["calls"]) == 1 else "invariant_not_preserved"
+    return d["category"] == where or d["label"] == ORDER and seen["entries"] > 1
 
 
-def judge(text, line, label, kind, tmp):
+def judge(text, seen, kind, tmp):
     """(outcome, was it compiled again, what reachc says)"""
     report, again = compile_(text, tmp), False
     while True:
@@ -142,14 +151,17 @@ def judge(text, line, label, kind, tmp):
             raise Broken("reachc: %s: %s" % (report["outcome"], es[0]["message"][:200] if es else ""))
         if [d for d in es if d["code"] != "RV0000"]:
             raise ValueError("reachc: " + next(d["message"] for d in es if d["code"] != "RV0000")[:300])
-        said = {d["status"] for d in es if about(d, line, label, kind)}
+        said = {d["status"] for d in es if about(d, seen, kind)}
         if said:
             return REFUSED if "failed" in said else UNDECIDED, again, report
         # A claim that is the same as one before it is counted, but not listed.
+        # So the other assertions are made checks, which refuse the call. They
+        # held on the run, so the claim is as false as it was, and all that could
+        # be assumed still can. Taking them out could hide a false proof.
         if again or not any(a["theorems"]["omittedRepeats"] for a in report["apps"]):
             return FALSE_PROOF, again, report
-        listed = {(d["source"] or {}).get("line") for d in es} - {line}
-        lines = ["" if n in listed and re.match(r" *(assert\(|invariant )", x) else x for n, x in enumerate(text.splitlines(), 1)]
+        listed = {(d["source"] or {}).get("line") for d in es} - {seen["line"]}
+        lines = [re.sub(r"\bassert\(", "enforce(", x) if n in listed else x for n, x in enumerate(text.splitlines(), 1)]
         report, again = compile_("\n".join(lines) + "\n", tmp), True
 
 
@@ -161,15 +173,15 @@ def one_program(seed, kind, out, text=None):
     try:
         with tempfile.TemporaryDirectory() as tmp:
             if kind == "secrets":
-                seen = 1 + [x.startswith("  unknowable(") for x in text.splitlines()].index(True), None, None
+                seen = {"line": 1 + [x.startswith("  unknowable(") for x in text.splitlines()].index(True), "label": None, "calls": None}
             else:
                 seen = first_false(text, tmp)
             if seen is None:
                 return dict(r, outcome=NOTHING)
-            r["line"], label, calls = seen
-            if label is not None:
-                r["label"] = label
-            r["outcome"], again, report = judge(text, r["line"], label, kind, tmp)
+            r["line"], calls = seen["line"], seen["calls"]
+            if seen["label"] is not None:
+                r["label"] = seen["label"]
+            r["outcome"], again, report = judge(text, seen, kind, tmp)
             if again:
                 r["compiledAgain"] = True
     except ValueError as e:
@@ -201,7 +213,7 @@ def check(programs, out, jobs):
 def summary(results):
     """(the numbers for each kind, the kinds with too few false claims)"""
     counts = {k: collections.Counter(r["outcome"] for r in results if r["kind"] == k) for k in verum_protocols.KINDS}
-    few = [k for k, c in counts.items() if c[REFUSED] + c[UNDECIDED] + c[FALSE_PROOF] < sum(c.values()) // ONE_IN]
+    few = [k for k, c in counts.items() if c[REFUSED] + c[UNDECIDED] + c[FALSE_PROOF] < max(1, sum(c.values()) // ONE_IN) and c]
     return {k: {o: c[o] for o in OUTCOMES if c[o]} for k, c in counts.items() if c}, few
 
 
@@ -300,9 +312,33 @@ protocol main {
   }
 }
 """
+MAP = """verum 0.1
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Host { }
+  api G by anyone { put: (UInt) -> UInt, del: () -> UInt }
+  Host publishes () {
+    let m = Map.new(UInt)
+    reduce (n = 7)
+      invariant balance() == 0
+      invariant Map.reduce(m, 7, fn(a, b) => b) == n
+      while true {
+        on api G.put(x) as k {
+          m[this] = x
+          k(n)
+          next x
+        }
+        on api G.del() as k {
+          k(n)
+          next %s
+        }
+      }
+  }
+}
+"""
 # Of the text for seed 1 of each kind. If a change of the generator is meant,
 # the seeds in CI and in the evidence are other programs from then on.
-TEXTS = {"steps": "b024c17d8adbb6c6", "invariants": "25bc6a21edaad51b", "maps": "5d9993283f7d3f09", "secrets": "51c9b3461e7b5b4b"}
+TEXTS = {"steps": "b024c17d8adbb6c6", "invariants": "7f18651906f29d04", "maps": "1efbc5caeb78fac5", "secrets": "51c9b3461e7b5b4b"}
 
 
 def self_test(tmp):
@@ -352,7 +388,7 @@ def self_test(tmp):
     loops = these("invariants", 30) + these("maps", 30)
     with concurrent.futures.ThreadPoolExecutor(jobs) as ex:
         found = [f for f in ex.map(lambda p: first_false(verum_protocols.KINDS[p[1]](p[0]), tmp), loops) if f]
-    expect("loops whose invariant is false at the start", [f for f in found if len(f[2]) < 2], [])
+    expect("loops whose invariant is false at the start", [f for f in found if len(f["calls"]) < 2], [])
 
     # The present compiler
     few = seeds(1, 16)
@@ -377,15 +413,27 @@ def self_test(tmp):
     with stand_in("report = real()\ndrop('one')"):
         expect("  both on one line, and the first is not mentioned", outcomes(own('assert(x <= 7, "one"); assert(n <= 7, "two")')),
                ([FALSE_PROOF], 1))
-    with stand_in("report = real()\nif '\"two\"' in text: drop('one'); report['apps'][0]['theorems']['omittedRepeats'] = 1"):
+    with stand_in("report = real()\nif 'assert(n <= 7' in text: drop('one'); report['apps'][0]['theorems']['omittedRepeats'] = 1"):
         r = one_program(0, "invariants", out, two[0][2])
         expect("  the first is left out as a repeat", (r["outcome"], r.get("compiledAgain")), (REFUSED, True))
     with stand_in("report = real()\nfor d in report['diagnostics']: d['source']['line'] += 1"):
         expect("  they are reported at another line", outcomes(two), ([FALSE_PROOF], 1))
 
+    # An invariant, and where it is refused
+    kept = [(0, "invariants", LOOP.replace("balance() == 0", "balance() == 0\n      invariant n <= 7") % "")]
+    expect("an invariant that a call makes false", outcomes(kept), ([REFUSED], 0))
+    with stand_in("report = real()\nfor d in report['diagnostics']: d['category'] = 'invariant_not_established'"):
+        expect("  it is refused only at the start", outcomes(kept), ([FALSE_PROOF], 1))
+    # The last entry of a map: the claim is wrong for two callers, or if `del`
+    # changes `n`, and then for one.
+    order = [(0, "maps", MAP % "n"), (0, "maps", MAP % "0")]
+    expect("the last entry of a map", outcomes(order), ([REFUSED] * 2, 0))
+    with stand_in("report = real()\nreport['diagnostics'] = [d for d in report['diagnostics'] if not d['category'].startswith('invariant')]"):
+        expect("  only its order is refused", outcomes(order), ([REFUSED, FALSE_PROOF], 1))
+
     # What shows nothing
     with stand_in("open(%r, 'w')\n%s" % (os.path.join(tmp, "compiled"), ACCEPTS)):
-        expect("a claim that is true", outcomes(own('assert(n <= UInt.max, "one")')), ([NOTHING], 0))
+        expect("a claim that is true", outcomes(own('assert(n <= UInt.max, "one")')), ([NOTHING], 3))
         expect("  is not compiled", os.path.exists(os.path.join(tmp, "compiled")), False)
     dull = [(s, "invariants", own('assert(n <= UInt.max, "one")')[0][2]) for s in range(6)]
     rs = check(dull, out, jobs)
@@ -414,7 +462,10 @@ def self_test(tmp):
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     expect("no interpreter: exit code, and was anything run", (r.returncode, os.path.exists(unused)), (3, False))
 
-    # Compilers that accept false claims
+    # Compilers that accept false claims. In this one the claim was proved with
+    # one that is refused, so the first must still be there the second time.
+    with using(REACHC=released("0.1.15", tmp)):
+        expect("0.1.15 proves a claim from one that it refuses", outcomes([(24, "steps")]), ([FALSE_PROOF], 1))
     for version, kind, count in (("0.1.15", "steps", 16), ("0.1.14", "invariants", 16)):
         programs = these(kind, count)
         with using(REACHC=released(version, tmp)):
