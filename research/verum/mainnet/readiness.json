@@ -1,5 +1,311 @@
 {
  "contracts": {
+  "auction": {
+   "assumptions": [
+    "It never ends, so what nobody collects stays. The compiler does not warn of it.",
+    "It sells nothing by itself: that the winner gets the goods is outside the contract.",
+    "A bid in the last block before the deadline cannot be answered.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ],
+   "claimsSettledBy": {
+    "simplification": 9,
+    "solver": 535,
+    "weaker-mode": 4
+   },
+   "code": {
+    "creationBytes": 6815,
+    "creationSha256": "5e3da7be0c6f588267b0142b2bab39735f77d22daf62a54912d68fd752284788",
+    "runtimeBytes": 5580,
+    "runtimeSha256": "791c4a47cd3c707957c658fbf6752c42dc8a6cb032f993d7d8d2d611efc8a34e",
+    "sameAbi": true
+   },
+   "companions": [],
+   "deployments": {
+    "osaka": {
+     "gasUsed": 1510591,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "paris": {
+     "gasUsed": 1510159,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "prague": {
+     "gasUsed": 1510591,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    }
+   },
+   "differential": {
+    "calls": 1600,
+    "functions": {
+     "Anyone_close": {
+      "accepted": 95,
+      "rejected": 451
+     },
+     "Anyone_collect": {
+      "accepted": 482,
+      "rejected": 40
+     },
+     "Bidder_bid": {
+      "accepted": 11,
+      "rejected": 521
+     }
+    },
+    "rejectedBecause": {
+     "check": 941,
+     "payment": 71
+    },
+    "seed": 1,
+    "sequences": 100,
+    "status": "agrees",
+    "transfers": 482
+   },
+   "gasOfCalls": [
+    138303,
+    143903,
+    83782,
+    114249,
+    83782
+   ],
+   "gates": {
+    "artifactIntegrity": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "compilerVerification": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "deployedApps": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "differentialTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "externalAssumptions": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "independentReview": {
+     "reasons": [
+      "nobody independent has reviewed this commit of the compiler and this source"
+     ],
+     "status": "fail"
+    },
+    "integrationTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "invariantCoverage": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "localDeployment": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "openFindings": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "rejectedPrograms": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "releasedCompiler": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "reproducibleCompilation": {
+     "reasons": [],
+     "status": "pass"
+    }
+   },
+   "independentReviews": [],
+   "inputs": {
+    "index.verum": "af1a3d1c782549fd07ef27540eccfb75d246906700a285b40c7a18e8e40330bc"
+   },
+   "outputs": {
+    "index.main.abi.json": "304164ecbb95a6ce551bc1c700310f4f1ecea31387a6055588083ccba885171e",
+    "index.main.errors.json": "e77be3971202a26df7d27c6ace7b4f9f1861ebd02f5cefb3c2ad553577780936",
+    "index.main.sol": "5d2e0f64b1cf327821de4714d7f42d35285608b923cd08643ee1bd5cc6e97ac7"
+   },
+   "program": "examples/verum/14-pull-auction/index.verum",
+   "properties": [
+    {
+     "claims": [
+      "the contract holds the highest bid and what it owes"
+     ],
+     "classification": "PROVED",
+     "id": "P1",
+     "property": "What is held is the highest bid and all that is owed"
+    },
+    {
+     "claims": [
+      "what is owed adds up"
+     ],
+     "classification": "PROVED",
+     "id": "P2",
+     "property": "What is owed to each adds up to what is owed"
+    },
+    {
+     "claims": [
+      "balance sufficient for transfer"
+     ],
+     "classification": "PROVED",
+     "id": "P3",
+     "property": "A payment never exceeds what is held"
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "P4",
+     "property": "A loser gets each losing bid, once",
+     "tests": [
+      "PullAuctionTest::test_losers_and_the_seller_collect",
+      "PullAuctionTest::test_all_of_ones_losing_bids_add_up"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "P5",
+     "property": "A bidder or seller who refuses money blocks nobody else",
+     "tests": [
+      "PullAuctionTest::test_a_leader_that_refuses_money_blocks_nobody",
+      "PullAuctionLiveness::test_a_seller_who_refuses_money_blocks_only_themselves"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "P6",
+     "property": "No bid from the deadline on, and no closing before it",
+     "tests": [
+      "PullAuctionLiveness::test_the_deadline",
+      "PullAuctionAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "P7",
+     "property": "Everybody can leave, in any order",
+     "tests": [
+      "PullAuctionLiveness::testFuzz_everyone_can_leave_in_any_order"
+     ]
+    }
+   ],
+   "rejected": [
+    {
+     "emitted": [],
+     "expected": [
+      "what is owed adds up"
+     ],
+     "failed": [
+      "what is owed adds up"
+     ],
+     "outcome": "rejected",
+     "program": "examples/verum/14-pull-auction/rejected-collects-twice.verum"
+    },
+    {
+     "emitted": [],
+     "expected": [
+      "what is owed adds up"
+     ],
+     "failed": [
+      "what is owed adds up"
+     ],
+     "outcome": "rejected",
+     "program": "examples/verum/14-pull-auction/rejected-forgets-the-loser.verum"
+    }
+   ],
+   "report": {
+    "vr_assumptions": [],
+    "vr_compiler": {
+     "commit": "91f4af230f100ce3e8b9d448fa1b096d455e9599",
+     "name": "reachc",
+     "version": "0.1.17"
+    },
+    "vr_deploys": [],
+    "vr_failed": 0,
+    "vr_networkAssumptions": [
+     {
+      "ba_assumed": "the contract's balance of the network token, with the payment, is at most UInt.max",
+      "ba_at": "./index.verum:27:60:dot",
+      "ba_callee": "network",
+      "ba_kind": "networkPayment"
+     }
+    ],
+    "vr_queries": {
+     "sha256": "3b6409f28e67ed300c852f39947d4a2570a2478ea8c74754e369f1fd581bff9a"
+    },
+    "vr_solc": {
+     "settings": {
+      "debug": {
+       "debugInfo": [],
+       "revertStrings": "strip"
+      },
+      "evmVersion": "paris",
+      "metadata": {
+       "bytecodeHash": "none"
+      },
+      "optimizer": {
+       "details": {
+        "constantOptimizer": true,
+        "cse": true,
+        "deduplicate": true,
+        "inliner": true,
+        "jumpdestRemover": true,
+        "orderLiterals": true,
+        "peephole": true,
+        "yul": true,
+        "yulDetails": {
+         "stackAllocation": true
+        }
+       },
+       "enabled": true,
+       "runs": 1
+      },
+      "viaIR": true
+     },
+     "version": "0.8.26+commit.8a97fa7a.Darwin.appleclang"
+    },
+    "vr_solver": {
+     "name": "z3",
+     "version": "4.12.5"
+    },
+    "vr_stuckFunds": [],
+    "vr_succeeded": 548,
+    "vr_theoremCount": 548,
+    "vr_timedOut": 0,
+    "vr_verified": true
+   },
+   "reportSha256": "5e97850bce7b932a596d4ea33d2bec4b8207dea7e551afd7711d27085596988d",
+   "result": "TESTNET_READY",
+   "tests": {
+    "PullAuctionAuthority::test_who_may_call": "Success",
+    "PullAuctionBalance::test_forced_ether_stays": "Success",
+    "PullAuctionBalance::test_stray_ether_changes_nothing": "Success",
+    "PullAuctionBalance::test_stray_ether_is_refused": "Success",
+    "PullAuctionDifferential::testFuzz_agrees": "Success",
+    "PullAuctionDifferential::test_every_function_is_accepted": "Success",
+    "PullAuctionLiveness::testFuzz_everyone_can_leave_in_any_order": "Success",
+    "PullAuctionLiveness::test_a_seller_who_refuses_money_blocks_only_themselves": "Success",
+    "PullAuctionLiveness::test_an_absent_seller_blocks_nobody": "Success",
+    "PullAuctionLiveness::test_known_limit_what_nobody_collects_stays": "Success",
+    "PullAuctionLiveness::test_the_deadline": "Success",
+    "PullAuctionTest::test_a_leader_that_refuses_money_blocks_nobody": "Success",
+    "PullAuctionTest::test_all_of_ones_losing_bids_add_up": "Success",
+    "PullAuctionTest::test_losers_and_the_seller_collect": "Success",
+    "PullAuctionTest::test_no_bids": "Success",
+    "PullAuctionWallets::test_wallets_are_paid_and_cannot_call_back": "Success"
+   },
+   "title": "Contract F: auction with pull payments"
+  },
   "coordination": {
    "assumptions": [
     "This has the shape of ERC-8001 and does not implement it: no signed intents, hashes, nonces, payloads or interface. No conformance test was run.",
@@ -10,6 +316,11 @@
     "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
     "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
    ],
+   "claimsSettledBy": {
+    "simplification": 8,
+    "solver": 84,
+    "weaker-mode": 5
+   },
    "code": {
     "creationBytes": 11725,
     "creationSha256": "ab84d0861b1ae3c189056c7a47ab7c184dad2aac90e9c337354392c51e58e0ea",
@@ -17,6 +328,7 @@
     "runtimeSha256": "28821b53b5dfdcfdb20ba60dae4f2eda1ad855373e93a188bc2469ae808c8e02",
     "sameAbi": true
    },
+   "companions": [],
    "deployments": {
     "osaka": {
      "gasUsed": 2369085,
@@ -80,6 +392,10 @@
      "reasons": [],
      "status": "pass"
     },
+    "deployedApps": {
+     "reasons": [],
+     "status": "pass"
+    },
     "differentialTests": {
      "reasons": [],
      "status": "pass"
@@ -87,6 +403,12 @@
     "externalAssumptions": {
      "reasons": [],
      "status": "pass"
+    },
+    "independentReview": {
+     "reasons": [
+      "nobody independent has reviewed this commit of the compiler and this source"
+     ],
+     "status": "fail"
     },
     "integrationTests": {
      "reasons": [],
@@ -109,24 +431,22 @@
      "status": "pass"
     },
     "releasedCompiler": {
-     "reasons": [
-      "the compiler does not know its commit, so it is not a release",
-      "no version after 0.1.15: Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6)."
-     ],
-     "status": "fail"
+     "reasons": [],
+     "status": "pass"
     },
     "reproducibleCompilation": {
      "reasons": [],
      "status": "pass"
     }
    },
+   "independentReviews": [],
    "inputs": {
     "index.verum": "b3c25e2c394b3dc36a8f1ec2e7d6e775ca209eada93ad1d8c8a66a2c34e738e3"
    },
    "outputs": {
     "index.main.abi.json": "2802bd9cd639323280abc6860f4f373ebe6af93a0a0953fffe4a42f2109a306b",
-    "index.main.errors.json": "e2988ad41809946050a3ea2833c11ca4c19ddba4c8067d2c794bccdc611f355d",
-    "index.main.sol": "65011e3e81cc1891f1c55639aa3e0e90851d949ace979ee1c9ccc116e35b215a"
+    "index.main.errors.json": "560f66d22cbe0cc8e1c765e6c6fe7dee284b4f616759bdeb35f081628c666b1e",
+    "index.main.sol": "01c570347a7a2cec0c99349a221c5ae44f1530825e523d85a2b218fd7da8e618"
    },
    "program": "examples/verum/12-agent-coordination/index.verum",
    "properties": [
@@ -207,10 +527,11 @@
    "report": {
     "vr_assumptions": [],
     "vr_compiler": {
-     "commit": null,
+     "commit": "91f4af230f100ce3e8b9d448fa1b096d455e9599",
      "name": "reachc",
-     "version": "0.1.15"
+     "version": "0.1.17"
     },
+    "vr_deploys": [],
     "vr_failed": 0,
     "vr_networkAssumptions": [
      {
@@ -221,7 +542,7 @@
      }
     ],
     "vr_queries": {
-     "sha256": "8710367cc0e69fc57fbc2476982ce5953edf667cd65a157a38fc7a01664a0882"
+     "sha256": "395a9047d38602e8f249e1adaf21c7c8ef54ed19ca583ccc888d7ae0dfb45c62"
     },
     "vr_solc": {
      "settings": {
@@ -264,6 +585,7 @@
     "vr_timedOut": 0,
     "vr_verified": true
    },
+   "reportSha256": "cd962841d0561fef2ab31db1b442cd686207ff912dc4332d9ace605822dc5bd3",
    "result": "TESTNET_READY",
    "tests": {
     "CoordinationAuthority::test_who_may_call": "Success",
@@ -292,6 +614,11 @@
     "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
     "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
    ],
+   "claimsSettledBy": {
+    "simplification": 1,
+    "solver": 11,
+    "weaker-mode": 5
+   },
    "code": {
     "creationBytes": 2811,
     "creationSha256": "2c7f1597a24ebaac1869186d1ebd13b27dbce0fcce672383767e8e4110ebf3e3",
@@ -299,6 +626,7 @@
     "runtimeSha256": "e15f3ad45ed0fe92a8e350f5b5353b2f731be0f2c1fd140171bad40be680906f",
     "sameAbi": true
    },
+   "companions": [],
    "deployments": {
     "osaka": {
      "gasUsed": 672356,
@@ -351,6 +679,10 @@
      "reasons": [],
      "status": "pass"
     },
+    "deployedApps": {
+     "reasons": [],
+     "status": "pass"
+    },
     "differentialTests": {
      "reasons": [],
      "status": "pass"
@@ -358,6 +690,12 @@
     "externalAssumptions": {
      "reasons": [],
      "status": "pass"
+    },
+    "independentReview": {
+     "reasons": [
+      "nobody independent has reviewed this commit of the compiler and this source"
+     ],
+     "status": "fail"
     },
     "integrationTests": {
      "reasons": [],
@@ -380,24 +718,22 @@
      "status": "pass"
     },
     "releasedCompiler": {
-     "reasons": [
-      "the compiler does not know its commit, so it is not a release",
-      "no version after 0.1.15: Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6)."
-     ],
-     "status": "fail"
+     "reasons": [],
+     "status": "pass"
     },
     "reproducibleCompilation": {
      "reasons": [],
      "status": "pass"
     }
    },
+   "independentReviews": [],
    "inputs": {
     "index.verum": "3e9dc34308f2f5ea023a93516c8398aba17327235496f2c84f08100f34940a6b"
    },
    "outputs": {
     "index.main.abi.json": "46265a4d50221932d97b60e8006b2b40b8a223b78b9a7a93c152f2cbe10e4d1c",
-    "index.main.errors.json": "e5cddd69b52322a3901b778ed08a8c45c3e0de3fbf691c54c58d4a86f39821e1",
-    "index.main.sol": "fdead2a15738378b298803465106399f6498773a8226a0e52d824008147b5045"
+    "index.main.errors.json": "3d522d856d0f4042117a8b35cbab76e00a633a9c4d51a8ffc53f09d803a58732",
+    "index.main.sol": "204e81e119cc0b68367da3711fd6c1a14bcdd9ae809b9d485d041ee648087da1"
    },
    "program": "examples/verum/08-escrow/index.verum",
    "properties": [
@@ -472,10 +808,11 @@
    "report": {
     "vr_assumptions": [],
     "vr_compiler": {
-     "commit": null,
+     "commit": "91f4af230f100ce3e8b9d448fa1b096d455e9599",
      "name": "reachc",
-     "version": "0.1.15"
+     "version": "0.1.17"
     },
+    "vr_deploys": [],
     "vr_failed": 0,
     "vr_networkAssumptions": [
      {
@@ -486,7 +823,7 @@
      }
     ],
     "vr_queries": {
-     "sha256": "29b95ba8128ae77dbdb90f9e2ddbd08df57379ffc867cdb712a8fff8170b462a"
+     "sha256": "6bcc83440e9318ceff432f56ce62a595170120d46529a482f9875e04ffc7c6d0"
     },
     "vr_solc": {
      "settings": {
@@ -538,6 +875,7 @@
     "vr_timedOut": 0,
     "vr_verified": true
    },
+   "reportSha256": "0e153125eea2474f6c85c1e12ffc8ee3af17758bc961ffcb7973eaca0f30d6f2",
    "result": "TESTNET_READY",
    "tests": {
     "EscrowAuthority::test_who_may_call": "Success",
@@ -556,6 +894,582 @@
    },
    "title": "Contract A: escrow"
   },
+  "merchant": {
+   "assumptions": [
+    "Only the merchant can take money out, and only to the address that deployed. If it is lost, or refuses money, everything stays (warning RW0007).",
+    "It never ends, so whoever pays in cannot get the money back.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ],
+   "claimsSettledBy": {
+    "simplification": 9,
+    "solver": 37,
+    "weaker-mode": 3
+   },
+   "code": {
+    "creationBytes": 4058,
+    "creationSha256": "27d1211b8fa2fc7a6667506f52d2b69e98709ccffbce0626c4f70f1f0c1d9c71",
+    "runtimeBytes": 3138,
+    "runtimeSha256": "38519b0b28baa6b8b36a79e59ac6fa4cf756e85062f641a800fc71bd76b51723",
+    "sameAbi": true
+   },
+   "companions": [],
+   "deployments": {
+    "osaka": {
+     "gasUsed": 885959,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "paris": {
+     "gasUsed": 885703,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "prague": {
+     "gasUsed": 885959,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    }
+   },
+   "differential": {
+    "calls": 1600,
+    "functions": {
+     "Customer_pay": {
+      "accepted": 685,
+      "rejected": 103
+     },
+     "Owner_spend": {
+      "accepted": 533,
+      "rejected": 279
+     }
+    },
+    "rejectedBecause": {
+     "caller": 212,
+     "check": 71,
+     "payment": 99
+    },
+    "seed": 1,
+    "sequences": 100,
+    "status": "agrees",
+    "transfers": 533
+   },
+   "gasOfCalls": [
+    94178,
+    60420
+   ],
+   "gates": {
+    "artifactIntegrity": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "compilerVerification": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "deployedApps": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "differentialTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "externalAssumptions": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "independentReview": {
+     "reasons": [
+      "nobody independent has reviewed this commit of the compiler and this source"
+     ],
+     "status": "fail"
+    },
+    "integrationTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "invariantCoverage": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "localDeployment": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "openFindings": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "rejectedPrograms": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "releasedCompiler": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "reproducibleCompilation": {
+     "reasons": [],
+     "status": "pass"
+    }
+   },
+   "independentReviews": [],
+   "inputs": {
+    "index.verum": "e1529ab684bc728a4fe5089d1bded58ac7f0f6c52db0f4e4240df96d40110b32"
+   },
+   "outputs": {
+    "index.main.abi.json": "9304ed54c625664069fe92df59264c9e11e59b7c36b76daa5760aee8a298cba9",
+    "index.main.errors.json": "ce3ffca8c418465af242da1e6509926328d8edde3c988e458e4ab3709004df82",
+    "index.main.sol": "17308082d05dbdca5220a18619a9802ed45ed1021d897a8191550867386b7fc1"
+   },
+   "program": "examples/verum/merchant-treasury/index.verum",
+   "properties": [
+    {
+     "claims": [
+      "only Merchant may call Owner.spend"
+     ],
+     "classification": "RUNTIME_ENFORCED",
+     "id": "M1",
+     "property": "Only the merchant spends",
+     "tests": [
+      "TreasuryAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "claims": [
+      "balance sufficient for transfer"
+     ],
+     "classification": "PROVED",
+     "id": "M2",
+     "property": "A payment never exceeds what is held"
+    },
+    {
+     "claims": [
+      "the treasury is the balance"
+     ],
+     "classification": "PROVED",
+     "id": "M3",
+     "property": "What is recorded is what is held"
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "M4",
+     "property": "What was paid in is held or was paid to the merchant",
+     "tests": [
+      "TreasuryTest::testFuzz_never_overspends",
+      "TreasuryDifferential::testFuzz_agrees"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "M5",
+     "property": "The merchant can take everything out",
+     "tests": [
+      "TreasuryLiveness::test_the_merchant_can_empty_it"
+     ]
+    }
+   ],
+   "rejected": [
+    {
+     "emitted": [],
+     "expected": [
+      "balance sufficient for transfer"
+     ],
+     "failed": [
+      "balance sufficient for transfer"
+     ],
+     "outcome": "rejected",
+     "program": "examples/verum/merchant-treasury/rejected-overspend.verum"
+    }
+   ],
+   "report": {
+    "vr_assumptions": [],
+    "vr_compiler": {
+     "commit": "91f4af230f100ce3e8b9d448fa1b096d455e9599",
+     "name": "reachc",
+     "version": "0.1.17"
+    },
+    "vr_deploys": [],
+    "vr_failed": 0,
+    "vr_networkAssumptions": [
+     {
+      "ba_assumed": "the contract's balance of the network token, with the payment, is at most UInt.max",
+      "ba_at": "./index.verum:12:34:dot",
+      "ba_callee": "network",
+      "ba_kind": "networkPayment"
+     }
+    ],
+    "vr_queries": {
+     "sha256": "293fdb70d509ccbf1c39b3c643ae93db7e731652d9b3e5997d3a46b3169f53ca"
+    },
+    "vr_solc": {
+     "settings": {
+      "debug": {
+       "debugInfo": [],
+       "revertStrings": "strip"
+      },
+      "evmVersion": "paris",
+      "metadata": {
+       "bytecodeHash": "none"
+      },
+      "optimizer": {
+       "details": {
+        "constantOptimizer": true,
+        "cse": true,
+        "deduplicate": true,
+        "inliner": true,
+        "jumpdestRemover": true,
+        "orderLiterals": true,
+        "peephole": true,
+        "yul": true,
+        "yulDetails": {
+         "stackAllocation": true
+        }
+       },
+       "enabled": true,
+       "runs": 1
+      },
+      "viaIR": true
+     },
+     "version": "0.8.26+commit.8a97fa7a.Darwin.appleclang"
+    },
+    "vr_solver": {
+     "name": "z3",
+     "version": "4.12.5"
+    },
+    "vr_stuckFunds": [
+     {
+      "sf_at": [
+       "./index.verum:12:34:dot"
+      ],
+      "sf_currency": "network",
+      "sf_needs": "Merchant",
+      "sf_onlyPayer": false
+     }
+    ],
+    "vr_succeeded": 49,
+    "vr_theoremCount": 49,
+    "vr_timedOut": 0,
+    "vr_verified": true
+   },
+   "reportSha256": "6452684705bd18e3162a3151cb48679d38f1df3d7a3cd5f6482e1a9e1be0b093",
+   "result": "TESTNET_READY",
+   "tests": {
+    "TreasuryAuthority::test_who_may_call": "Success",
+    "TreasuryBalance::test_forced_ether_stays": "Success",
+    "TreasuryBalance::test_stray_ether_changes_nothing": "Success",
+    "TreasuryBalance::test_stray_ether_is_refused": "Success",
+    "TreasuryBalance::test_the_surplus_cannot_be_withdrawn": "Success",
+    "TreasuryDifferential::testFuzz_agrees": "Success",
+    "TreasuryDifferential::test_every_function_is_accepted": "Success",
+    "TreasuryLiveness::test_known_limit_a_merchant_who_refuses_money_locks_it": "Success",
+    "TreasuryLiveness::test_the_merchant_can_empty_it": "Success",
+    "TreasuryTest::testFuzz_never_overspends": "Success",
+    "TreasuryTest::test_legitimate_spending": "Success",
+    "TreasuryWallets::test_wallets_are_paid_and_cannot_call_back": "Success"
+   },
+   "title": "Contract D: merchant treasury"
+  },
+  "multisig": {
+   "assumptions": [
+    "If two owners lose their keys, the money stays, and nothing warns of that. Owners cannot be replaced.",
+    "An owner can replace a proposal at any time, and so can hinder the other two.",
+    "The contract knows three addresses. It cannot tell whether they are three people.",
+    "A recipient accepts the payment; a step that pays one that refuses is refused.",
+    "Whoever orders transactions can delay a call past a deadline, or put another before it.",
+    "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
+    "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
+   ],
+   "claimsSettledBy": {
+    "simplification": 11,
+    "solver": 73,
+    "weaker-mode": 3
+   },
+   "code": {
+    "creationBytes": 7443,
+    "creationSha256": "610899b41d3c25eb2d86f7c4443be1c815fe4b186c3618c901ce48f095017170",
+    "runtimeBytes": 5819,
+    "runtimeSha256": "6e6447751e827d205255645a9f49672a6548e4f1f6cf874bcca406523b9c54aa",
+    "sameAbi": true
+   },
+   "companions": [],
+   "deployments": {
+    "osaka": {
+     "gasUsed": 1538534,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "paris": {
+     "gasUsed": 1538060,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    },
+    "prague": {
+     "gasUsed": 1538534,
+     "runtimeAsCompiled": true,
+     "status": "0x1"
+    }
+   },
+   "differential": {
+    "calls": 1488,
+    "functions": {
+     "Anyone_deposit": {
+      "accepted": 447,
+      "rejected": 71
+     },
+     "Owner_approve": {
+      "accepted": 191,
+      "rejected": 321
+     },
+     "Owner_propose": {
+      "accepted": 377,
+      "rejected": 81
+     }
+    },
+    "rejectedBecause": {
+     "caller": 190,
+     "check": 189,
+     "payment": 94
+    },
+    "seed": 1,
+    "sequences": 100,
+    "status": "agrees",
+    "transfers": 45
+   },
+   "gasOfCalls": [
+    117473,
+    171988,
+    123810
+   ],
+   "gates": {
+    "artifactIntegrity": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "compilerVerification": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "deployedApps": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "differentialTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "externalAssumptions": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "independentReview": {
+     "reasons": [
+      "nobody independent has reviewed this commit of the compiler and this source"
+     ],
+     "status": "fail"
+    },
+    "integrationTests": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "invariantCoverage": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "localDeployment": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "openFindings": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "rejectedPrograms": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "releasedCompiler": {
+     "reasons": [],
+     "status": "pass"
+    },
+    "reproducibleCompilation": {
+     "reasons": [],
+     "status": "pass"
+    }
+   },
+   "independentReviews": [],
+   "inputs": {
+    "index.verum": "94b3c0ef0db5b1b4c8f41f23d984c02a60f8f5e07323f8028bac34c2fee7b977"
+   },
+   "outputs": {
+    "index.main.abi.json": "8dec71b9cfdd2fcfeecf81684819fee21358fa69779d25d2961af9204f220df8",
+    "index.main.errors.json": "b9acffca596ea67c8e1040425b0d7f84bae3d52b23d0188bb57e342e0abf6750",
+    "index.main.sol": "2d661282f17d203edb00d19d17f9847a48aa42f7aca9bf0faf804b26d81c4962"
+   },
+   "program": "examples/verum/10-multisig-treasury/index.verum",
+   "properties": [
+    {
+     "claims": [
+      "the `allowing` rule of Owner.propose",
+      "the `allowing` rule of Owner.approve"
+     ],
+     "classification": "RUNTIME_ENFORCED",
+     "id": "O1",
+     "property": "Only an owner proposes or approves",
+     "tests": [
+      "MultisigAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "classification": "RUNTIME_ENFORCED",
+     "id": "O2",
+     "property": "Two different owners agreed on every payment",
+     "tests": [
+      "MultisigTest::test_two_owners_are_needed",
+      "MultisigAuthority::test_who_may_call"
+     ]
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "O3",
+     "property": "An approval is for one payment, and is used once",
+     "tests": [
+      "MultisigLiveness::test_a_replaced_proposal_cannot_use_the_approval",
+      "MultisigLiveness::test_a_repeated_proposal_cannot_use_a_late_approval"
+     ]
+    },
+    {
+     "claims": [
+      "balance sufficient for transfer"
+     ],
+     "classification": "PROVED",
+     "id": "O4",
+     "property": "A payment never exceeds what is held"
+    },
+    {
+     "claims": [
+      "the treasury is the balance"
+     ],
+     "classification": "PROVED",
+     "id": "O5",
+     "property": "What is recorded is what is held"
+    },
+    {
+     "classification": "INTEGRATION_TESTED",
+     "id": "O6",
+     "property": "Any one owner may be absent",
+     "tests": [
+      "MultisigLiveness::test_any_one_owner_is_absent"
+     ]
+    },
+    {
+     "claims": [
+      "three different owners"
+     ],
+     "classification": "RUNTIME_ENFORCED",
+     "id": "O7",
+     "property": "The three owners are different accounts",
+     "tests": [
+      "MultisigTest::test_the_owners_are_different"
+     ]
+    }
+   ],
+   "rejected": [
+    {
+     "emitted": [],
+     "expected": [
+      "two owners agreed"
+     ],
+     "failed": [
+      "two owners agreed"
+     ],
+     "outcome": "rejected",
+     "program": "examples/verum/10-multisig-treasury/rejected-one-owner.verum"
+    }
+   ],
+   "report": {
+    "vr_assumptions": [],
+    "vr_compiler": {
+     "commit": "91f4af230f100ce3e8b9d448fa1b096d455e9599",
+     "name": "reachc",
+     "version": "0.1.17"
+    },
+    "vr_deploys": [],
+    "vr_failed": 0,
+    "vr_networkAssumptions": [
+     {
+      "ba_assumed": "the contract's balance of the network token, with the payment, is at most UInt.max",
+      "ba_at": "./index.verum:25:48:dot",
+      "ba_callee": "network",
+      "ba_kind": "networkPayment"
+     }
+    ],
+    "vr_queries": {
+     "sha256": "c7a1eba8749b22679a2dd72f0f6dc0b50a3e6b415458956ff8a928a41c06e150"
+    },
+    "vr_solc": {
+     "settings": {
+      "debug": {
+       "debugInfo": [],
+       "revertStrings": "strip"
+      },
+      "evmVersion": "paris",
+      "metadata": {
+       "bytecodeHash": "none"
+      },
+      "optimizer": {
+       "details": {
+        "constantOptimizer": true,
+        "cse": true,
+        "deduplicate": true,
+        "inliner": true,
+        "jumpdestRemover": true,
+        "orderLiterals": true,
+        "peephole": true,
+        "yul": true,
+        "yulDetails": {
+         "stackAllocation": true
+        }
+       },
+       "enabled": true,
+       "runs": 1
+      },
+      "viaIR": true
+     },
+     "version": "0.8.26+commit.8a97fa7a.Darwin.appleclang"
+    },
+    "vr_solver": {
+     "name": "z3",
+     "version": "4.12.5"
+    },
+    "vr_stuckFunds": [],
+    "vr_succeeded": 87,
+    "vr_theoremCount": 87,
+    "vr_timedOut": 0,
+    "vr_verified": true
+   },
+   "reportSha256": "760c616e3720f6d182b71aab96ce6e7569136fbeb771e61ac9c1f920cd89a3a8",
+   "result": "TESTNET_READY",
+   "tests": {
+    "MultisigAuthority::test_who_may_call": "Success",
+    "MultisigBalance::test_forced_ether_stays": "Success",
+    "MultisigBalance::test_stray_ether_changes_nothing": "Success",
+    "MultisigBalance::test_stray_ether_is_refused": "Success",
+    "MultisigBalance::test_the_surplus_cannot_be_withdrawn": "Success",
+    "MultisigDifferential::testFuzz_agrees": "Success",
+    "MultisigDifferential::test_every_function_is_accepted": "Success",
+    "MultisigLiveness::test_a_payee_who_refuses_money_blocks_only_that_payment": "Success",
+    "MultisigLiveness::test_a_repeated_proposal_cannot_use_a_late_approval": "Success",
+    "MultisigLiveness::test_a_replaced_proposal_cannot_use_the_approval": "Success",
+    "MultisigLiveness::test_any_one_owner_is_absent": "Success",
+    "MultisigTest::test_the_owners_are_different": "Success",
+    "MultisigTest::test_two_owners_are_needed": "Success",
+    "MultisigWallets::test_wallets_are_paid_and_cannot_call_back": "Success"
+   },
+   "title": "Contract E: treasury with three owners"
+  },
   "treasury": {
    "assumptions": [
     "The spender's key is safe. Whoever has it can take the limit of each period.",
@@ -566,6 +1480,11 @@
     "Whoever deploys names the right accounts, amounts and block numbers. The contract cannot tell.",
     "Ether that is forced in, as by SELFDESTRUCT, is not counted and can never leave."
    ],
+   "claimsSettledBy": {
+    "simplification": 8,
+    "solver": 149,
+    "weaker-mode": 4
+   },
    "code": {
     "creationBytes": 5892,
     "creationSha256": "df4af98a41667d82f06a85c1d874b2d36758777f63679c1335b1871efda19fa5",
@@ -573,6 +1492,7 @@
     "runtimeSha256": "8a858932782338f6cd409a962d687333a3dc5fa8937d35cbdb4f9486af268797",
     "sameAbi": true
    },
+   "companions": [],
    "deployments": {
     "osaka": {
      "gasUsed": 1292295,
@@ -631,6 +1551,10 @@
      "reasons": [],
      "status": "pass"
     },
+    "deployedApps": {
+     "reasons": [],
+     "status": "pass"
+    },
     "differentialTests": {
      "reasons": [],
      "status": "pass"
@@ -638,6 +1562,12 @@
     "externalAssumptions": {
      "reasons": [],
      "status": "pass"
+    },
+    "independentReview": {
+     "reasons": [
+      "nobody independent has reviewed this commit of the compiler and this source"
+     ],
+     "status": "fail"
     },
     "integrationTests": {
      "reasons": [],
@@ -660,24 +1590,22 @@
      "status": "pass"
     },
     "releasedCompiler": {
-     "reasons": [
-      "the compiler does not know its commit, so it is not a release",
-      "no version after 0.1.15: Version 0.1.15 can report the wrong source for a companion contract, and can leave the report of an earlier compile (research/verum/mainnet/README.md, D1 to D6)."
-     ],
-     "status": "fail"
+     "reasons": [],
+     "status": "pass"
     },
     "reproducibleCompilation": {
      "reasons": [],
      "status": "pass"
     }
    },
+   "independentReviews": [],
    "inputs": {
     "index.verum": "3e89a135faba5d3117b2fac0e381fcb62e832c44bb52a9894cefaf5705ec4a75"
    },
    "outputs": {
     "index.main.abi.json": "200e66465b345ba7e634b786b65557809012eb4b29be62062b60c093e6f5b623",
-    "index.main.errors.json": "f2ecdf7555a7650e27d8b07699498a4ad38ad5a3c48464ab249bdf4176729e2b",
-    "index.main.sol": "5dec747e78f119e013d9dcde1a3b3f1f133c38ac1e4c4683e93ee8b9af876822"
+    "index.main.errors.json": "7e8f870d417816cde0b1aee96c8069dc84655b8d9503d56318880f50a07dd134",
+    "index.main.sol": "b230d8b2f119988e67965e6fe95afce89bcb4bdbc5601228ff01696b7462a294"
    },
    "program": "examples/spending-limit-verum/index.verum",
    "properties": [
@@ -783,10 +1711,11 @@
    "report": {
     "vr_assumptions": [],
     "vr_compiler": {
-     "commit": null,
+     "commit": "91f4af230f100ce3e8b9d448fa1b096d455e9599",
      "name": "reachc",
-     "version": "0.1.15"
+     "version": "0.1.17"
     },
+    "vr_deploys": [],
     "vr_failed": 0,
     "vr_networkAssumptions": [
      {
@@ -797,7 +1726,7 @@
      }
     ],
     "vr_queries": {
-     "sha256": "fdb3a1fad027a5a9a29d728cf47d45a3e06c8b0ea23eae591fed49096d481fd0"
+     "sha256": "b43ab37ac5fdedee196aebe5e38ce04c933a3924918473f59598cbd9d19c1497"
     },
     "vr_solc": {
      "settings": {
@@ -840,6 +1769,7 @@
     "vr_timedOut": 0,
     "vr_verified": true
    },
+   "reportSha256": "073506e448360621e78cc5b3c65102335234af7b9890a84dd1038b04a4ad3862",
    "result": "TESTNET_READY",
    "tests": {
     "SpendingLimitTest::test_a_bad_deployment_is_refused": "Success",
@@ -856,17 +1786,17 @@
  },
  "environment": {
   "changedFiles": false,
-  "commit": "d48bf9f2fd278dee3f58eec4c78771fa1ede80bb",
+  "commit": "d6373e428387af0893b1e9f721078b9318e3f2c5",
   "forge": "forge Version: 1.10.1",
   "machine": "arm64",
-  "reachc": "reachc 0.1.15 - Reach compiler",
+  "reachc": "reachc 0.1.17 (91f4af230f100ce3e8b9d448fa1b096d455e9599) - Reach compiler",
   "solc": "Version: 0.8.26+commit.8a97fa7a.Darwin.appleclang",
   "system": "Darwin",
   "systemVersion": "25.6.0",
   "z3": "Z3 version 4.12.5 - 64 bit"
  },
- "format": "verum-readiness/1",
- "independentReview": "none",
+ "format": "verum-readiness/2",
+ "independentReviews": [],
  "notice": "An engineering assessment. It is not an independent audit, a production approval, or a guarantee of financial safety.",
  "openFindings": [],
  "result": "TESTNET_READY"

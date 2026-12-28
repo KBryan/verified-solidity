@@ -1,0 +1,427 @@
+{
+ "design": {
+  "arguments": [
+   "0",
+   "1",
+   "2",
+   "7",
+   "18446744073709551615",
+   "18446744073709551616",
+   "340282366920938463463374607431768211455",
+   "340282366920938463463374607431768211456",
+   "57896044618658097711785492504343953926634992332820282019728792003956564819967",
+   "57896044618658097711785492504343953926634992332820282019728792003956564819968",
+   "115792089237316195423570985008687907853269984665640564039457584007913129639934",
+   "115792089237316195423570985008687907853269984665640564039457584007913129639935"
+  ],
+  "functionsInEach": 20,
+  "kinds": [
+   "claims",
+   "guarded",
+   "called"
+  ],
+  "millisecondsForAClaim": 20000
+ },
+ "environment": {
+  "changedFiles": false,
+  "commit": "d6373e428387af0893b1e9f721078b9318e3f2c5",
+  "evmVersion": "paris",
+  "forge": "forge Version: 1.10.1",
+  "interpSha256": "aa911999987cb5afeed100b3cce6ae841e221de089d2125c0e61a5836cef69f9",
+  "lean": "Lake version 5.0.0-src+6be762c (Lean version 4.37.1)",
+  "machine": "arm64",
+  "processors": 15,
+  "python": "3.9.6",
+  "reachc": "reachc 0.1.16 (c4e3335ef917ccd197d71aae38faea912cd50a22) - Reach compiler",
+  "reachcSha256": "eac90b47deae8f4191c722784dabcd5f551efa976472362a4b9a2190b7219fc6",
+  "solc": "Version: 0.8.26+commit.8a97fa7a.Darwin.appleclang",
+  "system": "Darwin",
+  "systemVersion": "25.6.0",
+  "z3": "Z3 version 4.12.5 - 64 bit"
+ },
+ "exitCode": 3,
+ "experiment": "functions",
+ "format": "verum-correspondence/1",
+ "known": {
+  "RC0000": "after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it"
+ },
+ "programs": [
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 47.4,
+   "seed": 1,
+   "sourceSha256": "401f3ed45e1870ed995bfdf30403e3d7ea3ccea80711dc79ad42b6e1d43c11b7",
+   "verifier": {
+    "AGREEMENT": 4,
+    "EXPECTED_REJECTION": 16
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4131,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1687,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 40.5,
+   "seed": 1,
+   "sourceSha256": "2b708ec562df4791bc9d64eb2b63fba4e3772589a1f82579efe646a36f9551ed",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 6776,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1130,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 53.0,
+   "seed": 1,
+   "sourceSha256": "a37ae2814bcde1dc0afc41245cbdd5c6a2abc13d139fdb795ca3ad95aa7f47b8",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [
+    {
+     "function": null,
+     "known": null,
+     "outcome": "INFRASTRUCTURE_FAILURE",
+     "what": "reachc: internal_error: The compiler stopped without a coded error: divide by zero. See its standard error.",
+     "where": "run"
+    }
+   ],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 2.7,
+   "seed": 2,
+   "sourceSha256": "18525455e5ef1b8fb8c15d80b8fd8d05353acf5dca1bbf19b4527ae46ceea14a",
+   "verifier": {}
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [
+    {
+     "function": null,
+     "known": null,
+     "outcome": "INFRASTRUCTURE_FAILURE",
+     "what": "infrastructure: reachc: internal_error\nreachc: divide by zero",
+     "where": "run"
+    }
+   ],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 2.9,
+   "seed": 2,
+   "sourceSha256": "b319a7ff881be5b23abc9f31f1eea044f7cce9912bef31cd69e4c96d4452ecdf",
+   "verifier": {}
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [
+    {
+     "function": null,
+     "known": null,
+     "outcome": "INFRASTRUCTURE_FAILURE",
+     "what": "infrastructure: reachc: internal_error\nreachc: divide by zero",
+     "where": "run"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 3.0,
+   "seed": 2,
+   "sourceSha256": "208dcc96a9ca14cd697a9de4aa74a3952d8dd7be0431bf446921deb75fbb89ff",
+   "verifier": {}
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 69.2,
+   "seed": 3,
+   "sourceSha256": "c0a764d31335d64896501cfd3c106e3a59b5027647ceebad9ef925fac2a59b58",
+   "verifier": {
+    "AGREEMENT": 2,
+    "EXPECTED_REJECTION": 18
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 3634,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 1912,
+   "findings": [],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 45.8,
+   "seed": 3,
+   "sourceSha256": "163d6f6c0e3078310a3c9c53a2c5f1f26486d2850726a101e2c76430d97ef002",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [
+    {
+     "function": null,
+     "known": null,
+     "outcome": "INFRASTRUCTURE_FAILURE",
+     "what": "infrastructure: reachc: internal_error\nreachc: divide by zero",
+     "where": "run"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 2.8,
+   "seed": 3,
+   "sourceSha256": "198d6658556f0c48933ae6679a0399e4984ad15e9c97e6f1621971445f374694",
+   "verifier": {}
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [
+    {
+     "function": null,
+     "known": null,
+     "outcome": "INFRASTRUCTURE_FAILURE",
+     "what": "reachc: internal_error: The compiler stopped without a coded error: divide by zero. See its standard error.",
+     "where": "run"
+    }
+   ],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 1.9,
+   "seed": 4,
+   "sourceSha256": "2c38ca23bc39a88b06f89d40083f2c374650eed2f17953c2b840d3136a30188a",
+   "verifier": {}
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 4070,
+   "evm": {
+    "AGREEMENT": 2592
+   },
+   "evmAccepted": 1379,
+   "findings": [
+    {
+     "function": "Ops_g4",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    },
+    {
+     "function": "Ops_g15",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 60.6,
+   "seed": 4,
+   "sourceSha256": "55b55d729579802a1cdbb5d0641069e8fa5ebb6160a47469f83874287b1f54b1",
+   "verifier": {
+    "AGREEMENT": 18,
+    "UNEXPECTED_REJECTION": 2
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 9219,
+   "evm": {
+    "AGREEMENT": 2736
+   },
+   "evmAccepted": 709,
+   "findings": [
+    {
+     "function": "Ops_c10",
+     "known": "RC0000",
+     "outcome": "UNEXPECTED_REJECTION",
+     "what": "RC0000: after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it",
+     "where": "verifier"
+    }
+   ],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 120.2,
+   "seed": 4,
+   "sourceSha256": "d19de31e6849d2de25e27ef41ac8f12004fc6a763e06f2829bce41f2ea94680f",
+   "verifier": {
+    "AGREEMENT": 19,
+    "UNEXPECTED_REJECTION": 1
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [],
+   "functions": 20,
+   "kind": "claims",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 44.3,
+   "seed": 5,
+   "sourceSha256": "efda3ade284fe7c0bd72364f953a6f1dbf2d1ec61d51fdc641a0e8824ada8a1c",
+   "verifier": {
+    "AGREEMENT": 5,
+    "EXPECTED_REJECTION": 15
+   }
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 0,
+   "evm": {},
+   "evmAccepted": 0,
+   "findings": [
+    {
+     "function": null,
+     "known": null,
+     "outcome": "INFRASTRUCTURE_FAILURE",
+     "what": "infrastructure: reachc: internal_error\nreachc: divide by zero",
+     "where": "run"
+    }
+   ],
+   "functions": 20,
+   "kind": "guarded",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 1.7,
+   "seed": 5,
+   "sourceSha256": "06bd0471571baaeda2ce241babde4f042bf7104b6624df5e7813b61e24da9fe6",
+   "verifier": {}
+  },
+  {
+   "cases": 2880,
+   "claimsProved": 7069,
+   "evm": {
+    "AGREEMENT": 2880
+   },
+   "evmAccepted": 566,
+   "findings": [],
+   "functions": 20,
+   "kind": "called",
+   "model": {
+    "AGREEMENT": 2880
+   },
+   "seconds": 64.1,
+   "seed": 5,
+   "sourceSha256": "ab42695bb08f615daa5d61e77210046a1a78603b3ce9c7f8f1b246de0d139540",
+   "verifier": {
+    "AGREEMENT": 20
+   }
+  }
+ ],
+ "seconds": 123,
+ "seeds": [
+  1,
+  2,
+  3,
+  4,
+  5
+ ],
+ "totals": {
+  "claimsProved": 34899,
+  "differentFunctions": 299,
+  "evmAccepted": 7383,
+  "evmCalls": 16848,
+  "expressionCases": 43200,
+  "functions": 300,
+  "outcomes": {
+   "evm": {
+    "AGREEMENT": 16848
+   },
+   "model": {
+    "AGREEMENT": 43200
+   },
+   "verifier": {
+    "AGREEMENT": 128,
+    "EXPECTED_REJECTION": 49,
+    "UNEXPECTED_REJECTION": 3
+   }
+  },
+  "programs": 15,
+  "programsNotCompared": 6
+ }
+}
