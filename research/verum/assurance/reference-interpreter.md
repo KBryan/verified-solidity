@@ -35,6 +35,7 @@ The hand-written contracts in `examples/verum/foundry-test/test/Reference.sol` d
 - **`match`**: the first arm whose pattern fits and whose guard holds. Its bindings exist only in that arm.
 - **`assert`, a refinement, `invariant`**: if it does not hold, a false claim.
 - **`check`, `enforce`**: if it does not hold, the call is refused.
+  In an invariant it is a false claim instead: the contract does not have the invariant, so the verifier must prove the check.
 
 ## Meaning of a protocol
 

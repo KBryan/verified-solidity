@@ -780,7 +780,7 @@ loop env st invs c again after = mapM (expr env . snd) st >>= start
     start vs = do
       let env' = bind (zip (map fst st) vs) env
       forM_ [e | e : _ <- invs] $ \e@(Expr p _) -> do
-        ok <- bool env' e
+        ok <- claimed p $ bool env' e
         unless ok $ stop (FalseClaim p "an invariant")
       more <- bool env' c
       if more then again env' {e_next = Just (next c)} else after env'
@@ -789,6 +789,11 @@ loop env st invs c again after = mapM (expr env . snd) st >>= start
       (1, _) -> start [v]
       (n, VTuple vs) | length vs == n -> start vs
       _ -> stop $ Broken p "a new state of another size"
+    -- The contract does not have the invariant, so nothing refuses the call if
+    -- a check in it fails: the verifier has to prove that it does not.
+    claimed p m = StateT $ \w -> case runStateT m w of
+      Left (Refused _ why) -> Left $ FalseClaim p ("a check in an invariant: " <> why)
+      r -> r
 
 -- | A participant is whoever takes its first step, and nobody else later.
 publish :: Env -> Pos -> String -> [String] -> Clauses -> Maybe (Bool, Integer) -> (Env -> Run Wait) -> Step

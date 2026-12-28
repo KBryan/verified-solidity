@@ -274,7 +274,8 @@
      "category": "assertion",
      "claims": [
       "n is 7"
-     ]
+     ],
+     "interpreter": "false-claim"
     },
     {
      "program": "hs/t/y/sol_only_invariant_claims.rsh",
