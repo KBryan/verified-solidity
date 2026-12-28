@@ -75,7 +75,7 @@ No disagreement was seen, and no result is missing.
 
 ### Functions
 
-It took 444 seconds with nine programs at a time.
+It took 464 seconds with nine programs at a time.
 
 | | `claims` | `guarded` | `called` | All |
 |---|---|---|---|---|
@@ -98,13 +98,16 @@ Each has a check that no arguments pass, and then an operation on constants that
 They are marked `known` in the results, and were not run on an EVM.
 Any other unexpected refusal makes the script fail.
 
-On the first run, two of the 75 programs were not compared, because the script did not find out which function such a refusal was about.
-The script was corrected, and all 25 seeds were run again; the results here are of that run.
-The 73 other programs had the same results both times.
+Z3 proves of each that no call passes its checks.
+
+The 25 seeds were run four times, because the script was corrected in between.
+In the first run two programs were not compared, and in the third one was not, because the script did not find out which function a refusal was about.
+A review also found that it could miss a false proof if a function that others call failed too, and that it took a refusal for harmless on the word of the 144 pairs; now it asks for each such function alone, and for a proof.
+No run had a disagreement, and the results of all programs that were compared are the same in each.
 
 ### Protocols
 
-It took 43 seconds.
+It took 45 seconds.
 
 | | Merchant treasury | Coordination | Both |
 |---|---|---|---|
