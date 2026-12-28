@@ -121,7 +121,7 @@ I found these three while writing one example, so I looked for more.
 - **`match`** has fault A. Rule 1 covers it.
 - **`/` and `%`** do not have it: the solver gives `x / 0` some value, which is allowed to be in range. Rule 2 covers them anyway, so that nobody has to work out which operations are safe.
 - **`uintBounds` in `Optimize.hs`**, which decides comparisons from ranges, does not have it. It derives a range from the operands, and never the reverse.
-- **The optimizer moves array reads out of a branch.** That proves nothing false. But on Algorand `i < 3 ? a[i] : 7` fails when `i` is 9, instead of giving 7. This is a separate bug, for its own PR.
+- **The optimizer moves array reads out of a branch.** That proves nothing false. But on Algorand `i < 3 ? a[i] : 7` fails when `i` is 9, instead of giving 7. This is a separate bug, for its own PR. (Fixed since, in #205. It affected Ethereum too.)
 
 **A true program can now fail.** The verifier does not assume that a published value is at most `UInt.max`, which the tutorial says. Fault A sometimes supplied that by accident: with `x <= UInt.max - y ? x + y : UInt.max`, the claim that the result is at least `x` now needs `check(x <= UInt.max)`.
 To assume the bound would be sound, and more convenient. It would also make more programs provable, which this fix must not do, so I left it out.
