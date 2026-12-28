@@ -75,4 +75,28 @@ def story (cs : List (Recipients × Coordination.Action × Msg)) :=
 #guard story [act 2 .accept, act 3 .accept, act 9 .execute 0 (except 3)]
   == ([none, none, some .recipient], .ready, 20, [0, 0, 0])
 
+/-! ## Histories: the theorems of `Lifetime` have instances -/
+
+def attempts {A : Type} (cs : List (Recipients × A × Msg)) : List (Attempt A) :=
+  cs.map fun (env, a, m) => ⟨env, a, m⟩
+
+example : Treasury.Init shop := ⟨rfl, rfl⟩
+example : Coordination.Init job := ⟨rfl, rfl, rfl, by decide, by decide, rfl⟩
+
+-- 30 and 20 come in, 15 goes out, and five calls are refused.
+def shopped := attempts
+  [ pay 2 30, pay 3 101, pay 3 20, spend willing 2 10, spend willing 1 51, spend (except 1) 1 10
+  , spend willing 1 15, (willing, .pay 5, ⟨2, 4, 0⟩) ]
+
+#guard Treasury.contract.paidIn shop shopped == 50
+#guard Treasury.contract.payments shop shopped == [(1, 15)]
+#guard (Treasury.contract.play shop shopped).state.treasury.toNat == 35
+
+-- The second worker refuses once. Nobody is paid twice, or after the end.
+def worked := attempts
+  [act 2 .accept, act 3 .accept, act 9 .execute 0 (except 3), act 9 .execute, act 9 .execute, act 1 .expire 100]
+
+#guard Coordination.contract.payments job (worked.take 3) == []
+#guard Coordination.contract.payments job worked == [(2, 10), (3, 10)]
+
 end Verum.Tests

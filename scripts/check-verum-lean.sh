@@ -66,10 +66,12 @@ lake env leanchecker Verum || die "the kernel refuses a compiled proof"
 # somebody else wrote. This is for a change that nobody meant.
 statements() { lake comparator --inadvisably-no-sandbox "$@" 2>&1; }
 
-say "statements: the principal theorems say what Statements.lean says"
-statements >"$TMP/statements" || { cat "$TMP/statements"; die "a theorem has another statement"; }
-grep -q 'Your solution is okay!' "$TMP/statements" || { cat "$TMP/statements"; die "the comparator says something else"; }
-echo "$(grep -c '"Verum\..*"' comparator.json) theorems, compared"
+say "statements: the principal theorems say what Statements.lean and StatementsProtocol.lean say"
+for config in comparator.json comparator-protocol.json; do
+  statements --config "$config" >"$TMP/statements" || { cat "$TMP/statements"; die "a theorem has another statement"; }
+  grep -q 'Your solution is okay!' "$TMP/statements" || { cat "$TMP/statements"; die "the comparator says something else"; }
+  echo "$(grep -c '"Verum\..*"' "$config") theorems of $config, compared"
+done
 
 say "fixtures: recorded results of the reference interpreter"
 lake exe verum-fixtures Fixtures/*.jsonl || die "the model and a fixture disagree"
@@ -113,19 +115,26 @@ refused partial 'opaque' true <<'LEAN'
 partial def f (n : Nat) : Nat := f (n + 1)
 #audit Verum
 LEAN
-# weakened NAME FILE OLD NEW...: a copy of the project, with each OLD replaced.
+# weakened NAME CONFIG MODULE OLD NEW...: a copy of the project, with each OLD
+# replaced in the module.
 # It must still be proved, and the comparator must refuse it.
 mkdir "$TMP/copy"
-cp -R Statements.lean Verum.lean Verum lakefile.lean lake-manifest.json lean-toolchain .lake "$TMP/copy/"
+cp -R Statements.lean StatementsProtocol.lean Verum.lean Verum lakefile.lean lake-manifest.json lean-toolchain .lake "$TMP/copy/"
 cat >"$TMP/one.json" <<'JSON'
 {"challenge_module": "Statements", "solution_module": "Verum.Compiler.Correctness",
  "theorem_names": ["Verum.verified_erasure"],
  "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"]}
 JSON
+cat >"$TMP/history.json" <<'JSON'
+{"challenge_module": "StatementsProtocol", "solution_module": "Verum.Examples.Lifetime",
+ "theorem_names": ["Verum.Coordination.reward_paid_once"],
+ "permitted_axioms": ["propext", "Classical.choice", "Quot.sound"]}
+JSON
 weakened() {
-  name=$1
-  shift
-  python3 - Verum/Compiler/Correctness.lean "$TMP/copy/Verum/Compiler/Correctness.lean" "$@" <<'PY'
+  name=$1 config=$2 module=$3
+  file=$(echo "$module" | tr . /).lean
+  shift 3
+  python3 - "$file" "$TMP/copy/$file" "$@" <<'PY'
 import sys
 text, pairs = open(sys.argv[1]).read(), sys.argv[3:]
 for old, new in zip(pairs[::2], pairs[1::2]):
@@ -133,19 +142,22 @@ for old, new in zip(pairs[::2], pairs[1::2]):
     text = text.replace(old, new)
 open(sys.argv[2], "w").write(text)
 PY
-  (cd "$TMP/copy" && lake build Verum.Compiler.Correctness) >"$TMP/$name" 2>&1 ||
+  (cd "$TMP/copy" && lake build "$module") >"$TMP/$name" 2>&1 ||
     { cat "$TMP/$name"; die "self-test: $name is not proved, so it tests nothing"; }
-  if (cd "$TMP/copy" && statements --config "$TMP/one.json") >"$TMP/$name" 2>&1; then
+  if (cd "$TMP/copy" && statements --config "$TMP/$config") >"$TMP/$name" 2>&1; then
     die "self-test: $name was accepted"
   fi
   grep -qE 'do(es)? not match' "$TMP/$name" || { cat "$TMP/$name"; die "self-test: $name was refused for another reason"; }
 }
-weakened theorem-with-an-assumption \
+weakened theorem-with-an-assumption one.json Verum.Compiler.Correctness \
   '(hm : Matches Δ ρ s) : run c s = run c'"'"' s' '(hm : Matches Δ ρ s) (_ : Γ = []) : run c s = run c'"'"' s'
-weakened definition-that-asks-for-more \
+weakened definition-that-asks-for-more one.json Verum.Compiler.Correctness \
   'Prop := ∀ ρ, Conforms ρ Γ → Holds ρ e' 'Prop := (∀ ρ, Conforms ρ Γ → Holds ρ e) ∧ Γ = []' \
   '(hv ρ hρ)' '(hv.1 ρ hρ)'
-echo "a weaker theorem and a stronger hypothesis, both noticed"
+weakened history-of-no-calls history.json Verum.Examples.Lifetime \
+  'theorem reward_paid_once {w : World State} (h : Init w) (cs : List (Attempt Action)) :' \
+  'theorem reward_paid_once {w : World State} (h : Init w) (cs : List (Attempt Action)) (_ : cs = []) :'
+echo "two weaker theorems and a stronger hypothesis, all noticed"
 
 python3 - "$TMP" <<'PY' || die "self-test: a wrong fixture is not noticed"
 import json, os, subprocess, sys

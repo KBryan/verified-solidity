@@ -23,6 +23,10 @@ It is not built by default, and here a `sorry` is not an error. -/
 lean_lib Statements where
   moreLeanArgs := #["-DwarningAsError=false"]
 
+/-- The same, for the theorems about whole histories of a contract. -/
+lean_lib StatementsProtocol where
+  moreLeanArgs := #["-DwarningAsError=false"]
+
 /-- Replays recorded traces of the Haskell reference interpreter. -/
 @[default_target]
 lean_exe «verum-fixtures» where

@@ -213,4 +213,19 @@ elab "#audit " root:ident : command => do
 /-- info: 'Verum.Coordination.no_liveness' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in #print axioms Verum.Coordination.no_liveness
 
+/-- info: 'Verum.Protocol.Contract.play_skip' depends on axioms: [propext, Classical.choice] -/
+#guard_msgs in #print axioms Verum.Protocol.Contract.play_skip
+
+/-- info: 'Verum.Protocol.Contract.play_accounting' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.Protocol.Contract.play_accounting
+
+/-- info: 'Verum.Protocol.Contract.Reachable.play' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.Protocol.Contract.Reachable.play
+
+/-- info: 'Verum.Treasury.lifetime_accounting' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.Treasury.lifetime_accounting
+
+/-- info: 'Verum.Coordination.reward_paid_once' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in #print axioms Verum.Coordination.reward_paid_once
+
 end Audit
