@@ -31,7 +31,7 @@ What is tested is never called proved.
 | External contract behaviour | ASSUMED | `vr_assumptions` lists each. Companions are analysed by SMTChecker | What a `Refine` says of an answer is tested at run time, and not proved |
 | Transaction ordering | UNKNOWN | [SmartBugs ports](../evidence/smartbugs/README.md) | Front-running and delay are for the author |
 | Deadline semantics | INTEGRATION_TESTED | `Liveness.t.sol` tries the block before, at and after each; the interpreter agrees | Time is a block number. Its length is ASSUMED |
-| Compiler translation correctness | DIFFERENTIALLY_TESTED | The same 17 programs, [1500 random functions](../evidence/correspondence/README.md), and [mutations that the check finds](../assurance/differential-testing.md#can-it-find-anything) | All other programs. The parser is shared by both sides |
+| Compiler translation correctness | DIFFERENTIALLY_TESTED | The same 17 programs, [972 random functions](../evidence/correspondence/README.md), and [mutations that the check finds](../assurance/differential-testing.md#can-it-find-anything) | All other programs. The parser is shared by both sides |
 | solc correctness | ASSUMED | The tests run what it makes | |
 | Which apps a contract deploys | INTEGRATION_TESTED | `vr_deploys`, the gate `deployedApps`, `Test_Artifacts.hs` | What they do is ASSUMED |
 | Deployment artefact integrity | INTEGRATION_TESTED | `Test_Artifacts.hs`, `Test_Reproduce.hs`, `scripts/check-mainnet-readiness.py` | A compiler that is itself tampered with; other machines |

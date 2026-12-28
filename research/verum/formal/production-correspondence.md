@@ -55,7 +55,7 @@ At most one operation of each function is hard for the solver, so that a run end
 `scripts/verum-correspondence.py` does this for 25 seeds, and the [report](../evidence/correspondence/README.md) has the method, the results and their limits.
 It has two parts.
 
-* **Functions**: 1500 random functions, each called with 144 pairs of numbers, by the interpreter, the model, the verifier and the contract.
+* **Functions**: 1500 random functions, each called with 144 pairs of numbers, by the interpreter and the model. The verifier judges each, and the contract makes the same calls for 972 of them. Of the others, 500 may fail and so are only for the verifier, and `reachc` refuses 28.
 * **Protocols**: 5000 sequences of calls on the treasury and the coordination example, by the interpreter, the model and the contract.
 
 No disagreement was found.

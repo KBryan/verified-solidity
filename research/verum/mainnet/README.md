@@ -193,6 +193,9 @@ For any output of `reachc --sol`, this says what there is:
 scripts/check-mainnet-readiness.py --evidence build/index.main.verify.json
 ```
 
+`reachc` uses its cache of solver answers unless it gets `--no-smt-cache`.
+This says so if the cache was on, and fails if an answer came from it.
+
 | Question of a reviewer | Answered by |
 |---|---|
 | Which apps does it deploy, itself or through others? | `vr_deploys` |
@@ -241,12 +244,12 @@ It fails if a claim or test that [contracts.json](contracts.json) names is gone,
 These block it, in this order.
 
 1. An independent review of the compiler after the verifier, and of the contract itself. The step from verified program to Solidity is tested, not proved.
-2. Wider evidence for the compiler. 1500 random functions and 17 whole programs agree with the interpreter, but no whole program was made at random, and people who know the compiler wrote all 17. The verifier has been wrong [before](../compiler-correctness.md#9-has-the-verifier-been-wrong), and people found most of it, not tests.
+2. Wider evidence for the compiler. The contracts of 972 random functions and 17 whole programs agree with the interpreter, but no whole program was made at random, and people who know the compiler wrote all 17. The verifier has been wrong [before](../compiler-correctness.md#9-has-the-verifier-been-wrong), and people found most of it, not tests.
 3. For each contract: a decision on absent parties and refused payments, a long run on a test network, and a plan for what to do if something is wrong. A contract cannot be changed.
 
 ## Open questions
 
-1. Do whole programs that nobody wrote for a test also agree with the interpreter? For pure functions [1500 do](../evidence/correspondence/README.md).
+1. Do whole programs that nobody wrote for a test also agree with the interpreter? For pure functions [972 do](../evidence/correspondence/README.md).
 2. Can a validator, proved in Lean, check each output of the lowering? See below.
 3. Can Z3's answers be checked by something else, with certificates or a second solver?
 4. Can the compiler warn if money stays when two parties are absent?

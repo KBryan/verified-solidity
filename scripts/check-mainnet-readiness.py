@@ -29,11 +29,12 @@ manifest, and it counts for one commit of the compiler and one source:
 
 --evidence says, for the output of any `reachc --sol`, which apps it deploys and
 which companions it uses, what is proved and assumed of each, and whether the
-reports, the Solidity and the bytecode belong together.
+reports, the Solidity and the bytecode belong together. That the solver's cache
+was on is said, and is wrong only if an answer came from it.
 
 Exit codes: 0, no contract is BLOCKED or RESEARCH_ONLY; 1, one is BLOCKED;
-2, wrong use; 3, one is RESEARCH_ONLY. For --evidence: 0, it belongs together
-and is verified; 1, it does not, or is not.
+2, wrong use; 3, one is RESEARCH_ONLY, or --evidence could not be tried. For
+--evidence: 0, it belongs together and is verified; 1, it does not, or is not.
 Uses `reachc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
 `z3`, `solc`, `forge` and `anvil`.
 """
@@ -88,7 +89,15 @@ def read_json(path):
 # can change it and see that each notices.
 
 def gate_verification(e):
-    r = e["report"]
+    return proved(e["report"]) + cache_on(e["report"])
+
+
+def cache_on(r):
+    """Stricter than `proved`: nobody has to trust the count of hits."""
+    return ["answers of an earlier run may have been used"] if r["vr_cache"]["enabled"] else []
+
+
+def proved(r):
     bad = []
     if not (r["vr_verified"] and r["vr_verifyArithmetic"] and r["vr_theoremCount"] > 0):
         bad.append("the report does not say that it is verified, with arithmetic")
@@ -101,8 +110,8 @@ def gate_verification(e):
         bad.append("the claims do not add up")
     if len(r["vr_modes"]) < 2:
         bad.append("it was not verified for honest and for dishonest participants")
-    if r["vr_cache"]["enabled"] or any(o["by"] == "cache" for o in r["vr_obligations"]):
-        bad.append("answers of an earlier run may have been used")
+    if r["vr_cache"]["hits"] or any(o["by"] == "cache" for o in r["vr_obligations"]):
+        bad.append("answers of an earlier run were used: compile with --no-smt-cache")
     if not r["vr_options"]["sol"] or r["vr_options"]["companionCheck"] != "require":
         bad.append("the options are weaker than those of --sol")
     if any(p["spr_status"] != "proven" for m in r["vr_solidity"] for p in m["smr_properties"]):
@@ -119,7 +128,7 @@ def gate_deployed(e):
     bad += deployed_apps(r, e["apps"], e["embedded"], e["unknownFiles"])
     for name, child in sorted(e["apps"].items()):
         ack = e["acknowledged"]["deploys"].get(name)
-        bad += ["%s: %s" % (name, b) for b in integrity(child) + (unacknowledged(child["report"], ack) if ack else [])]
+        bad += ["%s: %s" % (name, b) for b in cache_on(child["report"]) + integrity(child) + (unacknowledged(child["report"], ack) if ack else [])]
     return bad
 
 
@@ -132,7 +141,7 @@ def deployed_apps(r, apps, embedded, unknown):
             bad.append(name + " is deployed, and has no report")
             continue
         c = child["report"]
-        bad += ["%s: %s" % (name, b) for b in gate_verification(child)]
+        bad += ["%s: %s" % (name, b) for b in proved(c)]
         if c["vr_app"] != name or c["vr_deployedBy"] is None:
             bad.append(name + ": the report is about another app, or one that was compiled for itself")
         if {f["file"]: f["sha256"] for f in c["vr_outputs"]["files"]} != child["outputs"]:
@@ -304,6 +313,9 @@ def assess(e, manifest):
 
 class NotChecked(Exception):
     pass
+
+
+ERRORS = (NotChecked, emitted_bytecode.Mismatch, OSError, ValueError, KeyError, subprocess.SubprocessError)
 
 
 def compile_in(folder, program):
@@ -485,12 +497,11 @@ def collect_deployment(c, creation, runtime, abi, fork):
 
 def collect(c, manifest, tmp):
     e = {"name": c["name"], "notChecked": {}, "properties": c["properties"], "acknowledged": c["acknowledged"], "assumptions": c["assumptions"]}
-    errors = (NotChecked, emitted_bytecode.Mismatch, OSError, ValueError, KeyError, subprocess.SubprocessError)
 
     def attempt(gates, f, *args):
         try:
             return f(*args)
-        except errors as x:
+        except ERRORS as x:
             for g in gates:
                 e["notChecked"][g] = str(x)[-900:] or repr(x)
 
@@ -558,7 +569,7 @@ def evidence(path):
     folder, base = os.path.dirname(os.path.abspath(path)), os.path.basename(path)[:-len(".verify.json")]
     r = read_json(path)
     outputs, apps, embedded, unknown = collect_apps(folder, base)
-    bad = gate_verification({"report": r})
+    bad = proved(r)
     if {f["file"]: f["sha256"] for f in r["vr_outputs"]["files"]} != outputs:
         bad.append("the outputs in the report are not the files that are there")
     bad += deployed_apps(r, apps, embedded, unknown)
@@ -570,6 +581,8 @@ def evidence(path):
                                                        x["vr_compiler"]["version"], x["vr_compiler"]["commit"] or "not a release"))
         print("  creation code %s" % x["vr_outputs"]["creationCode"]["sha256"])
         print("  itself deploys: %s" % (", ".join(sorted(creation[h] for h in embedded.get(name, []) if h in creation)) or "no app"))
+        if cache_on(x):
+            print("  the solver's cache was on: %d answers came from it" % x["vr_cache"]["hits"])
         for c in companions(x):
             print("  companion %(contract)s of %(path)s: %(proven)d of %(properties)d properties proven; %(copy)s, %(sha256)s" % c)
         for a in x["vr_assumptions"]:
@@ -590,8 +603,22 @@ def deploys_example(tmp):
     and notice when a file of the last one is another?"""
     d = os.path.join(tmp, "deploys")
     shutil.copytree(os.path.join(ROOT, "research", "verum", "mainnet", "deploys"), d, ignore=shutil.ignore_patterns("build"))
-    run([REACHC, "--disable-reporting", "--sol", "--no-smt-cache", "-o", "out", "index.rsh"], cwd=d)
     script, report = [sys.executable, os.path.abspath(__file__), "--evidence"], os.path.join(d, "out", "index.main.verify.json")
+    default = os.path.join(d, "default", "index.main.verify.json")
+    # With an empty cache of its own, so that no answer can come from it.
+    for flags in (["--no-smt-cache", "-o", "out"], ["--dir-dot-reach", os.path.join(d, ".reach"), "-o", "default"]):
+        r = run([REACHC, "--disable-reporting", "--sol"] + flags + ["index.rsh"], cwd=d)
+        if r.returncode != 0:
+            raise NotChecked("reachc does not compile the app that deploys others: " + (r.stdout + r.stderr)[-500:])
+    usual = run(script + [default])
+    if usual.returncode != 0 or "cache was on: 0 answers" not in usual.stdout:
+        return "what reachc writes without options is not accepted: " + (usual.stdout + usual.stderr)[-900:]
+    changed = read_json(default)
+    changed["vr_cache"]["hits"] = 1
+    with open(default, "w") as f:
+        json.dump(changed, f)
+    if run(script + [default]).returncode != 1:
+        return "an answer of an earlier run is not noticed"
     good = run(script + [report])
     chain = re.findall(r"itself deploys: (.*)", good.stdout)
     if good.returncode != 0 or chain != ["Kid", "Baby", "no app"]:
@@ -606,13 +633,21 @@ def deploys_example(tmp):
     return None
 
 
+def check_deploys(tmp):
+    """What is wrong with --evidence, and why that could not be checked."""
+    try:
+        return deploys_example(tmp), None
+    except ERRORS as x:
+        return None, str(x)[-900:] or repr(x)
+
+
 def self_test(manifest):
     """Does each gate notice what it is for? Uses no tools."""
     claim = {"message": "m", "status": "proved", "by": "solver", "count": 2}
     good = {
         "name": "a", "notChecked": {}, "apps": {}, "embedded": {"main": []}, "unknownFiles": [],
         "report": {"vr_verified": True, "vr_verifyArithmetic": True, "vr_theoremCount": 2, "vr_succeeded": 2, "vr_failed": 0, "vr_timedOut": 0,
-                   "vr_failures": [], "vr_obligations": [claim], "vr_modes": [1, 2], "vr_cache": {"enabled": False}, "vr_solidity": [],
+                   "vr_failures": [], "vr_obligations": [claim], "vr_modes": [1, 2], "vr_cache": {"enabled": False, "hits": 0}, "vr_solidity": [],
                    "vr_options": {"sol": True, "companionCheck": "require", "allowOversized": False}, "vr_inputs": [{"path": "p", "sha256": "1"}],
                    "vr_outputs": {"files": [{"file": "f", "sha256": "2"}], "creationCode": {"sha256": "3"}},
                    "vr_assumptions": [], "vr_networkAssumptions": [], "vr_stuckFunds": [], "vr_deploys": [], "vr_app": "main", "vr_deployedBy": None, "vr_solc": {},
@@ -654,6 +689,8 @@ def self_test(manifest):
             ("it is not verified", at(["report", "vr_verified"], False), "compilerVerification"),
             ("a claim is missing", at(["report", "vr_theoremCount"], 3), "compilerVerification"),
             ("the cache was on", at(["report", "vr_cache", "enabled"], True), "compilerVerification"),
+            ("an answer came from the cache", at(["report", "vr_cache", "hits"], 1), "compilerVerification"),
+            ("the cache was on for a deployed app", deploys(at(["apps", "Kid", "report", "vr_cache"], {"enabled": True, "hits": 0})), "deployedApps"),
             ("companions were not checked", at(["report", "vr_options", "companionCheck"], "warn"), "compilerVerification"),
             ("an app is deployed that the manifest does not have", deploys(at(["acknowledged", "deploys"], {})), "deployedApps"),
             ("a deployed app has no report", deploys(at(["apps"], {})), "deployedApps"),
@@ -715,6 +752,14 @@ def self_test(manifest):
         _, result = assess(good, dict(empty, openFindings=[{"id": "F", "severity": severity}]))
         wrong += result != want
         print("%s a finding is open whose severity is %s: %s" % ("ok  " if result == want else "FAIL", severity, result))
+    global REACHC
+    old, REACHC = REACHC, os.path.join(ROOT, "no-such-reachc")
+    with tempfile.TemporaryDirectory() as tmp:
+        broken, unchecked = check_deploys(tmp)
+    REACHC = old
+    ok = broken is None and unchecked is not None
+    wrong += not ok
+    print("%s there is no reachc: %s" % ("ok  " if ok else "FAIL", unchecked))
     return 1 if wrong else 0
 
 
@@ -733,7 +778,7 @@ def main(args):
         os.makedirs(out, exist_ok=True)
         with concurrent.futures.ThreadPoolExecutor(3) as pool:
             jobs = [(c, pool.submit(collect, c, manifest, os.path.join(tmp, c["name"]))) for c in manifest["contracts"]]
-            wrong = pool.submit(deploys_example, tmp).result()
+            wrong, unchecked = pool.submit(check_deploys, tmp).result()
             found = [(c, j.result()) for c, j in jobs]
         contracts = {}
         for c, e in found:
@@ -752,7 +797,9 @@ def main(args):
     if wrong:
         print("the check of deployed apps does not work: " + wrong)
         return 1
-    return {"BLOCKED": 1, "RESEARCH_ONLY": 3}.get(worst, 0)
+    if unchecked:
+        print("the check of deployed apps could not be made: " + unchecked)
+    return {"BLOCKED": 1, "RESEARCH_ONLY": 3}.get(worst, 3 if unchecked else 0)
 
 
 REACHC = shutil.which(os.environ.get("REACHC", "reachc")) or "reachc"
