@@ -143,9 +143,9 @@ Anyone can call the code that a program brings, so the compiler refuses opcodes 
 Some answers are chosen by others.
 Whoever sends a transaction chooses its blobs, and so what `BLOBHASH` gives, and whoever builds the block influences `PREVRANDAO`.
 
-## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/27
+## {#guide-verum-guarantees-fixed} Proofs from before 2026/12/28
 
-Until 2026/12/27, the verifier could prove claims that are false.
+Until 2026/12/28, the verifier could prove claims that are false.
 If you have deployed a contract that an earlier compiler verified, compile its source again.
 If it no longer verifies, read the failure as a possible bug in the deployed contract.
 
@@ -192,6 +192,18 @@ assert(this == Host, "only the Host is paid")
 ```
 
 Now the verifier assumes only that time does not go back.
+
+Until 2026/12/28, `unknowable` lost track of a value that the program computes twice.
+If one copy was published, a claim about the other was still accepted:
+
+```verum
+let _a = _s % 10
+let _b = _s % 10
+let digit = reveal(_a)     // published in the next step
+unknowable(Bob, Alice(_b))
+```
+
+Now the two count as one value.
 
 Also, `Map.reduce` must not depend on the order of the entries.
 The verifier relied on that without checking it, and now proves it.

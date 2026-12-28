@@ -6,6 +6,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/28: **Security:** `unknowable` accepted a false claim about a value that the program computes twice, if the other copy was published, and now rejects it.
+  This affects `.verum` and `.rsh` programs, such as one that publishes `{!rsh} _s % 10` and claims that another `{!rsh} _s % 10` is unknowable.
+  Only claims with `unknowable` were wrong: what is proved about balances, arithmetic and assertions is not affected.
+  If a program is now rejected, the claim was false: check whether a deployed contract relies on it.
 + 2026/12/27: Added `scripts/verum-hunt.py`, an experiment that looks for bugs in a deployed contract by comparing it with a proved Verum program on a local fork, and a guide (@{seclink("guide-verum-hunt")}).
   It found 5 of 19 known mistakes in contracts that others chose, so finding nothing does not show that a contract is safe.
 

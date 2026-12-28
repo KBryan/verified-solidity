@@ -1,0 +1,17 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verification failed:
+  of theorem unknowable("B", digit/47)
+  at ./unknowable_duplicate.rsh:17:13:application
+
+  B could learn of digit/47 via digit/50.
+
+  digit/50 was published at ./unknowable_duplicate.rsh:15:5:dot
+  ^ which contains info about digit/47 (defined at ./unknowable_duplicate.rsh:13:11:id)
+
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 6 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
