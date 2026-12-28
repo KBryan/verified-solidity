@@ -1,0 +1,11 @@
+--- a/hs/src/Reach/Verify/SMT.hs
++++ b/hs/src/Reach/Verify/SMT.hs
+@@ -1776,7 +1776,7 @@
+           B_Assume _ -> do
+             smtMapRecordReduce x $ SMR_Reduce ans z b k a f
+           B_Prove _ -> do
+-            smtMapReduceOrder at b k a f
++            when False $ smtMapReduceOrder at b k a f
+             smtMapReviewRecordReduce at ans x z b k a f
+           _ -> impossible $ "Map.reduce outside invariant"
+   DL_Only _at (Left who) loc -> smt_lm who loc

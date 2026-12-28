@@ -143,7 +143,10 @@ def maps(seed):
     v = c.one(["n", "c"])
     functions, k = [], c.below(4)
     if k < 2:
-        functions = ["fn step(a: UInt, b: UInt) -> UInt = " + REDUCTIONS[c.one(["last", "last", "last or", "first or", "least", "greatest", "sum"])]]
+        # With most others, writing an entry again makes the claim false for
+        # another reason, so "last" says the most about the order.
+        f = REDUCTIONS[c.one(["last"] * 5 + list(REDUCTIONS))]
+        functions = ["fn step(a: UInt, b: UInt) -> UInt = " + f]
         claim = "Map.reduce(m, %d, step) == %s" % (state[v], v)
     elif k == 2:
         # The function mentions a loop variable, and that can change.
@@ -152,11 +155,18 @@ def maps(seed):
         # And here the value to start with does.
         claim = "Map.reduce(m, %s, fn(a, b) => a) == %d" % (v, state[v])
     other = {"n": "c", "c": "n"}[v]
-    put = c.one(["x", "x", "(if x > %s { x } else { %s })" % (v, v), v]) if k < 2 else v
+    if k < 2:
+        # Mostly, the variable is what the reduction gives if the entry that is
+        # written comes last. Then the claim is wrong only about the order.
+        put = "step(%s, x)" % v if c.often(0.8) else c.one(["x", v])
+        kept = {"set": v if c.often(0.8) else "x", "del": v if c.often(0.8) else other}
+        delete = c.often(0.2)
+    else:
+        put, kept, delete = v, {"set": c.one(["x", v]), "del": c.one([v, v, other])}, c.often(0.4)
     cases = [
         ("put(x)", "x <= " + v if k == 2 or c.often(0.2) else None, ["m[this] = x"], {v: put, other: other}),
-        ("set(x)", "x %s %s" % (c.one(["<=", ">="]), v) if c.often(0.4) else None, [], {v: c.one(["x", v]), other: c.one(["x", other])}),
-        ("del()", None, ["delete m[this]"] if c.often(0.4) else [], {v: c.one([v, v, other]), other: other}),
+        ("set(x)", "x %s %s" % (c.one(["<=", ">="]), v) if c.often(0.4) else None, [], {v: kept["set"], other: c.one(["x", other])}),
+        ("del()", None, ["delete m[this]"] if delete else [], {v: kept["del"], other: other}),
     ]
     return loop(functions, state, [claim], [(h, check, body, (s["n"], s["c"])) for h, check, body, s in cases], True)
 

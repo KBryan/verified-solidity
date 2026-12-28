@@ -129,8 +129,8 @@ Yes. The first three times that we know of:
 
 More were corrected since: products of `muldiv` that do not fit, checks in an invariant that nothing proved, time that was taken to pass one block at a time, arithmetic on two numbers of the program, for which no claim was made, and `unknowable` claims about a value that is computed twice.
 Each has its programs in the [regression matrix](assurance/regression-matrix.md).
-The last two were found by random programs: the arithmetic by random functions, on the first run, and `unknowable` by random protocols, with a prototype that is not in the repository.
-[25 seeds](evidence/correspondence/README.md) of random functions have found no other.
+The last two were found by random programs: the arithmetic by random functions, on the first run, and `unknowable` by random protocols.
+[25 seeds](evidence/correspondence/README.md) of random functions have found no other, and neither have [1000 random protocols](evidence/false-claims/README.md).
 
 The first three were found by hand, by trying to prove something false.
 The [spec](../../specs/verifier-branch-soundness.md) has the programs, among them a "verified" bank that lost another account's savings on a simulated EVM.

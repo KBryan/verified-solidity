@@ -1,0 +1,11 @@
+--- a/hs/src/Reach/Verify/Knowledge.hs
++++ b/hs/src/Reach/Verify/Knowledge.hs
+@@ -161,7 +161,7 @@
+ query :: KCtxt -> SrcLoc -> [SLCtxtFrame] -> Maybe B.ByteString -> SLPart -> S.Set Point -> IO ()
+ query ctxt at f mmsg who whats = do
+   let whatsl = S.toList whats
+-  computed <- learnComputed ctxt who
++  computed <- if False then learnComputed ctxt who else return mempty
+   mpaths <- mapM (query1 ctxt who) whatsl
+   cwd <- getCurrentDirectory
+   let settled ob_status =

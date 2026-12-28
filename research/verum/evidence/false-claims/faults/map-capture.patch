@@ -1,0 +1,82 @@
+--- a/hs/src/Reach/Verify/SMT.hs
++++ b/hs/src/Reach/Verify/SMT.hs
+@@ -165,7 +165,8 @@
+   }
+ 
+ data SMTMapRecordReduce = SMR_Reduce
+-  { smr_ans :: DLVar
++  { smr_mri :: Int
++  , smr_ans :: DLVar
+   , smr_z :: DLArg
+   , smr_b :: DLVar
+   , smr_k :: DLVar
+@@ -175,7 +176,7 @@
+ 
+ instance Pretty SMTMapRecordReduce where
+   pretty = \case
+-    SMR_Reduce ans z b k a f ->
++    SMR_Reduce _ ans z b k a f ->
+       prettyReduce ans ("map" :: String) z b a k f
+ 
+ data SMTMapRecordUpdate
+@@ -1298,15 +1299,15 @@
+   rs <- smtMapReviewRecord x sm_rs
+   res' <- smt_v at res
+   add_us_constraints $
+-    forM_ rs $ \(SMR_Reduce ans _ b k a f) -> do
++    forM_ rs $ \(SMR_Reduce _ ans _ b k a f) -> do
+       ans' <- smt_v at ans
+       (_, _k', a', f') <- smtMapReduceApply at b k a f
+       smtAssertCtxt $ smtEq a' res'
+       fres' <- f'
+       smtAssertCtxt $ smtEq ans' fres'
+ 
+-smtMapReviewRecordReduce :: SrcLoc -> DLVar -> DLMVar -> DLArg -> DLVar -> DLVar -> DLVar -> DLBlock -> App ()
+-smtMapReviewRecordReduce at ans x z b k a f = do
++smtMapReviewRecordReduce :: SrcLoc -> Int -> DLVar -> DLMVar -> DLArg -> DLVar -> DLVar -> DLVar -> DLBlock -> App ()
++smtMapReviewRecordReduce at mri ans x z b k a f = do
+   z' <- smt_a at z
+   rs <- smtMapReviewRecord x sm_rs
+   let go_fresh ans_x (SMR_Reduce {..}) = do
+@@ -1372,11 +1373,14 @@
+           return z'
+         SMR_Fresh -> do
+           -- It could be related to a past reduction, including this same one
+-          ans'_dv <- freshenVar ans
+-          pathAddUnbound at (Just ans'_dv) $ Just $ SMTModel O_ReduceVar
+-          ans' <- smt_v at ans'_dv
+-          mapM_ (go_fresh ans') rs
+-          return ans'
++          case filter ((== mri) . smr_mri) $ toList rs of
++            same : _ -> smt_v at $ smr_ans same
++            [] -> do
++              ans'_dv <- freshenVar ans
++              pathAddUnbound at (Just ans'_dv) $ Just $ SMTModel O_ReduceVar
++              ans' <- smt_v at ans'_dv
++              mapM_ (go_fresh ans') rs
++              return ans'
+         SMR_Update ma fa' na' prev -> do
+           -- We go through each one of the updates and inline the computation
+           -- of the reduction function back to the last known value, which is
+@@ -1764,7 +1768,7 @@
+     with_t (smt_l t) <> with_f (smt_l f)
+   DL_LocalSwitch at ov csm ->
+     smtSwitch SM_Local at ov csm smt_l
+-  DL_MapReduce at _mri ans_lv x z b' k' a' f -> do
++  DL_MapReduce at mri ans_lv x z b' k' a' f -> do
+     case ans_lv of
+       DLV_Eff -> return ()
+       DLV_Let _ ans -> do
+@@ -1774,10 +1778,10 @@
+         pathAddUnbound at (Just ans) $ Just $ SMTModel O_ReduceVar
+         (ctxt_inv_mode <$> ask) >>= \case
+           B_Assume _ -> do
+-            smtMapRecordReduce x $ SMR_Reduce ans z b k a f
++            smtMapRecordReduce x $ SMR_Reduce mri ans z b k a f
+           B_Prove _ -> do
+             smtMapReduceOrder at b k a f
+-            smtMapReviewRecordReduce at ans x z b k a f
++            smtMapReviewRecordReduce at mri ans x z b k a f
+           _ -> impossible $ "Map.reduce outside invariant"
+   DL_Only _at (Left who) loc -> smt_lm who loc
+   DL_Only {} -> impossible $ "right only before EPP"

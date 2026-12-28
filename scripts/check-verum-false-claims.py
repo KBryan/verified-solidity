@@ -302,7 +302,7 @@ protocol main {
 """
 # Of the text for seed 1 of each kind. If a change of the generator is meant,
 # the seeds in CI and in the evidence are other programs from then on.
-TEXTS = {"steps": "b024c17d8adbb6c6", "invariants": "25bc6a21edaad51b", "maps": "6a0e70d0ed60a1dc", "secrets": "51c9b3461e7b5b4b"}
+TEXTS = {"steps": "b024c17d8adbb6c6", "invariants": "25bc6a21edaad51b", "maps": "5d9993283f7d3f09", "secrets": "51c9b3461e7b5b4b"}
 
 
 def self_test(tmp):
