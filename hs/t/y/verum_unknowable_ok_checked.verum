@@ -1,0 +1,15 @@
+verum 0.1
+// The optimizer knows that `_f` is true after the check. Bob need not know it.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Alice { ..hasRandom
+    flag: Bool }
+  participant Bob { }
+  at Alice {
+    let _f = interact.flag
+    check(_f)
+  }
+  Alice publishes ()
+  unknowable(Bob, Alice(_f))
+  Bob publishes ()
+}

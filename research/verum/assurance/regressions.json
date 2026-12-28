@@ -369,7 +369,8 @@
    "id": "unknowable",
    "area": "Assertion preservation",
    "commits": [
-    "09ea237"
+    "09ea237",
+    "8886ed3"
    ],
    "property": "A false claim that a secret is `unknowable` is refused.",
    "cases": [
@@ -399,6 +400,31 @@
      "category": "information_leak"
     },
     {
+     "program": "hs/t/n/unknowable_duplicate.rsh",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_duplicate.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_duplicate_branch.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_duplicate_consensus.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
+     "program": "hs/t/n/verum_unknowable_duplicate_later.verum",
+     "outcome": "rejected",
+     "category": "information_leak"
+    },
+    {
      "program": "hs/t/y/verum_unknowable_ok_commitment.verum",
      "outcome": "success"
     },
@@ -409,10 +435,19 @@
     {
      "program": "hs/t/y/verum_unknowable_ok_two_calls.verum",
      "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/verum_unknowable_ok_checked.verum",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/verum_unknowable_ok_duplicate.verum",
+     "outcome": "success"
     }
    ],
    "pulls": [
-    87
+    87,
+    217
    ]
   },
   {

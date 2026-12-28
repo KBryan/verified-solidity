@@ -13,7 +13,7 @@ The check reads the JSON diagnostics: the outcome, the category, which claims fa
 It also checks that a refused program leaves no Solidity.
 It does not compare the text of messages; the golden tests do.
 
-**Status on 2026-12-27: 71 passed, 0 failed, 0 could not be checked.**
+**Status on 2026-12-28: 81 passed, 0 failed, 0 could not be checked.**
 The last number counts missing tools and answers that never came.
 It is never added to the passes, and makes the check fail.
 
@@ -78,14 +78,21 @@ The other corrections were not undone here.
 |  |  |  | [`time_order.rsh`](../../../hs/t/y/time_order.rsh) | verifies |  |
 | literal-identity | Two literals are equal to the solver only if all of their bytes are. | `0280dba` (#128) | [`literal_collision.rsh`](../../../hs/t/n/literal_collision.rsh) | refused: `assertion` (Bytes; BytesDyn; StringDyn) | nothing is emitted |
 |  |  |  | [`literal_equality.rsh`](../../../hs/t/y/literal_equality.rsh) | verifies |  |
-| unknowable | A false claim that a secret is `unknowable` is refused. | `09ea237` (#87) | [`verum_unknowable_consensus.verum`](../../../hs/t/n/verum_unknowable_consensus.verum) | refused: `information_leak` | nothing is emitted |
+| unknowable | A false claim that a secret is `unknowable` is refused. | `09ea237` (#87), `8886ed3` (#217) | [`verum_unknowable_consensus.verum`](../../../hs/t/n/verum_unknowable_consensus.verum) | refused: `information_leak` | nothing is emitted |
 |  |  |  | [`verum_unknowable_from_some.verum`](../../../hs/t/n/verum_unknowable_from_some.verum) | refused: `information_leak` | nothing is emitted |
 |  |  |  | [`verum_unknowable_is_some.verum`](../../../hs/t/n/verum_unknowable_is_some.verum) | refused: `information_leak` | nothing is emitted |
 |  |  |  | [`verum_unknowable_local.verum`](../../../hs/t/n/verum_unknowable_local.verum) | refused: `information_leak` | nothing is emitted |
 |  |  |  | [`verum_unknowable_local_hash.verum`](../../../hs/t/n/verum_unknowable_local_hash.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`unknowable_duplicate.rsh`](../../../hs/t/n/unknowable_duplicate.rsh) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_duplicate.verum`](../../../hs/t/n/verum_unknowable_duplicate.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_duplicate_branch.verum`](../../../hs/t/n/verum_unknowable_duplicate_branch.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_duplicate_consensus.verum`](../../../hs/t/n/verum_unknowable_duplicate_consensus.verum) | refused: `information_leak` | nothing is emitted |
+|  |  |  | [`verum_unknowable_duplicate_later.verum`](../../../hs/t/n/verum_unknowable_duplicate_later.verum) | refused: `information_leak` | nothing is emitted |
 |  |  |  | [`verum_unknowable_ok_commitment.verum`](../../../hs/t/y/verum_unknowable_ok_commitment.verum) | verifies |  |
 |  |  |  | [`verum_unknowable_ok_mixed.verum`](../../../hs/t/y/verum_unknowable_ok_mixed.verum) | verifies |  |
 |  |  |  | [`verum_unknowable_ok_two_calls.verum`](../../../hs/t/y/verum_unknowable_ok_two_calls.verum) | verifies |  |
+|  |  |  | [`verum_unknowable_ok_checked.verum`](../../../hs/t/y/verum_unknowable_ok_checked.verum) | verifies |  |
+|  |  |  | [`verum_unknowable_ok_duplicate.verum`](../../../hs/t/y/verum_unknowable_ok_duplicate.verum) | verifies |  |
 | who-may-call | Every function of an `api` says who may call it, and a proof that two owners agreed cannot be left to one. | `f8ab173` (#112) | [`verum_api_missing.verum`](../../../hs/t/n/verum_api_missing.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
 |  |  |  | [`verum_api_rule_missing.verum`](../../../hs/t/n/verum_api_rule_missing.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
 |  |  |  | [`verum_api_not_participant.verum`](../../../hs/t/n/verum_api_not_participant.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |

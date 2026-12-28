@@ -119,6 +119,10 @@ query1 :: KCtxt -> SLPart -> Point -> IO (Maybe [Point])
 query1 ctxt who what = do
   klog ctxt $ show $ "$" <+> pretty what <+> "->" <+> pretty who <+> "?"
   kg <- readIORefRef $ ctxt_kg ctxt
+  -- Whoever defines a value has an edge from it. Without one, nothing is known
+  -- about the value, and that is not a proof that nobody knows it.
+  when (M.notMember what kg) $
+    impossible $ "unknowable: no definition of " <> show (pretty what)
   let look p = case M.lookup p kg of
         Just c -> c
         Nothing -> mempty
