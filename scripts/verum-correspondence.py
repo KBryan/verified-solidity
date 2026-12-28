@@ -200,6 +200,11 @@ def undecided(found):
     return TIMEOUT if any("timeout" in s for s, _ in found.values()) else UNKNOWN
 
 
+def known(codes, cases):
+    """The entry of KNOWN, if all of this is that, and no call gets past its checks."""
+    return min(codes) if codes and set(codes) <= set(KNOWN) and all(c["expect"].get("failure") == "check" for c in cases) else None
+
+
 def judge_claims(path, text, cases, tmp):
     failures = {f: {c["expect"]["failure"] for c in cs if c["expect"].get("failure", "check") != "check"} for f, cs in cases.items()}
     found, repeats = verdicts(text, tmp)
@@ -212,7 +217,9 @@ def judge_claims(path, text, cases, tmp):
         # one in a function at the top counts here for all. So unless this is
         # clear already, the function is asked for by itself.
         if outcomes[f][0] != EXPECTED and (repeats or found[f]):
-            outcomes[f] = judge(path, f, failures[f], verdicts(F.alone(text, f), tmp)[0][f])
+            found[f] = verdicts(F.alone(text, f), tmp)[0][f]
+            outcomes[f] = judge(path, f, failures[f], found[f])
+        outcomes[f] += (known(found[f], cases[f]) if outcomes[f][0] == UNEXPECTED else None,)
     return outcomes
 
 
@@ -250,13 +257,11 @@ def on_evm(path, text, cases, tmp, compiled=None):
                 raise F.Broken("reachc refuses the program, and not a function: " + e.detail)
             for f, xs in found.items():
                 statuses = {x["status"] for x in xs}
-                never = all(c["expect"].get("failure") == "check" for c in cases[f])
                 why = "%s: %s" % (xs[0]["code"], xs[0]["message"][:200])
                 if statuses <= {"timeout", "unknown"}:
                     refused[f] = (TIMEOUT if "timeout" in statuses else UNKNOWN, why, None)
                 else:
-                    known = xs[0]["code"] if {x["code"] for x in xs} <= set(KNOWN) and never else None
-                    refused[f] = (UNEXPECTED, why, known)
+                    refused[f] = (UNEXPECTED, why, known({x["code"] for x in xs}, cases[f]))
     # As the interpreter reads the source that was compiled, or was meant to be.
     start, calls = F.asked(source, WORDS)
     given = [{"number": n, "steps": [start] + [c for c in calls if c["action"] == f]} for n, f in enumerate(names)]
@@ -303,8 +308,8 @@ def one_program(seed, kind, out, text=None, compiled=None):
     r = {"seed": seed, "kind": kind, "sourceSha256": hashlib.sha256(text.encode()).hexdigest(), "functions": text.count("on api Ops."),
          "cases": 0, "model": {}, "verifier": {}, "evm": {}, "evmAccepted": 0, "claimsProved": 0, "findings": []}
 
-    def finding(where, outcome, what, function=None, known=None):
-        r["findings"].append({"where": where, "outcome": outcome, "function": function, "what": what, "known": known})
+    def finding(where, outcome, what, function=None, understood=None):
+        r["findings"].append({"where": where, "outcome": outcome, "function": function, "what": what, "known": understood})
         if function:
             with open(os.path.join(out, "findings", "%s-%d-%s.verum" % (kind, seed, function)), "w") as f:
                 f.write(F.alone(text, function))
@@ -325,10 +330,10 @@ def one_program(seed, kind, out, text=None, compiled=None):
             cases = F.recorded(fixture)
             if kind == "claims":
                 outcomes = judge_claims(path, text if compiled is None else compiled, cases, tmp)
-                r["verifier"] = tally(o for o, _ in outcomes.values())
-                for f, (o, why) in outcomes.items():
+                r["verifier"] = tally(o for o, _, _ in outcomes.values())
+                for f, (o, why, understood) in outcomes.items():
                     if why:
-                        finding("verifier", o, why, f)
+                        finding("verifier", o, why, f, understood)
             else:
                 if compiled is not None:
                     with open(os.path.join(tmp, "compiled.verum"), "w") as f:
@@ -336,8 +341,8 @@ def one_program(seed, kind, out, text=None, compiled=None):
                 refused, r["evm"], r["evmAccepted"], r["claimsProved"], bad = on_evm(
                     path, text, cases, tmp, compiled and os.path.join(tmp, "compiled.verum"))
                 r["verifier"] = tally([o for o, _, _ in refused.values()] + [AGREES] * (r["functions"] - len(refused)))
-                for f, (o, why, known) in refused.items():
-                    finding("verifier", o, why, f, known)
+                for f, (o, why, understood) in refused.items():
+                    finding("verifier", o, why, f, understood)
                 for f, why in bad:
                     finding("evm", DISAGREES, why, f)
         except (F.Broken, D.Stop, OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as e:
@@ -605,6 +610,9 @@ def self_test(out):
     got, r = outcomes("guarded", dead, "verifier")
     expect("a constant that is no UInt, in code that never runs", got, {UNEXPECTED: 1, AGREES: 1})
     expect("  is known, so the exit code is", exit_code(r["findings"]), 0)
+    got, r = outcomes("claims", dead, "verifier")
+    expect("  and so it is where claims are judged", (got, exit_code(r["findings"])), ({UNEXPECTED: 1, AGREES: 1}, 0))
+    expect("  but not for a function that can be called", known({"RC0000"}, [{"expect": {"value": 1}}]), None)
 
     got, _ = outcomes("claims", program("as k { k(a - b)", "as k { k(a % 7)"), "verifier")
     expect("a claim that is false, and none", got, {EXPECTED: 1, AGREES: 1})
