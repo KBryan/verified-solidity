@@ -4,7 +4,26 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.17: 2026/12
+
+This version corrects two mistakes in the compiler.
+**Contracts that are already deployed keep them.**
+
++ With verified arithmetic, an operation on two numbers of the program was not verified.
+  This affects a program, `.rsh` or `.verum`, in which such an operation has no result as a `{!rsh} UInt`, such as `{!rsh} 3 - 7` inside a longer calculation.
+  Compile it again with this version: if it is refused with `sub wraparound`, `add overflow` or `mul overflow` at such an operation, the deployed contract uses the result that integers without limits give, so check whether that is what you meant.
+  If it still verifies, the contract does not have to be replaced because of this.
++ An array could be read or written in a branch that was not taken, and the contract then refused the call.
+  This affects a program, `.rsh` or `.verum`, that reads or writes an array, at an index that is not constant, in a conditional expression or in an `{!rsh} if` that only computes a value.
+  It can verify in both versions, so whether it verifies says nothing about the deployed contract.
+  Look for calls whose index can be outside of the array, or compile again and replace the contract.
+
+Before you change to this version:
+
++ A program with such an operation on two numbers is refused.
++ A program with arrays in its branches can have more theorems to prove than before.
+
+The changes are:
 
 + 2026/12/27: The new field `vr_deploys` in `verify.json` names each app that this one deploys, with the companion contracts of that app that are not proven.
   Before, with `--companion-check=warn`, only the report of the deployed app showed them.

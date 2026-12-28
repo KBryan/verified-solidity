@@ -1,6 +1,6 @@
 # Proof matrix
 
-Status on 2026-12-27, for `verum-core/1` and compiler 0.1.16.
+Status on 2026-12-27, for `verum-core/1` and compiler 0.1.17.
 [production-correspondence.md](production-correspondence.md) says more about the last column.
 
 | Class | Means |
