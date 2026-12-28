@@ -1,0 +1,31 @@
+{
+  "model": "../../../smartbugs/ports/front_running-erc20/mistake.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "transfer(address,uint256)": "compared",
+    "approve(address,uint256)": "compared",
+    "transferFrom(address,address,uint256)": "compared",
+    "balanceOf(address)": "view",
+    "allowance(address,address)": "view"
+  },
+  "accepted": [
+    {
+      "function": "transfer(address,uint256)",
+      "kind": "only-model-accepts",
+      "when": "to the address zero",
+      "reason": "the contract refuses the address zero, to protect against a slip; the model has no such rule"
+    },
+    {
+      "function": "approve(address,uint256)",
+      "kind": "only-model-accepts",
+      "when": "to the address zero",
+      "reason": "the contract refuses the address zero, to protect against a slip; the model has no such rule"
+    },
+    {
+      "function": "transferFrom(address,address,uint256)",
+      "kind": "only-model-accepts",
+      "when": "to the address zero",
+      "reason": "the contract refuses the address zero, to protect against a slip; the model has no such rule"
+    }
+  ]
+}

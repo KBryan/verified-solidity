@@ -1,0 +1,7 @@
+{
+  "model": "../../../smartbugs/ports/time_manipulation-crowdsale/mistake.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "isSaleFinished()": "compared"
+  }
+}

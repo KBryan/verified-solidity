@@ -1,0 +1,16 @@
+{
+  "model": "../models/airdrop.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "airDrop()": "compared",
+    "tokenBalance(address)": "view"
+  },
+  "accepted": [
+    {
+      "function": "airDrop()",
+      "kind": "only-model-accepts",
+      "when": "does not support the token",
+      "reason": "the contract asks its caller whether it supports the token, and the model has no such rule"
+    }
+  ]
+}

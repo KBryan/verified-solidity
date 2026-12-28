@@ -1,0 +1,26 @@
+{
+  "model": "../models/wallet.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "receive": "compared",
+    "fallback": "compared",
+    "Put(uint256)": "compared",
+    "Collect(uint256)": "compared",
+    "Acc(address)": "view",
+    "MinSum()": "view"
+  },
+  "accepted": [
+    {
+      "function": "Collect(uint256)",
+      "kind": "only-target-accepts",
+      "when": "more than they have",
+      "reason": "the contract does nothing instead of refusing"
+    },
+    {
+      "function": "Collect(uint256)",
+      "kind": "only-target-accepts",
+      "when": "too early",
+      "reason": "the contract does nothing instead of refusing"
+    }
+  ]
+}

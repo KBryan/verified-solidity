@@ -1,0 +1,330 @@
+{
+ "reentrancy-dep_bank": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2629,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "Collect(uint256)": 1378,
+    "Deposit()": 2048,
+    "fallback": 639,
+    "receive": 1306
+   },
+   "differences": [],
+   "ignored": [
+    "Initialized()",
+    "SetLogFile(address)",
+    "SetMinSum(uint256)"
+   ],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2587,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "Collect(uint256)": 1291,
+    "Deposit()": 2002,
+    "fallback": 629,
+    "receive": 1286
+   },
+   "differences": [
+    {
+     "calls": 3,
+     "function": "Collect(uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": false,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [
+    "Initialized()",
+    "SetLogFile(address)",
+    "SetMinSum(uint256)"
+   ],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "toldApart": true
+ },
+ "reentrancy-eth_vault": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "CashOut(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2192,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "CashOut(uint256)": 1815,
+    "Deposit()": 2048,
+    "fallback": 639,
+    "receive": 1306
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "CashOut(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2158,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "CashOut(uint256)": 1742,
+    "Deposit()": 2007,
+    "fallback": 631,
+    "receive": 1293
+   },
+   "differences": [
+    {
+     "calls": 3,
+     "function": "CashOut(uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": false,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "toldApart": true
+ },
+ "reentrancy-modifier": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "airDrop()",
+     "kind": "only-model-accepts",
+     "times": 3991,
+     "when": "does not support the token"
+    }
+   ],
+   "acceptedByBoth": {
+    "airDrop()": 985
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "airDrop()",
+     "kind": "only-model-accepts",
+     "times": 3991,
+     "when": "does not support the token"
+    }
+   ],
+   "acceptedByBoth": {
+    "airDrop()": 985
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "missed",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "toldApart": false
+ },
+ "reentrancy-private_bank": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "CashOut(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2192,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "CashOut(uint256)": 1815,
+    "Deposit()": 2048,
+    "fallback": 639,
+    "receive": 1306
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "CashOut(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2158,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "CashOut(uint256)": 1742,
+    "Deposit()": 2007,
+    "fallback": 631,
+    "receive": 1293
+   },
+   "differences": [
+    {
+     "calls": 3,
+     "function": "CashOut(uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": false,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "toldApart": true
+ },
+ "reentrancy-private_deposit": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "CashOut(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2149,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "CashOut(uint256)": 1858,
+    "Deposit()": 2048,
+    "fallback": 639,
+    "receive": 1306
+   },
+   "differences": [],
+   "ignored": [
+    "setLog(address)"
+   ],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "CashOut(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2114,
+     "when": "more than they have"
+    }
+   ],
+   "acceptedByBoth": {
+    "CashOut(uint256)": 1779,
+    "Deposit()": 2006,
+    "fallback": 629,
+    "receive": 1291
+   },
+   "differences": [
+    {
+     "calls": 3,
+     "function": "CashOut(uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": false,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [
+    "setLog(address)"
+   ],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "toldApart": true
+ },
+ "reentrancy-wallet": {
+  "Corrected": {
+   "accepted": [
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2760,
+     "when": "more than they have"
+    },
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 177,
+     "when": "too early"
+    }
+   ],
+   "acceptedByBoth": {
+    "Collect(uint256)": 1070,
+    "Put(uint256)": 2048,
+    "fallback": 639,
+    "receive": 1306
+   },
+   "differences": [],
+   "ignored": [],
+   "outcome": "agrees",
+   "skipped": 0,
+   "status": "no-difference-found"
+  },
+  "Original": {
+   "accepted": [
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 2669,
+     "when": "more than they have"
+    },
+    {
+     "function": "Collect(uint256)",
+     "kind": "only-target-accepts",
+     "times": 169,
+     "when": "too early"
+    }
+   ],
+   "acceptedByBoth": {
+    "Collect(uint256)": 971,
+    "Put(uint256)": 1974,
+    "fallback": 620,
+    "receive": 1266
+   },
+   "differences": [
+    {
+     "calls": 2,
+     "function": "Collect(uint256)",
+     "kind": "reentering-differs",
+     "usesPrivileged": false,
+     "when": "from inside"
+    }
+   ],
+   "ignored": [],
+   "outcome": "found",
+   "skipped": 0,
+   "status": "difference"
+  },
+  "toldApart": true
+ }
+}

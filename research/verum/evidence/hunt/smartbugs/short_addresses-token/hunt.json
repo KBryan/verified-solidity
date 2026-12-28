@@ -1,0 +1,8 @@
+{
+  "model": "../../../smartbugs/ports/short_addresses-token/port.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "sendCoin(address,uint256)": "compared",
+    "getBalance(address)": "view"
+  }
+}

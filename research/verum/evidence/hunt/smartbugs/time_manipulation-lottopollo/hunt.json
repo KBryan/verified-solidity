@@ -1,0 +1,8 @@
+{
+  "model": "../../../smartbugs/ports/time_manipulation-lottopollo/mistake.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "draw(uint256)": "compared",
+    "randomGen()": "view"
+  }
+}

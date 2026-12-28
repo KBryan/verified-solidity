@@ -1,0 +1,20 @@
+{
+  "model": "../models/bank.verum",
+  "adapter": "Adapter.sol",
+  "functions": {
+    "receive": "compared",
+    "fallback": "compared",
+    "Deposit()": "compared",
+    "CashOut(uint256)": "compared",
+    "balances(address)": "view",
+    "MinDeposit()": "view"
+  },
+  "accepted": [
+    {
+      "function": "CashOut(uint256)",
+      "kind": "only-target-accepts",
+      "when": "more than they have",
+      "reason": "the contract does nothing instead of refusing"
+    }
+  ]
+}
