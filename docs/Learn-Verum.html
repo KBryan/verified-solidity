@@ -1469,7 +1469,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
   <i class="k">call</i> <i class="t">Guest</i>.wave() <i class="k">as</i> answer { answer(<i class="n">42</i>) }
 }</code></pre></figure><h2 id="example-hello-refused">The version that is refused</h2><p>The view is declared as a number and given text.</p><div class="out"><p><b>Invalid program</b> <code>invalid_program</code></p><p class="at">Line 10: <code>Host publishes () { Hello.greeting = "Hello, Verum" }</code></p><p>These types are mismatched:
   expected: UInt from &lt;builtin&gt;
-       got: Bytes(12) from ./rejected-type.verum:11:35:string</p></div><details class="more"><summary>Show that program</summary><figure class="code"><figcaption><span class="no">Refused</span><span><a href="https://github.com/KBryan/verified-solidity/blob/main/examples/verum/01-hello/rejected-type.verum">examples/verum/01-hello/rejected-type.verum</a></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
+       got: Bytes(12) from ./rejected-type.verum:10:35:string</p></div><details class="more"><summary>Show that program</summary><figure class="code"><figcaption><span class="no">Refused</span><span><a href="https://github.com/KBryan/verified-solidity/blob/main/examples/verum/01-hello/rejected-type.verum">examples/verum/01-hello/rejected-type.verum</a></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
 <i class="c">// A type error: the view holds a number, and is given text.</i>
 
 <i class="k">protocol</i> main {

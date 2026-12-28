@@ -44,9 +44,9 @@ MINIMUM = 87
 SITE = "https://kbryan.github.io/verified-solidity/"
 REPO = re.compile(r"https://github\.com/KBryan/verified-solidity/(blob|tree)/main/([^#?]+)(#.*)?$")
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
-# Not the reason for a refusal, and can change when nothing else does: the place
-# of an expression inside a message, and the numbers of the compiler's names.
-PLACE = re.compile(r"\S+\.verum:\d+:\d+")
+# Not the reason for a refusal: the name of the file in a message, which is not
+# the one used here, and the numbers of the compiler's names.
+PLACE = re.compile(r"\S+\.verum(:\d+:\d+)")
 MADE_UP = re.compile(r"\bv\d+\b")
 # The compiler writes `total/977` for a variable called `total` (a division has
 # spaces), and `p$` for the value of a Map.reduce, which the guide calls `sum`.
@@ -238,7 +238,7 @@ def write_imports(text, program, snippets, where):
 
 def same(guide, compiler):
     compiler = NUMBERED.sub("", compiler or "").replace(REDUCTION, "sum")
-    guide, compiler = (MADE_UP.sub("v", PLACE.sub("PLACE", squeeze(x))) for x in (guide, compiler))
+    guide, compiler = (MADE_UP.sub("v", PLACE.sub(r"FILE\1", squeeze(x))) for x in (guide, compiler))
     return guide == compiler
 
 
