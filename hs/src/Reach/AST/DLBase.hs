@@ -1223,21 +1223,40 @@ instance IsPure PrimOp where
     MUL_DIV PV_Safe -> False
     _ -> True
 
--- | Whether an operation is valid only for some arguments, so it cannot be
--- moved to where they have not been checked: whatever its `PrimVM` is, because
--- `PV_Veri` means that the check was a claim at its place in the program.
-hasSideCondition :: PrimOp -> Bool
-hasSideCondition = \case
-  ADD {} -> True
-  SUB {} -> True
-  MUL {} -> True
-  DIV {} -> True
-  MOD {} -> True
-  UCAST {} -> True
-  MUL_DIV {} -> True
-  UINT_TO_BYTES {} -> True
-  BYTESDYN_SLICE {} -> True
-  _ -> False
+-- | Whether something is valid only for some arguments, so it cannot be moved
+-- to where they have not been checked.
+class HasSideCondition a where
+  hasSideCondition :: a -> Bool
+
+instance HasSideCondition a => HasSideCondition [a] where
+  hasSideCondition = any hasSideCondition
+
+-- Whatever its `PrimVM` is, because `PV_Veri` means that the check was a claim
+-- at its place in the program.
+instance HasSideCondition PrimOp where
+  hasSideCondition = \case
+    ADD {} -> True
+    SUB {} -> True
+    MUL {} -> True
+    DIV {} -> True
+    MOD {} -> True
+    UCAST {} -> True
+    MUL_DIV {} -> True
+    UINT_TO_BYTES {} -> True
+    BYTESDYN_SLICE {} -> True
+    _ -> False
+
+-- Both networks refuse to read or write outside of an array
+instance HasSideCondition DLExpr where
+  hasSideCondition = \case
+    DLE_PrimOp _ op _ -> hasSideCondition op
+    DLE_ArrayRef _ a i -> not $ inBounds a i
+    DLE_ArraySet _ a i _ -> not $ inBounds a i
+    _ -> False
+    where
+      inBounds a = \case
+        DLA_Literal (DLL_Int _ _ i) -> 0 <= i && i < snd (argArrTypeLen a)
+        _ -> False
 
 instance IsPure DLExpr where
   isPure = \case
@@ -1545,6 +1564,20 @@ instance IsPure DLStmt where
     DL_Only _ _ b -> isPure b
     DL_MapReduce _ _ _ _ _ _ _ _ f -> isPure f
 
+instance HasSideCondition DLStmt where
+  hasSideCondition = \case
+    DL_Nop _ -> False
+    DL_Let _ _ de -> hasSideCondition de
+    DL_ArrayMap _ _ _ _ _ f -> hasSideCondition f
+    DL_ArrayReduce _ _ _ _ _ _ _ f -> hasSideCondition f
+    DL_Var {} -> False
+    DL_Set {} -> False
+    DL_LocalDo _ _ k -> hasSideCondition k
+    DL_LocalIf _ _ _ t f -> hasSideCondition [t, f]
+    DL_LocalSwitch _ _ (SwitchCases m) -> hasSideCondition $ map sc_k $ M.elems m
+    DL_Only _ _ b -> hasSideCondition b
+    DL_MapReduce _ _ _ _ _ _ _ _ f -> hasSideCondition f
+
 mkCom :: (DLStmt -> k -> k) -> DLStmt -> k -> k
 mkCom mk m k =
   case m of
@@ -1568,6 +1601,11 @@ instance IsPure DLTail where
     DT_Return {} -> True
     DT_Com s t -> isPure s && isPure t
 
+instance HasSideCondition DLTail where
+  hasSideCondition = \case
+    DT_Return {} -> False
+    DT_Com s t -> hasSideCondition s || hasSideCondition t
+
 dtReplace :: (DLStmt -> b -> b) -> b -> DLTail -> b
 dtReplace mkk nk = \case
   DT_Return _ -> nk
@@ -1587,6 +1625,9 @@ instance Pretty DLBlock where
 
 instance IsPure DLBlock where
   isPure (DLBlock _ _ t _) = isPure t
+
+instance HasSideCondition DLBlock where
+  hasSideCondition (DLBlock _ _ t _) = hasSideCondition t
 
 data DLinExportBlock a
   = DLinExportBlock SrcLoc (Maybe [DLVarLet]) a

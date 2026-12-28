@@ -225,7 +225,8 @@ jobs:
             "erc8001-atomic-swap:--companion-check off" \
             "sol-loop-aliasing:" \
             "sol-map-read-before-write:" \
-            "sol-range-map-writes:"; do
+            "sol-range-map-writes:" \
+            "array-read-in-branch:"; do
             ex="${spec%%:*}"
             flags="${spec#*:}"
             echo "::group::$ex"
@@ -315,6 +316,16 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-loop-budget
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          ./algod-test/run.py
+
+      # An array must be read only in the branch that is taken.
+      - name: Test the guarded array reads of an Algorand contract on a node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/array-read-in-branch
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 

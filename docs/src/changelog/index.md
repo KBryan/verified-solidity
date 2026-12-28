@@ -6,6 +6,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/27: An array is read or written in a branch only when that branch is taken.
+  Before, `{!rsh} i < 3 ? a[i] : 7` could read the array before it checked `{!rsh} i < 3`, in `.rsh` and `.verum` programs.
+  With an index outside of the array, the contract then refused the call instead of using the other value.
+  This affects Algorand, and Ethereum when the value that is read is used more than once, or is read in a function given to `{!rsh} map`.
+  Nothing false was proved because of it, but a call that is refused can leave a contract stuck.
+  Contracts that are already deployed keep the problem: compile again a program that reads or writes an array, at an index that is not constant, in a conditional expression or in an `{!rsh} if` that only computes a value.
 + 2026/12/27: The examples `api-call`, `nft-auction-api`, `simple-nft-auction` and `timeoutception` verify with `{!cmd} reach sol` again.
   They add to the time, which needs a bound since 0.1.16.
 + 2026/12/27: `--verum-only` refuses a program, with @{seclink("RP0015")}, unless it and everything it imports are `.verum` files.
