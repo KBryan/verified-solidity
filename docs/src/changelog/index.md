@@ -6,6 +6,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/27: **Security:** where arithmetic is verified, as with `{!cmd} reach sol` and in Verum, arithmetic on two numbers of the program is verified too.
+  Before, the compiler computed it on integers without limits and claimed nothing, so `{!rsh} (3 - 7) + 9` was accepted as `{!rsh} 5`, and `{!rsh} assert(3 - 7 < 0)` was proved.
+  Such a program is now refused with `sub wraparound`, `add overflow` or `mul overflow`.
+  A program without such an operation gives the same contract as before.
+  A division of a number by `{!rsh} 0` stopped the compiler with an internal error.
+  Now it is refused with `div by zero`, or, where arithmetic is not verified, fails when it is reached.
 + 2026/12/27: The examples `api-call`, `nft-auction-api`, `simple-nft-auction` and `timeoutception` verify with `{!cmd} reach sol` again.
   They add to the time, which needs a bound since 0.1.16.
 + 2026/12/27: `--verum-only` refuses a program, with @{seclink("RP0015")}, unless it and everything it imports are `.verum` files.

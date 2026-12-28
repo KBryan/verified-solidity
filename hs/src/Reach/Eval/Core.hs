@@ -2423,7 +2423,7 @@ evalPrimOp sp sargs = do
           [lhs, SLV_Int _ mt 1] | mtOkay mt lhs -> static lhs
           [SLV_Int _ mt 0, rhs] | mtOkay mt rhs -> static $ zero $ uintTyM rhs
           [lhs, SLV_Int _ mt 0] | mtOkay mt lhs -> static $ zero $ uintTyM lhs
-          _ -> nn2n (*)
+          _ -> arith (const True) (*)
   case sp of
     S_UCAST to trunc _ -> do
       case args of
@@ -2465,7 +2465,7 @@ evalPrimOp sp sargs = do
     S_SUB _ -> goSub
     S_MUL _ -> goMul
     S_DIV _ -> goDiv
-    S_MOD _ -> nn2n (mod)
+    S_MOD _ -> arith (/= 0) mod
     S_PLT -> nn2b (<)
     S_PLE -> nn2b (<=)
     S_PEQ ->
@@ -2531,6 +2531,9 @@ evalPrimOp sp sargs = do
       [x, y, z]
         | x == z -> static y
         | y == z -> static x
+      [_, _, SLV_Int _ _ 0] -> do
+        dom <- arg1ty 3
+        make_var [dom, dom, dom] dom args
       _ -> nnn2n (\a b c -> (a * b) `div` c)
       where
         mtOkay2 x y z = mtOkay x y && mtOkay x z && mtOkay (uintTyM y) z
@@ -2586,15 +2589,15 @@ evalPrimOp sp sargs = do
       case args of
         [SLV_Int _ mt 0, rhs] | mtOkay mt rhs -> static rhs
         [lhs, SLV_Int _ mt 0] | mtOkay mt lhs -> static lhs
-        _ -> nn2n (+)
+        _ -> arith (const True) (+)
     goSub = do
       case args of
         [lhs, SLV_Int _ mt 0] | mtOkay mt lhs -> static lhs
-        _ -> nn2n (-)
+        _ -> arith (const True) (-)
     goDiv = do
       case args of
         [lhs, SLV_Int _ mt 1] | mtOkay mt lhs -> static lhs
-        _ -> nn2n (div)
+        _ -> arith (/= 0) div
     nn2b op =
       case args of
         [SLV_Int _ mt1 lhs, SLV_Int _ mt2 rhs] | mtOkay' mt1 mt2 -> do
@@ -2611,6 +2614,34 @@ evalPrimOp sp sargs = do
         _ -> do
           dom <- arg1ty 1
           make_var [dom] dom args
+    -- Arithmetic on two literals is done here only if it has a result: one that
+    -- divides by zero has none and, where arithmetic is verified, neither has
+    -- one whose exact result is not a UInt. That stays an operation, so that
+    -- its claim fails as it does for other arguments.
+    arith defined op =
+      case args of
+        [SLV_Int _ mt1 lhs, SLV_Int _ mt2 rhs] | mtOkay' mt1 mt2 -> do
+          verified <- claimed
+          let r = op lhs rhs
+          case defined rhs && (not verified || (0 <= r && r <= uint256_Max)) of
+            True -> nn2n op
+            False -> do
+              let dom = T_UInt $ fromMaybe UI_Word $ mtJoin mt1 mt2
+              make_var [dom, dom] dom args
+        _ -> nn2n op
+    -- Whether `make_var_` claims that this operation has a result.
+    claimed = case sp of
+      S_ADD pv -> given pv
+      S_SUB pv -> given pv
+      S_MUL pv -> given pv
+      S_DIV pv -> given pv
+      S_MOD pv -> given pv
+      _ -> return False
+      where
+        given = \case
+          Just PV_Veri -> return True
+          Just _ -> return False
+          Nothing -> readDlo dlo_verifyArithmetic
     nn2n op =
       case args of
         [SLV_Int _ mt1 lhs, SLV_Int _ mt2 rhs] | mtOkay' mt1 mt2 -> do

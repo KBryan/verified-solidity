@@ -1,0 +1,22 @@
+verum 0.1
+
+// Arithmetic on numbers of the program that has a result: also if it is more
+// than 2^64 - 1, and if what has none is in a branch that is never taken.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    ether: () -> UInt
+    largest: () -> UInt
+    small: () -> UInt
+    never: (UInt) -> UInt
+  }
+  Owner publishes () {
+    reduce () invariant balance() == 0 while true {
+      on api A.ether() as k { k(1_000_000_000_000_000_000 * 1_000_000_000); next () }
+      on api A.largest() as k { k(0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffe + 1); next () }
+      on api A.small() as k { k((9 - 7) * 3 + 17 / 5 - 17 % 5 + (4 - 4)); next () }
+      on api A.never(a) as k { k(if 1 > 2 { 7 / 0 } else { a }); next () }
+    }
+  }
+}
