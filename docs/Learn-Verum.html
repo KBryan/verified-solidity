@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Learn Verum</title>
+<meta name="description" content="Learn Verum, a small language for smart contracts that are proved before they become Solidity. A book, worked examples, exercises, a reference and an error index.">
+<link rel="canonical" href="https://kbryan.github.io/verified-solidity/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Learn Verum">
+<meta property="og:description" content="Learn Verum, a small language for smart contracts that are proved before they become Solidity. A book, worked examples, exercises, a reference and an error index.">
+<meta property="og:url" content="https://kbryan.github.io/verified-solidity/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Learn Verum">
+<meta name="twitter:description" content="Learn Verum, a small language for smart contracts that are proved before they become Solidity. A book, worked examples, exercises, a reference and an error index.">
 <meta name="claude:search" content="The full guide to Verum, a verified smart contract language: a 16-chapter book, 16 worked examples, 12 exercises with solutions, a language reference, an error index and toolchain notes. Readers pick a page from the top menu or search. Pink and teal documentation site, similar to Rust's learn page, the Rust book and Rustlings.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=IBM+Plex+Mono:wght@400;600&display=swap">
 <style>
@@ -4192,6 +4201,7 @@ const er=[...document.querySelectorAll('.errs li')];er.forEach((l,n)=>l.id='erro
 const ef=()=>{const q=$('ef').value.trim().toLowerCase();let n=0;er.forEach(l=>{const y=l.textContent.toLowerCase().includes(q);l.hidden=!y;n+=y});$('ec').textContent=q?(n?n+' of '+er.length+' messages':'No message has that word.'):''};$('ef').oninput=ef
 function route(){
   const id=location.hash.slice(1),el=(id&&$(id))||$('learn'),v=el.closest('.view')||$('learn')
+  document.title=(v.id==='learn'?'':v.dataset.t+' - ')+'Learn Verum'
   views.forEach(x=>x.hidden=x!==v);if(el.hidden){$('ef').value='';ef()}
   document.querySelectorAll('.top nav a').forEach(a=>a.dataset.n===v.dataset.g?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))
   $('hits').hidden=true;$('q').value=''
