@@ -1,6 +1,6 @@
 MAJOR=0
 MINOR=1
-PATCH=16
+PATCH=17
 # ^ when you change this, reset DRAFT to 0
 DRAFT=0
 # ^ when you change this, add an `rcHead` line to docs/src/changelog/index.md

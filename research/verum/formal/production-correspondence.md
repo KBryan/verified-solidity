@@ -1,6 +1,6 @@
 # The model and the production compiler
 
-Status on 2026-12-27, for `verum-core/1` and compiler 0.1.16 with the corrections listed under "Next release" in the [changelog](../../../docs/src/changelog/index.md).
+Status on 2026-12-27, for `verum-core/1` and compiler 0.1.17.
 
 The [proof matrix](proof-matrix.md) says what is proved of the model.
 This document says what connects the model to `reachc`, what kind of evidence each connection is, and where there is none.
