@@ -3831,6 +3831,18 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <li><strong>Imported <code>.rsh</code> files.</strong> Verum's refusals don't apply inside them.</li>
 <li><strong>The tools.</strong> The compiler, Z3, <code>solc</code> and the chain are trusted. The proof is about your program. Its translation to Solidity is tested, not proved.</li>
 </ul>
+<h2 id="guarantees-reentrancy">Reentrancy</h2>
+<p>A reentrant call comes back into a contract while one of its functions is still running. In Solidity you stop it with <code>nonReentrant</code>. Verum has no word for that, because the compiler does it.</p>
+<p><strong>What the contract does.</strong> If a program pays ether, uses a token or calls another contract, each of its steps holds a lock until the new state is saved. Until then, every call that would start another step reverts, whichever function it calls. While ether or a token is being sent, views revert too, so nobody can read the state from before the step. The lock adds about 3,200 gas to a step.</p>
+<p><strong>What is proved.</strong> Not this. The lock is a check on chain. The proofs are about steps that run one at a time, and the lock is what makes that true of the contract. Tests attack it through each function that starts a step.</p>
+<p><strong>ERC-777 and other tokens with hooks.</strong> Such a token calls the sender or the recipient during a transfer. The transfer works, but the hook can't start a step of your contract or read its views. If the hook insists and reverts, so does the whole step.</p>
+<p>These are still yours:</p>
+<ul>
+<li><strong>Views during a call to another contract.</strong> You can only make such a call through a <a href="#book-modules-reaching-below-verum">Reach module</a>. The other contract can't start a step, but it can read your views, and they show the state from before the step. This is read-only reentrancy. Don't call a contract that relies on your views, directly or through others.</li>
+<li><strong>What another contract does.</strong> The lock protects only the contract that holds it. The other one is trusted to behave as declared.</li>
+<li><strong>Recipients who refuse.</strong> A recipient that reverts takes the whole step with it, and every other payment in the step. <a href="#book-races-losers-should-not-hold-up-winners">Let people collect what they are owed</a>.</li>
+<li><strong>Old contracts.</strong> Compilers before 0.1.14 don't hold the lock while a token is sent. In a test, such a contract was proved to allow at most three claims, and paid nine. A contract that is already deployed doesn't change.</li>
+</ul>
 <h2 id="guarantees-why-nothing-is-assumed-quietly">Why nothing is assumed quietly</h2>
 <p>These rules decide what goes into the language:</p>
 <ol>
@@ -4049,7 +4061,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 </tr>
 <tr>
 <td><code>nonReentrant</code></td>
-<td>Always on. No step starts while another runs</td>
+<td><a href="#guarantees-reentrancy">Always on</a>. No step starts while another runs</td>
 </tr>
 </tbody>
 </table>
