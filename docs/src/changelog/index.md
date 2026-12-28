@@ -6,6 +6,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/27: The new field `vr_deploys` in `verify.json` names each app that this one deploys, with the companion contracts of that app that are not proven.
+  Before, with `--companion-check=warn`, only the report of the deployed app showed them.
 + 2026/12/27: **Security:** where arithmetic is verified, as with `{!cmd} reach sol` and in Verum, arithmetic on two numbers of the program is verified too.
   Before, the compiler computed it on integers without limits and claimed nothing, so `{!rsh} (3 - 7) + 9` was accepted as `{!rsh} 5`, and `{!rsh} assert(3 - 7 < 0)` was proved.
   Such a program is now refused with `sub wraparound`, `add overflow` or `mul overflow`.
