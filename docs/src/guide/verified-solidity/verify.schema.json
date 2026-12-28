@@ -23,7 +23,7 @@
       "type": ["string", "null"]
     },
     "vr_deploys": {
-      "description": "Each app of the program that this one deploys, itself or through another one. This report is not about them: each has a report of its own. Reports made by 0.1.15 do not have this field.",
+      "description": "Each app of the program that this one deploys, itself or through another one. This report is not about them: each has a report of its own. Reports made by 0.1.16 and before do not have this field.",
       "type": "array",
       "items": {
         "description": "An app that is deployed.",
