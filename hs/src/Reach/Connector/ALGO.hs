@@ -900,9 +900,6 @@ opt_peep1 = \case
   (TCode "b==" []) : (TCode "!" []) : l -> (TCode "b!=" []) : l
   (TInt 0) : (TCode "!=" []) : (TCode "assert" []) : l ->
     (TCode "assert" []) : l
-  (TCode "*" []) : (TInt x) : (TCode "/" []) : (TInt y) : l
-    | x == y ->
-      l
   (TExtract x 8) : (TCode "btoi" []) : l ->
     (TInt $ fromIntegral x) : (TCode "extract_uint64" []) : l
   x@(TInt _) : (TInt 8) : (TCode "extract3" []) : (TCode "btoi" []) : l ->
