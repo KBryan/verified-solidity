@@ -11,7 +11,7 @@ fn following(s: UInt, acc: UInt) -> UInt {
 
 protocol main {
   setOptions({ connectors: [ALGO] })
-  participant Admin {}
+  participant Admin { }
   api Ops by anyone {
     reduced: (UInt) -> UInt
     mapped: (UInt) -> Array(UInt, 3)
