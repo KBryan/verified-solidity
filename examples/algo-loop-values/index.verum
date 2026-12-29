@@ -1,0 +1,45 @@
+verum 0.1
+
+// In every loop here, a value from outside of it is last used before
+// `following` defines `t`. The next iteration needs that value again, so `t`
+// may not replace it.
+
+fn following(s: UInt, acc: UInt) -> UInt {
+  let t = 1000 * s + acc % 1000
+  s + t % 2 + t % 3
+}
+
+protocol main {
+  setOptions({ connectors: [ALGO] })
+  participant Admin {}
+  api Ops by anyone {
+    reduced: (UInt) -> UInt
+    mapped: (UInt) -> Array(UInt, 3)
+    nested: (UInt) -> Array(UInt, 3)
+  }
+
+  Admin publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.reduced(x) as k {
+          let y = x % 10
+          let r = Array.range(3) |> Array.reduce(0, fn(acc, i) => following(if i < y { y } else { 0 }, acc))
+          assert(r < 13)
+          k(r)
+          next ()
+        }
+        on api Ops.mapped(x) as k {
+          let y = x % 10
+          k(Array.range(3) |> Array.map(fn(i) => following(if i < y { y } else { 0 }, i)))
+          next ()
+        }
+        on api Ops.nested(x) as k {
+          let y = x % 10
+          k(Array.range(3) |> Array.map(fn(i) =>
+            Array.range(3) |> Array.reduce(i, fn(acc, j) => following(if j < y { y } else { i }, acc))))
+          next ()
+        }
+      }
+  }
+}

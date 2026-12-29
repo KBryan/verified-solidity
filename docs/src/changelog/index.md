@@ -4,6 +4,15 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/29: **Security:** On Algorand, `{!rsh} Array.map` and `{!rsh} Array.reduce` could read a wrong value after their first iteration.
+  A value from outside of the loop could lose its place to a variable of the loop's body, in `.rsh` and `.verum` programs.
+  The program still verified, but the contract could give wrong results, break what was proved, or refuse calls.
+  Ethereum is not affected.
+  **Contracts that are already deployed keep the problem**: compile again a program with such a loop, and compare the TEAL.
+  If it changed, check whether the deployed contract relies on the result of the loop.
+
 ## 0.1.18: 2026/12
 
 This version corrects a mistake in the verifier: it could accept a false claim that a secret is `{!rsh} unknowable`.

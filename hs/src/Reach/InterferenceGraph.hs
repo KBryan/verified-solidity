@@ -412,6 +412,28 @@ instance IG DLArg where
 instance (Countable a) => IG (CInterval a) where
   ig = viaCount
 
+-- | These variables are used here, by code that is not otherwise in sight.
+newtype Live = Live DLVarS
+
+instance IG Live where
+  ig ls (Live vs) = S.union vs <$> ls
+
+-- | The body of a loop over an array, which runs many times.
+--
+-- What it reads from outside the loop is read again by the next iteration, so
+-- it is live until the end of the body, and not only until its last use there.
+-- Otherwise, a variable that the body defines after that use could get the same
+-- register, and the next iteration would read the wrong value. The same goes for
+-- the arrays, which are read at the start of each iteration.
+--
+-- What the loop itself defines (`bound`) is set again for each iteration, but
+-- the index is also read at the end, to increment it.
+igLoopBody :: [DLArg] -> DLBlock -> DLVarLet -> [DLVarLet] -> IGseq (IGseq (Seq [DLArg]) DLBlock) (IGseq DLVar Live)
+igLoopBody xs f i bound =
+  IGseq (IGseq (Seq xs) f) (IGseq (varLetVar i) (Live again))
+  where
+    again = S.difference (countsS xs <> countsS f) $ S.fromList $ map varLetVar bound
+
 instance IG DLStmt where
   ig ls = \case
     DL_Nop _ -> ls
@@ -420,12 +442,12 @@ instance IG DLStmt where
       igDef ls (countsS e) x
     DL_ArrayMap _ ans xs as i f -> do
       move ans f
-      ig ls (IGseq ans (IGseq (Par $ i : as) (IGseq (IGseq (Seq xs) f) (varLetVar i))))
+      ig ls (IGseq ans (IGseq (Par $ i : as) (igLoopBody xs f i $ i : as)))
     DL_ArrayReduce _ ans xs z b as i f -> do
       move b z
       move ans f
       move b f
-      ig ls (IGseq ans (IGseq z (IGseq (Par $ b : i : as) (IGseq (IGseq (varLetVar b) (IGseq (Seq xs) f)) (varLetVar i)))))
+      ig ls (IGseq ans (IGseq z (IGseq (Par $ b : i : as) (IGseq (varLetVar b) (igLoopBody xs f i $ b : i : as)))))
     DL_Var _ v -> ig ls (v2vl v)
     DL_Set _ v a -> do
       move v a
