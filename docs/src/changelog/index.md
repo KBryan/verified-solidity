@@ -4,6 +4,11 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/29: `{!rsh} <<` and `{!rsh} >>` work on Algorand, on `{!rsh} UInt` and `{!rsh} UInt256`.
+  Before, the compiler stopped with an internal error.
+
 ## 0.1.18: 2026/12
 
 This version corrects a mistake in the verifier: it could accept a false claim that a secret is `{!rsh} unknowable`.

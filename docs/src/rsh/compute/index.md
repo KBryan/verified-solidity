@@ -604,6 +604,10 @@ a < b
 Bitwise operations are not supported by all consensus networks and greatly decrease the efficiency of verification.
 :::
 
+A shift by the width of the type or more gives `{!rsh} 0`.
+The width of `{!rsh} UInt` is 256 bits on Ethereum and 64 bits on Algorand, and that of `{!rsh} UInt256` is always 256 bits.
+The bits that `{!rsh} <<` moves out of the type are lost, without an error.
+
 A @{defn("binary expression")} is written `{!rsh} EXPR_lhs BINOP EXPR_rhs`, where `{!rsh} EXPR_lhs` and `{!rsh} EXPR_rhs` are expressions and `{!rsh} BINOP` is one of the @{defn("binary operator")}s: `&& || + - * / % | & ^ << >> == != === !== > >= <= <`.
 Numeric operations, like `{!rsh} +` and `{!rsh} >`, only operate on numbers.
 Since all numbers in Reach are integers, operations like `{!rsh} /` truncate their result.
