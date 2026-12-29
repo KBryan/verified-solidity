@@ -337,6 +337,16 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
+      # The optimizer must not change what arithmetic gives.
+      - name: Test the arithmetic of an Algorand contract on a node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/algo-mul-div
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
+          ./algod-test/run.py
+
       # A shift must give the same as on Ethereum, also by 64 bits or more.
       - name: Test the shifts of an Algorand contract on a node
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
