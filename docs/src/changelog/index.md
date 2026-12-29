@@ -10,6 +10,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
   A contract could give a wrong result that breaks what was proved about it, or refuse a call.
   Ethereum is not affected.
   **Contracts that are already deployed keep the problem**: compile them again, and see if the `.teal` file changes.
++ 2026/12/29: **Security:** On Algorand, `{!rsh} Array.map` and `{!rsh} Array.reduce` could read a wrong value after their first iteration.
+  A value from outside of the loop could lose its place to a variable of the loop's body, in `.rsh` and `.verum` programs.
+  The program still verified, but the contract could give wrong results, break what was proved, or refuse calls.
+  Ethereum is not affected.
+  **Contracts that are already deployed keep the problem**: compile again a program with such a loop, and compare the TEAL.
+  If it changed, check whether the deployed contract relies on the result of the loop.
 + 2026/12/29: **Security:** On Algorand, a program that needs the size of a `{!rsh} BytesDyn` or `{!rsh} StringDyn` now gets a contract that refuses everything, also its own creation.
   Such a program was never supported, and there was only a warning.
   The contract that was emitted all the same used 32 bytes as the size, so it could cut a longer value without failing.
