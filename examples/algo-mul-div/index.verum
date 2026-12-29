@@ -1,0 +1,39 @@
+verum 0.1
+
+// The constant of each division is also the next value that is used.
+
+protocol main {
+  setOptions({ connectors: [ALGO] })
+  participant Admin { }
+  api Ops by anyone {
+    rem: (UInt, UInt) -> UInt
+    plus: (UInt, UInt) -> UInt
+    times: (UInt, UInt) -> UInt
+    less: (UInt, UInt) -> Bool
+  }
+
+  Admin publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.rem(x, y) as k {
+          let r = (x % 1000) * (y % 1000) / 8 % 8
+          assert(r < 8)
+          k(r)
+          next ()
+        }
+        on api Ops.plus(x, y) as k {
+          k((x % 1000) * (y % 1000) / 7 + 7)
+          next ()
+        }
+        on api Ops.times(x, y) as k {
+          k((x % 1000) * (y % 1000) / 7 * 7)
+          next ()
+        }
+        on api Ops.less(x, y) as k {
+          k((x % 1000) * (y % 1000) / 7 < 7)
+          next ()
+        }
+      }
+  }
+}

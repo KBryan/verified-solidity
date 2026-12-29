@@ -6,6 +6,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/29: **Security:** On Algorand, the optimizer removed a multiplication and a division if their result was used right before the constant that it was divided by, so `{!rsh} (x * y / 8) % 8` became `{!rsh} x % y`.
+  A contract could give a wrong result that breaks what was proved about it, or refuse a call.
+  Ethereum is not affected.
+  **Contracts that are already deployed keep the problem**: compile them again, and see if the `.teal` file changes.
 + 2026/12/29: Added `{!js} stdlib.lsh`, `{!js} stdlib.rsh`, `{!js} stdlib.lsh256` and `{!js} stdlib.rsh256` to the JavaScript standard library.
   The compiler already used the first two for `{!rsh} <<` and `{!rsh} >>`, so a shift that the frontend computed failed with a `TypeError`.
   A program with shifts needs both this version of the compiler and this version of the library.
