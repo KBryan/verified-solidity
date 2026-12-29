@@ -5,4 +5,4 @@ Verifying for generic connector
   Verifying when NO participants are honest
 Checked 5 theorems; No failures!
 WARNING: Compiler instructed to emit for Algorand, but we can statically determine that this program will not work on Algorand, because:
- * Uses a dynamically sized type, like BytesDyn or StringDyn.
+ * Uses a dynamically sized type, like BytesDyn or StringDyn. The contract for Algorand cannot be deployed: it refuses everything.

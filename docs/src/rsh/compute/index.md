@@ -418,6 +418,7 @@ Reach's @{defn("type")}s are represented in programs by the following identifier
   Bytes of fixed length and bytes of dynamic length are totally incompatible, but bytes of fixed length can be casted into `{!rsh} BytesDyn` with `{!rsh} BytesDyn` applied as a function.
 + @{ref("rsh", "StringDyn")} `{!rsh} StringDyn`, which denotes a string of UTF-8 code points of dynamic length.
   Strings and bytes are totally incompatible, but static bytes can be casted into dynamic strings with `{!rsh} StringDyn` applied as function.
+  Algorand does not support `{!rsh} BytesDyn` or `{!rsh} StringDyn` where their size matters, such as in the arguments of an API or a view: see @{seclink("RW0002")}.
 + @{ref("rsh", "Digest")} `{!rsh} Digest`, which denotes a digest.
 + @{ref("rsh", "Address")} `{!rsh} Address`, which denotes an account address.
 + @{ref("rsh", "Contract")} `{!rsh} Contract`, which denotes the identifying information of a contract.

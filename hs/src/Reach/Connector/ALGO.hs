@@ -562,12 +562,17 @@ typeSizeOf_ = \case
     r = return
     word = 8
 
+-- | Why a program that needs the size of a dynamically sized type is not
+-- supported. `compile_algo` looks for this, and emits `refuseAll`.
+dynTypeReason :: LT.Text
+dynTypeReason = "Uses a dynamically sized type, like BytesDyn or StringDyn. The contract for Algorand cannot be deployed: it refuses everything."
+
 maybeOrDynType :: Monad m => NotifyFm m -> a -> Maybe a -> m a
 maybeOrDynType notify d mx =
   case mx of
     Just x -> return x
     Nothing -> do
-      notify $ "Uses a dynamically sized type, like BytesDyn or StringDyn."
+      notify dynTypeReason
       return d
 
 typeSizeOf__ :: Monad m => NotifyFm m -> DLType -> m Integer
@@ -4466,6 +4471,13 @@ cp_shell x = do
   -- Library functions
   libDefns
 
+-- | A program that fails for every transaction, also the one that creates it.
+refuseAll :: [TEAL]
+refuseAll =
+  [ TComment INo "This program uses a dynamically sized type, which is not supported on Algorand."
+  , TCode "err" []
+  ]
+
 compile_algo :: (HasFunVars a, HasStateMap a, HasCounter a, HasALGOExitMode a, Compile a) => Bool -> SrcLoc -> Outputer -> IGd a -> IO ConnectorInfo
 compile_algo strict at disp x = do
   -- This is the final result
@@ -4597,7 +4609,11 @@ compile_algo strict at disp x = do
                   when showCost $ putStr msg
                   modifyIORef eRes $ M.insert "companionInfo" (AS.toJSON ci)
                   return ts'
-    void $ addProg lab =<< rec (0 :: Integer) False Nothing
+    ts <- rec (0 :: Integer) False Nothing
+    -- The size that was used for a dynamically sized type is made up, so the
+    -- code reads and writes the wrong bytes. That was not what was verified.
+    dynType <- S.member dynTypeReason <$> readIORef gFailuresR
+    void $ addProg lab $ if dynType then refuseAll else ts
   totalLen <- readIORef totalLenR
   when showCost $
     putStrLn $ "The program is " <> show totalLen <> " bytes."
