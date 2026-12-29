@@ -4,12 +4,26 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.18: 2026/12
+
+This version corrects a mistake in the verifier: it could accept a false claim that a secret is `{!rsh} unknowable`.
+**Contracts that are already deployed keep the problem.**
+Versions 0.1.14 to 0.1.17 have the mistake, and earlier ones can have it too.
+
+It affects a program, `.rsh` or `.verum`, that uses `{!rsh} unknowable` about a value that it computes more than once.
+Compile it again with this version:
+
++ If `{!rsh} unknowable` is now refused, read this as a leak: what the contract publishes can give the value away.
+  Check whether the deployed contract relies on that secret.
++ If it still verifies, the contract does not have to be replaced because of this.
+
+A program without `{!rsh} unknowable` is not affected.
+
+The changes are:
 
 + 2026/12/28: **Security:** `unknowable` accepted a false claim about a value that the program computes twice, if the other copy was published, and now rejects it.
   This affects `.verum` and `.rsh` programs, such as one that publishes `{!rsh} _s % 10` and claims that another `{!rsh} _s % 10` is unknowable.
   Only claims with `unknowable` were wrong: what is proved about balances, arithmetic and assertions is not affected.
-  If a program is now rejected, the claim was false: check whether a deployed contract relies on it.
 + 2026/12/27: Added `scripts/verum-hunt.py`, an experiment that looks for bugs in a deployed contract by comparing it with a proved Verum program on a local fork, and a guide (@{seclink("guide-verum-hunt")}).
   It found 5 of 19 known mistakes in contracts that others chose, so finding nothing does not show that a contract is safe.
 
