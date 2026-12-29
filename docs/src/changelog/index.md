@@ -10,6 +10,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
   A contract could give a wrong result that breaks what was proved about it, or refuse a call.
   Ethereum is not affected.
   **Contracts that are already deployed keep the problem**: compile them again, and see if the `.teal` file changes.
++ 2026/12/29: **Security:** On Algorand, `{!rsh} Array.map` and `{!rsh} Array.reduce` could read a wrong value after their first iteration.
+  A value from outside of the loop could lose its place to a variable of the loop's body, in `.rsh` and `.verum` programs.
+  The program still verified, but the contract could give wrong results, break what was proved, or refuse calls.
+  Ethereum is not affected.
+  **Contracts that are already deployed keep the problem**: compile again a program with such a loop, and compare the TEAL.
+  If it changed, check whether the deployed contract relies on the result of the loop.
 + 2026/12/29: Added `{!js} stdlib.lsh`, `{!js} stdlib.rsh`, `{!js} stdlib.lsh256` and `{!js} stdlib.rsh256` to the JavaScript standard library.
   The compiler already used the first two for `{!rsh} <<` and `{!rsh} >>`, so a shift that the frontend computed failed with a `TypeError`.
   A program with shifts needs both this version of the compiler and this version of the library.
