@@ -1,6 +1,6 @@
 # Compiler assurance
 
-Status on 2026-12-26.
+Status on 2026-12-28.
 
 ## Objective
 
@@ -17,6 +17,7 @@ What there is: tests that try to show that it does not, with a record of what th
 | [reference-interpreter.md](reference-interpreter.md) | What does a Verum program mean, independently of the compiler? |
 | [differential-testing.md](differential-testing.md) | Does the contract do that? What would this notice? |
 | [regression-matrix.md](regression-matrix.md) | Which mistakes were made in the verifier, and do they stay corrected? |
+| [../evidence/false-claims](../evidence/false-claims/README.md) | Does the verifier refuse false claims that nobody chose? |
 | [reproducibility.md](reproducibility.md) | Does somebody else get the same result from a report? |
 | [../compiler-correctness.md](../compiler-correctness.md) | What does "verified" rest on? |
 
@@ -55,7 +56,7 @@ The interpreter and the scripts are not in the trusted base: a mistake in them h
 | Pure expressions, records, data types, `match` | DIFFERENTIALLY_TESTED, TESTED | `02-calculator`, `04-inventory`, `operations` | Arrays are UNSUPPORTED by the interpreter |
 | `match` covers every case | ENFORCED | `hs/t/n/verum_match_missing.verum` | |
 | Names are immutable | ENFORCED | `hs/t/n/verum_shadow.verum`, `verum_var.verum` | |
-| Assertions, refinements and invariants hold | PROVED, DIFFERENTIALLY_TESTED | the interpreter checks each one as it runs | |
+| Assertions, refinements and invariants hold | PROVED, DIFFERENTIALLY_TESTED | the interpreter checks each one as it runs; [random false ones](../evidence/false-claims/README.md) are refused | Refinements are not among the random ones |
 | A claim that is not decided is not proved | ENFORCED, TESTED | [corrections](regression-matrix.md), `solver-undecided` | A cached answer is ASSUMED to be right |
 | Transfers are covered, and nothing is left at the end | PROVED, DIFFERENTIALLY_TESTED | `08-escrow`, `merchant-treasury` | Ether that is forced in is not counted |
 | The right account is paid | DIFFERENTIALLY_TESTED, TESTED | transfers and balances of every call | Not PROVED unless the program states it. That the program names the right account is UNKNOWN to every tool |
@@ -64,7 +65,7 @@ The interpreter and the scripts are not in the trusted base: a mistake in them h
 | A refused call changes nothing | RUNTIME_CHECKED, DIFFERENTIALLY_TESTED | balances, views, maps and events after each refusal | State that no view shows is not read |
 | Tokens | DIFFERENTIALLY_TESTED, TESTED | `13-token-vault`, one token | Fees and rebasing are UNSUPPORTED, and nothing detects them |
 | Commitments | RUNTIME_CHECKED, DIFFERENTIALLY_TESTED | `05-coin-toss`, `06-rock-paper-scissors` | The hash is ASSUMED to have no collisions |
-| Secrecy (`unknowable`) | PROVED, TESTED | [corrections](regression-matrix.md), `unknowable` | The interpreter does not evaluate it |
+| Secrecy (`unknowable`) | PROVED, TESTED | [corrections](regression-matrix.md), `unknowable`; [random false claims](../evidence/false-claims/README.md) are refused | The interpreter does not evaluate it. By a search in a graph, and not by Z3. A hash of a value that is easy to guess is accepted |
 | Views and events | DIFFERENTIALLY_TESTED | `07-merchant-shop`, `13-token-vault` | |
 | Money can be withdrawn | UNKNOWN, with a warning for some cases | [`RW0007`](../../../specs/warn-stuck-funds.md) | |
 | `import`, `interface`, calls to other contracts | TESTED at most | [capability matrix](../capability-matrix.md) | UNSUPPORTED by the interpreter |
@@ -79,6 +80,9 @@ The interpreter and the scripts are not in the trusted base: a mistake in them h
 4. **The interpreter was run on programs that the verifier refuses.** For 13 of the 17 that were tried, it found calls that make the claim false, so those refusals are right, and not caution.
    They include a program that an earlier verifier accepted.
    In the other four the mistake is a type, a missing case, a secret that leaks, and a construct that it does not support.
+5. **Random protocols with false claims were given to the verifier**: of 1000, the interpreter or the way they are made shows 807 to have one, and the verifier refused each of these claims.
+   Six mistakes that it had, in old releases or put back by a patch, were all noticed.
+   [The report](../evidence/false-claims/README.md) says what this does not show.
 
 [Differential testing](differential-testing.md) has 1 and 2 in detail, and [the matrix](regression-matrix.md) has 3, and six of the programs of 4.
 To repeat 4, run `verum-interp generate 1 200 16 PROGRAM`: exit code 4 is a claim that is false.
@@ -107,6 +111,8 @@ scripts/check-verum-differential.sh --self-test
 scripts/check-verum-differential.sh out
 SEED=4242 SEQUENCES=400 scripts/check-verum-differential.sh out-long
 scripts/check-verum-regressions.py
+scripts/check-verum-false-claims.py --self-test
+scripts/check-verum-false-claims.py 1 260 out-false-claims
 scripts/check-verum-playground.sh out-playground
 scripts/check-reproduce.sh out-playground
 scripts/check-goldens.py verumInterp
@@ -118,11 +124,12 @@ scripts/check-goldens.py verumInterp
 - Random calls show differences, and never their absence.
 - A misreading in the shared parser is invisible, except to the hand-written contracts.
 - The number of planted mistakes found says nothing about mistakes of other kinds.
+- **That random false claims are refused does not show that the verifier is sound.** The programs are of four narrow kinds. They have no tokens, `within`, `fork`, several participants, `muldiv`, narrowing conversions, `Map.count`, arrays or seconds, and none is for Algorand or in `.rsh`.
 - A result can be [checked again from its report](reproducibility.md), with the same compiler and solver. It is a report, and not a certificate that an independent checker could validate.
 
 ## Open questions
 
 1. A small core of Verum has [a formal semantics](../formal/README.md). Can the lowering of that core be [proved to preserve it](../formal/open-obligations.md)?
-2. Can the interpreter check generated programs, and not only written ones?
+2. The interpreter checks generated programs with false claims. Can the contracts of generated protocols be compared with it too?
 3. Under which assumptions about time and participants can it be proved that money is always paid out?
 4. Can the same traces be run on the AVM?

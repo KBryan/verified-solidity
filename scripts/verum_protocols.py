@@ -115,12 +115,21 @@ def invariants(seed):
         claims.append("holds(n, c)")
     if not claims or c.often(0.15):
         claims.append(holds(c, state) if claims else asserted)
-    cases = []
+    # Mostly one case alone can make an invariant false, and the others check
+    # that they do not. Otherwise a refusal because of one case could hide that
+    # another is wrongly proved.
+    cases, alone = [], c.one([0, 0, 1, 1, 2]) if c.often(0.8) else None
     for number, head in enumerate(["put(x)", "set(x)", "del()"]):
         names = ["n", "c"] + (["x"] if "x" in head else [])
         check = "x %s %s" % (c.one(["<=", "<", ">=", "!="]), c.one(["n", "c", "7"])) if "x" in head and c.often(0.6) else None
         body = ['assert(%s, "claim %d")' % (asserted if c.often(0.9) else holds(c, state), number)] if c.often(0.5) else []
         after = [c.one(names + ["n", "7"]), c.one(names + ["c", "0"])]
+        if alone == number and "x" in head:
+            after = [c.one(["x", "x", "c", "7"]), c.one(["x", "x", "n", "0"])]
+        if alone not in (None, number):
+            body += ["let n1 = " + after[0], "let c1 = " + after[1]]
+            body += ["enforce(%s)" % re.sub(r"\b([nc])\b", r"\g<1>1", x) for x in dict.fromkeys([asserted] + claims) if "holds" not in x]
+            after = ["n1", "c1"]
         cases.append((head, check, body, after))
     return loop(functions, state, claims, cases, False)
 
@@ -158,11 +167,14 @@ def maps(seed):
     if k < 2:
         # Mostly, the variable is what the reduction gives if the entry that is
         # written comes last. Then the claim is wrong only about the order.
-        put = "step(%s, x)" % v if c.often(0.8) else c.one(["x", v])
-        kept = {"set": v if c.often(0.8) else "x", "del": v if c.often(0.8) else other}
-        delete = c.often(0.2)
+        # Otherwise one case alone makes it wrong.
+        wrong = c.one(["put", "set", "del", "delete"]) if c.often(0.4) else None
+        put = "step(%s, x)" % v if wrong != "put" else c.one(["x", other])
+        kept = {"set": "x" if wrong == "set" else v, "del": other if wrong == "del" else v}
+        delete = wrong == "delete"
     else:
-        put, kept, delete = v, {"set": c.one(["x", v]), "del": c.one([v, v, other])}, c.often(0.4)
+        wrong = c.one(["set", "set", "del"])
+        put, kept, delete = v, {"set": "x" if wrong == "set" else v, "del": other if wrong == "del" else v}, c.often(0.4)
     cases = [
         ("put(x)", "x <= " + v if k == 2 or c.often(0.2) else None, ["m[this] = x"], {v: put, other: other}),
         ("set(x)", "x %s %s" % (c.one(["<=", ">="]), v) if c.often(0.4) else None, [], {v: kept["set"], other: c.one(["x", other])}),

@@ -189,7 +189,7 @@ scripts/check-verum-lean.sh
 # Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` and `evm` compare with reachc
 scripts/verum-lean-fixtures.py check
 
-# Make random protocols with false claims: reachc must refuse each; --self-test checks the check (downloads two old releases)
+# Make random protocols with false claims: reachc must refuse each. CI does this too; --self-test checks the check (downloads two old releases)
 scripts/check-verum-false-claims.py 1 260 out
 
 # Check that each mistake found in the verifier stays corrected
