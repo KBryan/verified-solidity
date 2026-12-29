@@ -4,6 +4,12 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/29: Added `{!js} stdlib.lsh`, `{!js} stdlib.rsh`, `{!js} stdlib.lsh256` and `{!js} stdlib.rsh256` to the JavaScript standard library.
+  The compiler already used the first two for `{!rsh} <<` and `{!rsh} >>`, so a shift that the frontend computed failed with a `TypeError`.
+  A program with shifts needs both this version of the compiler and this version of the library.
+
 ## 0.1.18: 2026/12
 
 This version corrects a mistake in the verifier: it could accept a false claim that a secret is `{!rsh} unknowable`.

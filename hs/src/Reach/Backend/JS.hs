@@ -305,8 +305,8 @@ jsPrimApply = \case
   SQRT t -> r $ jsApply_ui t "stdlib.sqrt"
   UCAST dom rng trunc PV_Safe -> \a -> return $ jsApply "stdlib.cast" $ [jsUIntTy dom, jsUIntTy rng] <> a <> [jsBool trunc, "true"]
   UCAST dom rng trunc _ -> \a -> return $ jsApply "stdlib.cast" $ [jsUIntTy dom, jsUIntTy rng] <> a <> [jsBool trunc, "false"]
-  LSH -> r $ jsApply "stdlib.lsh"
-  RSH -> r $ jsApply "stdlib.rsh"
+  LSH -> impossible "jsPrimApply: LSH" -- see jsShift
+  RSH -> impossible "jsPrimApply: RSH"
   MUL_DIV PV_Safe -> r $ jsApply "stdlib.safeMuldiv"
   MUL_DIV _ -> r $ jsApply "stdlib.muldiv"
   BAND t -> r $ jsApply_ui t "stdlib.band"
@@ -356,6 +356,15 @@ jsPrimApply = \case
   where
     r f = return . f
     jsApply_ui t f = jsApply $ f <> (if (t == UI_256) then "256" else "")
+
+-- | A shift, whose result depends on the width of its type. `LSH` and `RSH` do
+-- not have that type, but their arguments do.
+jsShift :: Doc -> AppT [DLArg]
+jsShift f as = jsApply (f <> w) <$> mapM jsArg as
+  where
+    w = case map argTypeOf as of
+      T_UInt UI_256 : _ -> "256"
+      _ -> ""
 
 jsMaybe :: AppT a -> AppT (Maybe a)
 jsMaybe f = \case
@@ -409,6 +418,8 @@ jsExpr = \case
     expect_thrown at err
   DLE_VerifyMuldiv at _ _ _ err ->
     expect_thrown at err
+  DLE_PrimOp _ LSH as -> jsShift "stdlib.lsh" as
+  DLE_PrimOp _ RSH as -> jsShift "stdlib.rsh" as
   DLE_PrimOp _ p as ->
     jsPrimApply p =<< mapM jsArg as
   DLE_ArrayRef _ aa ia -> do

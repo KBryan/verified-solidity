@@ -871,6 +871,16 @@ export const makeArith = (m:BigNumber): Arith => {
   const liftB1 = liftX1(checkB);
   const liftM1 = liftX1(checkM);
 
+  // As in the contract, a shift by the width of the type or more gives 0, and
+  // the bits that a left shift moves out of the type are lost. No type is wider
+  // than 256 bits, and `BigNumber` can only shift by a small number.
+  const shift = (f:'shl'|'shr', a:num, b:num): BigNumber => {
+    const by = bigNumberify(b);
+    return by.lt(256) ? bigNumberify(a)[f](by.toNumber()) : bigNumberify(0);
+  };
+  const shl = (max:BigNumber) => (a:num, b:num): BigNumber => shift('shl', a, b).and(max);
+  const shr = (check:(x:BigNumber) => BigNumber) => (a:num, b:num): BigNumber => check(shift('shr', a, b));
+
   const addPreC = (max: BigNumber) => ["add overflow", (x: BigNumber, y: BigNumber) => x.lte(max.sub(y)) ];
   const subPreC = ["sub wraparound", (x: BigNumber, y: BigNumber) => x.gte(y) ];
   const mulPreC = (max: BigNumber) => ["mul overflow", (x: BigNumber, y: BigNumber) => x.eq(bigNumberify(0)) || y.eq(bigNumberify(0)) || x.lte(max.div(y)) ];
@@ -889,6 +899,8 @@ export const makeArith = (m:BigNumber): Arith => {
   const band = liftM('and');
   const bior = liftM('or');
   const bxor = liftM('xor');
+  const lsh = shl(m);
+  const rsh = shr(checkM);
   const sqrt = liftM1('sqrt');
   const add256 = liftB('add');
   const safeAdd256 = liftB('add', addPreC(UInt256_max));
@@ -903,6 +915,8 @@ export const makeArith = (m:BigNumber): Arith => {
   const band256 = liftB('and');
   const bior256 = liftB('or');
   const bxor256 = liftB('xor');
+  const lsh256 = shl(UInt256_max);
+  const rsh256 = shr(checkB);
   const sqrt256 = liftB1('sqrt');
   const muldiv = (a: num, b: num, c: num): BigNumber => {
     const prod = bigNumberify(a).mul(bigNumberify(b));
@@ -912,8 +926,8 @@ export const makeArith = (m:BigNumber): Arith => {
     return checkM( muldiv(a, b, c) );
   };
   return {
-    add, sub, mod, mul, div, band, bior, bxor, sqrt,
-    add256, sub256, mod256, mul256, div256, band256, bior256, bxor256, sqrt256,
+    add, sub, mod, mul, div, band, bior, bxor, lsh, rsh, sqrt,
+    add256, sub256, mod256, mul256, div256, band256, bior256, bxor256, lsh256, rsh256, sqrt256,
     safeAdd256, safeSub256, safeMod256, safeMul256, safeDiv256,
     cast, muldiv, safeMuldiv, safeAdd, safeSub, safeMod, safeDiv, safeMul };
 };

@@ -23,6 +23,8 @@ export const {
   band,
   bior,
   bxor,
+  lsh,
+  rsh,
   add256,
   sub256,
   mul256,
@@ -31,6 +33,8 @@ export const {
   band256,
   bior256,
   bxor256,
+  lsh256,
+  rsh256,
   // end ...arith,
 
   // start ...typeDefs,
