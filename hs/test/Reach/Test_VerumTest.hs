@@ -14,7 +14,7 @@ import Test.Hspec
 
 -- | Something like the contract of this program, as the compiler describes it
 jar :: Program
-jar = Program m $ M.singleton "main" $ App abi reasons
+jar = Program m $ M.singleton "main" $ App abi reasons []
   where
     m =
       either (error . show) id $
@@ -39,6 +39,47 @@ jar = Program m $ M.singleton "main" $ App abi reasons
       , Reason 9 (Just "too much") (Just ("jar.verum", 8, "check(b)"))
       , Reason 11 Nothing (Just ("jar.verum", 9, "check(c)"))
       ]
+
+-- | A program with steps of participants, and its functions
+turns :: [Step] -> Program
+turns steps = Program m $ M.singleton "main" $ App abi reasons steps
+  where
+    m =
+      either (error . show) id $
+        parseFile "turns.verum" $
+          unlines
+            [ "verum 0.1"
+            , "protocol main {"
+            , "  participant A { x: UInt }"
+            , "  participant B { x: UInt }"
+            , "  participant C { x: UInt }"
+            , "  A publishes ()"
+            , "  B publishes (y, x) within absoluteTime(9) else { A publishes z }"
+            , "  B publishes (x, y)"
+            , "  A pays 5"
+            , "  fork {"
+            , "    on B publishes () { () }"
+            , "    on C publishes () { () }"
+            , "  }"
+            , "}"
+            ]
+    step ts = [AbiType "tuple" (AbiType "uint256" [] : ts)]
+    u = AbiType "uint256" []
+    abi =
+      Abi
+        (step [])
+        [ ("_reachp_1", step [u, u], [])
+        , ("_reachp_2", step [], [])
+        , ("_reachp_3", step [u, u], [])
+        , ("_reachp_4", step [AbiType "tuple" [u, u]], [])
+        , ("_reachp_5", step [], [])
+        ]
+    reasons = [Reason 3 (Just "state check") (Just ("turns.verum", 7, "B publishes"))]
+
+turn :: [Step] -> String -> Either VerumError Translated
+turn steps l =
+  parseFile "x.test.verum" (unlines ["verum 0.1", "import \"turns.verum\" as T", "let a = account(\"a\")", "fn test_a() { let app = deploy(T.main, a, {})", l, "}"])
+    >>= translate (M.singleton "T" $ turns steps)
 
 whole :: [String] -> Either VerumError Translated
 whole ls = parseFile "x.test.verum" (unlines ls) >>= \m -> imports m >> translate (M.singleton "Jar" jar) m
@@ -114,7 +155,6 @@ spec_verumTest = describe "Tests in Verum" $ do
       , ("transfer 1 to owner", "this step")
       , ("send(start().User.gift(1, owner), { from: owner })", "`Token`")
       , ("send(start().User.ask(1), { from: owner })", "`Maybe`")
-      , ("publish(start(), {})", "not supported yet")
       ]
       $ \(l, why) -> refusedAt 6 why $ body [l]
 
@@ -143,6 +183,70 @@ spec_verumTest = describe "Tests in Verum" $ do
       , ("deploy(Jar.other, owner, {})", "one of the contracts")
       ]
       $ \(l, why) -> refusedAt 6 why $ body [l]
+
+  it "find the steps of a contract, and read no text of the program" $ do
+    let r n l = Reason n (Just "state check") ((\i -> ("a.verum", i, "")) <$> l)
+    let check s n = "    reachRequire((current_step == uint256(" <> show (s :: Int) <> ")), uint256(" <> show (n :: Int) <> ") /*'state check'*/);"
+    let sol =
+          [ "  function _reachi_0(T0 memory _a) internal  {"
+          , "    emit _reach_e0(msg.sender, _a);"
+          , "    }"
+          , "  function _reachi_1(T1 memory _a) internal  {"
+          , "    x = 1 /*'reachRequire((current_step == uint256(8)), uint256(5) '*/;"
+          , check 1 4
+          , "    reachRequire((uint256(block.number) < _svs.v1), uint256(6) /*'block.number) >= '*/);"
+          , "    }"
+          , "  function _reachi_2(T2 memory _a) internal  {"
+          , check 1 5
+          , "    reachRequire((uint256(block.timestamp) >= _svs.v1), uint256(7) /*'timeout check'*/);"
+          , "    }"
+          , "  function _reachp_2(T2 calldata v1) external payable returns (bool) {"
+          , check 9 5
+          , "    }"
+          ]
+    let late n = Reason n (Just "timeout check") Nothing
+    stepsOf [r 4 (Just 12), r 5 Nothing, late 6, late 7] (unlines sol) `shouldBe` [Step 1 1 (Just 12) False, Step 2 1 Nothing True]
+    -- The program compares the time itself.
+    stepsOf [r 5 Nothing, late 6, Reason 7 (Just "not yet") Nothing] (unlines sol) `shouldBe` [Step 2 1 Nothing False]
+    -- Another reason at that number is not what this knows.
+    stepsOf [Reason 4 (Just "other") Nothing] (unlines sol) `shouldBe` []
+
+  it "take the step that has these names, in the order of the program" $ do
+    case turn [Step 1 1 (Just 7) False] "publish(app.B, { x: 1, y: 2 }, { from: a, pay: 3 })" of
+      Left e -> expectationFailure $ show e
+      Right (Translated {..}) -> do
+        [w | Site _ w@(WAccept _ "B publishes (y, x)") <- tr_sites] `shouldBe` [WAccept 0 "B publishes (y, x)"]
+        -- `cast sig "_reachp_1((uint256,uint256,uint256))"`, the time, `y`, `x`
+        tr_solidity `shouldSatisfy` ("abi.encodeWithSelector(bytes4(0x" `isInfixOf`)
+        tr_solidity `shouldSatisfy` ("), uint256(0), uint256(2), uint256(1))" `isInfixOf`)
+    case turn [Step 1 1 (Just 7) False, Step 3 4 (Just 8) False] "publish(app.B, { x: 1, y: 2 }, { from: a })" of
+      Left e -> expectationFailure $ show e
+      Right (Translated {..}) ->
+        forM_ ["s[0] = 1;", "s[1] = 4;", "uint256(0), uint256(2), uint256(1));", "uint256(0), uint256(1), uint256(2));"] $ \s ->
+          tr_solidity `shouldSatisfy` (s `isInfixOf`)
+
+  it "refuse a step that is not clear" $ do
+    let one = [Step 1 1 (Just 7) False]
+    forM_
+      [ (one, "publish(app.D, {}, { from: a })", "has no participant `D`. It has: A, B, C")
+      , (one, "publish(app.B, { x: 1 }, { from: a })", "It publishes: (y, x); (x, y). Tests do not support its cases in a `fork`")
+      , (one, "publish(app.C, {}, { from: a })", "in a `fork`")
+      , (one, "publish(app.B, { x: 1, y: true }, { from: a })", "`y` is uint256")
+      , (one, "publish(app.B, { x: 1, y: 2 }, { pay: 1 })", "say who calls")
+      , (one, "publish(app.B, { x: 1, y: 2 })", "write `publish(")
+      , (one, "publish(app, {}, { from: a })", "say whose step it is")
+      , (one, "refused(publish(app.B, { x: 1, y: 2 }, { from: a }), \"no\")", "never refuses with \"no\"")
+      , (one, "publish(app.A, {}, { from: a })", "taken by `deploy`")
+      , ([Step 1 1 (Just 7) False, Step 3 1 (Just 8) False], "publish(app.B, { x: 1, y: 2 }, { from: a })", "line 7 and line 8")
+      , ([Step 1 1 (Just 7) False, Step 4 1 (Just 7) False], "publish(app.B, { x: 1, y: 2 }, { from: a })", "a line of its own")
+      , ([Step 4 1 (Just 7) False], "publish(app.B, { x: 1, y: 2 }, { from: a })", "do not support what this step publishes")
+      , (one, "timeout(app, { from: a })", "no step that is possible after a time limit")
+      , ([Step 3 1 (Just 7) True], "timeout(app, { from: a })", "publishes something")
+      , ([Step 2 1 Nothing True, Step 5 1 (Just 9) True], "timeout(app, { from: a })", "one of the standard library and line 9")
+      , ([Step 2 1 Nothing True], "timeout(app)", "write `timeout(app, { from: who })`")
+      , ([Step 2 1 Nothing True], "timeout(app, {})", "say who calls")
+      ]
+      $ \(ss, l, why) -> refusedAt 5 why $ turn ss l
 
   it "refuse a file that would test less than it says" $ do
     let file ls = whole $ ["verum 0.1", "import \"jar.verum\" as Jar"] <> ls

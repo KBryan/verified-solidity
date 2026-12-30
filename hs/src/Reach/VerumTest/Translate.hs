@@ -17,6 +17,7 @@ module Reach.VerumTest.Translate
   ( Abi (..)
   , AbiType (..)
   , Reason (..)
+  , Step (..)
   , App (..)
   , Program (..)
   , Ty (..)
@@ -25,6 +26,7 @@ module Reach.VerumTest.Translate
   , Test (..)
   , Translated (..)
   , parseFile
+  , stepsOf
   , flat
   , solidityType
   , imports
@@ -39,7 +41,7 @@ import Control.Monad.State.Strict
 import Crypto.Hash (Digest, Keccak_256, hash)
 import qualified Data.ByteString.Char8 as B
 import Data.Char
-import Data.List (intercalate, isPrefixOf, nub, sort, (\\))
+import Data.List (intercalate, isPrefixOf, nub, sort, stripPrefix, tails, (\\))
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import qualified Data.Set as S
@@ -70,9 +72,22 @@ data Reason = Reason
   }
   deriving (Eq, Show)
 
+-- | A step after the first, which is a function of the contract with a number.
+data Step = Step
+  { sp_number :: Integer
+  , -- | What the contract calls the state in which it waits for this step
+    sp_state :: Integer
+  , -- | Its line in the program, unless the standard library has written it
+    sp_line :: Maybe Int
+  , -- | Whether it is possible only from some time on
+    sp_late :: Bool
+  }
+  deriving (Eq, Show)
+
 data App = App
   { app_abi :: Abi
   , app_reasons :: [Reason]
+  , app_steps :: [Step]
   }
 
 -- | A program that a test file imports, with the contract of each protocol.
@@ -80,6 +95,41 @@ data Program = Program
   { pr_module :: Module
   , pr_apps :: M.Map String App
   }
+
+-- | The steps of a contract, from its Solidity. The compiler chooses their
+-- numbers. Each step starts with a check of the state, and has one of the time
+-- if it has a limit; the reasons of these checks have their lines.
+--
+-- Of each line, what is before its comment is read. The comment can have text
+-- of the program.
+stepsOf :: [Reason] -> String -> [Step]
+stepsOf reasons = go . lines
+  where
+    go = \case
+      [] -> []
+      l : ls
+        | Just (n, '(' : _) <- numberAfter "  function _reachi_" l ->
+          let (b, rest) = break (== "    }") ls in step n b <> go rest
+        | otherwise -> go ls
+    step n b =
+      [ Step n s ((\(_, l, _) -> l) <$> re_source r) (any late b)
+      | (s, m) <- take 1 $ mapMaybe waits b
+      , r <- reasons
+      , re_number r == m
+      , re_message r == Just "state check"
+      ]
+    waits l = do
+      (s, r) <- numberAfter "    reachRequire((current_step == uint256(" l
+      (m, _) <- numberAfter ")), uint256(" r
+      return (s, m)
+    -- A program can compare the time too, but not with this reason.
+    late l =
+      any (`isPrefixOf` l) ["    reachRequire((uint256(block." <> t <> ") >= " | t <- ["number", "timestamp"]]
+        && take 1 [n | Just (n, r) <- map (numberAfter ", uint256(") (tails l), ") /*" `isPrefixOf` r]
+          `elem` [[re_number r] | r <- reasons, re_message r == Just "timeout check"]
+    numberAfter a l = case span isDigit <$> stripPrefix a l of
+      Just (d@(_ : _), r) -> Just (read d, r)
+      _ -> Nothing
 
 --- What comes out
 
@@ -396,7 +446,7 @@ translate cx_programs m = do
   let texts = M.fromList [(f, called (S.fromList looks) b) | (_, f, _, _, b) <- bodies]
   forM_ bodies $ \(p, f, _, _, _) ->
     when (isTest f && all (S.null . (texts M.!)) (f : S.toList (reach calls (calls M.! f)))) $
-      refuse p $ "`" <> f <> "` tests nothing: it has no `expect`, `send` or `refused`"
+      refuse p $ "`" <> f <> "` tests nothing: it has no " <> commas (map (\l -> "`" <> l <> "`") $ init looks) <> " or `" <> last looks <> "`"
   let tests = [Test f (p_line p) (fn_solidity fn) (fn_params fn) | (p, f, _, _, _) <- bodies, isTest f, let fn = cx_fns cx M.! f]
   when (null tests) $
     refuse (m_versionPos m) "there are no tests: the name of a test starts with `test_`"
@@ -413,7 +463,7 @@ translate cx_programs m = do
       }
   where
     isTest = ("test_" `isPrefixOf`)
-    looks = ["expect", "send", "refused"]
+    looks = ["expect", "send", "publish", "timeout", "refused"]
     isApp = \case
       TyApp _ -> True
       _ -> False
@@ -581,7 +631,7 @@ pattern_ cx p pt v env = case (pt, v) of
 effect :: Ctx -> Env -> Expr -> Tr ()
 effect cx env e@(Expr p k) = case k of
   ECall (Expr _ (EName f)) _
-    | f `elem` ["deploy", "send", "refused", "expect", "wait", "waitSecs"] || f `M.member` cx_fns cx ->
+    | f `elem` ["deploy", "send", "publish", "timeout", "refused", "expect", "wait", "waitSecs"] || f `M.member` cx_fns cx ->
       void $ expr cx env e
   EUnit -> return ()
   EIf c a b -> items cx env [Item p (IIf c a (Just (Right b)))]
@@ -861,6 +911,99 @@ expr cx env (Expr p k) = case k of
         return (i, commas [show i, by, pay, "abi.encode(" <> commas ("uint256(0)" : map snd (concatMap wordsOf vs)) <> ")"])
       _ -> no p "write `deploy(Program.main, who, { what the first step publishes })`, and perhaps `{ pay: n }` after it"
 
+    -- A step of a participant, or the one after a time limit: which contract,
+    -- what to call it, and the arguments of `_call`
+    step q f es = case (f, es) of
+      ("publish", [Expr _ (EDot a who), given, o]) -> do
+        (i, app) <- contract a
+        let ps = participants cx i
+        unless (who `elem` ps) $ no q $ "the program has no participant `" <> who <> "`. It has: " <> commas ps
+        fs <- record given
+        vs0 <- forM fs $ \(x, e) -> (,) x <$> expr cx env e
+        let mine = [(l, ns) | (l, w, Just ns) <- stepsIn cx i, w == who]
+        let here = [(l, ns) | (l, ns) <- mine, sort ns == sort (map fst fs)]
+        when (null here) $
+          no q $
+            "there is no step in which `" <> who <> "` publishes " <> showNames (map fst fs) <> ". "
+              <> (if null mine then "" else "It publishes: " <> intercalate "; " (nub $ map (showNames . snd) mine) <> ". ")
+              <> (if null [() | (_, w, Nothing) <- stepsIn cx i, w == who] then "" else "Tests do not support its cases in a `fork` or a `reduce`")
+        let found = [(l, ns, s) | (l, ns) <- nub here, s <- app_steps (theApp cx i), sp_line s == Just l]
+        when (null found) $
+          no q $
+            "the contract has no function for this step (line " <> show (fst $ head here) <> " of the program)"
+              <> ": the first step is taken by `deploy`"
+        apart q [s | (_, _, s) <- found]
+        let what = who <> " publishes " <> showNames (snd $ head here)
+        sigs <- forM found $ \(_, ns, s) -> (,) s <$> stepCall q s i [(n, fromJust $ lookup n vs0) | n <- ns]
+        finish i what app sigs o
+      ("publish", [_, _, _]) -> no q "say whose step it is, as in `publish(app.Bob, { guess: true }, { from: bob })`"
+      ("timeout", [a, o]) -> do
+        (i, app) <- contract a
+        let late = filter sp_late $ app_steps (theApp cx i)
+        let alone = [s | s <- late, stepTypes i s == Just []]
+        when (null alone) $
+          no q $
+            if null late
+              then "this program has no step that is possible after a time limit"
+              else "the step after a time limit publishes something, or is of an `api`: use `publish` or `send`"
+        apart q alone
+        sigs <- forM alone $ \s -> (,) s <$> stepCall q s i []
+        finish i "timeout" app sigs o
+      (_, _) | f == "publish" -> no q "write `publish(app.Bob, { what the step publishes }, { from: bob })`, with `pay` too if the step pays"
+      _ -> no q "write `timeout(app, { from: who })`"
+      where
+        finish i what app sigs o = do
+          fs <- options ["from", "pay"] ["from"] (Just o)
+          who <- address cx env (fromJust $ lookup "from" fs)
+          pay <- payment fs
+          dat <- case sigs of
+            [(_, c)] -> return c
+            _ -> do
+              -- The same step can be several functions: one for each state in
+              -- which the contract waits for it. What it waits for is known
+              -- only when the test runs.
+              r <- fresh
+              let n = show $ length sigs
+              emit $ "uint256[] memory " <> r <> "s = new uint256[](" <> n <> ");"
+              emit $ "bytes[] memory " <> r <> "c = new bytes[](" <> n <> ");"
+              forM_ (zip [0 :: Int ..] sigs) $ \(ix, (s, c)) -> do
+                emit $ r <> "s[" <> show ix <> "] = " <> show (sp_state s) <> ";"
+                emit $ r <> "c[" <> show ix <> "] = " <> c <> ";"
+              emit $ "bytes memory " <> r <> " = _step(" <> commas [app, r <> "s", r <> "c"] <> ");"
+              return r
+          return (i, what, commas [app, who, pay, dat])
+
+    showNames = \case
+      [] -> "()"
+      [n] -> n
+      ns -> "(" <> commas ns <> ")"
+
+    -- In one state, only one step may fit, or the test would not say which.
+    apart q ss =
+      case [(a, b) | (n, a) <- zip [0 :: Int ..] ss, b <- drop (n + 1) ss, sp_state a == sp_state b] of
+        (a, b) : _ ->
+          no q $
+            "two steps of the program fit, and the contract waits for both at once: "
+              <> intercalate " and " (map (maybe "one of the standard library" (("line " <>) . show) . sp_line) [a, b])
+              <> ". If they are on one line, put `within` on a line of its own"
+        [] -> return ()
+
+    -- What a step takes after the time, which is its first number
+    stepTypes i s = case [is | (n, is, _) <- abi_functions (app_abi $ theApp cx i), n == stepName s] of
+      [[AbiType "tuple" (AbiType "uint256" _ : ts)]] -> Just ts
+      _ -> Nothing
+    stepName s = "_reachp_" <> show (sp_number s)
+
+    stepCall q s i vs = case stepTypes i s of
+      Just ts | length ts == length vs -> do
+        forM_ (zip vs ts) $ \((n, v), t@(AbiType tn _)) ->
+          unless (fits (typeOf v) t) $
+            no q $ "`" <> n <> "` is " <> tn <> " in the contract, and this is " <> showTy cx (typeOf v)
+        let sig = signature (stepName s) [AbiType "tuple" (AbiType "uint256" [] : ts)]
+        -- The first number is a time, and 0 is any.
+        return $ encoded ("bytes4(0x" <> take 8 (keccak sig) <> ")") $ VS TyUInt "uint256(0)" : map snd vs
+      _ -> no q "tests do not support what this step publishes"
+
     reason i e = do
       s <- literal "the reason" e
       let rs = app_reasons (theApp cx i)
@@ -917,6 +1060,11 @@ expr cx env (Expr p k) = case k of
         emit $ "bytes memory " <> r <> " = _send(" <> commas [app, who, pay, sig, words_ t, s] <> ");"
         decode t r
       ("send", [_]) -> no p "say who calls, as in `send(app.Api.f(), { from: owner })`"
+      (_, _) | f `elem` ["publish", "timeout"] -> do
+        (i, what, args) <- step p f es
+        s <- site p $ WAccept i what
+        emit $ "_send(" <> commas [args, "0", s] <> ");"
+        return VUnit
       ("deploy", _) -> do
         (i, args) <- deployment es
         s <- site p $ WAccept i "deploy"
@@ -928,6 +1076,12 @@ expr cx env (Expr p k) = case k of
         emit $ "(address " <> r <> "a, bytes memory " <> r <> ") = _create(" <> args <> ");"
         emit $ "bool " <> r <> "ok = " <> r <> "a != address(0);"
         mustRefuse i "deploy" s ns r
+      ("refused", [Expr q (ECall (Expr _ (EName f')) as), why]) | f' `elem` ["publish", "timeout"] -> do
+        (i, what, args) <- step q f' =<< plain as
+        (s, ns) <- reason i why
+        r <- fresh
+        emit $ "(bool " <> r <> "ok, bytes memory " <> r <> ") = _call(" <> args <> ");"
+        mustRefuse i what s ns r
       ("refused", [c, o, why]) -> do
         (i, what, app, sig, _) <- apiCall c
         fs <- options ["from", "pay"] ["from"] (Just o)
@@ -937,9 +1091,8 @@ expr cx env (Expr p k) = case k of
         r <- fresh
         emit $ "(bool " <> r <> "ok, bytes memory " <> r <> ") = _call(" <> commas [app, who, pay, sig] <> ");"
         mustRefuse i what s ns r
-      ("refused", _) -> no p "say why, as in `refused(app.Api.f(), { from: who }, \"the reason\")` or `refused(deploy(...), \"the reason\")`"
+      ("refused", _) -> no p "say why, as in `refused(app.Api.f(), { from: who }, \"the reason\")` or `refused(deploy(...), \"the reason\")`, and so for `publish` and `timeout`"
       _
-        | f `elem` ["publish", "timeout"] -> no p $ "`" <> f <> "` is not supported yet: tests can use only programs whose steps after the first are an `api`"
         | f `elem` builtins -> no p $ "`" <> f <> "` does not take these arguments"
         | otherwise -> no p $ "`" <> f <> "` is not bound"
 
@@ -981,6 +1134,39 @@ reasonText (Reason {..}) = case re_message of
 
 theApp :: Ctx -> Int -> App
 theApp cx i = let (p, a) = cx_apps cx !! i in pr_apps (cx_programs cx M.! p) M.! a
+
+participants :: Ctx -> Int -> [String]
+participants cx i = [n | Item _ (IProtocol a ds _ _) <- appItems cx i, a == snd (cx_apps cx !! i), DParticipant _ n _ _ <- ds]
+
+appItems :: Ctx -> Int -> [Item]
+appItems cx i = m_items $ pr_module (cx_programs cx M.! fst (cx_apps cx !! i))
+
+-- | The steps in which one participant publishes or pays: the line, who, and
+-- what is published. That is not given for a case of a `fork` or a `reduce`:
+-- its function takes the choice of the case too, which tests do not support.
+stepsIn :: Ctx -> Int -> [(Int, String, Maybe [String])]
+stepsIn cx i = concat [concatMap item is | Item _ (IProtocol a _ is _) <- appItems cx i, a == snd (cx_apps cx !! i)]
+  where
+    block (Block is _) = concatMap item is
+    opt = maybe [] block
+    named p who ns = [(p_line p, w, ns) | Expr _ (EName w) <- [who]]
+    clauses c = maybe [] (else_ . snd) (c_within c)
+    else_ = \case
+      ElseExpr _ -> []
+      ElseBlock b -> block b
+    item (Item p k) = case k of
+      IPublish who ns c b -> named p who (Just ns) <> clauses c <> opt b
+      IPays who _ c b -> named p who (Just []) <> clauses c <> opt b
+      ICall _ _ c _ b -> clauses c <> opt b
+      ILoop _ _ _ b -> block b
+      IReduce _ _ _ hs t _ -> concatMap handler hs <> maybe [] reduceTimeout t
+      IFork hs t _ -> concatMap handler hs <> maybe [] (\(_, _, e) -> else_ e) t
+      IIf _ a b -> block a <> maybe [] (either item block) b
+      _ -> []
+    handler = \case
+      Handler _ _ _ c _ b t -> clauses c <> block b <> opt t
+      HCase p who _ _ _ _ c b t -> named p who Nothing <> clauses c <> block b <> opt t
+    reduceTimeout (ReduceTimeout _ _ who@(Expr p _) b) = named p who (Just []) <> opt b
 
 -- | A function of a contract: its name, its arguments, its answer, and whether
 -- it is of an `api` or of a view.
@@ -1115,6 +1301,18 @@ prelude =
   , "        if (!ok) _no(site, \"r\", ret);"
   , "        if (ret.length < 32 * answers) _no(site, \"s\", ret);"
   , "        return ret;"
+  , "    }"
+  , ""
+  , "    // The call that fits the state of the contract. If none does, then all"
+  , "    // must be refused, so any will do."
+  , "    function _step(address app, uint256[] memory states, bytes[] memory calls) internal view returns (bytes memory) {"
+  , "        (bool ok, bytes memory ret) = app.staticcall(abi.encodeWithSignature(\"_reachCurrentState()\"));"
+  , "        require(ok && ret.length >= 32, \"the contract does not say its state\");"
+  , "        uint256 state = abi.decode(ret, (uint256));"
+  , "        for (uint256 i = 0; i < states.length; i++) {"
+  , "            if (states[i] == state) return calls[i];"
+  , "        }"
+  , "        return calls[0];"
   , "    }"
   , ""
   , "    function _view(address app, bytes memory data, uint256 answers, uint256 site) internal view returns (bytes memory) {"

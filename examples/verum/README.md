@@ -12,6 +12,7 @@ Each directory has:
 `foundry-test/operations.verum` uses the parts of the language that no level does.
 They check what the proofs do not: who is paid, who is refused, and what a caller sees.
 They also compare each contract with one written by hand in Solidity (`Reference.sol`), on random sequences of calls.
+`05-coin-toss/index.test.verum` has tests of the coin toss in Verum, which `reachc --test` runs.
 [The evaluation](../../research/verum/evaluation/README.md) has the requirements, results and findings for every level.
 
 ## Running it
