@@ -4,3 +4,4 @@
 # docs/src/changelog/index.md says which those are.
 0.1.18 61ad345b7fedc8bb9e9e144360a213801217a7726ea33f1eeae6abd9022feeb2
 0.1.19 3c97ba3d789ba70d61fe3da30726f4c10f07322a04aed7198df40134f3640a69
+0.1.20 7223acdda73c20ec6846a5b255291f5fdfe9ffff604d13b45c2db9efe2a5b26f
