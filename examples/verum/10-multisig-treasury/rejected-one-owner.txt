@@ -17,13 +17,13 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const proposal/699 = <loop variable>;
-  //    ^ could = Pay({amount: 0, by: <abstract address 4>, payee: <abstract address 3> } )
+  //    ^ could = Pay({amount: 0, by: <abstract address 3>, payee: <abstract address 2> } )
   //      from: ./rejected-one-owner.verum:24:48:while
   const this/780 = <an honest join from "Owner_approve">;
-  //    ^ could = <abstract address 4>
+  //    ^ could = <abstract address 3>
   //      from: ./rejected-one-owner.verum:24:48:dot
   const data_id/978 = <switch case binding for proposal/699>;
-  //    ^ could = {amount: 0, by: <abstract address 4>, payee: <abstract address 3> }
+  //    ^ could = {amount: 0, by: <abstract address 3>, payee: <abstract address 2> }
   //      from: ./rejected-one-owner.verum:44:61:switch
 
   // Theorem Formalization

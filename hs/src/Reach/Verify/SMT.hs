@@ -19,7 +19,7 @@ import Data.Functor
 import Data.IORef
 import Data.List (stripPrefix)
 import qualified Data.Map.Strict as M
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, maybeToList)
 import qualified Data.Sequence as Seq
 import qualified Data.Set as S
 import qualified Data.Text as T
@@ -214,6 +214,12 @@ data SMTCtxt = SMTCtxt
   , -- | Inside a participant's local code, which only the honest mode checks
     ctxt_in_local :: Bool
   , ctxt_shared :: SharedChecks
+  , -- | What each participant's local code assumes, on the way here
+    ctxt_guards :: IORef (M.Map SLPart Guards)
+  , -- | Not `ctxt_idx`, which also numbers the variables of the emitted code
+    ctxt_guard_idx :: Counter
+  , -- | Who sends as a class (each function of an API is one)
+    ctxt_classes :: S.Set SLPart
   , -- | The sender (or timeout) of each `publish` on the way here
     ctxt_site :: [String]
   , -- | Failures held back to be shown after the honest mode's
@@ -223,8 +229,9 @@ data SMTCtxt = SMTCtxt
 -- | The checks outside local code (other than `require`, which only the
 -- honest mode checks) are the same in both modes, in the same order, and
 -- the honest mode's context is the dishonest mode's with more assumptions
--- (it binds published values and runs local code). So a claim the
--- dishonest mode proves also holds in the honest mode at the same point.
+-- (it binds published values, and assumes what the sender's local code does).
+-- So a claim the dishonest mode proves also holds in the honest mode at the
+-- same point.
 -- The dishonest mode runs first and records each such check with whether it
 -- was proved; the honest mode replays the record and skips a check that was
 -- proved, provided it is the same check (senders, location, frames, kind,
@@ -239,6 +246,26 @@ data SharedChecks
   = SC_None
   | SC_Record (IORef (Seq.Seq (String, Bool)))
   | SC_Replay (IORef (Maybe (Seq.Seq (String, Bool))))
+
+-- | An honest participant's local code runs before each publication that it
+-- may send, but only one participant sends. So what the code assumes is known
+-- of the sender's code alone: assuming it of all of them would prove claims
+-- from what somebody else checked, and prove anything if two of them conflict.
+--
+-- A guard is a boolean that says "this participant's code, since the last
+-- publication, ran to its end". The code is read with its guard as a path
+-- constraint, and the guard is asserted where the participant sends. See
+-- specs/verifier-honest-senders.md.
+data Guards = Guards
+  { -- | Since the last publication, if there was any local code
+    g_now :: Maybe SExpr
+  , -- | Before it. Always empty for a class, because each time somebody else
+    -- can send for it.
+    g_before :: [SExpr]
+  }
+
+guardExprs :: Guards -> [SExpr]
+guardExprs (Guards {..}) = maybeToList g_now <> g_before
 
 -- | A failure of the dishonest mode: the claim, how it is listed, and its
 -- rendered message and report entry.
@@ -269,6 +296,7 @@ ctxtNewScope :: App a -> App a
 ctxtNewScope m = do
   SMTCtxt {..} <- ask
   ctxt_smt_trace' <- liftIO $ dupeIORef ctxt_smt_trace
+  ctxt_guards' <- liftIO $ dupeIORef ctxt_guards
   let dupeMapInfo (SMTMapInfo {..}) = do
         sm_c' <- liftIO $ dupeCounter sm_c
         sm_rs' <- lift $ dupeIORef sm_rs
@@ -288,6 +316,7 @@ ctxtNewScope m = do
          e
            { ctxt_maps = ctxt_maps'
            , ctxt_smt_trace = ctxt_smt_trace'
+           , ctxt_guards = ctxt_guards'
            })
       $ m
 
@@ -1791,8 +1820,40 @@ smt_l = \case
 smt_lm :: SLPart -> DLTail -> App ()
 smt_lm who l =
   shouldSimulate who >>= \case
-    True -> local (\e -> e {ctxt_in_local = True}) $ smt_l l
+    True -> do
+      gs <- smtGuards who
+      smtNewPathConstraint (smtAndAll gs) $
+        local (\e -> e {ctxt_in_local = True}) $
+          smt_l l
     False -> mempty
+
+-- | The guards of a participant whose local code comes next.
+smtGuards :: SLPart -> App [SExpr]
+smtGuards who = do
+  ref <- asks ctxt_guards
+  gs <- M.findWithDefault (Guards Nothing []) who <$> liftIO (readIORef ref)
+  gs' <- case g_now gs of
+    Just _ -> return gs
+    Nothing -> do
+      i <- liftIO . incCounter =<< asks ctxt_guard_idx
+      smt <- asks ctxt_smt
+      g <- liftIO $ SMT.declare smt ("ran" <> show i) (Atom "Bool")
+      return $ gs {g_now = Just g}
+  liftIO $ modifyIORef ref $ M.insert who gs'
+  return $ guardExprs gs'
+
+-- | From here on `who` has sent, so its local code ran. This is for the scope
+-- of that sender: elsewhere nothing is known of the guards.
+smtSentBy :: SLPart -> App ()
+smtSentBy who = do
+  ref <- asks ctxt_guards
+  classes <- asks ctxt_classes
+  gs <- liftIO $ readIORef ref
+  mapM_ smtAssert $ maybe [] guardExprs $ M.lookup who gs
+  let next p g
+        | p `S.member` classes = Guards Nothing []
+        | otherwise = Guards Nothing $ guardExprs g
+  liftIO $ writeIORef ref $ M.mapWithKey next gs
 
 data BlockMode
   = B_Assume Bool
@@ -1920,6 +1981,7 @@ smt_s = \case
     let after = freshAddrs $ bind_time <> smt_n next_n
     let go (from, DLSend isClass msgas amta whena) = atSite (bunpack from) $ do
           should <- shouldSimulate from
+          when should $ smtSentBy from
           let maybe_pathAdd v mde se = do
                 case should of
                   False -> pathAddUnbound at (Just v) (Just $ SMTModel O_Publish)
@@ -2151,6 +2213,25 @@ smt_eb (DLinExportBlock at margs b) = ctxtNewScope $
       pathAddUnbound at (Just arg) (Just $ SMTModel O_ExportArg)
     void $ smt_block b
 
+sendingClasses :: LLStep -> S.Set SLPart
+sendingClasses = step
+  where
+    step = \case
+      LLS_Com _ k -> step k
+      LLS_Stop _ -> mempty
+      LLS_ToConsensus _ _ send recv mtime ->
+        M.keysSet (M.filter ds_isClass send)
+          <> cons (dr_k recv)
+          <> foldMap (step . snd) mtime
+    cons = \case
+      LLC_Com _ k -> cons k
+      LLC_If _ _ t f -> cons t <> cons f
+      LLC_Switch _ _ (SwitchCases csm) -> foldMap (cons . sc_k) csm
+      LLC_FromConsensus _ _ _ k -> step k
+      LLC_While _ _ _ _ body k -> cons body <> cons k
+      LLC_Continue _ _ -> mempty
+      LLC_ViewIs _ _ _ _ k -> cons k
+
 _verify_smt :: Maybe Connector -> VerifySt -> IORef Bool -> Solver -> LLProg -> IO ()
 _verify_smt mc ctxt_vst ctxt_cached smt lp = do
   let ctxt_connector = case mc of
@@ -2196,6 +2277,9 @@ _verify_smt mc ctxt_vst ctxt_cached smt lp = do
   let ctxt_fail_buf = Nothing
   ctxt_smt_trace <- newIORef mempty
   ctxt_map_vars <- newIORef mempty
+  ctxt_guards <- newIORef mempty
+  ctxt_guard_idx <- newCounter 0
+  let ctxt_classes = sendingClasses s
   flip runReaderT (SMTCtxt {..}) $ do
     let defineMap (mpv, SMTMapInfo {..}) = do
           mi <- liftIO $ incCounter sm_c

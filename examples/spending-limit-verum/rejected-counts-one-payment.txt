@@ -47,7 +47,7 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const limit/567 = "Owner".interact.limit;
-  //    ^ could = 8366
+  //    ^ could = 11798
   //      from: ./rejected-counts-one-payment.verum:10:7:property binding
   const spent/595 = <loop variable>;
   //    ^ could = 1
@@ -56,13 +56,13 @@ Verification failed:
   //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
   const _/625 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
-  //    ^ could = [<abstract address 0>, 8366 ]
+  //    ^ could = [<abstract address 0>, 11798 ]
   //      from: ./rejected-counts-one-payment.verum:1:23:application
   const thisConsensusTime/663 = <a publication>;
   //    ^ could = 0
   //      from: ./rejected-counts-one-payment.verum:24:54:dot
-  const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 8366 ] )>;
-  //    ^ could = [<abstract address 0>, 8366 ]
+  const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 11798 ] )>;
+  //    ^ could = [<abstract address 0>, 11798 ]
   //      from: ./rejected-counts-one-payment.verum:24:54:switch
 
   // Theorem Formalization
