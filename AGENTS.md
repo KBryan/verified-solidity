@@ -27,6 +27,7 @@
 | `hs/src/Reach/Connector/` | module | Blockchain backends (ETH/Solidity, ALGO/TEAL) | `hs/src/Reach/Connector.hs` |
 | `hs/src/Reach/Verify/` | module | Formal verification via Z3 SMT | — |
 | `hs/src/Reach/Verum/` | module | Verum (`.verum`) frontend: lexer, parser, lowering to `.rsh` (keeps lines; enforces Verum's safety rules) | `hs/src/Reach/Verum.hs` |
+| `hs/src/Reach/VerumTest.hs`, `hs/src/Reach/VerumTest/` | module | `reachc --test`: tests in Verum, translated to Solidity for Foundry; uses only Verum's lexer, parser and syntax tree | `specs/verum-tests.md` |
 | `hs/src/Reach/Diagnostics.hs` | module | JSON diagnostics (`reachc --diagnostics FILE`), recorded where the text errors are printed; documented in `docs/src/guide/compiler-diagnostics/` | `hs/src/Reach/Diagnostics.hs` |
 | `hs/grammar/` | spec | Normative ANTLR 4 grammar of Verum, checked against the corpus by `scripts/check-verum-grammar.sh` | `hs/grammar/Verum.g4` |
 | `hs/app/reach/` | cli | The `reach` CLI tool (Haskell) | `hs/app/reach/Main.hs` |
@@ -169,6 +170,9 @@ scripts/check-verum-playground.sh
 
 # Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
 scripts/check-learn-verum.py
+
+# Run the tests that are written in Verum (*.test.verum) with `reachc --test`; --self-test checks that it notices mistakes (needs forge)
+scripts/check-verum-tests.py
 
 # Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
 scripts/check-verum-guards.py

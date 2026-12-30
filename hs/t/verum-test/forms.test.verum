@@ -1,0 +1,84 @@
+verum 0.1
+// Every form that tests in Verum support. scripts/check-verum-tests.py runs it.
+import "forms.verum" as Forms
+
+let owner = account("owner")
+let user = account("*/ } user's")
+let pair = (7, user)
+let secret = digest(5, true)
+
+fn start() -> Forms.main = deploy(Forms.main, owner, { on: true, secret, name: "Verum", pair })
+
+fn both(n: UInt) -> (UInt, Bool) { (n + 1, n > 3) }
+
+fn keeps(app: App, n: UInt) -> Bool {
+  send(app.User.keep(n), { from: user })
+  true
+}
+
+fn test_views() {
+  let app = start()
+  expect(app.Look.kept(user) == 7, "a view of a value")
+  expect(app.Look.plus(user, 3) == 10, "a view of a function")
+  expect(app.Look.name() == "Verum", "bytes")
+  expect(app.Look.who() == user and user != owner, "an address")
+}
+
+fn test_answers() {
+  let app = start()
+  let (a, n) = send(app.User.swap((9, owner)), { from: user })
+  expect(a == owner and n == 9, "a tuple")
+  expect(send(app.User.swap(pair), { from: user }) == (user, 7), "a whole tuple")
+  expect(send(app.User.open(5, true), { from: user }) == digest(5), "a digest")
+  expect(send(app.User.greet("hello"), { from: user }) == "hello", "bytes")
+  expect(send(app.User.keep(1), { from: user }) == (), "nothing")
+  expect(send(app.Admin.stop(), { from: owner }), "a Bool")
+}
+
+fn test_a_check_without_a_message() {
+  refused(start().User.open(6, true), { from: user }, "checking { check(digest(salt, b) == secret) }")
+}
+
+fn test_a_deployment_can_be_refused() {
+  refused(deploy(Forms.main, owner, { on: false, secret, name: "Verum", pair }), "it must be on")
+}
+
+fn test_two_contracts() {
+  let one = start()
+  let two = start()
+  send(one.User.keep(20), { from: user })
+  expect(one.Look.kept(user) == 20 and two.Look.kept(user) == 7, "each has its own state")
+  expect(one.Look.plus(user, two.Look.kept(user)) == 27, "the argument is from the other one")
+}
+
+fn test_values() {
+  let (a, b) = both(4)
+  let (_, c) = both(1)
+  expect(a == 5 and b and not c, "a function with two results")
+  expect(7 / 2 == 3 and 7 % 4 == 3 and 2 * 3 - 1 == 5, "arithmetic")
+  expect(if a > 4 { let d = a; d == 5 } else if b { false } else { false }, "a choice")
+  expect(0x10 == 16 and 1_000 == 1000 and UInt.max - 1 < UInt.max, "numbers")
+  let began = now()
+  wait(0)
+  wait(3)
+  waitSecs(60)
+  expect(now() == began + 3, "blocks")
+}
+
+// `and` and `or` do not do what they do not need.
+fn test_what_is_not_needed() {
+  let app = start()
+  let no = false and keeps(app, 1)
+  let yes = true or keeps(app, 2)
+  expect(app.Look.kept(user) == 7 and not no and yes, "nothing was sent")
+  expect(true and keeps(app, 3) and app.Look.kept(user) == 3, "and this was")
+  if app.Look.kept(user) == 3 { send(app.User.keep(4), { from: user }) } else { expect(false, "not here") }
+  if false { expect(false, "nor here") }
+  expect(app.Look.kept(user) == 4, "one branch")
+}
+
+fn test_a_large_payment_comes_back() {
+  let app = start()
+  refused(app.User.keep(1), { from: user, pay: UInt.max }, "verify network token pay amount")
+  expect(balance(user) == 0 and balance(app) == 0, "as it was")
+}

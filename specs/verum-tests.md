@@ -1,6 +1,6 @@
 # Feature: write contract tests in Verum
 
-Status on 2026-12-29: **approved**, with the recommendations under [Decisions](#decisions). The main assumptions were tried by hand, and the results are under [What was tried](#what-was-tried). Nothing here is implemented.
+Status on 2026-12-29: **approved**, with the recommendations under [Decisions](#decisions). The main assumptions were tried by hand, and the results are under [What was tried](#what-was-tried). Ticket 1 is implemented, and waits for review.
 
 ## Feature Description
 `reachc --test TipJar.test.verum` runs tests that are written in Verum, on the contract that `reachc --sol` emits.
@@ -132,10 +132,10 @@ The Solidity for this was written by hand. The translator does not exist, and is
 
 ### New Files
 - `hs/src/Reach/VerumTest.hs`: options, running, and reporting.
-- `hs/src/Reach/VerumTest/Check.hs`: names, types and what is supported.
-- `hs/src/Reach/VerumTest/Solidity.hs`: the translation.
+- `hs/src/Reach/VerumTest/Translate.hs`: names, types, what is supported, and the translation. The plan had two modules, but giving an expression a type and writing it need the same facts.
 - `hs/test/Reach/Test_VerumTest.hs`: unit tests.
-- `scripts/check-verum-tests.sh`: runs every `.test.verum`, with `--self-test`.
+- `hs/t/verum-test/`: a program and tests with every supported form.
+- `scripts/check-verum-tests.py`: runs every `.test.verum`, with `--self-test`.
 - `examples/spending-limit-verum/index.test.verum`, `examples/verum/05-coin-toss/index.test.verum`.
 - `docs/src/guide/verum-tests/index.md`.
 
@@ -186,7 +186,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 ### 1. Write tests that must fail first
 - `examples/spending-limit-verum/index.test.verum`: the tests of `SpendingLimit.t.sol`, except the random sequences and the gas benchmark.
 - Four faults to plant in copies of that program, each of which still verifies. Check each with `reachc --sol` first, and replace any that is refused:
-  - anyone may spend
+  - the owner may spend too
   - the wrong account is paid
   - the period is one block too short
   - `spend` answers with the wrong number
@@ -200,7 +200,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 ### 3. Translate to Solidity
 - One Solidity function for each test, and one for each helper.
 - Arithmetic is checked. An overflow in the test fails it, and says that it was in the test.
-- Golden tests of the generated Solidity, for a person to review.
+- Unit tests of the generated Solidity, and a program with every supported form.
 
 ### 4. Run and report
 - `--test` in `hs/app/reachc/Main.hs`, and in `scripts/reach-sol`.
@@ -220,7 +220,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 - `examples/verum/05-coin-toss/index.test.verum`: both winners, a wrong opening, and silence of each player.
 
 ### 7. Check the check
-- `scripts/check-verum-tests.sh` runs every `.test.verum` in the repository.
+- `scripts/check-verum-tests.py` runs every `.test.verum` in the repository.
 - `--self-test` plants the faults of step 1, a wrong reason, a changed bytecode, a `forge` that reports one test too few, and one that crashes. Each must be noticed.
 - Add both to `ci.yml`, in the job `verum-playground`.
 
@@ -255,6 +255,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 | I4 | A call to a function that the contract does not have | refused before `forge` |
 | I5 | A stand-in `forge` that leaves out one result | exit 2 |
 | Wrong contract | Each of the four faults | exit 1, on the test that covers it |
+| No rule at all | Remove the rule on who may spend, so that the contract no longer has that reason | exit 2, with the reasons that there are |
 | Not verified | A program with a false `assert` | exit 2, with its diagnostics |
 | No tests | A file with only helpers | exit 2 |
 | Text as code | A label with a quote, a line break and Solidity in it | it is printed as text |
@@ -284,8 +285,8 @@ IMPORTANT: Execute every step in order, top to bottom.
 ```bash
 cd hs && make expand && make hs-build
 scripts/check-goldens.py
-scripts/check-verum-tests.sh --self-test
-scripts/check-verum-tests.sh
+scripts/check-verum-tests.py --self-test
+scripts/check-verum-tests.py
 scripts/check-verum-playground.sh
 examples/spending-limit-verum/foundry-test/run.sh   # after `reachc --sol` there
 scripts/check-verum-editor-parser.sh
