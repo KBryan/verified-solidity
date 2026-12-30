@@ -40,6 +40,7 @@
 | `js/` | runtime | Runner, react-runner, rpc-server, js-deps Docker images | `js/Makefile` |
 | `reach` | cli | POSIX sh wrapper script users invoke | `./reach` |
 | `scripts/reach-sol` | cli | Standalone verified-Solidity compile driver | `scripts/reach-sol` |
+| `agent-skills/verum/` | tool | Skill for an AI agent that writes Verum. `context.md` and `docs/llms.txt` are made by `scripts/make-agent-docs.py` | `agent-skills/verum/SKILL.md` |
 | `examples/` | tests | ~255 example DApps, used as integration tests | `examples/*/index.rsh` |
 | `examples/verified-solidity/` | example | Worked verified-Solidity example incl. Foundry deploy test | `examples/verified-solidity/index.rsh` |
 | `examples/verified-solidity-interop/` | example | Companion-Solidity example: hand-written `Vault.sol` deployed/called from Reach, SMTChecker-verified | `examples/verified-solidity-interop/index.rsh` |
@@ -81,6 +82,7 @@
 | `hs/package.yaml` | `hs/package.open.yaml` | `mo` template expansion (`make expand`) |
 | `hs/src/Reach/Version.hs` | `VERSION` + `hs/src/Reach/Version.mo.hs` | `make expand` |
 | `hs/sol/stdlib.sol` | `hs/sol/stdlib_reach.sol` + OpenZeppelin | `make expand` |
+| `agent-skills/verum/context.md`, `docs/llms.txt` | The Verum reference, agent guide, error index and three examples | `scripts/make-agent-docs.py` |
 | Golden outputs in `hs/t/` | test runs | `make hs-test-accept` |
 
 ---
@@ -166,6 +168,9 @@ scripts/check-verified-examples.sh
 
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
+
+# After a change of the Verum reference, the agent guide, the error index or an example in it: write agent-skills/verum/context.md and docs/llms.txt again
+scripts/make-agent-docs.py
 
 # Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
 scripts/check-learn-verum.py
