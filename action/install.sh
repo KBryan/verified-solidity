@@ -10,9 +10,9 @@ die() {
 
 known="$(dirname "$0")/releases.txt"
 version="${VERSION:-$(awk '!/^#/ && NF {v = $1} END {print v}' "$known")}"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "the version must be like 0.1.18"
+[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "the version must be like 0.1.20"
 sha="${INSTALLER_SHA256:-$(awk -v v="$version" '$1 == v {print $2}' "$known")}"
-[ -n "$sha" ] || die "This action does not know reachc $version. Versions that are missing can have accepted false claims. To use it all the same, give installer-sha256."
+[ -n "$sha" ] || die "This action does not know reachc $version. Versions that are missing can have accepted false claims, or emitted wrong contracts. To use it all the same, give installer-sha256."
 [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || die "installer-sha256 must be 64 hexadecimal digits"
 
 d="$(mktemp -d "$RUNNER_TEMP/reachc.XXXXXX")"

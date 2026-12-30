@@ -69,13 +69,13 @@ jobs:
         with:
           programs: examples/escrow-verum/index.verum
           installer-sha256: '0000000000000000000000000000000000000000000000000000000000000000'
-      - name: A version that accepts false claims
+      - name: A version with a known mistake
         id: old
         continue-on-error: true
         uses: ./action
         with:
           programs: examples/escrow-verum/index.verum
-          version: 0.1.17
+          version: 0.1.19
       - name: Each must have failed, and for its own reason
         env:
           OUTCOMES: ${{ steps.rejected.outcome }} ${{ steps.assumption.outcome }} ${{ steps.nothing.outcome }} ${{ steps.checksum.outcome }} ${{ steps.old.outcome }}
