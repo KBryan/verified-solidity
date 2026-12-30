@@ -263,14 +263,20 @@ Four new theorems are about whole histories of a contract, with refused calls am
 They change nothing about what is proved of a deployed contract.
 A validator for the lowering would.
 
-## Should there be a 0.1.18?
+## Releases after this assessment
 
-**Not on this evidence.**
-The compiler is what it was in 0.1.17: nothing in `hs/` changed but one golden test, so a release would give the same contracts with another version string.
-No mistake was found that a user has to be protected from.
-The work of this assessment is in the tests, the scripts and the documents, which need no release.
+This assessment is about 0.1.17, and was not repeated with a later version.
+On 2026-12-28 it found no reason for a 0.1.18, and that was soon out of date:
 
-A 0.1.18 would make sense with a change to the compiler, for example one of these, each of which needs a review by a person:
+| Version | Corrects | The six contracts |
+|---|---|---|
+| 0.1.18 | the verifier accepted some false claims with `unknowable` | none of them uses `unknowable` |
+| 0.1.19 | three mistakes in the output for Algorand | the assessment is about Ethereum. Their Solidity and ABI are the same as with 0.1.18, except for the version in them |
+
+So this assessment missed a mistake in the verifier, because no contract in it uses the feature that was wrong.
+Use the newest release, and read the [changelog](../../../docs/src/changelog/index.md) for what each one corrects.
+
+These are still open, and each needs a review by a person:
 
 - `vr_deploys` with the digest of each report, or of each creation code;
 - a constant in code that never runs, and the internal error above, reported as what they are;

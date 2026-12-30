@@ -1,4 +1,7 @@
 contact_links:
+  - name: 🔒 Security problem
+    url: https://github.com/KBryan/verified-solidity/security/advisories/new
+    about: Report it privately, for example if a false claim verifies. Please do not open a public issue
   - name: ❓ Questions and Support
     url: https://discord.gg/AZsgcXu
     about: You may get answers and support faster by joining our Discord server

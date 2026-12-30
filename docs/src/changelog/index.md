@@ -4,7 +4,33 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.19: 2026/12
+
+This version corrects three mistakes in the compiler for Algorand.
+A program could verify, and the contract for Algorand could still do something else than what was verified.
+**Contracts that are already deployed keep the problem.**
+Versions 0.1.14 to 0.1.18 have all three, and earlier ones can have them too.
+
+**If you use only the Solidity output, you are not affected.**
+
+On Algorand, a program, `.rsh` or `.verum`, can be affected if it has one of these:
+
++ `{!rsh} x * y / k` with a constant `{!rsh} k`, where the next thing that is computed uses the same constant, such as `{!rsh} (x * y / 8) % 8`.
++ An `{!rsh} Array.map` or `{!rsh} Array.reduce` whose body uses a value from outside of the loop.
++ A `{!rsh} BytesDyn` or `{!rsh} StringDyn` that a caller gives, or that is stored or returned.
+
+To check a deployed contract:
+
+1. Compile its source again with the version that you deployed it with, and then with this one.
+1. Compare the two `.appApproval.teal` files.
+   If they are the same, these mistakes are no reason to replace the contract.
+1. If they differ, the contract may give wrong results or refuse calls.
+   Check what relies on the calculation or loop that changed, and assume that it is affected until you know.
+   If the new file only refuses everything, the program needs the size of a `{!rsh} BytesDyn` or `{!rsh} StringDyn`: use `{!rsh} Bytes(n)` instead.
+
+Between a version before 0.1.18 and this one, the files can also differ because of other changes.
+
+The changes are:
 
 + 2026/12/29: **Security:** On Algorand, the optimizer removed a multiplication and a division if their result was used right before the constant that it was divided by, so `{!rsh} (x * y / 8) % 8` became `{!rsh} x % y`.
   A contract could give a wrong result that breaks what was proved about it, or refuse a call.
