@@ -3,4 +3,4 @@
 # Leave out versions that can accept a false claim about a program in Solidity,
 # or emit a contract that does something else than the program:
 # docs/src/changelog/index.md says which those are.
-0.1.20 7223acdda73c20ec6846a5b255291f5fdfe9ffff604d13b45c2db9efe2a5b26f
+0.1.21 ee20b4f74c9aaff110bb214947251cde6056589f68094df23d63d2662bac3966
