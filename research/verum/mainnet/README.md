@@ -272,6 +272,7 @@ On 2026-12-28 it found no reason for a 0.1.18, and that was soon out of date:
 |---|---|---|
 | 0.1.18 | the verifier accepted some false claims with `unknowable` | none of them uses `unknowable` |
 | 0.1.19 | three mistakes in the output for Algorand | the assessment is about Ethereum. Their Solidity and ABI are the same as with 0.1.18, except for the version in them |
+| 0.1.20 | a raw call could give the callee less gas than the program asked for | none of them makes a raw call |
 
 So this assessment missed a mistake in the verifier, because no contract in it uses the feature that was wrong.
 Use the newest release, and read the [changelog](../../../docs/src/changelog/index.md) for what each one corrects.
