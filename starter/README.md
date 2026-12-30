@@ -33,12 +33,17 @@ cd my-contract
 2. It compiles `rejected/NoLimit.verum`, which forgets to limit a withdrawal, and makes sure that it is refused.
 3. It runs the Foundry tests on the Solidity, with the same bytecode as in the report.
 
-The compiler gives warning `RW0007` here, and it is right: if the owner loses their key, the money stays in the jar forever.
+You will see some warnings:
+
+- `RW0007`, from the Verum compiler, is right: if the owner loses their key, the money stays in the jar forever.
+- `solc` warns about the generated Solidity, such as its `selfdestruct`. That is only for a program that ends, and this one never does.
+- `foundryup` warns about other copies of `forge` if you already have Foundry.
 
 ## See what the compiler stops, and what it does not
 
 **It stops this.** In `src/TipJar.verum`, delete the line with `not that much in the jar`, and run `./check.sh`.
 The compiler refuses the program, because the jar could pay more than it holds, and shows amounts for which it would.
+They can be odd: the compiler also proves programs for chains with smaller numbers, so `UInt.max` is one possible limit there, and not always 2^256 - 1.
 
 **It does not stop this.** Put the line back, and change `api Admin by Owner` to `api Admin by anyone`.
 Now everyone can empty the jar, and **it still verifies**: the compiler cannot know whom you meant.
@@ -53,12 +58,18 @@ See [what Verum guarantees](https://github.com/KBryan/verified-solidity/blob/mai
 | | |
 |---|---|
 | `src/` | Your programs. `check.sh` compiles each one |
-| `rejected/` | Programs that must be refused, each with the reason in its `// expect:` line |
+| `rejected/` | Programs that must be refused, each with the reason in its `// expect:` line. The reason is the `category` in `out/rejected/NAME/diagnostics.json`; [here is the list](https://github.com/KBryan/verified-solidity/blob/main/docs/src/guide/compiler-diagnostics/index.md) |
 | `test/` | Foundry tests of what is not proved |
 | `build/TipJar.main.sol` | The contract to deploy. Never edit it: the proof is about the program |
 | `build/TipJar.main.verify.json` | What was proved, and in `vr_assumptions` what was assumed |
 | `foundry.toml` | The compiler's own settings, so that the tests run the bytecode in the report |
 | `.github/workflows/verum.yml` | Runs `check.sh` on GitHub, with a fixed version of the compiler |
+
+## Make it yours
+
+- Amounts are in wei, and there is no `ether` unit: 1 ether is `1_000_000_000_000_000_000`.
+- A `view` cannot be set inside a `reduce`. To show a number that changes, set a view before the `reduce` that reads a `Map`: it always shows the current entry, as in [this auction](https://github.com/KBryan/verified-solidity/blob/main/examples/verum/14-pull-auction/index.verum).
+- State what must hold with `assert` and `invariant`, and add a program to `rejected/` that breaks it.
 
 Before you change the contract, decide who may call each function and who gets paid, and write a test for both.
 

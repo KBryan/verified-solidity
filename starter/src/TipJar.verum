@@ -15,7 +15,6 @@ protocol main {
       invariant balance() == total, "the jar holds the total"
       while true {
         on api Visitor.tip(amount)
-          checking { check(amount <= UInt.max - total, "the jar is full") }
           paying amount
           as k {
           k(total + amount)
