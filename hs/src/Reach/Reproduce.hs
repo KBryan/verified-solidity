@@ -12,6 +12,8 @@ module Reach.Reproduce
   ( reproduceMain
   , compareReports
   , Difference (..)
+  , runGroup
+  , clean
   )
 where
 

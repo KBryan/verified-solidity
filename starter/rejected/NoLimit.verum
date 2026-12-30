@@ -1,0 +1,32 @@
+verum 0.1
+// expect: insufficient_balance
+// TipJar.verum without the check in `withdraw`. It must be refused.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+
+  // `by` says who may call. Review these lines first: the compiler proves that
+  // nobody else can call, and not that you named the right account.
+  api Visitor by anyone { tip: (UInt) -> UInt }
+  api Admin by Owner { withdraw: (UInt) -> UInt }
+
+  Owner publishes () {
+    reduce (total = 0)
+      invariant balance() == total, "the jar holds the total"
+      while true {
+        on api Visitor.tip(amount)
+          paying amount
+          as k {
+          k(total + amount)
+          next total + amount
+        }
+        on api Admin.withdraw(amount)
+          as k {
+          transfer amount to Owner
+          k(total - amount)
+          next total - amount
+        }
+      }
+  }
+}

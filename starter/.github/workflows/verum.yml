@@ -1,0 +1,33 @@
+name: Verum
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+env:
+  # The version of reachc, and the SHA-256 of its install.sh. The installer
+  # compares everything that it downloads with checksums of its own.
+  VERUM_VERSION: 0.1.19
+  VERUM_INSTALLER_SHA256: 3c97ba3d789ba70d61fe3da30726f4c10f07322a04aed7198df40134f3640a69
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.11.0
+      - name: Install the compiler
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/install.sh" "https://github.com/KBryan/verified-solidity/releases/download/v$VERUM_VERSION/install.sh"
+          echo "$VERUM_INSTALLER_SHA256  $RUNNER_TEMP/install.sh" | sha256sum -c -
+          sh "$RUNNER_TEMP/install.sh"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: ./check.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: contract
+          path: build/

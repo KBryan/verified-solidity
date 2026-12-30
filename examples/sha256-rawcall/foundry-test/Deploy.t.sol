@@ -45,14 +45,16 @@ interface IReach {
     function send(address payable to, uint256 value) external payable returns (bool);
 }
 
-/// The one Foundry cheatcode used, declared locally.
+/// The Foundry cheatcodes used, declared locally.
 interface Vm {
     function cool(address) external;
+    function etch(address, bytes calldata) external;
     function warp(uint256) external;
 }
 
 contract Target {
-    uint256 public gasAtEntry;
+    // Not 0 at first: Amsterdam charges more for a new slot than these tests give.
+    uint256 public gasAtEntry = 1;
 
     function echo(uint256 x) external payable returns (uint256) {
         return x;
@@ -68,6 +70,11 @@ contract Target {
 
     function measurePay() external payable {
         gasAtEntry = gasleft();
+    }
+
+    /// The gas it was given, without using storage.
+    function gasGiven() external payable returns (uint256) {
+        return gasleft();
     }
 
     function burn() external pure {
@@ -342,6 +349,44 @@ contract DeployTest {
         require(r.ok, "outer call succeeded but the inner call failed");
         require(t.gasAtEntry() > g - 500, "outer call succeeded but forwarded less than g");
         return true;
+    }
+
+    /// The same where the CALL itself costs the most: the target is cold and is an
+    /// account that delegates to cold code (EIP-7702), and there is a payment. The
+    /// target must get, at the least gas limit that `call` accepts, exactly what it
+    /// gets when there is plenty. run.sh runs this at the prices of several forks.
+    function test_rawCall_never_forwards_less_to_a_delegated_account() public {
+        address payable eoa = payable(address(0xA11CE));
+        vm.etch(eoa, abi.encodePacked(hex"ef0100", address(t)));
+        uint256 g = 500_000;
+        bytes memory payload = abi.encodeCall(IReach.call, (eoa, abi.encodeCall(Target.gasGiven, ()), g, 1 wei));
+        (, uint256 plenty) = _gasGivenAt(payload, 5_000_000, eoa);
+        require(plenty >= g, "callee received all of g");
+        uint256 lo = g; // fails
+        uint256 hi = 5_000_000; // succeeds
+        while (lo + 1 < hi) {
+            uint256 mid = (lo + hi) / 2;
+            (bool ok,) = _gasGivenAt(payload, mid, eoa);
+            if (ok) hi = mid;
+            else lo = mid;
+        }
+        (bool accepted, uint256 given) = _gasGivenAt(payload, hi, eoa);
+        require(accepted, "succeeds at the boundary");
+        emit Forwarded(hi, plenty, given);
+        require(given == plenty, "outer call succeeded but forwarded less than g");
+    }
+
+    event Forwarded(uint256 gasLimit, uint256 withPlenty, uint256 atTheBoundary);
+
+    function _gasGivenAt(bytes memory payload, uint256 gasLimit, address eoa) internal returns (bool, uint256) {
+        vm.cool(eoa);
+        vm.cool(address(t));
+        vm.cool(address(c));
+        (bool ok, bytes memory ret) = address(c).call{value: 1 wei, gas: gasLimit}(payload);
+        if (!ok) return (false, 0);
+        IReach.Result memory r = abi.decode(ret, (IReach.Result));
+        require(r.ok, "outer call succeeded but the inner call failed");
+        return (true, abi.decode(r.data, (uint256)));
     }
 
     function test_rawCall_cannot_target_a_tracked_token() public {

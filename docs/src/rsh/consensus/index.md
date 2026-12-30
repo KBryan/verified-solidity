@@ -686,6 +686,7 @@ It differs from a call through a remote object in these ways:
 + If the call fails, the contract does not revert: `{!rsh} ok` is `{!rsh} false` and `{!rsh} returnData` holds the callee's revert data.
 + The call is given exactly `{!rsh} gas` gas, a `{!rsh} UInt`.
   If that much cannot be forwarded, the whole transaction reverts, so that a caller cannot make the call fail by supplying too little gas.
+  For this, the contract keeps 20,000 gas for the call itself, which is enough at the prices of the Amsterdam upgrade; a later upgrade that raises them further could make it too little.
   If the call fails with too little gas left to rule out that the 63/64 rule of [EIP-150](https://eips.ethereum.org/EIPS/eip-150) limited it, the transaction also reverts.
   A `{!rsh} target` without code, such as an externally owned account, receives the payment and succeeds; give it `{!rsh} 0` gas.
 + It may be paid only network tokens, with `{!rsh} REMOTE_FUN.pay`.

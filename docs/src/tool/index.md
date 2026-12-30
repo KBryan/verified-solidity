@@ -145,6 +145,14 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
   Use it for a release build: the result then rests on the solver alone, not on who could write to the cache.
   To verify a program again from the report of an earlier run, see @{seclink("guide-verified-solidity-reproduce")}.
 
++ `--test FILE.test.verum` --- Runs tests that are written in Verum, instead of compiling.
+  This is an option of `reachc` and `reach-sol`, and needs `forge`, from Foundry.
+  It verifies the programs that the tests import, and runs the tests on the bytecode that each report is about.
+  It exits with 0 if all tests pass, 1 if one fails, and 2 if they did not all run.
+  For now, the programs can have only `api` functions after their first step, and tests have no parameters.
+  `examples/spending-limit-verum/index.test.verum` is an example.
+  Tests are not a proof.
+
 + The environment variable `{!cmd} REACH_DEBUG`, if set to any non-empty value, enables debug messages from the Reach compiler, which will appear in the console.
   This debug information includes: the estimated cost of the contract on Algorand.
   This variable automatically enables `--intermediate-files`.
