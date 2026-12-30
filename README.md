@@ -8,7 +8,34 @@ immutable, protocol steps are syntax, `match` is exhaustive, type annotations
 and refinement types are checked, and arithmetic overflow, underflow and
 division by zero are proved impossible on every compile.
 
-New to Verum? Start with the website: **[Learn Verum](https://kbryan.github.io/verified-solidity/)**.
+## Start in fifteen minutes
+
+This installs the compiler and Foundry, and makes a small contract whose tests pass.
+You need Linux on x86-64 (glibc 2.35 or later) or macOS 15 or later on Apple silicon.
+On Ubuntu or Debian, first run `sudo apt install curl git unzip jq`.
+
+<!-- quick-start -->
+```sh
+# Foundry, which runs the tests
+curl -fsSL https://foundry.paradigm.xyz | bash
+~/.foundry/bin/foundryup
+# reach-sol, the Verum compiler, with the z3 and solc that it needs
+curl -fsSLO https://github.com/KBryan/verified-solidity/releases/latest/download/install.sh
+sh install.sh
+export PATH="$HOME/.local/bin:$HOME/.foundry/bin:$PATH"
+# This project
+git clone --depth 1 https://github.com/KBryan/verified-solidity.git
+cp -R verified-solidity/starter my-contract
+cd my-contract
+./check.sh
+```
+
+**Do not hold real assets on mainnet with this yet**: nobody independent has [reviewed the compiler](research/verum/mainnet/README.md).
+
+Then read [what you made](starter/README.md), with a mistake that the compiler stops and one that it does not, and learn the language on the website: **[Learn Verum](https://kbryan.github.io/verified-solidity/)**.
+Add the `export` line to your shell's profile too, such as `~/.zshrc`.
+
+## What this is
 
 This is an actively maintained, independent continuation of the
 [Reach](https://github.com/reach-sh/reach-lang) language and verifying compiler
@@ -23,25 +50,9 @@ machine-readable verification report that drop into standard Ethereum tooling
 (Foundry, Hardhat, ethers, viem). No Docker, no JS runtime, no Algorand
 toolchain required for this path.
 
-Install a release, on Linux (x86-64) or macOS 15 or later (Apple silicon):
-
-```sh
-curl -fsSLO https://github.com/KBryan/verified-solidity/releases/latest/download/install.sh
-sh install.sh
-export PATH="$HOME/.local/bin:$PATH"
-```
-
-Add the last line to your shell's profile too, such as `~/.zshrc`.
-Then get the examples, and compile one:
-
-```sh
-git clone --depth 1 https://github.com/KBryan/verified-solidity.git
-cd verified-solidity
-reach-sol examples/escrow-verum/index.verum
-```
-
+To compile a program of your own, run `reach-sol index.verum`.
 It writes `index.main.sol`, `index.main.abi.json`, `index.main.errors.json` and
-`index.main.verify.json` to `examples/escrow-verum/build/`.
+`index.main.verify.json` to `build/`.
 
 If verification fails, the compile exits nonzero with a counterexample witness
 and emits no Solidity — verified-or-absent by construction. See

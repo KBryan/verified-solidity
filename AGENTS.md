@@ -47,6 +47,7 @@
 | `examples/verified-*/` | example | Curated set that verifies under `--sol` (escrow, ERC-20, ERC-721, name registry, games, DeFi), catalogued in `docs/src/guide/verified-solidity-examples/`; checked by `scripts/check-verified-examples.sh` | `examples/verified-escrow/index.rsh` |
 | `examples/verum/` | example | Verum playground: fourteen levels and a merchant treasury, each with a `rejected-*.verum` variant and behavioural tests; checked by `scripts/check-verum-playground.sh` and `scripts/check-verum-guards.py` | `examples/verum/README.md` |
 | `examples/verum-hunt/` | tool | Adapters and fixtures of `scripts/verum-hunt.py`, which looks for bugs in deployed contracts by comparing them with proved Verum models; checked by `scripts/check-verum-hunt.sh` | `examples/verum-hunt/README.md` |
+| `starter/` | example | The project that new users copy: a Verum contract, a variant that is refused, Foundry tests and CI; checked by `scripts/check-starter.sh` | `starter/README.md` |
 | `examples/sale-verum/` | example | Verum `fork` and a Verum library (`terms.verum`), with a Foundry test | `examples/sale-verum/index.verum` |
 | `examples/spending-limit-verum/` | example | Verum treasury with a spending limit per period, with a Foundry test | `examples/spending-limit-verum/index.verum` |
 | `research/verum/mainnet/` | docs | What is known about using the output on Ethereum mainnet, and six assessed contracts; checked by `scripts/check-mainnet-readiness.py` | `research/verum/mainnet/README.md` |
@@ -167,6 +168,9 @@ scripts/check-verified-examples.sh
 
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
+
+# Check the project that new users copy; --clean follows its README in an empty home folder, and times it
+scripts/check-starter.sh
 
 # Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
 scripts/check-learn-verum.py

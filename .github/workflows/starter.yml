@@ -1,0 +1,35 @@
+# Does a new user get from nothing to a verified contract with passing tests?
+# Runs the commands of starter/README.md, with the latest release, on clean
+# machines. ci.yml checks the same project with the compiler of a pull request.
+name: Starter
+
+on:
+  pull_request:
+    paths: ['starter/**', 'README.md', 'scripts/check-starter.sh', '.github/workflows/starter.yml']
+  release:
+    types: [published]
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Clean Ubuntu (x86-64)
+    runs-on: ubuntu-24.04
+    container: ubuntu:22.04
+    timeout-minutes: 15
+    steps:
+      # The packages that the README names
+      - run: apt-get update && apt-get install -y curl git unzip jq
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: scripts/check-starter.sh --clean
+  macos:
+    name: Clean macOS 15 (Apple silicon)
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: scripts/check-starter.sh --clean
