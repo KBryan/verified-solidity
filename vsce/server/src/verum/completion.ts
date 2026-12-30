@@ -48,7 +48,12 @@ export interface CompletionOptions {
   // The text of an imported file, by the path written in the import, or
   // undefined when it cannot be read. Used for `M.` after `import "f" as M`.
   readImport?: (path: string) => string | undefined;
+  // Whether this is a file of tests (isTestFile), which `reachc --test` runs.
+  test?: boolean;
 }
+
+// Tests have functions of their own, and few of a program's.
+export const isTestFile = (path: string): boolean => path.toLowerCase().endsWith('.test.verum');
 
 // ---------------------------------------------------------------- tokens
 
@@ -196,6 +201,30 @@ export const BUILTIN_TYPES: [string, string][] = [
   ['Tuple', 'Reach\'s `Tuple`.'],
   ['Data', 'Reach\'s `Data`.'],
 ];
+
+// What a file of tests has instead: `builtins` and `builtin` in
+// hs/src/Reach/VerumTest/Translate.hs, without what is not supported yet.
+export const TEST_BUILTINS: Builtin[] = [
+  { name: 'account', kind: 'function', where: 'any', detail: 'account("name") -> Address', doc: 'An account, which starts with no ether. The same name is always the same account.' },
+  { name: 'deploy', kind: 'function', where: 'any', detail: 'deploy(P.main, who, { published }, { pay: n }) -> App', doc: 'Deploys the program imported as `P`: `who` takes the first step, and publishes these values. Leave out the last argument if nothing is paid.' },
+  { name: 'send', kind: 'function', where: 'any', detail: 'send(app.Api.f(x), { from: who, pay: n })', doc: 'Calls an `api` function, which must accept, and gives its answer. Leave out `pay` if nothing is paid.' },
+  { name: 'refused', kind: 'function', where: 'any', detail: 'refused(app.Api.f(x), { from: who, pay: n }, "reason")', doc: 'The contract must refuse this call, and for this reason: the message of the `check`, `enforce` or other rule. For a deployment, write `refused(deploy(...), "reason")`.' },
+  { name: 'expect', kind: 'function', where: 'any', detail: 'expect(c, "label")', doc: 'Fails the test if `c` is false, and shows the label.' },
+  { name: 'balance', kind: 'function', where: 'any', detail: 'balance(x) -> UInt', doc: 'The ether of an account or of a deployed contract.' },
+  { name: 'now', kind: 'function', where: 'any', detail: 'now() -> UInt', doc: 'The block number.' },
+  { name: 'wait', kind: 'function', where: 'any', detail: 'wait(n)', doc: 'Moves on by `n` blocks.' },
+  { name: 'waitSecs', kind: 'function', where: 'any', detail: 'waitSecs(n)', doc: 'Moves on by `n` seconds.' },
+  ...BUILTINS.filter(b => b.name === 'digest' || b.name === 'UInt'),
+];
+const TEST_TYPES: [string, string][] = [
+  ['App', 'A deployed contract, from `deploy`.'],
+  ...BUILTIN_TYPES.filter(t => ['UInt', 'Bool', 'Address', 'Bytes', 'Digest'].includes(t[0])),
+];
+// The compiler refuses these in tests.
+const NOT_IN_TESTS = new Set(['pub', 'type', 'interface', 'protocol', 'match']);
+
+export const builtinsOf = (opts: CompletionOptions): Builtin[] => opts.test ? TEST_BUILTINS : BUILTINS;
+export const builtinTypesOf = (opts: CompletionOptions): [string, string][] => opts.test ? TEST_TYPES : BUILTIN_TYPES;
 
 // Members of built-in namespaces; the Array and Map functions are those in
 // the Reach reference (docs/src/rsh/compute).
@@ -826,12 +855,16 @@ export class Completer {
   }
 
   keywords(ws: string[]): void {
-    for (const w of ws) { this.add({ label: w, kind: 'keyword', documentation: KEYWORD_DOCS[w] }); }
+    for (const w of ws) {
+      if (this.opts.test && NOT_IN_TESTS.has(w)) { continue; }
+      this.add({ label: w, kind: 'keyword', documentation: KEYWORD_DOCS[w] });
+    }
   }
 
   snippets(group: string): void {
     if (!this.opts.snippets) { return; }
     for (const s of SNIPPETS[group] || []) {
+      if (this.opts.test && NOT_IN_TESTS.has(s.label)) { continue; }
       this.add({ label: s.label, kind: 'snippet', detail: s.detail, insertText: s.body, documentation: KEYWORD_DOCS[s.label.split(' ')[0]] });
     }
   }
@@ -855,7 +888,7 @@ export class Completer {
   pattern(): void {
     this.add({ label: '_', kind: 'keyword', documentation: 'Matches anything.' });
     for (const [c, ty] of this.a.ctors) { this.add({ label: c, kind: 'constructor', detail: ty }); }
-    for (const b of BUILTINS) {
+    for (const b of builtinsOf(this.opts)) {
       if (b.kind === 'constructor') { this.add({ label: b.name, kind: b.kind, detail: b.detail, documentation: b.doc }); }
     }
     this.keywords(['true', 'false']);
@@ -863,7 +896,7 @@ export class Completer {
 
   builtins(where: BlockKind): void {
     const consensus = where === 'steps' || where === 'protocol';
-    for (const b of BUILTINS) {
+    for (const b of builtinsOf(this.opts)) {
       if (b.where === 'local' && where !== 'local') { continue; }
       if (b.where === 'consensus' && !consensus) { continue; }
       this.add({ label: b.name, kind: b.kind, detail: b.detail, documentation: b.doc });
@@ -878,7 +911,7 @@ export class Completer {
 
   types(): void {
     for (const [name, detail] of this.a.types) { this.add({ label: name, kind: 'type', detail }); }
-    for (const [name, doc] of BUILTIN_TYPES) { this.add({ label: name, kind: 'type', documentation: doc }); }
+    for (const [name, doc] of builtinTypesOf(this.opts)) { this.add({ label: name, kind: 'type', documentation: doc }); }
     for (const b of this.visible()) {
       if (b.what === 'module') { this.add({ label: b.name, kind: 'module', detail: b.detail }); }
     }
