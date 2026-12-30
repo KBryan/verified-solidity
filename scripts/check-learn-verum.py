@@ -10,21 +10,23 @@ usage: scripts/check-learn-verum.py [--links] [GUIDE]
    the guide shows: the category, the line, its text and the claim must be
    those of the compiler's first error, and no Solidity may be emitted. A
    crash, a timeout or an undecided claim is not a refusal.
-3. There must be at least MINIMUM labelled programs, so that a change to the
+3. Each file of tests that it labels "Passed" must pass with `reachc --test`,
+   with the number of tests that the label gives.
+4. There must be at least MINIMUM labelled programs, so that a change to the
    markup cannot hide some.
-4. Each #anchor must exist in the page, and each file of this repository that
+5. Each #anchor must exist in the page, and each file of this repository that
    the page links to must be in git.
 
 What a program imports comes from the guide, if it has a snippet with that file
 name, and otherwise from the directory of the example that its label links to.
 
-  --links      only 3 and 4, which need no compiler
+  --links      only 4 and 5, which need no compiler
   --self-test  change the guide in ways that must be noticed, and notice them
   GUIDE        another copy of the guide
 
 Programs compile in parallel, 6 at a time (JOBS overrides this), and each may
 take TIMEOUT seconds (300). Uses `reachc` from PATH, or from REACHC. Needs `z3`
-and `solc`.
+and `solc`, and `forge` for the tests.
 """
 
 import concurrent.futures
@@ -40,7 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "Learn-Verum.html"
 # Raise this when the guide gets more programs. Do not lower it for a pass.
-MINIMUM = 87
+MINIMUM = 88
 SITE = "https://kbryan.github.io/verified-solidity/"
 REPO = re.compile(r"https://github\.com/KBryan/verified-solidity/(blob|tree)/main/([^#?]+)(#.*)?$")
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
@@ -101,9 +103,11 @@ class Page(html.parser.HTMLParser):
 
 class Program:
     """A labelled program. `theorems` is None if the label gives no number;
-    `reason` is what the guide shows for a refusal."""
+    `reason` is what the guide shows for a refusal. `tests` is None, or the number
+    of tests in a file of tests."""
 
-    def __init__(self, line, text, name, linked, refused, theorems, reason):
+    def __init__(self, line, text, name, linked, refused, theorems, reason, tests=None):
+        self.tests = tests
         self.line, self.text, self.name, self.linked = line, text, name, linked
         self.refused, self.theorems, self.reason = refused, theorems, reason
 
@@ -155,6 +159,9 @@ def programs(page):
     for cap in page.root.find("figcaption"):
         spans = cap.find("span")
         label = read_label(spans[0].text()) if spans else None
+        passed = re.fullmatch(r"Passed: (\d+) tests?", spans[0].text()) if spans else None
+        if passed:
+            label = False, None
         pre = cap.parent.find("pre")
         if not label or len(pre) != 1 or not {"ok", "no"} & set(spans[0].classes()):
             bad.append("line %d: cannot read the label %r" % (cap.line, squeeze(cap.text())))
@@ -169,7 +176,7 @@ def programs(page):
         except ValueError as e:
             bad.append(str(e))
             continue
-        found.append(Program(cap.line, pre[0].text(), name, linked, *label, reason))
+        found.append(Program(cap.line, pre[0].text(), name, linked, *label, reason, int(passed[1]) if passed else None))
 
     # The programs of the landing page have the result after them, and leave
     # out the line that names the language version.
@@ -261,8 +268,34 @@ def compare(reason, error):
     return bad
 
 
+def run_tests(program, snippets):
+    """The same as `check`, for a file of tests."""
+    with tempfile.TemporaryDirectory(prefix="learn-verum-") as tmp:
+        (Path(tmp) / "index.test.verum").write_text(program.text + "\n")
+        try:
+            write_imports(program.text, program, snippets, Path(tmp))
+        except ValueError as e:
+            return [str(e)], "not run"
+        limit = int(os.environ.get("TIMEOUT", "300"))
+        try:
+            run = subprocess.run(
+                [os.environ.get("REACHC", "reachc"), "--test", "index.test.verum"],
+                cwd=tmp, capture_output=True, text=True, timeout=limit,
+            )
+        except subprocess.TimeoutExpired:
+            return ["it took more than %d seconds" % limit], "timeout"
+    if run.returncode != 0:
+        return ["the tests do not pass: " + (run.stdout + run.stderr)[-900:]], "exit code %d" % run.returncode
+    m = re.search(r"^(\d+) of \1 tests? passed", run.stdout, re.M)
+    n = int(m[1]) if m else None
+    bad = [] if n == program.tests else ["the guide says %d tests, and %s passed" % (program.tests, n)]
+    return bad, "%s tests passed" % n
+
+
 def check(program, snippets):
     """(what is wrong, what happened) when the compiler reads a program."""
+    if program.tests is not None:
+        return run_tests(program, snippets)
     with tempfile.TemporaryDirectory(prefix="learn-verum-") as tmp:
         where, out = Path(tmp, "src"), Path(tmp, "out")
         where.mkdir()
@@ -336,10 +369,18 @@ def self_test():
             print("FAIL %s: the guide no longer has %r" % (name, old))
             failed += 1
             return
-        before = {(p.text, p.refused, p.theorems, str(p.reason)) for p in programs(Page(source))[0]}
+        def keys(found):
+            # Tests change when what they import does.
+            has = snippets_of(found)
+            return [
+                (p.text, p.refused, p.theorems, str(p.reason), p.tests, p.tests and str([has.get(i) for i in imports(p.text)]))
+                for p in found
+            ]
+
+        before = set(keys(programs(Page(source))[0]))
         found, bad = check_page(Page(source.replace(old, new, 1)))
-        for p in found:
-            if (p.text, p.refused, p.theorems, str(p.reason)) not in before:
+        for p, key in zip(found, keys(found)):
+            if key not in before:
                 bad += check(p, snippets_of(found))[0]
         ok = any(want in b for b in bad)
         failed += not ok
@@ -356,6 +397,9 @@ def self_test():
     try_("an import that nobody has", '"lib_shares.verum"</i> (', '"lib_none.verum"</i> (', "has the import")
     try_("a program without its label", ok, "<span>Verified: 5 theorems</span>", "cannot read the label")
     try_("a program in other markup", "<figcaption>" + ok, "<div>" + ok, "labelled programs")
+    refund = '<i class="k">transfer</i> mine <i class="k">to</i> <i class="b">this</i>\n          <i class="t">Log</i>.refunded'
+    try_("a contract that pays the wrong account", refund, refund.replace("this", "Creator"), "alice gets her pledge back")
+    try_("another number of tests", "Passed: 2 tests", "Passed: 3 tests", "the guide says 3 tests")
     try_("an anchor that does not exist", 'href="#book-start"', 'href="#book-strat"', "leads nowhere")
     try_("a file that does not exist", "/hs/grammar/Verum.g4", "/hs/grammar/Verum.g5", "leads nowhere")
     return failed
