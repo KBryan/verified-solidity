@@ -342,7 +342,9 @@
   {
    "id": "honest-senders",
    "area": "Honest participants",
-   "commits": [],
+   "commits": [
+    "11b7673"
+   ],
    "property": "What a participant assumes is used only for its own local code, and after a publication that it made.",
    "cases": [
     {
@@ -386,7 +388,9 @@
      "outcome": "success"
     }
    ],
-   "pulls": []
+   "pulls": [
+    256
+   ]
   },
   {
    "id": "literal-identity",

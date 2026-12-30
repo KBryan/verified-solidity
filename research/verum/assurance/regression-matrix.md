@@ -76,7 +76,7 @@ The other corrections were not undone here.
 |  |  |  | [`time_first_step.rsh`](../../../hs/t/n/time_first_step.rsh) | refused: `assertion` (the first block; in 1970) | nothing is emitted |
 |  |  |  | [`time_loop.rsh`](../../../hs/t/n/time_loop.rsh) | refused: `assertion` (a later block) | nothing is emitted |
 |  |  |  | [`time_order.rsh`](../../../hs/t/y/time_order.rsh) | verifies |  |
-| honest-senders | What a participant assumes is used only for its own local code, and after a publication that it made. | none: always required | [`honest_conflict.rsh`](../../../hs/t/n/honest_conflict.rsh) | refused: `honest_requirement` (x is small) | nothing is emitted |
+| honest-senders | What a participant assumes is used only for its own local code, and after a publication that it made. | `11b7673` (#256) | [`honest_conflict.rsh`](../../../hs/t/n/honest_conflict.rsh) | refused: `honest_requirement` (x is small) | nothing is emitted |
 |  |  |  | [`honest_other.rsh`](../../../hs/t/n/honest_other.rsh) | refused: `honest_requirement` (p is 2) | nothing is emitted |
 |  |  |  | [`honest_local.rsh`](../../../hs/t/n/honest_local.rsh) | refused: `assertion` (x is below 3) | nothing is emitted |
 |  |  |  | [`honest_class.rsh`](../../../hs/t/n/honest_class.rsh) | refused: `honest_requirement` (p is 1) | nothing is emitted |
