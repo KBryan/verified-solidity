@@ -24,6 +24,9 @@ Entries dated 2026 and later are changes made in this independent continuation o
   **Contracts that are already deployed keep the problem.**
 + 2026/12/29: `{!rsh} <<` and `{!rsh} >>` work on Algorand, on `{!rsh} UInt` and `{!rsh} UInt256`.
   Before, the compiler stopped with an internal error.
++ 2026/12/29: Added `{!js} stdlib.lsh`, `{!js} stdlib.rsh`, `{!js} stdlib.lsh256` and `{!js} stdlib.rsh256` to the JavaScript standard library.
+  The compiler already used the first two for `{!rsh} <<` and `{!rsh} >>`, so a shift that the frontend computed failed with a `TypeError`.
+  A program with shifts needs both this version of the compiler and this version of the library.
 
 ## 0.1.18: 2026/12
 
