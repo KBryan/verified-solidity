@@ -1,0 +1,29 @@
+verum 0.1
+// Steps of participants that are hard to tell apart: see steps.test.verum.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { by: UInt, low: UInt, high: UInt, note: UInt }
+  participant B { note: UInt }
+
+  at A { let by = reveal(interact.by) }
+  A publishes by checking { check(by < UInt.max / 2, "a time in seconds") }
+
+  // Two numbers, and not in the order of the alphabet
+  at A { let (low, high) = reveal((interact.low, interact.high)) }
+  A publishes (low, high) checking { check(low < high, "low is lower") }
+
+  // The time limit is on the line of its step
+  B pays low within absoluteSecs(by) else closeTo(A, fn() => ())
+
+  // The same names, by the same participant, in two states
+  at A { let note1 = reveal(interact.note) }
+  A publishes note1 { transfer low to A }
+  at B { let note2 = reveal(interact.note) }
+  B publishes note2 checking { check(note2 > note1, "it is larger") }
+    within absoluteSecs(by + 60) else {
+      A publishes ()
+    }
+  A publishes ()
+  A publishes () paying 5 { transfer 5 to B }
+}

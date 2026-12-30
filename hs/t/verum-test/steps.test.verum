@@ -1,0 +1,56 @@
+verum 0.1
+// Steps that are hard to tell apart. scripts/check-verum-tests.py runs it.
+import "steps.verum" as Steps
+
+let a = account("a")
+let b = account("b")
+
+fn started() -> App {
+  let app = deploy(Steps.main, a, { by: 1_000_100 })
+  publish(app.A, { high: 9, low: 4 }, { from: a })
+  app
+}
+
+fn noted() -> App {
+  let app = started()
+  publish(app.B, {}, { from: b, pay: 4 })
+  publish(app.A, { note1: 1 }, { from: a })
+  app
+}
+
+fn test_the_names_say_which_is_which() {
+  let app = deploy(Steps.main, a, { by: 1_000_100 })
+  refused(publish(app.A, { low: 9, high: 4 }, { from: a }), "low is lower")
+  publish(app.A, { high: 9, low: 4 }, { from: a })
+}
+
+// Three steps of A publish nothing, and the state says which it is. The first
+// is what A can do if B is late.
+fn test_steps_that_look_the_same() {
+  let app = noted()
+  refused(publish(app.A, {}, { from: a }), "timeout check")
+  refused(publish(app.B, { note2: 1 }, { from: b }), "it is larger")
+  publish(app.B, { note2: 2 }, { from: b })
+  refused(publish(app.A, {}, { from: a, pay: 5 }), "verify network token pay amount")
+  publish(app.A, {}, { from: a })
+  refused(publish(app.A, {}, { from: a }), "verify network token pay amount")
+  publish(app.A, {}, { from: a, pay: 5 })
+  expect(balance(b) == 5 and balance(a) == 4 and balance(app) == 0, "who has what")
+}
+
+fn test_a_limit_on_the_line_of_its_step() {
+  let app = started()
+  refused(timeout(app, { from: a }), "timeout check")
+  waitSecs(100)
+  refused(publish(app.B, {}, { from: b, pay: 4 }), "timeout check")
+  timeout(app, { from: a })
+}
+
+fn test_a_step_after_a_limit() {
+  let one = noted()
+  let two = noted()
+  waitSecs(160)
+  timeout(one, { from: a })
+  publish(two.A, {}, { from: a })
+  refused(publish(one.B, { note2: 2 }, { from: b }), "state check")
+}

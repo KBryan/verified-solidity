@@ -8,6 +8,7 @@
 # each verify.json there, also for the programs that the verifier refuses.
 # There must be a report for each program that is not a rejected-*.verum, and
 # at least one of a program that failed, so that a missing report is noticed.
+# Files of tests, *.test.verum, have no report.
 #
 # Reports are repeated in parallel, 6 at a time (JOBS overrides this).
 #
@@ -50,7 +51,7 @@ for f in "$PROGRAMS"/*/*.verum; do
   p=${f#"$PROGRAMS"/}
   p=${p%.verum}
   case "$p" in
-    */rejected-*) continue ;;
+    */rejected-* | *.test) continue ;;
   esac
   if ! ls "$IN/$p"/*.verify.json >/dev/null 2>&1; then
     echo "FAIL $p has no report"

@@ -1,0 +1,91 @@
+verum 0.1
+// Who gets the stakes, and that a player who stops responding cannot lock them
+// in. The verifier proves that the contract ends with nothing, and not that the
+// right player is paid. Run it with `reachc --test index.test.verum`.
+import "index.verum" as Toss
+
+let alice = account("alice")
+let bob = account("bob")
+let stranger = account("stranger")
+let stake = 100
+let salt = digest("a secret number of Alice")
+
+// Alice has committed to `heads`. Bob has 10 blocks, and then Alice has 10.
+fn tossed(heads: Bool) -> App =
+  deploy(Toss.main, alice, { commit1: digest(salt, heads), stake, guessBy: now() + 10, revealBy: now() + 20 }, { pay: stake })
+
+fn guessed(heads: Bool, guess: Bool) -> App {
+  let toss = tossed(heads)
+  publish(toss.Bob, { guess }, { from: bob, pay: stake })
+  toss
+}
+
+fn paid(toss: App, toAlice: UInt, toBob: UInt) {
+  expect(balance(alice) == toAlice, "what Alice gets")
+  expect(balance(bob) == toBob, "what Bob gets")
+  expect(balance(toss) == 0, "nothing stays in the contract")
+}
+
+fn test_bob_wins_if_he_guesses_the_bit(heads: Bool) {
+  let toss = guessed(heads, heads)
+  publish(toss.Alice, { salt, heads }, { from: alice })
+  paid(toss, 0, 2 * stake)
+}
+
+fn test_alice_wins_if_he_does_not(heads: Bool) {
+  let toss = guessed(heads, not heads)
+  publish(toss.Alice, { salt, heads }, { from: alice })
+  paid(toss, 2 * stake, 0)
+}
+
+fn test_alice_cannot_change_the_bit(heads: Bool) {
+  let toss = guessed(heads, heads)
+  refused(publish(toss.Alice, { salt, heads: not heads }, { from: alice }), "checkCommitment(commit1, salt, heads)")
+  refused(publish(toss.Alice, { salt: digest(salt), heads }, { from: alice }), "checkCommitment(commit1, salt, heads)")
+}
+
+fn test_only_alice_reveals(caller: { a: Address | a != alice }) {
+  let toss = guessed(true, true)
+  refused(publish(toss.Alice, { salt, heads: true }, { from: caller }), "sender correct")
+}
+
+fn test_bob_pays_the_stake(amount: { n: UInt | n != stake }) {
+  refused(publish(tossed(true).Bob, { guess: true }, { from: bob, pay: amount }), "verify network token pay amount")
+}
+
+fn test_one_step_after_the_other() {
+  let toss = tossed(true)
+  refused(publish(toss.Alice, { salt, heads: true }, { from: alice }), "state check")
+  publish(toss.Bob, { guess: true }, { from: bob, pay: stake })
+  refused(publish(toss.Bob, { guess: false }, { from: stranger, pay: stake }), "state check")
+}
+
+// Bob never guesses, so Alice gets her stake back. Anybody can see to that.
+fn test_silence_of_bob() {
+  let toss = tossed(true)
+  wait(9)
+  refused(timeout(toss, { from: alice }), "timeout check")
+  wait(1)
+  refused(publish(toss.Bob, { guess: true }, { from: bob, pay: stake }), "timeout check")
+  timeout(toss, { from: stranger })
+  paid(toss, stake, 0)
+}
+
+// Alice never reveals, which she would rather do if Bob has won.
+fn test_silence_of_alice() {
+  let toss = guessed(true, true)
+  wait(19)
+  refused(timeout(toss, { from: bob }), "timeout check")
+  wait(1)
+  refused(publish(toss.Alice, { salt, heads: true }, { from: alice }), "timeout check")
+  refused(timeout(toss, { from: stranger }), "sender correct")
+  timeout(toss, { from: bob })
+  paid(toss, 0, 2 * stake)
+}
+
+fn test_a_toss_ends_once() {
+  let toss = guessed(true, true)
+  publish(toss.Alice, { salt, heads: true }, { from: alice })
+  refused(publish(toss.Alice, { salt, heads: true }, { from: alice }), "state check")
+  refused(timeout(toss, { from: alice }), "state check")
+}
