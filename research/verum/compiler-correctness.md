@@ -148,6 +148,7 @@ In order of value for effort:
 1. Test Verum programs against a reference interpreter with random inputs, to find differences between the verified program and the emitted contract.
    Done on 2026-12-25 for the 16 programs of the playground: [differential testing](assurance/differential-testing.md). Programs that nobody wrote for a test would find more.
 2. Run Verum contracts on an Algorand devnet, as is done for Solidity on a simulated EVM.
+   Begun on 2026-12-29 with four small programs, each for a mistake that was found: see the [capability matrix](capability-matrix.md#tools). The playground is not run there.
 3. Record the solver's version and cache use in the verification report, and add an option to verify without the cache.
    Done on 2026-12-24: `vr_solver`, `vr_cache` and `--no-smt-cache`.
 4. Write down the meaning of a small core of Verum, and prove that lowering respects it.
