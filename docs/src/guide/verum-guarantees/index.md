@@ -218,6 +218,20 @@ Test what matters, as well as proving it.
 These are claims about a Verum program.
 They say nothing about another contract that was compared with it; see @{seclink("guide-verum-hunt")}.
 
+## {#guide-verum-guarantees-vacuous} The warning about proofs of nothing
+
+The compiler gives warning @{seclink("RW0010")} when the conditions of a step contradict each other.
+Such a step always fails, so every claim after them is proved, and means nothing.
+It gives the same warning for `.rsh` programs.
+**No warning does not mean that every step can succeed.**
+
+It says nothing when:
+
+- a step contradicts the condition of an `if`, a `match` or a loop, because a branch that cannot be reached is normal;
+- the conditions are inside an `if` that has no publication in it, and only that branch is impossible;
+- a result is out of range each time, in a program that turned off the proofs about arithmetic;
+- the solver gives up on a path, which `vr_vacuousUndecided` counts, or the search takes more than 30 seconds, when `vr_vacuous` is `null`.
+
 ## {#guide-verum-guarantees-stuck} The warning about stuck money
 
 The compiler gives warning @{seclink("RW0007")} when a program can hold money and no step pays it out, or none can without one named account.

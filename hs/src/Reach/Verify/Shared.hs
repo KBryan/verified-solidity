@@ -10,6 +10,7 @@ import Data.IORef
 import Reach.Connector
 import Reach.Counter
 import Reach.OutputUtil
+import Reach.Verify.Vacuity (Recorder)
 import Reach.VerifyReport
 
 data VerifyOpts = VerifyOpts
@@ -21,6 +22,8 @@ data VerifyOpts = VerifyOpts
   , vo_first_fail_quit :: Bool
   , vo_verifyArithmetic :: Bool
   , vo_report :: Maybe (IORef VerifyReportAccum)
+  , -- | Keeps what the solver is told; see "Reach.Verify.Vacuity"
+    vo_recorder :: Recorder
   }
 
 data VerifySt = VerifySt

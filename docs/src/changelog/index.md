@@ -13,6 +13,10 @@ Entries dated 2026 and later are changes made in this independent continuation o
   Claims in consensus steps other than `{!rsh} require`, such as `{!rsh} assert`, invariants and balances, were also proved with nobody honest, and are not affected.
   Contracts do not change, and they always checked each `{!rsh} require`.
   If your program is now refused, make the participant that publishes `{!rsh} assume` the condition as well.
++ 2026/12/30: The compiler warns, with @{seclink("RW0010")}, when a step can never succeed because its conditions contradict each other.
+  Every claim after them was proved, but about nothing, and until now nothing said so.
+  It does not change what is proved or emitted.
+  `--diagnostics` reports it as `vacuous_proof`, and `verify.json` has two new fields, `vr_vacuous` and `vr_vacuousUndecided`.
 + 2026/12/30: Added a page on tests that are written in Verum (@{seclink("guide-verum-tests")}).
 + 2026/12/30: `reachc --test` also tests steps of participants after the first, with `publish`, and steps after a time limit, with `timeout`; see [its options](##ref-usage-compile).
 + 2026/12/30: `reachc --test` also runs tests on random values: a test with parameters is one; see [its options](##ref-usage-compile).

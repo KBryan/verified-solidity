@@ -1,0 +1,16 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+  Verifying when NO participants are honest
+Checked 10 theorems; No failures!
+warning[RW0010]: Some proofs hold only because a step can never succeed:
+ * After line 11, "late": the conditions up to there cannot all be true.
+What follows was proved about something that cannot happen. The lack of this warning is not a proof that a step can succeed.
+
+  ./vacuous_invariant.rsh:11:12:application
+
+  11|     enforce(i > 20, "late");
+
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0010-rw0010
+

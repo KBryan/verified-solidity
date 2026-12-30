@@ -48,6 +48,7 @@ import Reach.Util
 import Reach.Verify.SMTAst
 import Reach.Verify.SMTParser
 import Reach.Verify.Shared
+import Reach.Verify.Vacuity (Recorder, Vacuous (..), because, becauseRan, record, unrecorded)
 import Reach.VerifyReport
 import SimpleSMT (Logger (Logger), Result (..), SExpr (..), Solver (..))
 import qualified SimpleSMT as SMT
@@ -964,6 +965,28 @@ smtAssert se = do
       \(e :: Exn.SomeException) ->
         impossible $ safeInit $ drop 12 $ show e
 
+-- | For the warning about proofs that hold only because nothing can happen.
+-- These do not change what the solver is told.
+withRecorder :: (forall b. Recorder -> IO b -> IO b) -> App a -> App a
+withRecorder f m = do
+  e <- ask
+  liftIO $ f (vo_recorder $ vst_vo $ ctxt_vst e) $ runReaderT m e
+
+-- | What `m` assumes is this claim.
+assuming :: String -> SrcLoc -> [SLCtxtFrame] -> Maybe B.ByteString -> App a -> App a
+assuming vc_cause at f mmsg m = do
+  mode <- ctxt_mode
+  connector <- asks ctxt_connector
+  let vc_mode = modeName connector mode
+  let vc_honest = mode == VM_Honest
+  let vc_label = T.unpack . TE.decodeUtf8With TE.lenientDecode <$> mmsg
+  -- A claim in the standard library is at the line that calls it.
+  let written = \case
+        SrcLoc _ (Just _) (Just (ReachSourceFile _)) -> True
+        _ -> False
+  let vc_at = fromMaybe at $ find written $ at : map srclocOf f
+  withRecorder (\r -> because r $ Vacuous {..}) m
+
 fromSExpr :: Read a => SExpr -> a
 fromSExpr = \case
   Atom s ->
@@ -1047,10 +1070,11 @@ verify1 at mf tk se mmsg = do
   case proved of
     True -> settleApp =<< obligation at tk mmsg CS_Proved SB_WeakerMode
     False -> do
-      r <- smtNewScope $ do
-        flip forM_ smtAssert pc
-        smtAssert $ if isPossible tk then se else smtNot se
-        checkUsing tk
+      r <- withRecorder unrecorded $
+        smtNewScope $ do
+          flip forM_ smtAssert pc
+          smtAssert $ if isPossible tk then se else smtNot se
+          checkUsing tk
       case (shared, sc) of
         (True, SC_Record ref) -> do
           -- A `possible` claim is not implied by a weaker context.
@@ -1729,12 +1753,12 @@ smt_e at_dv mdv de = do
       let assert_m = smtAssertCtxt ca'
       case ct of
         CT_Assert -> check_m >> assert_m
-        CT_Assume -> assert_m
-        CT_Enforce -> assert_m
+        CT_Assume -> assuming "assume" at f mmsg assert_m
+        CT_Enforce -> assuming "enforce" at f mmsg assert_m
         CT_Require ->
           ctxt_mode >>= \case
             VM_Honest -> check_m >> assert_m
-            VM_Dishonest {} -> assert_m
+            VM_Dishonest {} -> assuming "require" at f mmsg assert_m
         CT_Possible -> check_m
         CT_Unknowable {} -> mempty
 
@@ -1849,7 +1873,7 @@ smtSentBy who = do
   ref <- asks ctxt_guards
   classes <- asks ctxt_classes
   gs <- liftIO $ readIORef ref
-  mapM_ smtAssert $ maybe [] guardExprs $ M.lookup who gs
+  withRecorder becauseRan $ mapM_ smtAssert $ maybe [] guardExprs $ M.lookup who gs
   let next p g
         | p `S.member` classes = Guards Nothing []
         | otherwise = Guards Nothing $ guardExprs g
@@ -1875,6 +1899,14 @@ smt_invblock bm b@(DLBlock at f _ _) minv_lab = do
     B_Assume False -> smtAssertCtxt (smtNot da')
     B_Prove inCont -> verify1 at f (TInvariant inCont) da' minv_lab
     B_None -> mempty
+
+-- | Assume a loop's invariant.
+smt_assume_inv :: DLInvariant DLBlock -> App ()
+smt_assume_inv (DLInvariant inv@(DLBlock at f _ _) minv_lab) = do
+  da' <-
+    local (\e -> e {ctxt_inv_mode = B_Assume True}) $
+      smt_block inv
+  assuming "invariant" at f minv_lab $ smtAssertCtxt da'
 
 smt_while_jump :: Bool -> DLAssignment -> App ()
 smt_while_jump vars_are_primed asn = do
@@ -1947,15 +1979,13 @@ smt_n = \case
       loop_m = do
         smtMapRefresh at
         smt_asn_def at asn
-        forM_ invs $ \(DLInvariant inv minv_lab) -> do
-          smt_invblock (B_Assume True) inv minv_lab
+        mapM_ smt_assume_inv invs
         smt_invblock (B_Assume True) cond Nothing
         (with_inv $ smt_n body)
       after_m = do
         smtMapRefresh at
         smt_asn_def at asn
-        forM_ invs $ \(DLInvariant inv minv_lab) -> do
-          smt_invblock (B_Assume True) inv minv_lab
+        mapM_ smt_assume_inv invs
         smt_invblock (B_Assume False) cond Nothing
         smt_n k
   LLC_Continue _at asn -> smt_while_jump True asn
@@ -2447,7 +2477,7 @@ newSolverSet (VerifyOpts {..}) cachedR p a mkl = do
   -- it does not depend on how fast the computer is.
   queriesR <- newIORef $ hashInitWith SHA256
   let note s = modifyIORef' queriesR $ flip hashUpdate $ bpack $ SMT.showsSExpr s "\n"
-  let c s = note s >> ask1 s
+  let c s = note s >> record vo_recorder s >> ask1 s
       ask1 = \case
         List [Atom "reachCheckUsing", iptks] -> do
           writeIORef cachedR False
