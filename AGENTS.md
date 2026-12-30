@@ -13,7 +13,7 @@
 **Primary Language**: Haskell (stack/GHC 9.6.7, resolver lts-22.44) for the compiler and CLI; TypeScript for the JS runtime/standard library
 **Framework**: None (compiler + language toolchain); legacy distribution is via Docker images (`reachsh/reach`, `reachsh/reach-cli`, `reachsh/runner`, etc.); the verified-Solidity path needs no Docker
 **Repository Type**: Monorepo
-**Current Version**: 0.1.19 — see `VERSION`. A tag `v<VERSION>` on `main` makes a draft release (`.github/workflows/release.yml`)
+**Current Version**: 0.1.20 — see `VERSION`. A tag `v<VERSION>` on `main` makes a draft release (`.github/workflows/release.yml`)
 **Toolchain pins** (`DEPS`): solc 0.8.26, z3 4.12.5; stack v2.15+ required
 
 ---
@@ -27,6 +27,7 @@
 | `hs/src/Reach/Connector/` | module | Blockchain backends (ETH/Solidity, ALGO/TEAL) | `hs/src/Reach/Connector.hs` |
 | `hs/src/Reach/Verify/` | module | Formal verification via Z3 SMT | — |
 | `hs/src/Reach/Verum/` | module | Verum (`.verum`) frontend: lexer, parser, lowering to `.rsh` (keeps lines; enforces Verum's safety rules) | `hs/src/Reach/Verum.hs` |
+| `hs/src/Reach/VerumTest.hs`, `hs/src/Reach/VerumTest/` | module | `reachc --test`: tests in Verum, translated to Solidity for Foundry; uses only Verum's lexer, parser and syntax tree | `specs/verum-tests.md` |
 | `hs/src/Reach/Diagnostics.hs` | module | JSON diagnostics (`reachc --diagnostics FILE`), recorded where the text errors are printed; documented in `docs/src/guide/compiler-diagnostics/` | `hs/src/Reach/Diagnostics.hs` |
 | `hs/grammar/` | spec | Normative ANTLR 4 grammar of Verum, checked against the corpus by `scripts/check-verum-grammar.sh` | `hs/grammar/Verum.g4` |
 | `hs/app/reach/` | cli | The `reach` CLI tool (Haskell) | `hs/app/reach/Main.hs` |
@@ -47,6 +48,7 @@
 | `examples/verified-*/` | example | Curated set that verifies under `--sol` (escrow, ERC-20, ERC-721, name registry, games, DeFi), catalogued in `docs/src/guide/verified-solidity-examples/`; checked by `scripts/check-verified-examples.sh` | `examples/verified-escrow/index.rsh` |
 | `examples/verum/` | example | Verum playground: fourteen levels and a merchant treasury, each with a `rejected-*.verum` variant and behavioural tests; checked by `scripts/check-verum-playground.sh` and `scripts/check-verum-guards.py` | `examples/verum/README.md` |
 | `examples/verum-hunt/` | tool | Adapters and fixtures of `scripts/verum-hunt.py`, which looks for bugs in deployed contracts by comparing them with proved Verum models; checked by `scripts/check-verum-hunt.sh` | `examples/verum-hunt/README.md` |
+| `starter/` | example | The project that new users copy: a Verum contract, a variant that is refused, Foundry tests and CI; checked by `scripts/check-starter.sh` | `starter/README.md` |
 | `examples/sale-verum/` | example | Verum `fork` and a Verum library (`terms.verum`), with a Foundry test | `examples/sale-verum/index.verum` |
 | `examples/spending-limit-verum/` | example | Verum treasury with a spending limit per period, with a Foundry test | `examples/spending-limit-verum/index.verum` |
 | `research/verum/mainnet/` | docs | What is known about using the output on Ethereum mainnet, and six assessed contracts; checked by `scripts/check-mainnet-readiness.py` | `research/verum/mainnet/README.md` |
@@ -171,8 +173,14 @@ scripts/check-verum-playground.sh
 # Check the policy of the GitHub action in action/
 action/verify.py --self-test
 
+# Check the project that new users copy; --clean follows its README in an empty home folder, and times it
+scripts/check-starter.sh
+
 # Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
 scripts/check-learn-verum.py
+
+# Run the tests that are written in Verum (*.test.verum) with `reachc --test`; --self-test checks that it notices mistakes (needs forge)
+scripts/check-verum-tests.py
 
 # Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
 scripts/check-verum-guards.py

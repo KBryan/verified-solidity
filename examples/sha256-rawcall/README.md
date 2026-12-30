@@ -31,11 +31,13 @@ Verification records the raw call as an assumption in `build/index.main.verify.j
 ./foundry-test/run.sh
 ```
 
+It runs the tests at the gas prices of Paris, Osaka and Amsterdam, on which a raw call's gas check depends.
+
 It checks SHA-256 and Keccak-256 test vectors (including a `Bytes(64)`, which Solidity stores as two chunks, an array and several arguments), an EIP-712 digest, `Bytes.fromUInt` against Solidity's packed integers (including an LMS leaf hash, and a value that does not fit), `Bytes.toUInt`, `Bytes.fromAddress`, `BytesDyn.length` and `BytesDyn.slice` (including out-of-bounds slices), a loop over `Array.range`, `thisViewSecs`, and that a raw call:
 
 - returns the callee's data and forwards the payment on success;
 - returns the revert data and refunds the payment on failure, without reverting;
-- gives the callee all of the requested gas, at every outer gas limit, with a cold target and a payment attached;
+- gives the callee all of the requested gas, at every outer gas limit, with a cold target and a payment attached, also if the target is an account that delegates to other code (EIP-7702);
 - reverts when the requested gas cannot be forwarded;
 - treats a callee that runs out of its own gas as a failure;
 - cannot re-enter the contract;

@@ -30,6 +30,11 @@ The compiler refuses it.
 - The sum that it records for a period never exceeds the limit.
 - No arithmetic overflows.
 
+## Tests
+
+`index.test.verum` has tests in Verum. Run them with `reachc --test index.test.verum`, which needs Foundry.
+`foundry-test/` has the same in Solidity, and random payments.
+
 ## What is not proved
 
 - **That the record is right**: that a period is as long as it should be, and that each payment is counted.
