@@ -414,6 +414,14 @@ jobs:
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         run: scripts/check-verum-playground.sh "$RUNNER_TEMP/verum"
 
+      # Every *.test.verum. The self-test first shows that mistakes in a
+      # contract, other bytecode, and tests that did not run are noticed.
+      - name: Run the tests that are written in Verum
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          scripts/check-verum-tests.py --self-test
+          scripts/check-verum-tests.py
+
       # `reachc --reproduce` must get the same result from each report that the
       # step above made. release.yml does this between Linux and macOS.
       - name: Verify the playground again from its reports

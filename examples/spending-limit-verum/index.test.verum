@@ -1,0 +1,101 @@
+verum 0.1
+// Who can take money out, how much of it, and when. The compiler proves that
+// the limit holds. It does not prove that the right account is paid, or that
+// the money can leave. Run these with `reachc --test index.test.verum`.
+//
+// They are most of foundry-test/SpendingLimit.t.sol, which also has random
+// payments and the gas that each call uses.
+import "index.verum" as Treasury
+
+let owner = account("owner")
+let spender = account("spender")
+let other = account("other")
+let shop = account("shop")
+let limit = 100
+let period = 10
+
+fn start(money: UInt) -> App {
+  let app = deploy(Treasury.main, owner, { spender, limit, period })
+  send(app.Funder.fund(money), { from: other, pay: money })
+  app
+}
+
+fn spend(app: App, amount: UInt) -> UInt {
+  send(app.Spender.spend(shop, amount), { from: spender })
+}
+
+fn overTheLimit(app: App, amount: UInt) {
+  refused(app.Spender.spend(shop, amount), { from: spender }, "over the limit for this period")
+}
+
+fn test_only_the_spender_spends() {
+  let app = start(500)
+  refused(app.Spender.spend(shop, 1), { from: owner }, "the `allowing` rule of Spender.spend")
+  refused(app.Spender.spend(shop, 1), { from: other }, "the `allowing` rule of Spender.spend")
+  refused(app.Spender.spend(shop, 1), { from: shop }, "the `allowing` rule of Spender.spend")
+  expect(spend(app, 30) == limit - 30, "what is left to spend")
+  expect(balance(shop) == 30, "the shop is paid")
+  expect(balance(app) == 470, "the rest stays")
+  expect(balance(spender) == 0, "the spender gets nothing")
+}
+
+fn test_the_limit_counts_the_whole_period() {
+  let app = start(500)
+  overTheLimit(app, limit + 1)
+  expect(spend(app, 60) == 40, "after the first payment")
+  overTheLimit(app, 41)
+  expect(spend(app, 40) == 0, "exactly the limit")
+  overTheLimit(app, 1)
+  // The period began with the first payment.
+  wait(period - 1)
+  overTheLimit(app, 1)
+  wait(1)
+  expect(spend(app, limit) == 0, "the next period has its own limit")
+  overTheLimit(app, 1)
+  expect(balance(shop) == 200 and balance(app) == 300, "what was paid")
+}
+
+fn test_never_more_than_it_holds() {
+  let app = start(0)
+  refused(app.Spender.spend(shop, 1), { from: spender }, "not enough in the treasury")
+  send(app.Funder.fund(50), { from: other, pay: 50 })
+  refused(app.Spender.spend(shop, 51), { from: spender }, "not enough in the treasury")
+  spend(app, 50)
+  expect(balance(app) == 0, "all of it")
+}
+
+fn test_payments_are_exact() {
+  let app = start(0)
+  refused(app.Funder.fund(50), { from: other, pay: 49 }, "verify network token pay amount")
+  refused(app.Funder.fund(50), { from: other, pay: 51 }, "verify network token pay amount")
+  refused(app.Funder.fund(50), { from: other }, "verify network token pay amount")
+  refused(app.Spender.spend(shop, 0), { from: spender, pay: 1 }, "verify network token pay amount")
+  expect(balance(app) == 0 and balance(other) == 0, "nothing was taken")
+}
+
+fn test_closing_is_final() {
+  let app = start(500)
+  spend(app, 10)
+  refused(app.Control.close(), { from: spender }, "only Owner may call Control.close")
+  refused(app.Control.close(), { from: other }, "only Owner may call Control.close")
+  send(app.Control.close(), { from: owner })
+  expect(balance(owner) == 490 and balance(app) == 0, "the owner gets what is left")
+  refused(app.Control.close(), { from: owner }, "state check")
+  refused(app.Funder.fund(1), { from: other, pay: 1 }, "state check")
+  refused(app.Spender.spend(shop, 0), { from: spender }, "state check")
+}
+
+fn test_a_bad_deployment_is_refused() {
+  refused(deploy(Treasury.main, owner, { spender, limit: 0, period }), "a limit for a period")
+  refused(deploy(Treasury.main, owner, { spender, limit, period: 0 }), "a limit for a period")
+  refused(deploy(Treasury.main, owner, { spender, limit, period }, { pay: 1 }), "verify network token pay amount")
+}
+
+// No block is so late. Then nothing can be spent, and it can still be closed.
+fn test_a_period_that_never_ends() {
+  let app = deploy(Treasury.main, owner, { spender, limit, period: UInt.max })
+  send(app.Funder.fund(5), { from: other, pay: 5 })
+  refused(app.Spender.spend(shop, 1), { from: spender }, "the period ends at a block number")
+  send(app.Control.close(), { from: owner })
+  expect(balance(owner) == 5, "the owner gets it back")
+}

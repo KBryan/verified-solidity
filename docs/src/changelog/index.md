@@ -4,6 +4,10 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/29: Added `reachc --test FILE.test.verum`, which runs tests that are written in Verum on the emitted contract, with Foundry; see [its options](##ref-usage-compile).
+
 ## 0.1.19: 2026/12
 
 This version corrects three mistakes in the compiler for Algorand.
