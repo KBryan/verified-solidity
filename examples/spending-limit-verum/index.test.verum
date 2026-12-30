@@ -3,8 +3,8 @@ verum 0.1
 // the limit holds. It does not prove that the right account is paid, or that
 // the money can leave. Run these with `reachc --test index.test.verum`.
 //
-// They are most of foundry-test/SpendingLimit.t.sol, which also has random
-// payments and the gas that each call uses.
+// They are most of foundry-test/SpendingLimit.t.sol, which also has long random
+// sequences of payments, and the gas that each call uses.
 import "index.verum" as Treasury
 
 let owner = account("owner")
@@ -37,6 +37,22 @@ fn test_only_the_spender_spends() {
   expect(balance(shop) == 30, "the shop is paid")
   expect(balance(app) == 470, "the rest stays")
   expect(balance(spender) == 0, "the spender gets nothing")
+}
+
+// Anyone else, with any amount
+fn test_nobody_else_spends(caller: { a: Address | a != spender }, amount: UInt) {
+  refused(start(500).Spender.spend(shop, amount), { from: caller }, "the `allowing` rule of Spender.spend")
+}
+
+fn test_two_payments_count_together(first: { n: UInt | n <= limit }, second: { n: UInt | n <= limit }) {
+  let app = start(500)
+  expect(spend(app, first) == limit - first, "what is left after the first")
+  if second <= limit - first {
+    expect(spend(app, second) == limit - first - second, "what is left after both")
+    expect(balance(shop) == first + second, "the shop has both")
+  } else {
+    overTheLimit(app, second)
+  }
 }
 
 fn test_the_limit_counts_the_whole_period() {
