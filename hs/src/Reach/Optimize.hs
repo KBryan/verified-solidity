@@ -52,6 +52,8 @@ data CommonEnv = CommonEnv
   , ceExpr :: M.Map DLVar DLExpr
   , -- | Memoized `uintBounds`, scoped like `ceExpr`, which they come from
     ceBounds :: M.Map DLVar Bounds
+  , -- | What an API's local code defines: see `forgetApiCaller`
+    ceOwn :: S.Set DLVar
   }
 
 instance Show CommonEnv where
@@ -66,18 +68,20 @@ instance Semigroup CommonEnv where
       , ceKnownLargeArgs = g ceKnownLargeArgs
       , ceExpr = g ceExpr
       , ceBounds = g ceBounds
+      , ceOwn = g ceOwn
       }
     where
       g f = f x <> f y
 
 instance Monoid CommonEnv where
-  mempty = CommonEnv mempty mempty mempty mempty mempty mempty
+  mempty = CommonEnv mempty mempty mempty mempty mempty mempty mempty
 
 type FuseEnv = M.Map DLVar (SwitchCases DLTail)
 
 data Env = Env
   { eFocus :: Focus
   , eParts :: [SLPart]
+  , eApis :: S.Set SLPart
   , eEnvsR :: IORef (M.Map Focus CommonEnv)
   , eCounter :: Counter
   , eDroppedAsserts :: Counter
@@ -290,6 +294,7 @@ mkEnv0 eCounter eDroppedAsserts eConst eParts eSimulate eSvs = do
   eVarsSet <- liftIO $ newIORef mempty
   eFusionCases <- liftIO $ newIORef mempty
   let eBounds = False
+  let eApis = mempty
   return $ Env {..}
 
 opt_v2p :: DLVar -> App (DLVar, DLArg)
@@ -876,6 +881,47 @@ recLearn v vIs = do
   -- know
   mapM_ (uncurry recLearn) $ maybe [] (learn vIs) mExpr
 
+-- | Each call of an API can come from somebody else, so the next caller's
+-- local code knows only what everybody does. If it kept what an earlier
+-- caller's code claimed, the same claim would be dropped here, before the
+-- verifier and the frontend see it. If it kept what that code computed, it
+-- would refer to values that the next caller does not have.
+--
+-- `F_All` is what everybody knows, because local code never adds to it. What
+-- is known of the values that the earlier code defined stays, for the rest of
+-- that caller's own code: it may have to use their new names.
+--
+-- A `Participant`, or a member of a class, runs all of its code, so it keeps
+-- what it knows.
+forgetApiCaller :: App ()
+forgetApiCaller = do
+  Env {..} <- ask
+  let back everybody ce =
+        CommonEnv
+          { ceReplaced = own ceReplaced
+          , cePrev = cePrev everybody
+          , ceNots = own ceNots
+          , ceKnownLargeArgs = own ceKnownLargeArgs
+          , ceExpr = own ceExpr
+          , ceBounds = own ceBounds
+          , ceOwn = ceOwn ce
+          }
+        where
+          own :: (CommonEnv -> M.Map DLVar a) -> M.Map DLVar a
+          own f = M.restrictKeys (f ce) (ceOwn ce) <> f everybody
+  let forget envs = flip M.mapWithKey envs $ \case
+        F_One p | p `S.member` eApis -> back $ fromMaybe mempty $ M.lookup F_All envs
+        _ -> id
+  liftIO $ modifyIORef eEnvsR forget
+
+-- | Note that an API's local code defines this variable.
+recordApiOwn :: DLVar -> App ()
+recordApiOwn dv = do
+  Env {..} <- ask
+  case eFocus of
+    F_One p | p `S.member` eApis -> updateLookup $ \ce -> ce {ceOwn = S.insert dv $ ceOwn ce}
+    _ -> return ()
+
 optIf :: (Eq k, Sanitize k, Optimize k) => (k -> r) -> (DLArg -> k -> k -> r) -> DLArg -> k -> k -> App r
 optIf mkDo mkIf c t f =
   opt c >>= \case
@@ -931,8 +977,8 @@ optWhile mk asn cond body k = do
             _ -> return ()
           m
         _ -> m
-  body' <- newScope $ mca True $ opt body
-  k' <- newScope $ mca False $ opt k
+  body' <- newScope $ forgetApiCaller >> (mca True $ opt body)
+  k' <- newScope $ forgetApiCaller >> (mca False $ opt k)
   return $ mk asn' cond' body' k'
 
 rememberVarIsArg :: SrcLoc -> DLVar -> DLArg -> App DLExpr
@@ -961,6 +1007,7 @@ optClaimType = \case
 optLet :: SrcLoc -> DLLetVar -> DLExpr -> App DLStmt
 optLet at x e = do
   e' <- opt e
+  mapM_ recordApiOwn $ extract x
   let meh = return $ DL_Let at x e'
   let argCase dv at' a' = do
         e'' <- rememberVarIsArg at' dv a'
@@ -1230,7 +1277,7 @@ _opt_dbg m = do
 opt_mtime :: (Optimize a, Optimize b) => AppT (Maybe (a, b))
 opt_mtime = \case
   Nothing -> pure $ Nothing
-  Just (d, s) -> Just <$> (pure (,) <*> (focus_con $ opt d) <*> (newScope $ opt s))
+  Just (d, s) -> Just <$> (pure (,) <*> (focus_con $ opt d) <*> (newScope $ forgetApiCaller >> opt s))
 
 gcs_mtime :: (Optimize b) => ConstT (Maybe (a, b))
 gcs_mtime = \case
@@ -1254,7 +1301,7 @@ instance Optimize LLStep where
       LLS_ToConsensus at <$> opt lct <*> send' <*> recv' <*> mtime'
       where
         send' = M.fromList <$> mapM opt_send (M.toList send)
-        k' = newScope $ focus_con $ opt $ dr_k recv
+        k' = newScope $ forgetApiCaller >> (focus_con $ opt $ dr_k recv)
         recv' = (\k -> recv {dr_k = k}) <$> k'
         mtime' = opt_mtime mtime
   gcs = \case
@@ -1281,7 +1328,7 @@ instance Optimize LLProg where
       True -> asks eDroppedAsserts
       False -> return $ llo_droppedAsserts llp_opts
     env0 <- liftIO $ mkEnv0 (getCounter llp_opts) dac cs psl False mempty
-    local (const $ env0 {eBounds}) $
+    local (const $ env0 {eBounds, eApis = sps_apis}) $
       focus_ctor $
         LLProg llp_at llp_opts llp_parts <$> opt llp_init <*> opt llp_exports <*> pure llp_views
           <*> pure llp_apis
