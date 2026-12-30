@@ -15,7 +15,7 @@ But if your program needs such a step to pay money out, the money can wait for a
 
 You can be affected if both of these are true:
 
-+ More than one participant or API function can act in your program.
++ More than one participant can act in your program, or it has an API.
 + It has a `{!rsh} require`, a `check` in the `checking` part of a Verum program, or a claim in a participant's local code.
 
 To find out, compile your program again with this version.
