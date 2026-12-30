@@ -8,8 +8,8 @@ permissions:
 env:
   # The version of reachc, and the SHA-256 of its install.sh. The installer
   # compares everything that it downloads with checksums of its own.
-  VERUM_VERSION: 0.1.19
-  VERUM_INSTALLER_SHA256: 3c97ba3d789ba70d61fe3da30726f4c10f07322a04aed7198df40134f3640a69
+  VERUM_VERSION: 0.1.20
+  VERUM_INSTALLER_SHA256: 7223acdda73c20ec6846a5b255291f5fdfe9ffff604d13b45c2db9efe2a5b26f
 
 jobs:
   check:
