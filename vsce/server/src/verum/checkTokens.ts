@@ -71,6 +71,9 @@ function verumFiles(dir: string): string[] {
 const corpus = verumFiles(path.join(root, 'hs/t')).concat(verumFiles(path.join(root, 'examples')));
 // Names from Reach's library that completion does not list.
 const LEFT_TO_GRAMMAR = new Set(['forall', 'getContract', 'isNone', 'lsh', 'rsh']);
+// What `reachc --test` gives to test files. The editor does not know these yet:
+// see step 8 of specs/verum-tests.md.
+const TEST_FUNCTIONS = new Set(['App', 'account', 'balance', 'deploy', 'expect', 'now', 'refused', 'send', 'wait', 'waitSecs']);
 const CUTS = 40;
 let count = 0;
 let compared = 0;
@@ -93,7 +96,7 @@ for (const p of corpus) {
     // The rejected programs (hs/t/n) use names nothing declares.
     if (!file.startsWith(path.join('hs', 't', 'n')) && verumSyntaxErrors(src).length === 0) {
       T.forEach((t, k) => {
-        if (t.kind === 'word' && t.text !== '_' && !RESERVED.has(t.text) && !LEFT_TO_GRAMMAR.has(t.text) && !isKeyword(T, k) && !at.has(t.start)) {
+        if (t.kind === 'word' && t.text !== '_' && !RESERVED.has(t.text) && !LEFT_TO_GRAMMAR.has(t.text) && !(file.endsWith('.test.verum') && TEST_FUNCTIONS.has(t.text)) && !isKeyword(T, k) && !at.has(t.start)) {
           fail(`${file}: \`${t.text}\` at ${t.start} has no token`);
         }
       });
