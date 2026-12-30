@@ -12,6 +12,8 @@ cannot tell whether an account is the right one or a new claim is weaker.
 """
 
 import argparse
+import contextlib
+import io
 import json
 import re
 import sys
@@ -131,14 +133,19 @@ def review(src, report=None, older=None):
     if imports:
         print("\n**This file imports others, which are not covered here:** `%s`" % "`, `".join(x.strip() for x in imports))
     section("Who may act", ["Line", "What", "Who"], actors(src), "No step was found.")
+    first = next((w for _, what, w in actors(src) if what == "publish or pay"), None)
+    if first:
+        print("\nWhoever deploys the contract becomes the %s for good." % first)
     section("Who is paid", ["Line", "Amount", "To"], [(n, "`%s`" % a, "`%s`" % b) for n, a, b in payments(src)], "No payment was found.")
     if report is not None:
         print("\n## The report\n\n%s by %s %s, %d claims." % (
             "Verified" if report["vr_verified"] else "**NOT VERIFIED**",
             report["vr_compiler"]["name"], report["vr_compiler"]["version"], report["vr_succeeded"]))
         section("What the proof assumes", ["Kind", "What", "Assumed", "Where"],
-                [(a["ba_kind"], a["ba_callee"], a["ba_assumed"], a["ba_at"]) for a in report["vr_assumptions"]],
-                "`vr_assumptions` is empty.")
+                [(a["ba_kind"], a["ba_callee"], a["ba_assumed"], a["ba_at"])
+                 for a in report["vr_assumptions"] + (report.get("vr_networkAssumptions") or [])],
+                "Nothing is listed.")
+        print("\nIt also trusts the compiler, Z3 and `solc`, and that a hash reveals nothing.")
         section("Where money can get stuck", ["Currency", "Without whom"],
                 [(s["sf_currency"], s["sf_needs"] or "no step pays it out") for s in report.get("vr_stuckFunds") or []],
                 "The compiler gave no warning, which does not mean that money can always leave.")
@@ -149,6 +156,8 @@ def review(src, report=None, older=None):
         gone = claims(older) - claims(src)
         section("Claims and rules that are gone or changed", ["Before"], [("`%s`" % c,) for c in sorted(gone.elements())],
                 "None. Each is still there, word for word.")
+        if gone:
+            print("\nA claim is listed if its text changed at all, so also after a rename. Explain each one.")
     else:
         print("\n**No older version was given, so nobody checked whether a claim was removed.**")
     return sum(gone.values())
@@ -190,6 +199,14 @@ protocol main {
         assert src.count(old) == 1, old
         assert list(claims(src) - claims(src.replace(old, new))) == [lost], (old, claims(src))
     assert not claims(src) - claims(src.replace('"a, b"', '"other"').replace("// api", "// "))
+    out = io.StringIO()
+    entry = {"ba_kind": "k", "ba_callee": "c", "ba_at": "a"}
+    report = {"vr_verified": True, "vr_compiler": {"name": "reachc", "version": "1"}, "vr_succeeded": 3, "vr_stuckFunds": [],
+              "vr_assumptions": [dict(entry, ba_assumed="of a token")], "vr_networkAssumptions": [dict(entry, ba_assumed="of ether")]}
+    with contextlib.redirect_stdout(out):
+        assert review(src, report, src) == 0 and review(src.replace("x <= n,", "true,"), report, src) == 1
+    for said in "of a token", "of ether", "deploys the contract becomes the participant Owner":
+        assert said in out.getvalue(), said
     print("ok")
 
 
