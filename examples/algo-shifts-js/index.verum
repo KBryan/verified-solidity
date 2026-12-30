@@ -1,0 +1,28 @@
+verum 0.1
+
+// The frontend and the contract compute the same shifts. If the JavaScript
+// standard library gives another result, the contract refuses the publication.
+
+protocol main {
+  setOptions({ connectors: [ALGO] })
+  participant D {
+    get: () -> (UInt, UInt, UInt256, UInt256)
+    see: (UInt, UInt, UInt256, UInt256) -> ()
+  }
+
+  at D {
+    let (x, n, y, m) = reveal(interact.get())
+    let a = lsh(x, n)
+    let b = rsh(x, n)
+    let c = lsh(y, m)
+    let d = rsh(y, m)
+  }
+  D publishes (x, n, y, m, a, b, c, d)
+    checking {
+      check(a == lsh(x, n), "lsh")
+      check(b == rsh(x, n), "rsh")
+      check(c == lsh(y, m), "lsh256")
+      check(d == rsh(y, m), "rsh256")
+    }
+  at D { interact.see(a, b, c, d) }
+}

@@ -3652,6 +3652,9 @@ This warning indicates that your program either uses a feature that is not yet s
 or surpasses Algorand's limit on resources.
 The compiler still succeeds; pass `--algo-strict` to make this the error @{seclink("RA0003")}.
 
+If the reason is a dynamically sized type, `{!rsh} BytesDyn` or `{!rsh} StringDyn`, then the contract that is emitted for Algorand refuses everything, also its own creation.
+Use `{!rsh} Bytes(n)` instead, or compile the program only for Ethereum-like connectors.
+
 ## {#RW0003} RW0003
 
 This warning indicates your program will not run on Algorand for the listed reasons. These

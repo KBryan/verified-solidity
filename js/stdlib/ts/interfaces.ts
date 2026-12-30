@@ -101,6 +101,8 @@ export interface Arith {
   band: (x: num, y: num) => BigNumber
   bior: (x: num, y: num) => BigNumber
   bxor: (x: num, y: num) => BigNumber
+  lsh: (x: num, y: num) => BigNumber
+  rsh: (x: num, y: num) => BigNumber
   sqrt: (n1: num, n2: num) => BigNumber
   add256: (x: num, y: num) => BigNumber
   safeAdd256: (x: num, y: num) => BigNumber
@@ -115,6 +117,8 @@ export interface Arith {
   band256: (x: num, y: num) => BigNumber
   bior256: (x: num, y: num) => BigNumber
   bxor256: (x: num, y: num) => BigNumber
+  lsh256: (x: num, y: num) => BigNumber
+  rsh256: (x: num, y: num) => BigNumber
   sqrt256: (n1: num, n2: num) => BigNumber
   safeMuldiv: (x: num, y: num, z:num) => BigNumber
   muldiv: (x: num, y: num, z:num) => BigNumber

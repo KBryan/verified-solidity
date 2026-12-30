@@ -418,6 +418,7 @@ Reach's @{defn("type")}s are represented in programs by the following identifier
   Bytes of fixed length and bytes of dynamic length are totally incompatible, but bytes of fixed length can be casted into `{!rsh} BytesDyn` with `{!rsh} BytesDyn` applied as a function.
 + @{ref("rsh", "StringDyn")} `{!rsh} StringDyn`, which denotes a string of UTF-8 code points of dynamic length.
   Strings and bytes are totally incompatible, but static bytes can be casted into dynamic strings with `{!rsh} StringDyn` applied as function.
+  Algorand does not support `{!rsh} BytesDyn` or `{!rsh} StringDyn` where their size matters, such as in the arguments of an API or a view: see @{seclink("RW0002")}.
 + @{ref("rsh", "Digest")} `{!rsh} Digest`, which denotes a digest.
 + @{ref("rsh", "Address")} `{!rsh} Address`, which denotes an account address.
 + @{ref("rsh", "Contract")} `{!rsh} Contract`, which denotes the identifying information of a contract.
@@ -603,6 +604,10 @@ a < b
 :::note
 Bitwise operations are not supported by all consensus networks and greatly decrease the efficiency of verification.
 :::
+
+A shift by the width of the type or more gives `{!rsh} 0`.
+The width of `{!rsh} UInt` is 256 bits on Ethereum and 64 bits on Algorand, and that of `{!rsh} UInt256` is always 256 bits.
+The bits that `{!rsh} <<` moves out of the type are lost, without an error.
 
 A @{defn("binary expression")} is written `{!rsh} EXPR_lhs BINOP EXPR_rhs`, where `{!rsh} EXPR_lhs` and `{!rsh} EXPR_rhs` are expressions and `{!rsh} BINOP` is one of the @{defn("binary operator")}s: `&& || + - * / % | & ^ << >> == != === !== > >= <= <`.
 Numeric operations, like `{!rsh} +` and `{!rsh} >`, only operate on numbers.

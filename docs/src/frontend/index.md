@@ -1611,6 +1611,8 @@ stdlib.div(UInt, UInt) => UInt
 stdlib.band(UInt, UInt) => UInt
 stdlib.bior(UInt, UInt) => UInt
 stdlib.bxor(UInt, UInt) => UInt
+stdlib.lsh(UInt, UInt) => UInt
+stdlib.rsh(UInt, UInt) => UInt
 stdlib.add256(UInt256, UInt256) => UInt256
 stdlib.sub256(UInt256, UInt256) => UInt256
 stdlib.mod256(UInt256, UInt256) => UInt256
@@ -1619,11 +1621,14 @@ stdlib.div256(UInt256, UInt256) => UInt256
 stdlib.band256(UInt256, UInt256) => UInt256
 stdlib.bior256(UInt256, UInt256) => UInt256
 stdlib.bxor256(UInt256, UInt256) => UInt256
+stdlib.lsh256(UInt256, UInt256) => UInt256
+stdlib.rsh256(UInt256, UInt256) => UInt256
 stdlib.muldiv(UInt, UInt) => UInt
 stdlib.cast(UIntTy, UIntTy, UInt, Bool) => UInt // Bool argument decides if cast should truncate
 ```
 
 Integer arithmetic on `{!rsh} UInt`.
+The shifts `{!js} lsh` and `{!js} rsh` give `{!js} 0` if the second argument is the width of the type or more, and the bits that `{!js} lsh` moves out of the type are lost.
 
 ---
 @{ref("js", "eq")}@{ref("js", "ge")}@{ref("js", "gt")}@{ref("js", "le")}@{ref("js", "lt")}
