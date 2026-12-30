@@ -75,7 +75,7 @@ import {
 import { KEYWORD_TO_COMPLETION_ITEM_KIND, REACH_KEYWORDS } from './keywordCompletion';
 import KEYWORD_TO_DOCUMENTATION from './keywordToDocumentation';
 import { verumSyntaxErrors } from './verum/syntax';
-import { CompletionKind, verumCompletions } from './verum/completion';
+import { CompletionKind, CompletionOptions, isTestFile, verumCompletions } from './verum/completion';
 import { verumHover } from './verum/hover';
 import { verumActions } from './verum/actions';
 import { verumFolds } from './verum/folding';
@@ -346,6 +346,9 @@ documents.onDidChangeContent(change => {
 // hs/grammar/Verum.g4, as you type and without the compiler; the Reach
 // completion, hover and compilation below are for .rsh documents only.
 const isVerum = (uri: string): boolean => uri.toLowerCase().endsWith('.verum');
+
+// What the analysis of a document needs besides its text.
+const verumOptions = (uri: string): CompletionOptions => ({ readImport: path => readVerumImport(uri, path), test: isTestFile(uri) });
 
 // Checks run once typing pauses, not on every keystroke.
 const verumPending: Map<string, ReturnType<typeof setTimeout>> = new Map();
@@ -974,7 +977,7 @@ connection.onCompletion((
     try {
       return verumCompletions(doc.getText(), doc.offsetAt(position), {
         snippets: hasSnippetCapability,
-        readImport: path => readVerumImport(textDocument.uri, path),
+        ...verumOptions(textDocument.uri),
       }).map(c => ({
         label: c.label,
         kind: VERUM_COMPLETION_KIND[c.kind],
@@ -1164,7 +1167,7 @@ connection.onCompletionResolve(
 function verumDocumentHover(doc: TextDocument, position: HoverParams['position']): Hover | null {
   try {
     const h = verumHover(doc.getText(), doc.offsetAt(position), {
-      readImport: path => readVerumImport(doc.uri, path),
+      ...verumOptions(doc.uri),
     });
     if (h === undefined) { return null; }
     const parts: string[] = [];
@@ -1205,7 +1208,7 @@ connection.onRequest('textDocument/inlayHint', (params: { textDocument: { uri: s
   if (doc === undefined || !isVerum(doc.uri)) { return null; }
   try {
     return verumHints(doc.getText(), { start: doc.offsetAt(params.range.start), end: doc.offsetAt(params.range.end) }, {
-      readImport: path => readVerumImport(doc.uri, path),
+      ...verumOptions(doc.uri),
     }).map(h => ({
       position: doc.positionAt(h.at),
       label: h.label,
@@ -1237,7 +1240,7 @@ connection.languages.semanticTokens.on((params): SemanticTokens => {
   const out = new SemanticTokensBuilder();
   if (doc === undefined || !isVerum(doc.uri)) { return out.build(); }
   try {
-    for (const t of verumTokens(doc.getText(), { readImport: path => readVerumImport(doc.uri, path) })) {
+    for (const t of verumTokens(doc.getText(), verumOptions(doc.uri))) {
       const { line, character } = doc.positionAt(t.start);
       const modifiers = t.modifiers.reduce((bits, m) => bits | 1 << TOKEN_MODIFIERS.indexOf(m), 0);
       out.push(line, character, t.end - t.start, TOKEN_TYPES.indexOf(t.type), modifiers);
@@ -1255,7 +1258,7 @@ connection.onSignatureHelp((params): SignatureHelp | null => {
   if (doc === undefined || !isVerum(doc.uri)) { return null; }
   try {
     const h = verumSignatureHelp(doc.getText(), doc.offsetAt(params.position), {
-      readImport: path => readVerumImport(doc.uri, path),
+      ...verumOptions(doc.uri),
     });
     if (h === undefined) { return null; }
     // Keep the signature the user chose with the arrow keys.
@@ -1286,7 +1289,7 @@ connection.onDefinition((params): Location[] => {
   const file = verumFileOf(doc.uri);
   try {
     return verumLocations(verumDefinition(doc.getText(), doc.offsetAt(params.position), {
-      readImport: path => readVerumImport(doc.uri, path),
+      ...verumOptions(doc.uri),
     }).map(d => ({ ...d, file: d.path === undefined ? file : verumFiles.resolve(file, d.path) as string })));
   } catch (e) {
     // As with completion: say so in the log, offer nothing.
