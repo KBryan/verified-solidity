@@ -463,6 +463,7 @@ For each mutation that survives, add an `assert` if the property can be stated, 
 ## Test the emitted contract
 
 Use Foundry for what the proof leaves out: payees, per-account records, deadlines from the caller's side, and real tokens.
+If the program is written in Verum, most of these [tests can be in Verum](##guide-verum-tests) too.
 
 This is the core of `examples/verified-bank/foundry-test/Deploy.t.sol`, after two savers have deposited random amounts:
 

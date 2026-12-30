@@ -6,7 +6,7 @@
 // of a value (`xs.map(`) or to the result of a call has no signature.
 
 import {
-  Analysis, Binding, BUILTIN_TYPES, BUILTINS, CLOSE, commentOrString, Completer, CompletionOptions,
+  Analysis, Binding, BUILTIN_TYPES, builtinsOf, CLOSE, commentOrString, Completer, CompletionOptions,
   interactParticipants, isTypePosition, lex, moduleExports, OPEN,
 } from './completion';
 import { isKeyword } from './hover';
@@ -171,8 +171,8 @@ export function exported(path: string, name: string, opts: CompletionOptions): C
   return c && { ...c, documentation };
 }
 
-function builtin(name: string): Callee | undefined {
-  const b = BUILTINS.filter(x => x.name === name)[0];
+function builtin(name: string, opts: CompletionOptions): Callee | undefined {
+  const b = builtinsOf(opts).filter(x => x.name === name)[0];
   if (b !== undefined && b.detail.startsWith(`${name}(`)) {
     return { name, shape: shapeOf(b.detail) as Shape, documentation: b.doc };
   }
@@ -243,7 +243,7 @@ function callees(a: Analysis, o: number, offset: number, opts: CompletionOptions
   const outer = a.stackAt[h][a.stackAt[h].length - 1];
   if (outer?.ch === '{' && outer.kind === 'events') { return []; }
   if (isTypePosition(a, h)) {
-    return Object.prototype.hasOwnProperty.call(TYPE_SIGNATURES, name) ? some(builtin(name)) : [];
+    return Object.prototype.hasOwnProperty.call(TYPE_SIGNATURES, name) ? some(builtin(name, opts)) : [];
   }
   if (prev === '|') {
     const items = a.itemTokens(h);
@@ -254,7 +254,7 @@ function callees(a: Analysis, o: number, offset: number, opts: CompletionOptions
     // `Q(x, y)` in `unknowable(P, Q(x, y))` is not a call.
     return b.what === 'participant' ? 'group' : some(bound(a, b, opts));
   }
-  return some(constructor(a, name) || builtin(name));
+  return some(constructor(a, name) || builtin(name, opts));
 }
 
 // Whether the call whose `(` is at index o has its first argument before a

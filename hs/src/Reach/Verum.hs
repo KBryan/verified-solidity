@@ -36,6 +36,7 @@
 module Reach.Verum
   ( VerumError (..)
   , isVerumPath
+  , isVerumTestPath
   , lowerVerum
   )
 where
@@ -49,6 +50,10 @@ import Reach.Verum.Syntax (VerumError (..))
 
 isVerumPath :: FilePath -> Bool
 isVerumPath = (".verum" `isSuffixOf`)
+
+-- | Whether a file has tests, which @reachc --test@ runs, and not a program.
+isVerumTestPath :: FilePath -> Bool
+isVerumTestPath = (".test.verum" `isSuffixOf`)
 
 -- | Lower a @.verum@ program to @.rsh@ source text with the same line count.
 lowerVerum :: FilePath -> String -> Either VerumError String

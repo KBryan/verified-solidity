@@ -1,0 +1,9 @@
+verum 0.1
+
+import "other.test.verum" (start)
+
+protocol main {
+  participant A { n: UInt }
+  at A { let n = reveal(interact.n) }
+  A publishes n { }
+}

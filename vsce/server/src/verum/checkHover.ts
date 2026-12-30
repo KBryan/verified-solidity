@@ -7,13 +7,13 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { lex } from './completion';
+import { isTestFile, lex } from './completion';
 import { verumHover } from './hover';
 
 const root = process.argv[2];
 
 // `@` marks the cursor (Verum has no `@`).
-interface Case { name: string; src: string; sig?: string; doc?: RegExp; keyword?: boolean; none?: boolean }
+interface Case { name: string; src: string; sig?: string; doc?: RegExp; keyword?: boolean; none?: boolean; test?: boolean }
 
 const IMPORTS: { [p: string]: string } = {
   'util.verum': 'verum 0.1\npub fn helper(a: UInt) -> UInt = a\npub type Color = | Red | Blue\n',
@@ -87,6 +87,11 @@ const cases: Case[] = [
   { name: 'built-in type', src: on('name: By@tes(8)'), sig: 'Bytes', doc: /length/ },
   { name: 'built-in function', src: on('invariant bal@ance'), sig: 'balance()', doc: /contract's balance/ },
   { name: 'built-in that proves a type', src: 'verum 0.1\ntype Positive = { v: UInt | v > 0 }\nlet y = i@s(1, Positive)', sig: 'is(v, T)', doc: /refinement type/ },
+  { name: 'test function', test: true, src: 'verum 0.1\nfn f() { ref@used(c, { from: a }, "why") }', sig: 'refused(app.Api.f(x), { from: who, pay: n }, "reason")', doc: /for this reason/ },
+  { name: 'test function with a program\'s name', test: true, src: 'verum 0.1\nlet a = bal@ance(b)', sig: 'balance(x) -> UInt', doc: /of an account/ },
+  { name: 'test type', test: true, src: 'verum 0.1\nfn f(app: A@pp) = 1', sig: 'App', doc: /deploy/ },
+  { name: 'test function in a program', src: 'verum 0.1\nlet a = acc@ount("a")', none: true },
+  { name: 'program function in a test', test: true, src: 'verum 0.1\nlet a = rev@eal(b)', none: true },
   { name: 'built-in value', src: on('[E@TH]'), sig: 'ETH', doc: /Ethereum/ },
   { name: 'standard interface', src: on('..has@Random'), sig: 'interface hasRandom { random: () -> UInt }' },
   { name: 'interface', src: on('    ..Pa@rty'), sig: 'interface Party { name: Bytes(8), ..hasRandom }' },
@@ -131,7 +136,7 @@ let bad = 0;
 for (const c of cases) {
   const at = c.src.indexOf('@');
   const src = c.src.slice(0, at) + c.src.slice(at + 1);
-  const h = verumHover(src, at, { readImport });
+  const h = verumHover(src, at, { readImport, test: c.test });
   const problems: string[] = [];
   if (at < 0) { problems.push('has no cursor'); }
   if ((h === undefined) !== (c.none === true)) { problems.push(h === undefined ? 'shows nothing' : `shows ${JSON.stringify(h)}, expected nothing`); }
@@ -161,12 +166,13 @@ let words = 0;
 let shown = 0;
 for (const p of corpus) {
   const src = fs.readFileSync(p, 'utf-8');
+  const opts = { readImport, test: isTestFile(p) };
   for (const t of lex(src)) {
     if (t.kind !== 'word') { continue; }
     words++;
     try {
-      if (verumHover(src, t.start, { readImport }) !== undefined) { shown++; } else if (process.env.VERBOSE) { console.log(`none: ${path.relative(root, p)}: ${src.slice(src.lastIndexOf('\n', t.start - 1) + 1, t.start)}[${t.text}]`); }
-      verumHover(src.slice(0, t.end), t.start, { readImport });
+      if (verumHover(src, t.start, opts) !== undefined) { shown++; } else if (process.env.VERBOSE) { console.log(`none: ${path.relative(root, p)}: ${src.slice(src.lastIndexOf('\n', t.start - 1) + 1, t.start)}[${t.text}]`); }
+      verumHover(src.slice(0, t.end), t.start, opts);
     } catch (e) {
       bad++;
       console.log(`FAIL (throws) ${path.relative(root, p)} at \`${t.text}\`, offset ${t.start}: ${e}`);

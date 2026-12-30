@@ -10,14 +10,14 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { Analysis, BUILTIN_MEMBERS, BUILTINS } from './completion';
+import { Analysis, BUILTIN_MEMBERS, BUILTINS, isTestFile, TEST_BUILTINS } from './completion';
 import { MEMBER_SIGNATURES, verumSignatureHelp } from './signature';
 
 const root = process.argv[2];
 
 // `@` marks the cursor (Verum has no `@`). `sig` is the active signature with
 // the active parameter in `<` `>`, or null where nothing must be shown.
-interface Case { name: string; src: string; sig: string | null; others?: string[]; doc?: RegExp }
+interface Case { name: string; src: string; sig: string | null; others?: string[]; doc?: RegExp; test?: boolean }
 
 const IMPORTS: { [p: string]: string } = {
   'util.verum': 'verum 0.1\nimport "lib.rsh" (triple)\npub fn helper(a: UInt, b: Bool) -> UInt = a\npub let twice = fn(n) => n * 2\npub type Color = | Red | Mix(UInt)\nfn hidden(z: UInt) -> UInt = z\n',
@@ -57,6 +57,9 @@ const top = (code: string): string => SRC.replace('{ STMT }', '= 0').replace('  
 const step = (code: string): string => SRC.replace('{ STMT }', '= 0').replace('STEP', () => code);
 
 const cases: Case[] = [
+  { name: 'test function', test: true, src: 'verum 0.1\nlet a = send(app.A.f(1), @', sig: 'send(app.Api.f(x), <{ from: who, pay: n }>)' },
+  { name: 'balance in a test', test: true, src: 'verum 0.1\nlet a = balance(@', sig: 'balance(<x>) -> UInt' },
+  { name: 'test function in a program', src: 'verum 0.1\nlet a = send(@', sig: null },
   { name: 'function', src: top('let v = area(@)'), sig: 'area(<s: Shape>, scale: { n: UInt | n > 0 }) -> UInt' },
   { name: 'second argument', src: top('let v = area(Dot, @)'), sig: 'area(s: Shape, <scale: { n: UInt | n > 0 }>) -> UInt' },
   { name: 'cursor in the first argument', src: top('let v = area(D@ot, 2)'), sig: 'area(<s: Shape>, scale: { n: UInt | n > 0 }) -> UInt' },
@@ -148,7 +151,7 @@ const readImport = (p: string): string | undefined => IMPORTS[p];
 let bad = 0;
 for (const c of cases) {
   const at = c.src.indexOf('@');
-  const h = verumSignatureHelp(c.src.slice(0, at) + c.src.slice(at + 1), at, { readImport });
+  const h = verumSignatureHelp(c.src.slice(0, at) + c.src.slice(at + 1), at, { readImport, test: c.test });
   const problems: string[] = [];
   if (at < 0) { problems.push('has no cursor'); }
   const s = h?.signatures[h.activeSignature];
@@ -177,6 +180,11 @@ for (const f of functions) {
   if (verumSignatureHelp(src, src.length - 1) === undefined) { bad++; console.log(`FAIL no signature for the built-in ${f}`); }
 }
 
+for (const b of TEST_BUILTINS.filter(x => x.kind === 'function')) {
+  const src = `verum 0.1\nlet v = ${b.name}()`;
+  if (verumSignatureHelp(src, src.length - 1, { test: true }) === undefined) { bad++; console.log(`FAIL no signature for ${b.name} in a test`); }
+}
+
 function verumFiles(dir: string): string[] {
   let out: string[] = [];
   for (const d of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -201,8 +209,8 @@ for (const p of corpus) {
     for (const t of a.T) {
       at = t.end;
       positions++;
-      if (verumSignatureHelp(src, at, { readImport: read }) !== undefined) { shown++; }
-      verumSignatureHelp(src.slice(0, at), at, { readImport: read });
+      if (verumSignatureHelp(src, at, { readImport: read, test: isTestFile(p) }) !== undefined) { shown++; }
+      verumSignatureHelp(src.slice(0, at), at, { readImport: read, test: isTestFile(p) });
     }
   } catch (e) {
     bad++;
@@ -215,7 +223,7 @@ for (const p of corpus) {
   a.T.forEach((t, i) => {
     if (!fns.has(t.text) || a.text(i + 1) !== '(' || a.text(i - 1) === 'fn' || a.text(i - 1) === '.') { return; }
     const c = a.close(i + 1);
-    const h = verumSignatureHelp(src, a.T[c].start, { readImport: read });
+    const h = verumSignatureHelp(src, a.T[c].start, { readImport: read, test: isTestFile(p) });
     calls++;
     const n = h?.signatures[0].parameters.length;
     // At the end of the last argument, the last parameter is active.

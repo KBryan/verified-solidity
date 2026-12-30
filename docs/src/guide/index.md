@@ -13,6 +13,7 @@ The following guides are available:
 + @{seclink("guide-verum-reference")}
 + @{seclink("guide-verum-frontend")}
 + @{seclink("guide-verum-guarantees")}
++ @{seclink("guide-verum-tests")}
 + @{seclink("guide-verum-agents")}
 + @{seclink("guide-verum-hunt")}
 + @{seclink("guide-diagnostics")}
