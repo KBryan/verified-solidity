@@ -1,0 +1,93 @@
+# Tests action/, which other repositories use to verify their contracts. It must
+# also fail when it should, so most steps here are meant to fail.
+name: Verify action
+
+on:
+  pull_request:
+    paths: ['action/**', '.github/workflows/action.yml']
+  push:
+    branches: [main]
+    paths: ['action/**', '.github/workflows/action.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  accepts:
+    name: Accepts (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - run: python3 action/verify.py --self-test
+      - uses: ./action
+        id: verify
+        with:
+          programs: |
+            examples/escrow-verum/index.verum
+            examples/verum/0[1-3]-*/index.verum
+      - run: |
+          test "${{ steps.verify.outputs.version }}" = "$(tail -1 action/releases.txt | cut -d' ' -f1)"
+          test -s examples/escrow-verum/build/index.main.sol
+
+  refuses:
+    name: Refuses
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - name: A program with a false claim, after one that verifies
+        id: rejected
+        continue-on-error: true
+        uses: ./action
+        with:
+          programs: |
+            examples/escrow-verum/index.verum
+            examples/verum/08-escrow/rejected-*.verum
+      - name: An assumption that nobody allowed
+        id: assumption
+        continue-on-error: true
+        uses: ./action
+        with:
+          programs: examples/evm-features-verum/index.verum
+          allow-assumptions: evmRead 0x101
+      - name: No program
+        id: nothing
+        continue-on-error: true
+        uses: ./action
+        with:
+          programs: nowhere/*.verum
+      - name: An installer with another checksum
+        id: checksum
+        continue-on-error: true
+        uses: ./action
+        with:
+          programs: examples/escrow-verum/index.verum
+          installer-sha256: '0000000000000000000000000000000000000000000000000000000000000000'
+      - name: A version that accepts false claims
+        id: old
+        continue-on-error: true
+        uses: ./action
+        with:
+          programs: examples/escrow-verum/index.verum
+          version: 0.1.17
+      - name: Each must have failed, and for its own reason
+        env:
+          OUTCOMES: ${{ steps.rejected.outcome }} ${{ steps.assumption.outcome }} ${{ steps.nothing.outcome }} ${{ steps.checksum.outcome }} ${{ steps.old.outcome }}
+          # Empty if nothing was installed
+          INSTALLED: "${{ steps.rejected.outputs.version }},${{ steps.assumption.outputs.version }},${{ steps.checksum.outputs.version }},${{ steps.old.outputs.version }}"
+        run: |
+          echo "$OUTCOMES / $INSTALLED"
+          test "$OUTCOMES" = "failure failure failure failure failure"
+          v="$(tail -1 action/releases.txt | cut -d' ' -f1)"
+          test "$INSTALLED" = "$v,$v,,"
+          cd examples/verum/08-escrow/build
+          jq -e '.outcome == "rejected"' rejected-*.diagnostics.json
+          ! ls ./*.sol
+          # This one verifies, so only its assumptions can be the reason
+          jq -e '.vr_verified and (.vr_assumptions | length > 0)' ../../../evm-features-verum/build/index.main.verify.json

@@ -40,6 +40,7 @@
 | `js/` | runtime | Runner, react-runner, rpc-server, js-deps Docker images | `js/Makefile` |
 | `reach` | cli | POSIX sh wrapper script users invoke | `./reach` |
 | `scripts/reach-sol` | cli | Standalone verified-Solidity compile driver | `scripts/reach-sol` |
+| `action/` | tool | GitHub action that other repositories use to verify their contracts; tested by `.github/workflows/action.yml`. A new release needs a line in `action/releases.txt` | `action/README.md` |
 | `examples/` | tests | ~255 example DApps, used as integration tests | `examples/*/index.rsh` |
 | `examples/verified-solidity/` | example | Worked verified-Solidity example incl. Foundry deploy test | `examples/verified-solidity/index.rsh` |
 | `examples/verified-solidity-interop/` | example | Companion-Solidity example: hand-written `Vault.sol` deployed/called from Reach, SMTChecker-verified | `examples/verified-solidity-interop/index.rsh` |
@@ -166,6 +167,9 @@ scripts/check-verified-examples.sh
 
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
+
+# Check the policy of the GitHub action in action/
+action/verify.py --self-test
 
 # Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
 scripts/check-learn-verum.py

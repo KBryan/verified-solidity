@@ -1,0 +1,5 @@
+# Versions of reachc that this action installs, and the SHA-256 of the
+# install.sh of each release. The last one is the default.
+# Leave out versions that can accept a false claim about a program in Solidity:
+# docs/src/changelog/index.md says which those are.
+0.1.18 61ad345b7fedc8bb9e9e144360a213801217a7726ea33f1eeae6abd9022feeb2
