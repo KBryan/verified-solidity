@@ -9,7 +9,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 + 2026/12/30: The verifier could prove, for free, that an honest participant's step is not refused.
   When it assumed that all participants are honest, it took what each of them checks before a publication to be true at once, though only one of them sends.
   So a `{!rsh} require`, or a claim in a participant's local code, could be proved from what somebody else checked, and any such claim was proved if two participants or API functions check opposite things.
-  A claim in an API's local code was also taken as proved if an earlier caller had claimed the same.
+  A claim in an API's local code, or a `{!rsh} require`, could also be proved from what an earlier caller had checked.
   Now a claim rests only on what the sender checked.
   Claims in consensus steps other than `{!rsh} require`, such as `{!rsh} assert`, invariants and balances, were also proved with nobody honest, and are not affected.
   Contracts do not change, and they always checked each `{!rsh} require`.

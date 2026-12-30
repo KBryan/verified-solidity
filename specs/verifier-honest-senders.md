@@ -66,14 +66,14 @@ Assume a block's conditions **only where its participant sends**.
 2. Read its `only` blocks with the guard as a path constraint. All that it assumes becomes "if the guard, then".
 3. In the scope of a sender, assert **that sender's** guards. The others stay open, so nothing follows from them.
 4. In the scope of a timeout, assert none.
-5. After a publication or a timeout, and in and after a loop, forget the guards of each API. The optimizer forgets there what it learned from claims in an API's local code (`forgetApiCaller`). It keeps what it learned from definitions, because later code can refer to a value by its new name only.
+5. After a publication, a timeout or a consensus step, and in and after a loop, forget the guards of each API. At the same points, the optimizer goes back to what everybody knows for each API (`forgetApiCaller`). It keeps only the new names of the values that the API's local code defined, because later code can refer to a value by its new name only.
 
 Two details matter:
 
 | Detail | Without it |
 |---|---|
 | A block is read under the guards of the same participant's **earlier** blocks too | `12-agent-coordination` is refused with a false `mul overflow`: the amount is computed in one block, and its bound is in the block before. I made this mistake first |
-| For an API, only the blocks **since the last publication or timeout** count. For a `Participant` or a class, all earlier ones do | whoever calls a function later need not be who called it before, and would be credited with checks that somebody else made |
+| For an API, only the blocks **since the last publication, timeout or `commit`** count. For a `Participant` or a class, all earlier ones do | whoever calls a function later need not be who called it before, and would be credited with checks that somebody else made |
 
 A `Participant` is one machine that runs all its blocks, and its frontend stops at an `assume` that is false. So if it sends now, its earlier `assume`s held, even if somebody else sent then.
 The same is true of each member of a class: the emitted backend of a class is the same as that of a `Participant`, and only an API's is not (`ep_isApi`). The first version of this change treated a class as an API, and so refused correct programs.
@@ -87,6 +87,13 @@ The first version of this change changed only the verifier, and treated a class 
 
 - Programs that are correct were refused: a class that used its own values after somebody else's step, and a class or an API that checked the same in two of its steps. The optimizer dropped the second check, and the verifier then forgot the first.
 - The false `assert` that the optimizer drops was still proved.
+
+A second review, of the correction, found two more ways in which an API's next caller was credited with an earlier caller's claim. Both are older than this change, and both are closed here:
+
+- A claim in a consensus step was not forgotten at its `commit()`.
+- The optimizer kept what a claim said about a value that the API's own code had defined, such as its range.
+
+A value that is defined *after* a claim can still be simplified with it. That is right: the value exists only if the claim held.
 
 | With the corrected change | |
 |---|---|
@@ -126,6 +133,8 @@ Each of these mistakes, made on purpose, fails a test:
 | treat an API as a `Participant` | `honest_api` |
 | let the optimizer keep what an API claimed | `honest_same`, `honest_callers` |
 | treat a class as an API | `honest_callers` |
+| do not forget an API's claims at `commit()` | `honest_api_commit` |
+| let the optimizer keep what was claimed about an API's own values | `honest_api_value` |
 | leave out the earlier guards inside a block | `honest_senders` |
 | assert the guards after a timeout | `honest_timeout` |
 
@@ -208,7 +217,7 @@ The regression entry, the docs and the changelog.
 
 Besides the seven programs:
 
-- **Mutations of the change**, each in a scratch build, and each must fail a named test: assert all guards for every sender; treat an API as a `Participant`; treat a class as an API; let the optimizer keep what an API claimed; leave out the earlier guards inside a block; assert a guard in a timeout.
+- **Mutations of the change**, each in a scratch build, and each must fail a named test: assert all guards for every sender; treat an API as a `Participant`; treat a class as an API; let the optimizer keep what an API claimed, or what it claimed about its own values; do not forget at `commit()`; leave out the earlier guards inside a block; assert a guard in a timeout.
 - **Edge cases**: `race`, `each`, `fork` inside a loop, an `only` in a consensus step, `when` that depends on a block, a timeout followed by a publication of the same participant.
 - **`possible`**: one that failed only because two senders conflict now passes.
 - **The dishonest mode**: its part of the solver transcript is byte for byte the same, for ten programs.

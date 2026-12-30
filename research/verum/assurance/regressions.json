@@ -389,6 +389,23 @@
      ]
     },
     {
+     "program": "hs/t/n/honest_api_commit.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "p is small"
+     ]
+    },
+    {
+     "program": "hs/t/n/honest_api_value.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "r is small",
+      "p is 2"
+     ]
+    },
+    {
      "program": "hs/t/y/honest_callers.rsh",
      "outcome": "success"
     },

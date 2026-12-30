@@ -1944,6 +1944,7 @@ smt_n = \case
   LLC_Switch at ov csm ->
     smtSwitch SM_Consensus at ov csm smt_n
   LLC_FromConsensus _ _ _ s -> do
+    smtForgetApis
     smt_s s
   LLC_While at asn invs cond body k ->
     mapM_ ctxtNewScope [before_m, loop_m, after_m]

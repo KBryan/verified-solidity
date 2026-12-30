@@ -887,9 +887,10 @@ recLearn v vIs = do
 -- verifier and the frontend see it. If it kept what that code computed, it
 -- would refer to values that the next caller does not have.
 --
--- `F_All` is what everybody knows, because local code never adds to it. What
--- is known of the values that the earlier code defined stays, for the rest of
--- that caller's own code: it may have to use their new names.
+-- `F_All` is what everybody knows, because local code never adds to it. Only
+-- the new names of the values that the earlier code defined stay, because later
+-- code may refer to them. What is known of those values does not: a claim can
+-- have added to it.
 --
 -- A `Participant`, or a member of a class, runs all of its code, so it keeps
 -- what it knows.
@@ -897,18 +898,12 @@ forgetApiCaller :: App ()
 forgetApiCaller = do
   Env {..} <- ask
   let back everybody ce =
-        CommonEnv
-          { ceReplaced = own ceReplaced
-          , cePrev = cePrev everybody
-          , ceNots = own ceNots
-          , ceKnownLargeArgs = own ceKnownLargeArgs
-          , ceExpr = own ceExpr
-          , ceBounds = own ceBounds
+        everybody
+          { ceReplaced = names (ceReplaced ce) <> ceReplaced everybody
           , ceOwn = ceOwn ce
           }
         where
-          own :: (CommonEnv -> M.Map DLVar a) -> M.Map DLVar a
-          own f = M.restrictKeys (f ce) (ceOwn ce) <> f everybody
+          names = M.filter (isNothing . snd) . flip M.restrictKeys (ceOwn ce)
   let forget envs = flip M.mapWithKey envs $ \case
         F_One p | p `S.member` eApis -> back $ fromMaybe mempty $ M.lookup F_All envs
         _ -> id
@@ -1249,7 +1244,7 @@ instance Optimize LLConsensus where
     LLC_Continue at asn ->
       LLC_Continue at <$> opt asn
     LLC_FromConsensus at1 at2 fs s ->
-      LLC_FromConsensus at1 at2 fs <$> (focus_all $ opt s)
+      LLC_FromConsensus at1 at2 fs <$> (newScope $ forgetApiCaller >> (focus_all $ opt s))
     LLC_ViewIs at vn vk a k ->
       LLC_ViewIs at vn vk <$> opt a <*> opt k
   gcs = \case
