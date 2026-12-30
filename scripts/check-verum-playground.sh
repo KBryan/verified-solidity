@@ -11,6 +11,8 @@
 #    with a notice, when forge is not installed): as Foundry compiles them, and
 #    with the bytecode whose digest is in the report.
 #
+# Files of tests, *.test.verum, are not programs: check-verum-tests.py runs them.
+#
 # Artifacts and diagnostics are left in OUTDIR if one is given. Programs
 # compile in parallel, 6 at a time (JOBS overrides this).
 #
@@ -39,7 +41,7 @@ export OUT
 cd "$ROOT/examples/verum"
 
 # shellcheck disable=SC2016 # expanded by the inner shell
-find . -name '*.verum' | sort | xargs -P "${JOBS:-6}" -I{} sh -c '
+find . -name '*.verum' ! -name '*.test.verum' | sort | xargs -P "${JOBS:-6}" -I{} sh -c '
   f=${1#./}
   o="$OUT/$(dirname "$f")/$(basename "$f" .verum)"
   mkdir -p "$o"
@@ -61,6 +63,8 @@ STUCK = {
     "merchant-treasury/corrected.verum": ["Merchant"],
 }
 for f in sorted(glob.glob("*/*.verum")):
+    if f.endswith(".test.verum"):
+        continue
     o = os.path.join(out, f[: -len(".verum")])
     sol = glob.glob(o + "/*.sol")
     try:
