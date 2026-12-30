@@ -4,13 +4,30 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.21: 2026/12
+
+This version corrects a mistake in the verifier: it could say that an honest participant's step is never refused, when it can be.
+Versions 0.1.14 to 0.1.20 have it, and earlier ones can have it too.
+
+**The contracts that the compiler emits do not change, and they always checked each condition.**
+So nobody gets past a condition because of this, and you do not have to replace a contract only because it was compiled with an earlier version.
+But if your program needs such a step to pay money out, the money can wait for a step that is always refused.
+
+You can be affected if both of these are true:
+
++ More than one participant can act in your program, or it has an API.
++ It has a `{!rsh} require`, a `check` in the `checking` part of a Verum program, or a claim in a participant's local code.
+
+To find out, compile your program again with this version.
+If it verifies, none of those claims rests on this mistake.
+That does not mean that the verifier has no others.
+If it is refused, the message names the claim that nobody had proved.
 
 + 2026/12/30: The verifier could prove, for free, that an honest participant's step is not refused.
   When it assumed that all participants are honest, it took what each of them checks before a publication to be true at once, though only one of them sends.
   So a `{!rsh} require`, or a claim in a participant's local code, could be proved from what somebody else checked, and any such claim was proved if two participants or API functions check opposite things.
   A claim in an API's local code, or a `{!rsh} require`, could also be proved from what an earlier caller had checked.
-  Now a claim rests only on what the sender checked.
+  Now what one participant, or one caller of an API, checked no longer counts for another.
   Claims in consensus steps other than `{!rsh} require`, such as `{!rsh} assert`, invariants and balances, were also proved with nobody honest, and are not affected.
   Contracts do not change, and they always checked each `{!rsh} require`.
   If your program is now refused, make the participant that publishes `{!rsh} assume` the condition as well.

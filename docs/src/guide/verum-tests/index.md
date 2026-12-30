@@ -10,7 +10,7 @@ They run on the contract that the compiler emits, and you need no Solidity.
 You need:
 
 + `reachc` 0.1.20 or later, with `z3` and `solc`.
-  Tests with [parameters](##guide-verum-tests-random), and `publish` and `timeout`, need a later version than 0.1.20.
+  Tests with [parameters](##guide-verum-tests-random), and `publish` and `timeout`, need 0.1.21 or later.
 + `forge`, from [Foundry](https://getfoundry.sh), which runs the tests.
 
 **Tests are examples, and not a proof.**
