@@ -6,12 +6,12 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { verumCompletions } from './completion';
+import { isTestFile, TEST_BUILTINS, verumCompletions } from './completion';
 
 const root = process.argv[2];
 
 // `@` marks the cursor (Verum has no `@`).
-interface Case { name: string; src: string; has?: string[]; not?: string[]; none?: boolean; snippets?: boolean; imports?: { [p: string]: string } }
+interface Case { name: string; src: string; has?: string[]; not?: string[]; none?: boolean; snippets?: boolean; test?: boolean; imports?: { [p: string]: string } }
 
 const PROGRAM = `verum 0.1
 import "util.verum" as U
@@ -40,6 +40,11 @@ const cases: Case[] = [
   { name: 'version number', src: 'verum @', none: true },
   { name: 'top level', src: 'verum 0.1\n@', has: ['protocol', 'fn', 'type', 'import', 'let', 'pub', 'interface', 'assert'], not: ['at', 'publishes', 'interact'] },
   { name: 'top level, typing', src: 'verum 0.1\npro@', has: ['protocol'] },
+  { name: 'top level of a test', test: true, src: 'verum 0.1\n@', has: ['import', 'let', 'fn'], not: ['protocol', 'type', 'interface', 'pub', 'reveal'] },
+  { name: 'top level of a test, snippets', test: true, snippets: true, src: 'verum 0.1\n@', has: ['fn'], not: ['protocol', 'type', 'interface'] },
+  { name: 'body of a test', test: true, src: 'verum 0.1\nlet owner = account("owner")\nfn test_a() {\n  @\n}', has: ['owner', 'deploy', 'send', 'refused', 'expect', 'balance', 'now', 'wait', 'waitSecs', 'let', 'if'], not: ['reveal', 'check', 'assert', 'match', 'publish', 'timeout'] },
+  { name: 'type in a test', test: true, src: 'verum 0.1\nfn f(app: @', has: ['App', 'UInt', 'Address'], not: ['Maybe', 'Token'] },
+  { name: 'body of a program function', src: 'verum 0.1\nfn f() {\n  @\n}', has: ['check', 'match'], not: ['send', 'refused', 'expect'] },
   { name: 'after pub', src: 'verum 0.1\npub @', not: ['protocol'] },
   { name: 'comment', src: 'verum 0.1\n// at @', none: true },
   { name: 'string', src: 'verum 0.1\nlet s = "ab @', none: true },
@@ -153,6 +158,7 @@ for (const c of cases) {
   const src = c.src.slice(0, at) + c.src.slice(at + 1);
   const items = verumCompletions(src, at, {
     snippets: c.snippets === true,
+    test: c.test,
     readImport: p => c.imports ? c.imports[p] : undefined,
   });
   const labels = new Set(items.map(i => i.label));
@@ -168,6 +174,14 @@ for (const c of cases) {
   }
 }
 console.log(`${cases.length - bad} of ${cases.length} completion cases pass`);
+
+// The compiler decides what a test can use. This does not offer `publish` and
+// `timeout`, which it refuses for now; `App` is a type.
+const translate = fs.readFileSync(path.join(root, 'hs/src/Reach/VerumTest/Translate.hs'), 'utf-8');
+const listed = /^builtins = \[(.*)\]$/m.exec(translate);
+const theirs = (listed === null ? [] : listed[1].split(',').map(x => x.trim().replace(/"/g, ''))).filter(x => !['publish', 'timeout', 'App'].includes(x)).sort().join(' ');
+const ours = TEST_BUILTINS.map(b => b.name).sort().join(' ');
+if (ours !== theirs) { bad++; console.log(`FAIL the compiler gives tests ${theirs || 'nothing that can be read'}, and the editor ${ours}`); }
 
 // Robustness: completion at every token boundary of every corpus file, and
 // in every line prefix of it (the states an editor sees while typing),
@@ -196,7 +210,7 @@ for (const p of corpus) {
   for (const off of offsets) {
     positions++;
     try {
-      verumCompletions(src, off, { snippets: true });
+      verumCompletions(src, off, { snippets: true, test: isTestFile(p) });
     } catch (e) {
       bad++;
       console.log(`FAIL (throws) ${path.relative(root, p)} at offset ${off}: ${e}`);
@@ -209,7 +223,7 @@ for (const p of corpus) {
     prefix += l;
     positions++;
     try {
-      verumCompletions(prefix, prefix.length, { snippets: true });
+      verumCompletions(prefix, prefix.length, { snippets: true, test: isTestFile(p) });
     } catch (e) {
       bad++;
       console.log(`FAIL (throws) ${path.relative(root, p)} on a prefix of ${prefix.length} characters: ${e}`);

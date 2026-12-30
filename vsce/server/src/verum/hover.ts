@@ -8,7 +8,7 @@
 
 import KEYWORD_TO_DOCUMENTATION from '../keywordToDocumentation';
 import {
-  Analysis, Binding, BUILTIN_MEMBERS, BUILTIN_TYPES, BUILTINS, CLOSE, Completer, CompletionOptions,
+  Analysis, Binding, BUILTIN_MEMBERS, builtinsOf, builtinTypesOf, CLOSE, Completer, CompletionOptions,
   isApiBy, isSep, isTypePosition, KEYWORD_DOCS, lex, members, moduleExports, OPEN, RESERVED, STDLIB_INTERFACES, Tok,
 } from './completion';
 
@@ -171,10 +171,10 @@ function describeMember(a: Analysis, c: Completer, dot: number, name: string): T
   return m.kind === 'value' ? { signature: `${obj}.${name}`, documentation: m.detail } : { signature: m.detail, documentation: m.documentation };
 }
 
-function describeType(a: Analysis, name: string): Text | undefined {
+function describeType(a: Analysis, name: string, opts: CompletionOptions): Text | undefined {
   const own = a.types.get(name);
   if (own !== undefined) { return { signature: own }; }
-  const builtin = BUILTIN_TYPES.filter(t => t[0] === name)[0];
+  const builtin = builtinTypesOf(opts).filter(t => t[0] === name)[0];
   return builtin && { signature: name, documentation: builtin[1] };
 }
 
@@ -204,7 +204,7 @@ function describeName(a: Analysis, c: Completer, k: number, opts: CompletionOpti
     }
   }
   if (isTypePosition(a, k)) {
-    const type = describeType(a, t.text);
+    const type = describeType(a, t.text, opts);
     if (type !== undefined) { return type; }
   }
 
@@ -220,14 +220,14 @@ function describeName(a: Analysis, c: Completer, k: number, opts: CompletionOpti
   if (decl !== undefined) { return { signature: decl.source }; }
   const ctor = a.ctors.get(t.text);
   if (ctor !== undefined) { return { signature: a.types.get(ctor), documentation: `A constructor of \`${ctor}\`.` }; }
-  if (a.types.has(t.text)) { return describeType(a, t.text); }
+  if (a.types.has(t.text)) { return describeType(a, t.text, opts); }
   if (prev === '..' && STDLIB_INTERFACES[t.text]) {
     const fields = STDLIB_INTERFACES[t.text].map(f => `${f.name}: ${f.detail}`).join(', ');
     return { signature: `interface ${t.text} { ${fields} }`, documentation: 'From Reach\'s standard library.' };
   }
-  const builtin = BUILTINS.filter(x => x.name === t.text)[0];
+  const builtin = builtinsOf(opts).filter(x => x.name === t.text)[0];
   if (builtin !== undefined) { return { signature: builtin.detail.startsWith(t.text) ? builtin.detail : t.text, documentation: builtin.doc }; }
-  return describeType(a, t.text);
+  return describeType(a, t.text, opts);
 }
 
 // The index of the word at `offset`, or -1. Comments are not tokens, and a
