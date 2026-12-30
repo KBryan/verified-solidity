@@ -10,10 +10,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709578543;
+  const UInt.max = 18446744073709551615;
 
   const total/618 = <loop variable>;
-  //    ^ could = 18446744073709578541
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-no-debit.verum:26:31:while
   const .api34.dom/667 = protect<Tuple(UInt)>("Saver_withdraw".interact.in());
   //    ^ could = [1 ]
@@ -22,7 +22,7 @@ Verification failed:
   //    ^ could = [1 ]
   //      from: ./rejected-no-debit.verum:26:31:switch
   const p$/2381 = <map reduction>;
-  //    ^ could = 18446744073709578541
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-no-debit.verum:28:51:application
 
   // Theorem Formalization

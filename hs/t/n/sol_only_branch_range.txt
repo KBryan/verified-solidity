@@ -13,7 +13,7 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const subV/256 = "A".interact.subV;
-  //    ^ could = [0, 1 ]
+  //    ^ could = [1, 999 ]
   //      from: ./sol_only_branch_range.rsh:10:9:property binding
 
   // Theorem Formalization
@@ -30,10 +30,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 36893488147419103229;
+  const UInt.max = 18446744073709551615;
 
   const addV/238 = "A".interact.addV;
-  //    ^ could = [1, 36893488147419103229 ]
+  //    ^ could = [1, 18446744073709551615 ]
   //      from: ./sol_only_branch_range.rsh:10:18:property binding
 
   // Theorem Formalization
@@ -50,7 +50,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551616;
+  const UInt.max = 18446744073709551615;
 
   const v366 = <function return>;
   //    ^ could = false
