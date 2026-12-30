@@ -1,7 +1,9 @@
 # {#guide-verum-agents} Writing Verum with an AI agent
 
 This page is for an AI agent that writes [Verum](##guide-verum), and for people who set one up.
-Give the agent this page, the [guide](##guide-verum) and the [reference](##guide-verum-reference).
+[One file](https://kbryan.github.io/verified-solidity/verum-context.md) has this page, the [reference](##guide-verum-reference), the error index and three examples.
+[A skill](@{REPO}/tree/main/agent-skills/verum) has the same file, with instructions for the agent and a script that lists what a person must review.
+For Claude Code, copy its folder to `.claude/skills/verum` in your project.
 
 ## The cycle
 
@@ -9,7 +11,7 @@ Give the agent this page, the [guide](##guide-verum) and the [reference](##guide
 1. Compile:
 
    ```cmd
-   $ scripts/reach-sol --verum-only -o out --diagnostics out.json index.verum
+   $ reach-sol --no-smt-cache --verum-only -o out --diagnostics out.json index.verum
    ```
 
 1. Read `outcome` in `out.json`, not only the exit status.
