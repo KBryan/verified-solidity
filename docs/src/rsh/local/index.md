@@ -55,7 +55,7 @@ It accepts an optional bytes argument, which is included in any reported violati
 If the claim dynamically evaluates to `false`, the frontend will raise an exception.
 
 The verifier relies on it only in this participant's local code, and after a publication that this participant makes.
-For a participant class or an API, that is only the next publication, because somebody else can make a later one.
+For an API, what one step checks does not count in the next step, because somebody else can make the next call.
 
 ``` reach
 load: /examples/atomic-swap/index.rsh

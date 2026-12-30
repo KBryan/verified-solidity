@@ -79,7 +79,11 @@ The other corrections were not undone here.
 | honest-senders | What a participant assumes is used only for its own local code, and after a publication that it made. | `11b7673` (#256) | [`honest_conflict.rsh`](../../../hs/t/n/honest_conflict.rsh) | refused: `honest_requirement` (x is small) | nothing is emitted |
 |  |  |  | [`honest_other.rsh`](../../../hs/t/n/honest_other.rsh) | refused: `honest_requirement` (p is 2) | nothing is emitted |
 |  |  |  | [`honest_local.rsh`](../../../hs/t/n/honest_local.rsh) | refused: `assertion` (x is below 3) | nothing is emitted |
-|  |  |  | [`honest_class.rsh`](../../../hs/t/n/honest_class.rsh) | refused: `honest_requirement` (p is 1) | nothing is emitted |
+|  |  |  | [`honest_api.rsh`](../../../hs/t/n/honest_api.rsh) | refused: `assertion` (q is small) | nothing is emitted |
+|  |  |  | [`honest_same.rsh`](../../../hs/t/n/honest_same.rsh) | refused: `assertion` (q is small; q is 1) | nothing is emitted |
+|  |  |  | [`honest_api_commit.rsh`](../../../hs/t/n/honest_api_commit.rsh) | refused: `assertion` (p is small) | nothing is emitted |
+|  |  |  | [`honest_api_value.rsh`](../../../hs/t/n/honest_api_value.rsh) | refused: `assertion` (r is small; p is 2) | nothing is emitted |
+|  |  |  | [`honest_callers.rsh`](../../../hs/t/y/honest_callers.rsh) | verifies |  |
 |  |  |  | [`honest_possible.rsh`](../../../hs/t/y/honest_possible.rsh) | verifies |  |
 |  |  |  | [`honest_on_off.verum`](../../../hs/t/y/honest_on_off.verum) | verifies |  |
 | literal-identity | Two literals are equal to the solver only if all of their bytes are. | `0280dba` (#128) | [`literal_collision.rsh`](../../../hs/t/n/literal_collision.rsh) | refused: `assertion` (Bytes; BytesDyn; StringDyn) | nothing is emitted |

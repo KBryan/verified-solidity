@@ -1,6 +1,7 @@
 # Fix: the honest mode assumes what every sender assumes
 
-Status on 2026-12-30: **implemented**, and merged in #256.
+Status on 2026-12-30: **implemented**. The first version was merged in #256.
+Reviews found mistakes in it, which #259 corrects: see [After the review](#after-the-review). A maintainer has not reviewed the correction yet.
 
 ## Problem
 
@@ -53,6 +54,8 @@ I have not found a way to take money through it. I looked at the claims above, a
 
 The dishonest mode does not read local blocks (`shouldSimulate`), so it is not affected.
 
+The optimizer has the same mistake. `hs/src/Reach/Optimize.hs` runs first, and takes what a participant claimed as known from then on (`DLE_Claim`). For an API, somebody else can make the next call. If that caller's code claims the same, the claim is dropped before the verifier sees it: a false `assert` counts as proved, and an `assume` that the caller does make is lost.
+
 ## Solution
 
 Assume a block's conditions **only where its participant sends**.
@@ -61,22 +64,46 @@ Assume a block's conditions **only where its participant sends**.
 2. Read its `only` blocks with the guard as a path constraint. All that it assumes becomes "if the guard, then".
 3. In the scope of a sender, assert **that sender's** guards. The others stay open, so nothing follows from them.
 4. In the scope of a timeout, assert none.
+5. After a publication, a timeout or a consensus step, and in and after a loop, forget the guards of each API. At the same points, the optimizer goes back to what everybody knows for each API (`forgetApiCaller`). It keeps only the new names of the values that the API's local code defined, because later code can refer to a value by its new name only.
 
 Two details matter:
 
 | Detail | Without it |
 |---|---|
 | A block is read under the guards of the same participant's **earlier** blocks too | `12-agent-coordination` is refused with a false `mul overflow`: the amount is computed in one block, and its bound is in the block before. I made this mistake first |
-| For a class or an API, only the blocks **since the last publication** count. For a `Participant`, all earlier ones do | whoever calls a function later need not be who called it before, and would be credited with checks that somebody else made |
+| For an API, only the blocks **since the last publication, timeout or `commit`** count. For a `Participant` or a class, all earlier ones do | whoever calls a function later need not be who called it before, and would be credited with checks that somebody else made |
 
 A `Participant` is one machine that runs all its blocks, and its frontend stops at an `assume` that is false. So if it sends now, its earlier `assume`s held, even if somebody else sent then.
+The same is true of each member of a class: the emitted backend of a class is the same as that of a `Participant`, and only an API's is not (`ep_isApi`). The first version of this change treated a class as an API, and so refused correct programs.
 
-The change is about 85 lines in one file.
+The change is about 75 lines in the verifier, and 60 in the optimizer.
 The guards have a counter of their own: the verifier's usual one also numbers the variables of the emitted code. Definitions stay outside the guard, as `pathAddBound` already does for branches; only what is assumed goes behind it.
+
+## After the review
+
+The first version of this change changed only the verifier, and treated a class as an API. That had two consequences:
+
+- Programs that are correct were refused: a class that used its own values after somebody else's step, and a class or an API that checked the same in two of its steps. The optimizer dropped the second check, and the verifier then forgot the first.
+- The false `assert` that the optimizer drops was still proved.
+
+A second review, of the correction, found two more ways in which an API's next caller was credited with an earlier caller's claim. Both are older than this change, and both are closed here:
+
+- A claim in a consensus step was not forgotten at its `commit()`.
+- The optimizer kept what a claim said about a value that the API's own code had defined, such as its range.
+
+A value that is defined *after* a claim can still be simplified with it. That is right: the value exists only if the claim held.
+
+| With the corrected change | |
+|---|---|
+| 1368 programs with `--sol`, against the first version, before #258 was merged in | 1358 give the same verdict, theorems, failures and emitted files. 2 are tests of the correction. 8 take more than 60 s with both, and were not compared |
+| `check-verum-regressions.py`, with #258 | 91 passed, 0 failed |
+| `check-verum-false-claims.py 9000 160`, with #258 | 127 false claims, all refused |
+
+An API that makes the same claim in two calls has one more theorem than before, because the claim is no longer dropped. The large `verifier.rsh` was not run again.
 
 ## Measurements
 
-The compiler before and after the change ran each program, on an Apple silicon Mac.
+These are of the first version. The compiler before and after the change ran each program, on an Apple silicon Mac.
 
 | With `--sol --no-smt-cache`: `hs/t`, `examples/*/index.rsh`, all Verum examples and evidence | 1348 programs |
 |---|---|
@@ -99,8 +126,12 @@ Each of these mistakes, made on purpose, fails a test:
 
 | Mistake | Caught by |
 |---|---|
-| assert the guards of every sender | `honest_conflict`, `honest_other`, `honest_timeout`, `honest_class`, `honest_possible` |
-| treat a class as a `Participant` | `honest_class` |
+| assert the guards of every sender | `honest_conflict`, `honest_other`, `honest_timeout`, `honest_possible` |
+| treat an API as a `Participant` | `honest_api` |
+| let the optimizer keep what an API claimed | `honest_same`, `honest_callers` |
+| treat a class as an API | `honest_callers` |
+| do not forget an API's claims at `commit()` | `honest_api_commit` |
+| let the optimizer keep what was claimed about an API's own values | `honest_api_value` |
 | leave out the earlier guards inside a block | `honest_senders` |
 | assert the guards after a timeout | `honest_timeout` |
 
@@ -114,8 +145,9 @@ The small programs that show the rule:
 | `B` relies on what `C` checked | verifies | refused, "p is 2" |
 | a false `assert` in `C`'s local block, after `A` and `B` conflict | verifies | refused, "local" |
 | `B` relies on its own `assume` from before `A` sent | verifies | verifies |
-| a class relies on an `assume` from before somebody else sent | verifies | refused |
-| the same, with a `Participant` | verifies | verifies |
+| an API relies on what an earlier caller checked | verifies | refused |
+| the same, where both claims are the same | verifies | refused |
+| a `Participant` or a class relies on its own `assume` from before somebody else sent | verifies | verifies |
 | an API with `on` and `off` | verifies, partly for free | verifies |
 
 Asking Z3 whether the assumptions on each path can hold together, the last program and `12-agent-coordination` each have one contradiction between assumptions before the change, and none after it.
@@ -124,6 +156,7 @@ Asking Z3 whether the assumptions on each path can hold together, the last progr
 
 ## Relevant Files
 
+- `hs/src/Reach/Optimize.hs`: `forgetApiCaller`. It runs on every program, for every connector.
 - `hs/src/Reach/Verify/SMT.hs` (**High risk**): `SMTCtxt`, `ctxtNewScope`, `smt_lm`, and `go` in `smt_s`. Also the comment on `SharedChecks`, whose argument still holds: the honest context is still the dishonest one with more assumptions.
 - `research/verum/assurance/regressions.json`, and the table that `check-verum-regressions.py --write` makes from it.
 - `docs/src/rsh/errors/index.md`: the explanation of the honest mode. `docs/src/rsh/local/index.md`: what `assume` promises, and to whom.
@@ -143,7 +176,7 @@ Asking Z3 whether the assumptions on each path can hold together, the last progr
 
 1. What a participant assumes is used only for claims in its own local code, and after a publication that it sent.
 2. The dishonest mode asks the solver the same questions, in the same order, as before.
-3. No claim is added, removed or skipped. The number of theorems of each program is the same.
+3. No claim is removed or skipped. The number of theorems of each program is the same, but for claims that the optimizer dropped because an earlier caller of an API had made them.
 4. The change only **removes** assumptions from the honest mode. So a program that it newly accepts would be a mistake in it, except through `possible`, which a contradiction makes fail.
 5. The emitted code of a program that verifies is the same.
 
@@ -166,7 +199,7 @@ Asking Z3 whether the assumptions on each path can hold together, the last progr
 The seven programs above, in `hs/t/n` and `hs/t/y`. Those that must be refused verify today.
 
 ### 2. Make the change
-As under [Solution](#solution). Who is a class is read from the `DLSend`s of the program.
+As under [Solution](#solution). Which participants are APIs is in the program (`sps_apis`).
 
 ### 3. Compare every program
 The table above, again, with the final code. Then the same without `--sol`, for the Algorand and generic connectors, and `verifier.rsh`.
@@ -181,7 +214,7 @@ The regression entry, the docs and the changelog.
 
 Besides the seven programs:
 
-- **Mutations of the change**, each in a scratch build, and each must fail a named test: assert all guards for every sender; treat a class as a `Participant`; leave out the earlier guards inside a block; assert a guard in a timeout.
+- **Mutations of the change**, each in a scratch build, and each must fail a named test: assert all guards for every sender; treat an API as a `Participant`; treat a class as an API; let the optimizer keep what an API claimed, or what it claimed about its own values; do not forget at `commit()`; leave out the earlier guards inside a block; assert a guard in a timeout.
 - **Edge cases**: `race`, `each`, `fork` inside a loop, an `only` in a consensus step, `when` that depends on a block, a timeout followed by a publication of the same participant.
 - **`possible`**: one that failed only because two senders conflict now passes.
 - **The dishonest mode**: its part of the solver transcript is byte for byte the same, for ten programs.
