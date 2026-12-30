@@ -506,6 +506,57 @@
         ]
       }
     },
+    "vr_vacuous": {
+      "description": "Conditions that contradict what comes before them, so that what follows was proved about something that cannot happen. An empty list is not a proof that every step can succeed. It is null if the program did not verify, or if the search did not finish. Compilers up to 0.1.20 do not write it.",
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "description": "The first condition that makes its step impossible.",
+        "type": "object",
+        "properties": {
+          "at": {
+            "description": "Where in the source, such as \"./index.rsh:14:9:application\".",
+            "type": "string"
+          },
+          "label": {
+            "description": "The message of the condition, or null if it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cause": {
+            "description": "How the verifier assumed it. A `check` is one of the first three.",
+            "enum": [
+              "assume",
+              "enforce",
+              "require",
+              "invariant"
+            ]
+          },
+          "mode": {
+            "description": "The connector, and who is honest, where this was found first.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "label",
+          "cause",
+          "mode"
+        ]
+      }
+    },
+    "vr_vacuousUndecided": {
+      "description": "On how many paths the solver could not say whether they are possible. It is null where vr_vacuous is null. Compilers up to 0.1.20 do not write it.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
     "vr_inputs": {
       "description": "Each file that the program was compiled from.",
       "type": "array",

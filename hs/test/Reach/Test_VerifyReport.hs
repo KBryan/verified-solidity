@@ -10,6 +10,7 @@ import Reach.CommandLine
 import Reach.Inputs
 import Reach.StuckFunds
 import Reach.Test_VerifySchema
+import Reach.Verify.Vacuity (Vacuous (..))
 import Reach.VerifyReport
 import Reach.Version (versionStr)
 import System.Environment (withArgs)
@@ -119,6 +120,12 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                   [ stuckJson (const "x.rsh:9:3") $ StuckFunds Nothing (Just "Seller") True [mempty]
                   , stuckJson (const "x.rsh:9:3") $ StuckFunds (Just "gold") Nothing False [mempty]
                   ]
+            , vra_vacuous =
+                Just
+                  [ vacuousJson (const "x.rsh:7:3") $ Vacuous mempty (Just "b") "enforce" "generic connector: NO participants are honest" False
+                  , vacuousJson (const "x.rsh:8:3") $ Vacuous mempty Nothing "assume" "generic connector: ALL participants are honest" True
+                  ]
+            , vra_vacuousUndecided = Just 2
             }
     let vr = mkVerifyReport identity "x.rsh" "main" (Just "market") [DeployedApp "kid" [("w.bin", "")], DeployedApp "baby" []] False True [smr] acc'
     let claim :: String -> String -> Int -> Value
@@ -246,6 +253,21 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
                        , "sf_at" .= ["x.rsh:9:3" :: String]
                        ]
                    ]
+            , "vr_vacuous"
+                .= [ object
+                       [ "at" .= ("x.rsh:7:3" :: String)
+                       , "label" .= ("b" :: String)
+                       , "cause" .= ("enforce" :: String)
+                       , "mode" .= ("generic connector: NO participants are honest" :: String)
+                       ]
+                   , object
+                       [ "at" .= ("x.rsh:8:3" :: String)
+                       , "label" .= (Nothing :: Maybe String)
+                       , "cause" .= ("assume" :: String)
+                       , "mode" .= ("generic connector: ALL participants are honest" :: String)
+                       ]
+                   ]
+            , "vr_vacuousUndecided" .= (2 :: Int)
             , "vr_inputs"
                 .= [ object
                        [ "path" .= ("x.rsh" :: String)
@@ -283,6 +305,8 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
     vr_solver vr `shouldBe` Nothing
     -- Not analyzed, which is not the same as nothing found
     vr_stuckFunds vr `shouldBe` Nothing
+    vr_vacuous vr `shouldBe` Nothing
+    vr_vacuousUndecided vr `shouldBe` Nothing
     checkReport $ toJSON vr
     toJSON (vr_cache vr) `shouldBe` object ["enabled" .= False, "hits" .= (0 :: Int), "misses" .= (0 :: Int)]
 

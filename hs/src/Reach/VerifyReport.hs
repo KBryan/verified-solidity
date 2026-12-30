@@ -26,6 +26,7 @@ module Reach.VerifyReport
   , vraAddNetworkAssumption
   , vraAddObligation
   , stuckJson
+  , vacuousJson
   , reportSchemaVersion
   , mkVerifyReport
   , writeVerifyReport
@@ -43,6 +44,7 @@ import Reach.BuildInfo
 import Reach.Inputs
 import Reach.OutputUtil
 import Reach.StuckFunds
+import Reach.Verify.Vacuity (Vacuous (..))
 
 -- The shape of these records is a public interface: CI pipelines consume the
 -- emitted verify.json, so field names must stay stable. Adding a field keeps
@@ -371,6 +373,18 @@ stuckJson showAt (StuckFunds {..}) =
     , "sf_at" .= map showAt sf_at
     ]
 
+-- An assumed claim that contradicts what was assumed before it, so that what
+-- follows was proved about something that cannot happen. The lack of an entry is
+-- not a proof, and vr_verified does not depend on it.
+vacuousJson :: (SrcLoc -> T.Text) -> Vacuous -> Value
+vacuousJson showAt (Vacuous {..}) =
+  object
+    [ "at" .= showAt vc_at
+    , "label" .= vc_label
+    , "cause" .= vc_cause
+    , "mode" .= vc_mode
+    ]
+
 data VerifyReportAccum = VerifyReportAccum
   { vra_modes :: [VerifyModeResult] -- newest first
   , vra_failures :: [VerifyFailure] -- newest first
@@ -389,11 +403,13 @@ data VerifyReportAccum = VerifyReportAccum
   , vra_cacheHits :: Int
   , vra_cacheMisses :: Int
   , vra_stuckFunds :: Maybe [Value]
+  , vra_vacuous :: Maybe [Value]
+  , vra_vacuousUndecided :: Maybe Int
   }
   deriving (Eq, Show)
 
 emptyVerifyReportAccum :: VerifyReportAccum
-emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty mempty mempty Nothing 0 0 0 0 Nothing False 0 0 Nothing
+emptyVerifyReportAccum = VerifyReportAccum mempty mempty mempty mempty mempty Nothing 0 0 0 0 Nothing False 0 0 Nothing Nothing Nothing
 
 vraAddMode :: T.Text -> VerifyReportAccum -> VerifyReportAccum
 vraAddMode m a = a {vra_modes = VerifyModeResult m 0 : vra_modes a}
@@ -460,6 +476,11 @@ data VerifyReport = VerifyReport
   , vr_cache :: CacheUse
   , -- Nothing (null) if the program was not verified, so not analyzed
     vr_stuckFunds :: Maybe [Value]
+  , -- Nothing (null) if the program was not verified, or the check for vacuous
+    -- proofs did not finish
+    vr_vacuous :: Maybe [Value]
+  , -- On how many paths that check gave up
+    vr_vacuousUndecided :: Maybe Int
   , vr_identity :: RunIdentity
   }
   deriving (Eq, Show)
@@ -490,6 +511,8 @@ instance ToJSON VerifyReport where
       , "vr_solver" .= vr_solver
       , "vr_cache" .= vr_cache
       , "vr_stuckFunds" .= vr_stuckFunds
+      , "vr_vacuous" .= vr_vacuous
+      , "vr_vacuousUndecided" .= vr_vacuousUndecided
       , "vr_inputs" .= ri_inputs
       , "vr_options" .= ri_options
       , "vr_solc" .= ri_solc
@@ -514,6 +537,8 @@ mkVerifyReport vr_identity vr_source vr_app vr_deployedBy vr_deploys vr_verified
     , vr_queries = vra_queries
     , vr_solver = vra_solver
     , vr_stuckFunds = vra_stuckFunds
+    , vr_vacuous = vra_vacuous
+    , vr_vacuousUndecided = vra_vacuousUndecided
     , vr_cache = CacheUse vra_cacheEnabled vra_cacheHits vra_cacheMisses
     , ..
     }

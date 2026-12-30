@@ -4,3 +4,13 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 47 theorems; No failures!
+warning[RW0010]: Some proofs hold only because a step can never succeed:
+ * After line 17, "b": the conditions up to there cannot all be true.
+What follows was proved about something that cannot happen. The lack of this warning is not a proof that a step can succeed.
+
+  ./stuck_funds_miss_never.verum:17:26:application
+
+  17|           checking { check(n > 5, "a"); check(n < 3, "b"); check(n <= t, "t") }
+
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0010-rw0010
+

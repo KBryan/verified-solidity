@@ -4,3 +4,13 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 9 theorems; No failures!
+warning[RW0010]: Some proofs hold only because a step can never succeed:
+ * After line 16: the conditions up to there cannot all be true. This is when all participants are honest.
+What follows was proved about something that cannot happen. The lack of this warning is not a proof that a step can succeed.
+
+  ./fail.rsh:16:11:application
+
+  16|       fail();
+
+For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0010-rw0010
+

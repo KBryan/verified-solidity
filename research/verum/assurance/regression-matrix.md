@@ -81,6 +81,8 @@ The other corrections were not undone here.
 |  |  |  | [`honest_local.rsh`](../../../hs/t/n/honest_local.rsh) | refused: `assertion` (x is below 3) | nothing is emitted |
 |  |  |  | [`honest_api.rsh`](../../../hs/t/n/honest_api.rsh) | refused: `assertion` (q is small) | nothing is emitted |
 |  |  |  | [`honest_same.rsh`](../../../hs/t/n/honest_same.rsh) | refused: `assertion` (q is small; q is 1) | nothing is emitted |
+|  |  |  | [`honest_api_commit.rsh`](../../../hs/t/n/honest_api_commit.rsh) | refused: `assertion` (p is small) | nothing is emitted |
+|  |  |  | [`honest_api_value.rsh`](../../../hs/t/n/honest_api_value.rsh) | refused: `assertion` (r is small; p is 2) | nothing is emitted |
 |  |  |  | [`honest_callers.rsh`](../../../hs/t/y/honest_callers.rsh) | verifies |  |
 |  |  |  | [`honest_possible.rsh`](../../../hs/t/y/honest_possible.rsh) | verifies |  |
 |  |  |  | [`honest_on_off.verum`](../../../hs/t/y/honest_on_off.verum) | verifies |  |

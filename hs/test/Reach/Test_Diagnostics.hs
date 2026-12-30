@@ -235,6 +235,43 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
     [v .:. "vr_stuckFunds" | (_, Just v) <- arts] `shouldBe` [Null]
     filter ((== str "stuck_funds") . (.:. "category")) (items $ d .:. "diagnostics") `shouldBe` []
     err `shouldSatisfy` (not . isInfixOf "get stuck")
+  it "warns about vacuous proofs as each program expects, in the text and both documents" $ do
+    fs <- filter (\f -> "vacuous_" `isPrefixOf` f && takeExtension f /= ".txt") <$> listDirectory "t/y"
+    length fs `shouldSatisfy` (>= 8)
+    forM_ (sort fs) $ \f -> do
+      ls <- lines <$> readFile ("t/y" </> f)
+      let expected = fromMaybe "" $ listToMaybe $ mapMaybe (stripPrefix "// expect: ") ls
+      (ec, err, d, arts) <- compileAll [] [] $ "t/y" </> f
+      -- It is only a warning.
+      (f, ec, d .:. "outcome", d .:. "verified") `shouldBe` (f, ExitSuccess, str "success", Bool True)
+      let reports = [v | (a, Just v) <- arts, ".verify.json" `isSuffixOf` a]
+      map (.:. "vr_vacuousUndecided") reports `shouldBe` [Number 0]
+      let report = concatMap (items . (.:. "vr_vacuous")) reports
+      let warnings = filter ((== str "vacuous_proof") . (.:. "category")) $ items $ d .:. "diagnostics"
+      let diags = concatMap (items . (.:. "vacuous")) warnings
+      let honest v = case v .:. "participantModel" of
+            String m | "ALL participants are honest" `T.isSuffixOf` m -> ", honest"
+            _ -> ""
+      let line v = case v .:. "source" .:. "line" of
+            Number n -> show (round n :: Int)
+            _ -> "?"
+      let label v = case v .:. "label" of
+            String l -> T.unpack l
+            _ -> "?"
+      (f, ["line " <> line v <> ", " <> label v <> honest v | v <- diags]) `shouldBe` (f, [expected | expected /= "no warning"])
+      let both k k' = (f, map (.:. k) diags) `shouldBe` (f, map (.:. k') report)
+      both "label" "label"
+      both "cause" "cause"
+      both "participantModel" "mode"
+      map (\w -> (w .:. "severity", w .:. "status", w .:. "code")) warnings
+        `shouldBe` [(str "warning", str "possible", str "RW0010") | not $ null report]
+      (f, "Some proofs hold only because" `isInfixOf` err) `shouldBe` (f, not $ null report)
+  it "does not look for vacuous proofs in a program that fails to verify" $ do
+    (ec, err, d, arts) <- compileAll [] [] "t/n/honest_conflict.rsh"
+    ec `shouldBe` ExitFailure 1
+    [(v .:. "vr_vacuous", v .:. "vr_vacuousUndecided") | (_, Just v) <- arts] `shouldBe` [(Null, Null)]
+    filter ((== str "vacuous_proof") . (.:. "category")) (items $ d .:. "diagnostics") `shouldBe` []
+    err `shouldSatisfy` (not . isInfixOf "Some proofs")
   it "explains every number that a contract can give to ReachError" $
     forM_ (map (playground </>) ["01-hello/index.verum", "07-merchant-shop/index.verum", "08-escrow/index.verum", "13-token-vault/index.verum"] <> ["t/y/sol_only_token_payment.rsh", "t/y/sol_companion.rsh"]) $ \f ->
       withSystemTempDirectory "errors" $ \tmp -> do

@@ -1,9 +1,7 @@
 # Fix: the honest mode assumes what every sender assumes
 
-Status on 2026-12-30: **implemented** on the branch `fix/honest-senders`, and not reviewed by a maintainer yet.
-An AI review found two mistakes in the first version, which are corrected here: see [After the review](#after-the-review).
-
-> This describes a gap in released versions. It is to be published with the correction, and not before.
+Status on 2026-12-30: **implemented**. The first version was merged in #256.
+Reviews found mistakes in it, which #259 corrects: see [After the review](#after-the-review). A maintainer has not reviewed the correction yet.
 
 ## Problem
 
@@ -97,10 +95,9 @@ A value that is defined *after* a claim can still be simplified with it. That is
 
 | With the corrected change | |
 |---|---|
-| 1368 programs with `--sol`, against the first version | 1359 give the same verdict, theorems and emitted files. 2 are tests of the correction. 7 take more than 60 s with both |
-| `check-goldens.py`, with Algorand's `goal` | all pass |
-| `check-verum-regressions.py` | 89 passed, 0 failed |
-| `check-verum-false-claims.py 9000 160` | 127 false claims, all refused |
+| 1368 programs with `--sol`, against the first version, before #258 was merged in | 1358 give the same verdict, theorems, failures and emitted files. 2 are tests of the correction. 8 take more than 60 s with both, and were not compared |
+| `check-verum-regressions.py`, with #258 | 91 passed, 0 failed |
+| `check-verum-false-claims.py 9000 160`, with #258 | 127 false claims, all refused |
 
 An API that makes the same claim in two calls has one more theorem than before, because the claim is no longer dropped. The large `verifier.rsh` was not run again.
 
@@ -155,7 +152,7 @@ The small programs that show the rule:
 
 Asking Z3 whether the assumptions on each path can hold together, the last program and `12-agent-coordination` each have one contradiction between assumptions before the change, and none after it.
 
-**Not run then**: what comes after verification for Algorand, because Docker could not start `goal`: most goldens of `hs/t/y` and the examples, and 12 of the 222 other tests. The large `verifier.rsh`, which takes 16 minutes, was not run either.
+**Run later, before the merge**: the whole test suite with Algorand's `goal` (1561 tests, all passed), and the large `verifier.rsh`, which verifies in 342 s.
 
 ## Relevant Files
 
