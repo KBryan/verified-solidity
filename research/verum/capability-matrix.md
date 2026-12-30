@@ -54,7 +54,7 @@ Status on 2026-12-22.
 |---|---|---|
 | Repeating a verification from its report (`--reproduce`) | Tested | every playground program on each pull request, and between Linux and macOS before a release: [what was measured](assurance/reproducibility.md) |
 | Verified Solidity (`--sol`) | Tested | golden tests; behavioural tests and a comparison with hand-written contracts for 14 programs |
-| Algorand TEAL | Thin | the escrow compiles for both; no Verum contract is run on a devnet |
+| Algorand TEAL | Thin | CI runs four small Verum programs on a private node: [loops](../../examples/algo-loop-values/README.md), [multiplication and division](../../examples/algo-mul-div/README.md), and shifts in [the contract](../../examples/algo-shifts/README.md) and [the frontend](../../examples/algo-shifts-js/README.md). Each was written for a mistake that was found. The playground is not run there, and the TEAL is not compared with the interpreter. Up to 0.1.18, a verified program could give a wrong contract: see [the changelog](../../docs/src/changelog/index.md) |
 | JSON diagnostics | Tested | specs; every rejected variant's category |
 | Diagnostics that name the source variable | Partial | network balance is `netBalance`; some computed values keep names such as `v1506` |
 | Exact columns in Verum errors | Partial | only for syntax errors and refusals |
