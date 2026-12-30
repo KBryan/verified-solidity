@@ -357,6 +357,16 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
           ./algod-test/run.py
 
+      # A shift must give the same as on Ethereum, also by 64 bits or more.
+      - name: Test the shifts of an Algorand contract on a node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/algo-shifts
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
+          ./algod-test/run.py
+
       # What a remote call returns must be made a value of its type, or refused.
       - name: Test the remote calls of an Algorand contract on a node
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}

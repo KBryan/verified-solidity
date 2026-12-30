@@ -1,0 +1,41 @@
+verum 0.1
+
+// A shift by the width of the type or more gives 0, for amounts that are only
+// known when the contract runs, and for literals.
+
+protocol main {
+  setOptions({ connectors: [ALGO] })
+  participant Admin { }
+  api Ops by anyone {
+    word: (UInt, UInt) -> Array(UInt, 2)
+    wide: (UInt256, UInt256) -> Array(UInt256, 2)
+    wordlit: (UInt) -> Array(UInt, 8)
+    widelit: (UInt256) -> Array(UInt256, 8)
+  }
+
+  Admin publishes () {
+    reduce ()
+      invariant balance() == 0
+      while true {
+        on api Ops.word(x, n) as k {
+          k(array(UInt, [lsh(x, n), rsh(x, n)]))
+          next ()
+        }
+        on api Ops.wide(x, n) as k {
+          k(array(UInt256, [lsh(x, n), rsh(x, n)]))
+          next ()
+        }
+        on api Ops.wordlit(x) as k {
+          k(array(UInt, [lsh(x, 0), lsh(x, 1), lsh(x, 63), lsh(x, 64), rsh(x, 0), rsh(x, 1), rsh(x, 63), rsh(x, 64)]))
+          next ()
+        }
+        on api Ops.widelit(x) as k {
+          k(array(UInt256, [
+            lsh(x, UInt256(0)), lsh(x, UInt256(1)), lsh(x, UInt256(255)), lsh(x, UInt256(256)),
+            rsh(x, UInt256(0)), rsh(x, UInt256(1)), rsh(x, UInt256(255)), rsh(x, UInt256(256))
+          ]))
+          next ()
+        }
+      }
+  }
+}

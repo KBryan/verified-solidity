@@ -562,12 +562,17 @@ typeSizeOf_ = \case
     r = return
     word = 8
 
+-- | Why a program that needs the size of a dynamically sized type is not
+-- supported. `compile_algo` looks for this, and emits `refuseAll`.
+dynTypeReason :: LT.Text
+dynTypeReason = "Uses a dynamically sized type, like BytesDyn or StringDyn. The contract for Algorand cannot be deployed: it refuses everything."
+
 maybeOrDynType :: Monad m => NotifyFm m -> a -> Maybe a -> m a
 maybeOrDynType notify d mx =
   case mx of
     Just x -> return x
     Nothing -> do
-      notify $ "Uses a dynamically sized type, like BytesDyn or StringDyn."
+      notify dynTypeReason
       return d
 
 typeSizeOf__ :: Monad m => NotifyFm m -> DLType -> m Integer
@@ -2116,8 +2121,8 @@ cprim = \case
       cp z
       op "divw"
     _ -> impossible "cprim: MUL_DIV args"
-  LSH -> call "<<"
-  RSH -> call ">>"
+  LSH -> cshift True
+  RSH -> cshift False
   BAND t -> bcallz t "&"
   BIOR t -> bcallz t "|"
   BXOR t -> bcallz t "^"
@@ -2277,6 +2282,76 @@ cprim = \case
           op "swap"
           op "concat"
           op "retsub"
+
+-- | `x << n` (if `left`) or `x >> n`, where `n` has the type of `x`.
+--
+-- The result is 0 if `n` is the width of the type or more, as in Solidity, and
+-- as the verifier assumes of `>>`. `shl` and `shr` fail for such an `n`.
+--
+-- This does not branch, because the analysis of the budget follows every path.
+cshift :: Bool -> [DLArg] -> App ()
+cshift left = \case
+  [x, n] ->
+    case argTypeOf x of
+      T_UInt UI_256 -> cshift256 left x n
+      _ -> do
+        let sh = op $ if left then "shl" else "shr"
+        case n of
+          DLA_Literal (DLL_Int _ _ k)
+            | k < 64 -> cp x >> cint k >> sh
+            | otherwise -> cint 0
+          _ -> do
+            cp x
+            cp n
+            op "dup"
+            cint 64
+            op "<"
+            -- [ x, n, n < 64 ]
+            code "uncover" ["2"]
+            op "*"
+            op "swap"
+            -- [ x or 0, n ]
+            cint 64
+            op "%"
+            sh
+  _ -> impossible "cprim: shift args"
+
+-- | `cshift` for a `UInt256`, which is 32 bytes, so `shl` and `shr` do not take
+-- it. `x << n` is the low half of the 64 bytes of `x * 2^n`, and `x >> n` is
+-- the high half of those of `x * 2^(256 - n)`.
+cshift256 :: Bool -> DLArg -> DLArg -> App ()
+cshift256 left x n =
+  case n of
+    DLA_Literal (DLL_Int _ _ k)
+      | k < 256 -> do
+        padding 64
+        cp x
+        cp $ itob 33 $ 2 ^ (if left then k else 256 - k)
+        finish
+      | otherwise -> padding 32
+    _ -> do
+      padding 64
+      cp x
+      -- The power of two is one bit in 33 bytes, where the first bit is that of
+      -- 2^263. The bit is 0, and so is the product, if n is 256 or more.
+      padding 33
+      cp n
+      cint 31
+      op "getbyte"
+      -- [ zeros, x, zeros, n % 256 ]
+      case left of
+        True -> cint 263 >> op "swap" >> op "-"
+        False -> cint 7 >> op "+"
+      cp n
+      cp $ itob 2 256
+      op "b<"
+      op "setbit"
+      finish
+  where
+    finish = do
+      op "b*"
+      op "b|"
+      output $ TExtract (if left then 32 else 0) 32
 
 cContractToAddr :: DLArg -> App ()
 cContractToAddr ctca = do
@@ -4466,6 +4541,13 @@ cp_shell x = do
   -- Library functions
   libDefns
 
+-- | A program that fails for every transaction, also the one that creates it.
+refuseAll :: [TEAL]
+refuseAll =
+  [ TComment INo "This program uses a dynamically sized type, which is not supported on Algorand."
+  , TCode "err" []
+  ]
+
 compile_algo :: (HasFunVars a, HasStateMap a, HasCounter a, HasALGOExitMode a, Compile a) => Bool -> SrcLoc -> Outputer -> IGd a -> IO ConnectorInfo
 compile_algo strict at disp x = do
   -- This is the final result
@@ -4597,7 +4679,11 @@ compile_algo strict at disp x = do
                   when showCost $ putStr msg
                   modifyIORef eRes $ M.insert "companionInfo" (AS.toJSON ci)
                   return ts'
-    void $ addProg lab =<< rec (0 :: Integer) False Nothing
+    ts <- rec (0 :: Integer) False Nothing
+    -- The size that was used for a dynamically sized type is made up, so the
+    -- code reads and writes the wrong bytes. That was not what was verified.
+    dynType <- S.member dynTypeReason <$> readIORef gFailuresR
+    void $ addProg lab $ if dynType then refuseAll else ts
   totalLen <- readIORef totalLenR
   when showCost $
     putStrLn $ "The program is " <> show totalLen <> " bytes."
