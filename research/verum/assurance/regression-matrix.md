@@ -76,6 +76,12 @@ The other corrections were not undone here.
 |  |  |  | [`time_first_step.rsh`](../../../hs/t/n/time_first_step.rsh) | refused: `assertion` (the first block; in 1970) | nothing is emitted |
 |  |  |  | [`time_loop.rsh`](../../../hs/t/n/time_loop.rsh) | refused: `assertion` (a later block) | nothing is emitted |
 |  |  |  | [`time_order.rsh`](../../../hs/t/y/time_order.rsh) | verifies |  |
+| honest-senders | What a participant assumes is used only for its own local code, and after a publication that it made. | none: always required | [`honest_conflict.rsh`](../../../hs/t/n/honest_conflict.rsh) | refused: `honest_requirement` (x is small) | nothing is emitted |
+|  |  |  | [`honest_other.rsh`](../../../hs/t/n/honest_other.rsh) | refused: `honest_requirement` (p is 2) | nothing is emitted |
+|  |  |  | [`honest_local.rsh`](../../../hs/t/n/honest_local.rsh) | refused: `assertion` (x is below 3) | nothing is emitted |
+|  |  |  | [`honest_class.rsh`](../../../hs/t/n/honest_class.rsh) | refused: `honest_requirement` (p is 1) | nothing is emitted |
+|  |  |  | [`honest_possible.rsh`](../../../hs/t/y/honest_possible.rsh) | verifies |  |
+|  |  |  | [`honest_on_off.verum`](../../../hs/t/y/honest_on_off.verum) | verifies |  |
 | literal-identity | Two literals are equal to the solver only if all of their bytes are. | `0280dba` (#128) | [`literal_collision.rsh`](../../../hs/t/n/literal_collision.rsh) | refused: `assertion` (Bytes; BytesDyn; StringDyn) | nothing is emitted |
 |  |  |  | [`literal_equality.rsh`](../../../hs/t/y/literal_equality.rsh) | verifies |  |
 | unknowable | A false claim that a secret is `unknowable` is refused. | `09ea237` (#87), `8886ed3` (#217) | [`verum_unknowable_consensus.verum`](../../../hs/t/n/verum_unknowable_consensus.verum) | refused: `information_leak` | nothing is emitted |

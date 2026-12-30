@@ -340,6 +340,55 @@
    ]
   },
   {
+   "id": "honest-senders",
+   "area": "Honest participants",
+   "commits": [],
+   "property": "What a participant assumes is used only for its own local code, and after a publication that it made.",
+   "cases": [
+    {
+     "program": "hs/t/n/honest_conflict.rsh",
+     "outcome": "rejected",
+     "category": "honest_requirement",
+     "claims": [
+      "x is small"
+     ]
+    },
+    {
+     "program": "hs/t/n/honest_other.rsh",
+     "outcome": "rejected",
+     "category": "honest_requirement",
+     "claims": [
+      "p is 2"
+     ]
+    },
+    {
+     "program": "hs/t/n/honest_local.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "x is below 3"
+     ]
+    },
+    {
+     "program": "hs/t/n/honest_class.rsh",
+     "outcome": "rejected",
+     "category": "honest_requirement",
+     "claims": [
+      "p is 1"
+     ]
+    },
+    {
+     "program": "hs/t/y/honest_possible.rsh",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/honest_on_off.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  },
+  {
    "id": "literal-identity",
    "area": "Assertion preservation",
    "commits": [

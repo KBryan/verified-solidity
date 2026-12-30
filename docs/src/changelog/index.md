@@ -6,6 +6,13 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/30: The verifier could prove, for free, that an honest participant's step is not refused.
+  When it assumed that all participants are honest, it took what each of them checks before a publication to be true at once, though only one of them sends.
+  So a `{!rsh} require`, or a claim in a participant's local code, could be proved from what somebody else checked, and any such claim was proved if two participants or API functions check opposite things.
+  Now a claim rests only on what the sender checked.
+  Claims in consensus steps other than `{!rsh} require`, such as `{!rsh} assert`, invariants and balances, were also proved with nobody honest, and are not affected.
+  Contracts do not change, and they always checked each `{!rsh} require`.
+  If your program is now refused, make the participant that publishes `{!rsh} assume` the condition as well.
 + 2026/12/30: `reachc --test` also runs tests on random values: a test with parameters is one; see [its options](##ref-usage-compile).
 
 ## 0.1.20: 2026/12

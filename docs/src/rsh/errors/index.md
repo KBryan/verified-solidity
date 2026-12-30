@@ -93,6 +93,7 @@ range: 4-4
 Next, Reach will check your program when the participants in it are "honest".
 This means that it will trust `{!rsh} assume` statements and try to enforce `{!rsh} require` statements.
 You will get extra errors in this mode if you include a `{!rsh} require`, but forget the corresponding `{!rsh} assume`.
+The `{!rsh} assume` must be in the local code of the participant that makes the publication: what another participant assumes does not count.
 
 Later (line 34), Reach will check when all the participants are not honest.
 This means that it will ignore all `{!rsh} assume` statements and instead turn the `{!rsh} require` statements into assumptions.

@@ -10,19 +10,19 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709563894;
 
   const t/463 = <loop variable>;
-  //    ^ could = 18446744073709551614
+  //    ^ could = 18446744073709563893
   //      from: ./sol_only_reduce_sum.rsh:16:27:while
   const .api30.dom/510 = protect<Tuple(UInt)>("U_withdraw".interact.in());
-  //    ^ could = [3 ]
+  //    ^ could = [18446744073709563893 ]
   //      from: ./sol_only_reduce_sum.rsh:1:23:application
-  const data_id/652 = <switch case binding for U_withdraw0_65([3 ] )>;
-  //    ^ could = [3 ]
+  const data_id/652 = <switch case binding for U_withdraw0_65([18446744073709563893 ] )>;
+  //    ^ could = [18446744073709563893 ]
   //      from: ./sol_only_reduce_sum.rsh:16:27:switch
   const v2177 = <map reduction>;
-  //    ^ could = 18446744073709551612
+  //    ^ could = 18446744073709563893
   //      from: ./sol_only_reduce_sum.rsh:18:24:application
 
   // Theorem Formalization
