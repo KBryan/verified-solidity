@@ -394,6 +394,7 @@ runTests args@(TestArgs {ta_file = file, ..}) = do
         app_abi <- parseAs ".abi.json" abiP
         app_reasons <- parseAs ".errors.json" reasonsP
         code <- emitted solc rp $ base <> ".sol"
+        app_steps <- stepsOf app_reasons <$> readText (base <> ".sol")
         return (a, (App {..}, code, rp_theorems rp))
       return (n, path, Program pm (M.fromList [(a, x) | (a, (x, _, _)) <- apps]), M.fromList apps)
     t@(Translated {..}) <- inFile file src $ translate (M.fromList [(n, p) | (n, _, p, _) <- programs]) m

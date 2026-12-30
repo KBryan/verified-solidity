@@ -24,6 +24,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LIMIT = os.path.join(ROOT, "examples", "spending-limit-verum")
+TOSS = os.path.join(ROOT, "examples", "verum", "05-coin-toss")
 FORMS = os.path.join(ROOT, "hs", "t", "verum-test")
 JOBS = int(os.environ.get("JOBS", "4"))
 
@@ -38,6 +39,13 @@ FAULTS = {
     "the period is too short": ("now + period }", "now + (period - 1) }", 1, "test_the_limit_counts_the_whole_period"),
     "the answer is wrong": ("k(limit - total)", "k(limit - amount)", 1, "test_the_limit_counts_the_whole_period"),
     "it is not verified": ("total <= limit, \"a period", "total < limit, \"a period", 2, "is not verified"),
+}
+
+# The same for the coin toss, whose steps are of participants.
+TOSS_FAULTS = {
+    "the other player wins": ("{ Bob } else { Alice }", "{ Alice } else { Bob }", 1, "test_bob_wins_if_he_guesses_the_bit"),
+    "the silent player gets the stakes": ("else closeTo(Bob,", "else closeTo(Alice,", 1, "test_silence_of_alice"),
+    "there is more time to guess": ("absoluteTime(guessBy)", "absoluteTime(revealBy)", 1, "test_silence_of_bob"),
 }
 
 # A stand-in for a tool. REAL is where the tool is.
@@ -98,10 +106,10 @@ def every():
     return [os.path.join(ROOT, n) for n in names if n]
 
 
-def copy(work, change=None, tests=None):
+def copy(work, change=None, tests=None, base=LIMIT):
     os.makedirs(work)
     for name in ("index.verum", "index.test.verum"):
-        shutil.copy(os.path.join(LIMIT, name), work)
+        shutil.copy(os.path.join(base, name), work)
     for name, edit in (("index.verum", change), ("index.test.verum", tests)):
         if edit:
             path = os.path.join(work, name)
@@ -128,9 +136,9 @@ def self_test(compiler):
     with tempfile.TemporaryDirectory() as tmp:
         cases = []
 
-        def case(name, code, says, change=None, tests=None, tool=None, env=None, args=()):
+        def case(name, code, says, change=None, tests=None, tool=None, env=None, args=(), base=LIMIT):
             work = os.path.join(tmp, "case %d" % len(cases))  # with a space
-            path = copy(work, change, tests)
+            path = copy(work, change, tests, base)
             if tool:
                 env = stand_in(work, *tool)
             cases.append((name, path, env, code, says, args))
@@ -140,6 +148,13 @@ def self_test(compiler):
         case("settings from elsewhere", 0, "9 of 9 tests passed", env={"FOUNDRY_FFI": "true", "FOUNDRY_MATCH_TEST": "none"})
         for name, (a, b, code, says) in FAULTS.items():
             case(name, code, says if code == 2 else "FAIL  " + says, change=(a, b))
+        for name, (a, b, code, says) in TOSS_FAULTS.items():
+            case(name, code, "FAIL  " + says, change=(a, b), base=TOSS)
+        case("a step in the wrong state", 1, "`Bob publishes guess` was refused: state check (index.verum:36)", base=TOSS,
+             tests=("  refused(publish(toss.Bob, { guess: false }, { from: stranger, pay: stake }), \"state check\")",
+                    "  publish(toss.Bob, { guess: false }, { from: stranger, pay: stake })"))
+        case("a time limit that is not over", 1, "`timeout` was refused: timeout check", base=TOSS,
+             tests=("  wait(9)\n  refused(timeout(toss, { from: alice }), \"timeout check\")", "  timeout(toss, { from: alice })"))
         for name, (tool, code, says) in TOOLS.items():
             case(name, 2, says, tool=(tool, code))
         # The spender may not spend that much, but this is another reason.

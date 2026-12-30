@@ -203,12 +203,14 @@ export const BUILTIN_TYPES: [string, string][] = [
 ];
 
 // What a file of tests has instead: `builtins` and `builtin` in
-// hs/src/Reach/VerumTest/Translate.hs, without what is not supported yet.
+// hs/src/Reach/VerumTest/Translate.hs.
 export const TEST_BUILTINS: Builtin[] = [
   { name: 'account', kind: 'function', where: 'any', detail: 'account("name") -> Address', doc: 'An account, which starts with no ether. The same name is always the same account.' },
   { name: 'deploy', kind: 'function', where: 'any', detail: 'deploy(P.main, who, { published }, { pay: n }) -> App', doc: 'Deploys the program imported as `P`: `who` takes the first step, and publishes these values. Leave out the last argument if nothing is paid.' },
   { name: 'send', kind: 'function', where: 'any', detail: 'send(app.Api.f(x), { from: who, pay: n })', doc: 'Calls an `api` function, which must accept, and gives its answer. Leave out `pay` if nothing is paid.' },
-  { name: 'refused', kind: 'function', where: 'any', detail: 'refused(app.Api.f(x), { from: who, pay: n }, "reason")', doc: 'The contract must refuse this call, and for this reason: the message of the `check`, `enforce` or other rule. For a deployment, write `refused(deploy(...), "reason")`.' },
+  { name: 'publish', kind: 'function', where: 'any', detail: 'publish(app.Bob, { published }, { from: who, pay: n })', doc: 'A step of the participant `Bob` after the first, which publishes these values, or `{}`. Leave out `pay` if nothing is paid.' },
+  { name: 'timeout', kind: 'function', where: 'any', detail: 'timeout(app, { from: who })', doc: 'The step that is possible after a time limit, such as `closeTo`.' },
+  { name: 'refused', kind: 'function', where: 'any', detail: 'refused(app.Api.f(x), { from: who, pay: n }, "reason")', doc: 'The contract must refuse this call, and for this reason: the message of the `check`, `enforce` or other rule. For a deployment, write `refused(deploy(...), "reason")`, and the same for `publish` and `timeout`.' },
   { name: 'expect', kind: 'function', where: 'any', detail: 'expect(c, "label")', doc: 'Fails the test if `c` is false, and shows the label.' },
   { name: 'balance', kind: 'function', where: 'any', detail: 'balance(x) -> UInt', doc: 'The ether of an account or of a deployed contract.' },
   { name: 'now', kind: 'function', where: 'any', detail: 'now() -> UInt', doc: 'The block number.' },

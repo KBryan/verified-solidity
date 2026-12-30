@@ -1,6 +1,6 @@
 # Feature: write contract tests in Verum
 
-Status on 2026-12-29: **approved**, with the recommendations under [Decisions](#decisions). The main assumptions were tried by hand, and the results are under [What was tried](#what-was-tried). Ticket 1 is implemented (#243), and so is ticket 2.
+Status on 2026-12-29: **approved**, with the recommendations under [Decisions](#decisions). The main assumptions were tried by hand, and the results are under [What was tried](#what-was-tried). Tickets 1 (#243), 2 (#245) and 3 are implemented. Of ticket 4, the editor (#252), the error for a test file that is compiled (#254) and the guide are done.
 
 ## Feature Description
 `reachc --test TipJar.test.verum` runs tests that are written in Verum, on the contract that `reachc --sol` emits.
@@ -216,7 +216,8 @@ IMPORTANT: Execute every step in order, top to bottom.
 
 ### 6. Steps of participants
 - Find the function of a step from its line, as `numbered_steps` does. When several fit, use the one that belongs to the contract's state, as `Replay.sol` does.
-- If two still fit, refuse and name both lines. If `within` is on the line of its step, say to put it on its own line.
+- If two still fit, refuse and name both lines. A `closeTo` on the line of its step can be told apart, because its check of the state has no line in `errors.json`; another step of a participant there cannot, so then say to put `within` on its own line.
+- A case of a `fork` or a `reduce` that is of a participant is refused: its function also takes the choice of the case.
 - `examples/verum/05-coin-toss/index.test.verum`: both winners, a wrong opening, and silence of each player.
 
 ### 7. Check the check
