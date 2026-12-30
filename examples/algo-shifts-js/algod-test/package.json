@@ -1,0 +1,21 @@
+{
+  "name": "algo-shifts-js-test",
+  "private": true,
+  "description": "What js/stdlib needs, to bundle it for the test",
+  "dependencies": {
+    "algosdk": "^1.23.2",
+    "await-timeout": "^0.6.0",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2",
+    "ethers": "^5.7.2",
+    "express": "^4.17.3",
+    "hi-base32": "^0.5.1",
+    "js-sha512": "^0.8.0",
+    "jsbi": "^3.1.6",
+    "node-fetch": "^2.6.1",
+    "superagent": "^8.0.3",
+    "tslib": "^2.3.1",
+    "url-parse": "^1.5.10",
+    "wait-port": "^0.2.9"
+  }
+}

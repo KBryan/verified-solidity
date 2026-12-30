@@ -304,6 +304,21 @@ jobs:
           PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
           ./algod-test/run.py
 
+      # The JavaScript standard library must shift as the contract does. The
+      # test bundles js/stdlib, and runs a participant against a private node.
+      - uses: actions/setup-node@v5
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        with:
+          node-version: '24'
+      - name: Test the shifts of the JavaScript library on an Algorand node
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/goal"
+          cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
+          cd examples/algo-shifts-js
+          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
+          ./algod-test/run.py
+
   algorand-calls:
     name: Algorand contracts on a node (budget, remote calls)
     needs: build
