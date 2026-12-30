@@ -10,7 +10,7 @@ They run on the contract that the compiler emits, and you need no Solidity.
 You need:
 
 + `reachc` 0.1.20 or later, with `z3` and `solc`.
-  Tests with [parameters](##guide-verum-tests-random) need a later version than 0.1.20.
+  Tests with [parameters](##guide-verum-tests-random), and `publish` and `timeout`, need a later version than 0.1.20.
 + `forge`, from [Foundry](https://getfoundry.sh), which runs the tests.
 
 **Tests are examples, and not a proof.**
@@ -90,7 +90,9 @@ For a comparison, `left` and `right` are the values of its two sides.
 | `deploy(P.main, who, { published }, { pay: n })` | Deploys the program that is imported as `P`. `who` takes the first step, and the record has the names that this step publishes, or is `{}`. |
 | `send(app.Api.f(x), { from: who, pay: n })` | Calls an `api` function, which must accept, and gives its answer. |
 | `refused(app.Api.f(x), { from: who, pay: n }, "reason")` | The contract must refuse the call, and for this reason. |
-| `refused(deploy(...), "reason")` | The same, for a deployment. |
+| `publish(app.Bob, { published }, { from: who, pay: n })` | A [later step](##guide-verum-tests-steps) of the participant `Bob`, which must be accepted. |
+| `timeout(app, { from: who })` | The step that is possible after a time limit, which must be accepted. |
+| `refused(deploy(...), "reason")` | The same as `refused` above, for a deployment, and so for `publish` and `timeout`. |
 | `app.View.f(x)` | Reads a view, also one that is a value: `app.View.f()`. |
 | `expect(c, "label")` | Fails the test if `c` is false. |
 | `balance(x)` | The ether of an account or of a contract. |
@@ -133,6 +135,39 @@ FAIL  test_wrong_reason (index.test.verum:8)
 
 If the contract has no such reason at all, no test runs, and the message lists the reasons that it has.
 That is a quick way to find them.
+
+## {#guide-verum-tests-steps} Steps of participants and time limits
+
+In `examples/verum/05-coin-toss/index.verum`, Alice commits to a bit, Bob guesses it, and Alice opens her commitment.
+None of these steps is an `api`, so its tests use `publish`:
+
+```
+load: /examples/verum/05-coin-toss/index.test.verum
+md5: b6be7b07aa2bb6e9adcaa03f41396767
+range: 5-33
+```
+
++ `publish` names the participant and what the step publishes, as in the program.
+  A step that publishes nothing has `{}`, also if it `pays`.
++ If several steps fit, the contract takes the one that it waits for.
+  If it waits for another step, it refuses the call, and the reason is `state check`.
++ The first step is always `deploy`.
+
+If Bob never guesses, a time limit lets the contract end.
+`timeout` takes the step that is possible then:
+
+```
+load: /examples/verum/05-coin-toss/index.test.verum
+md5: b6be7b07aa2bb6e9adcaa03f41396767
+range: 63-72
+```
+
++ `timeout` before the limit and `publish` after it have the same reason, `timeout check`.
++ `timeout` is for a step that publishes nothing, such as `closeTo`.
+  If the step after the limit publishes something, use `publish`.
+
+Test the silence of each player, one block before the limit and at it.
+A stake that nobody can get out is lost.
 
 ## {#guide-verum-tests-random} Random values
 
@@ -185,7 +220,7 @@ Whatever tests do not support is refused with its line, before anything runs.
 It is never skipped.
 For these, write [Foundry](https://getfoundry.sh) tests in Solidity:
 
-+ programs in which a participant acts after the first step, or a step has a time limit;
++ cases of a participant in a `fork` or a `reduce`;
 + tokens, events, and other contracts, such as a recipient that refuses ether;
 + random sequences of calls;
 + data types, arrays, records as values, and `match`;

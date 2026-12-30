@@ -18,6 +18,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
   It does not change what is proved or emitted.
   `--diagnostics` reports it as `vacuous_proof`, and `verify.json` has two new fields, `vr_vacuous` and `vr_vacuousUndecided`.
 + 2026/12/30: Added a page on tests that are written in Verum (@{seclink("guide-verum-tests")}).
++ 2026/12/30: `reachc --test` also tests steps of participants after the first, with `publish`, and steps after a time limit, with `timeout`; see [its options](##ref-usage-compile).
 + 2026/12/30: `reachc --test` also runs tests on random values: a test with parameters is one; see [its options](##ref-usage-compile).
 + 2026/12/30: Compiling a `.test.verum` file as a program, or importing one, now fails with @{seclink("RP0016")}, which says to use `reachc --test`.
   Before, the error was about an unbound name.

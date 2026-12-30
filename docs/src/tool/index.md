@@ -154,7 +154,8 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
   A refinement says which values the test is for, as in `fn test_x(n: { n: UInt | n <= 100 })`.
   A random `Address` is an account without ether.
   It is never a contract, and never one of the first 65,536 addresses, so these tests say nothing about the address 0.
-  For now, the programs can have only `api` functions after their first step.
+  `publish` takes a later step of a participant, and `timeout` the step after a time limit.
+  The cases of a participant in a `fork` or a `reduce` are not supported.
   See @{seclink("guide-verum-tests")}.
   Tests are not a proof.
 

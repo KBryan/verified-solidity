@@ -42,7 +42,7 @@ const cases: Case[] = [
   { name: 'top level, typing', src: 'verum 0.1\npro@', has: ['protocol'] },
   { name: 'top level of a test', test: true, src: 'verum 0.1\n@', has: ['import', 'let', 'fn'], not: ['protocol', 'type', 'interface', 'pub', 'reveal'] },
   { name: 'top level of a test, snippets', test: true, snippets: true, src: 'verum 0.1\n@', has: ['fn'], not: ['protocol', 'type', 'interface'] },
-  { name: 'body of a test', test: true, src: 'verum 0.1\nlet owner = account("owner")\nfn test_a() {\n  @\n}', has: ['owner', 'deploy', 'send', 'refused', 'expect', 'balance', 'now', 'wait', 'waitSecs', 'let', 'if'], not: ['reveal', 'check', 'assert', 'match', 'publish', 'timeout'] },
+  { name: 'body of a test', test: true, src: 'verum 0.1\nlet owner = account("owner")\nfn test_a() {\n  @\n}', has: ['owner', 'deploy', 'send', 'publish', 'timeout', 'refused', 'expect', 'balance', 'now', 'wait', 'waitSecs', 'let', 'if'], not: ['reveal', 'check', 'assert', 'match'] },
   { name: 'type in a test', test: true, src: 'verum 0.1\nfn f(app: @', has: ['App', 'UInt', 'Address'], not: ['Maybe', 'Token'] },
   { name: 'body of a program function', src: 'verum 0.1\nfn f() {\n  @\n}', has: ['check', 'match'], not: ['send', 'refused', 'expect'] },
   { name: 'after pub', src: 'verum 0.1\npub @', not: ['protocol'] },
@@ -175,11 +175,10 @@ for (const c of cases) {
 }
 console.log(`${cases.length - bad} of ${cases.length} completion cases pass`);
 
-// The compiler decides what a test can use. This does not offer `publish` and
-// `timeout`, which it refuses for now; `App` is a type.
+// The compiler decides what a test can use. `App` is a type.
 const translate = fs.readFileSync(path.join(root, 'hs/src/Reach/VerumTest/Translate.hs'), 'utf-8');
 const listed = /^builtins = \[(.*)\]$/m.exec(translate);
-const theirs = (listed === null ? [] : listed[1].split(',').map(x => x.trim().replace(/"/g, ''))).filter(x => !['publish', 'timeout', 'App'].includes(x)).sort().join(' ');
+const theirs = (listed === null ? [] : listed[1].split(',').map(x => x.trim().replace(/"/g, ''))).filter(x => x !== 'App').sort().join(' ');
 const ours = TEST_BUILTINS.map(b => b.name).sort().join(' ');
 if (ours !== theirs) { bad++; console.log(`FAIL the compiler gives tests ${theirs || 'nothing that can be read'}, and the editor ${ours}`); }
 
