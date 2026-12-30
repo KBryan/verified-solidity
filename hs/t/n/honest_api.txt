@@ -4,25 +4,27 @@ Verifying for generic connector
   Verifying when ALL participants are honest
 Verification failed:
   when ALL participants are honest
-  of theorem: require
-  msg: "p is 1"
-  at ./honest_class.rsh:15:10:application
+  of theorem: assert
+  msg: "q is small"
+  at ./honest_api.rsh:24:59:application
+  at ./honest_api.rsh:24:9:application call to [unknown function] (defined at: ./honest_api.rsh:24:48:function exp)
+  at ./honest_api.rsh:24:9:application call to [unknown function] (defined at: ./honest_api.rsh:24:9:function exp)
 
   // Violation Witness
 
   const UInt.max = 18446744073709551615;
 
-  const p/52 = "Alice".interact.p;
-  //    ^ could = 0
-  //      from: ./honest_class.rsh:5:37:property binding
+  const q/154 = <loop variable>;
+  //    ^ could = 6
+  //      from: ./honest_api.rsh:16:3:while
 
   // Theorem Formalization
 
-  const v69 = p/52 == 1;
+  const v204 = q/154 < 6;
   //    ^ would be false
-  require(v69);
+  assert(v204);
 
   Verifying when NO participants are honest
-Checked 8 theorems; 1 failures :'(
+Checked 19 theorems; 1 failures :'(
 
 For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

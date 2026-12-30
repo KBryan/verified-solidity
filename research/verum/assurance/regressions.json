@@ -372,12 +372,42 @@
      ]
     },
     {
-     "program": "hs/t/n/honest_class.rsh",
+     "program": "hs/t/n/honest_api.rsh",
      "outcome": "rejected",
-     "category": "honest_requirement",
+     "category": "assertion",
      "claims": [
-      "p is 1"
+      "q is small"
      ]
+    },
+    {
+     "program": "hs/t/n/honest_same.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "q is small",
+      "q is 1"
+     ]
+    },
+    {
+     "program": "hs/t/n/honest_api_commit.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "p is small"
+     ]
+    },
+    {
+     "program": "hs/t/n/honest_api_value.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "r is small",
+      "p is 2"
+     ]
+    },
+    {
+     "program": "hs/t/y/honest_callers.rsh",
+     "outcome": "success"
     },
     {
      "program": "hs/t/y/honest_possible.rsh",

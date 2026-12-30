@@ -1,0 +1,52 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "q is small"
+  at ./honest_same.rsh:24:17:application
+  at ./honest_same.rsh:23:9:application call to [unknown function] (defined at: ./honest_same.rsh:23:48:function exp)
+  at ./honest_same.rsh:23:9:application call to [unknown function] (defined at: ./honest_same.rsh:23:9:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const q/155 = <loop variable>;
+  //    ^ could = 6
+  //      from: ./honest_same.rsh:15:3:while
+
+  // Theorem Formalization
+
+  const v205 = q/155 < 6;
+  //    ^ would be false
+  assert(v205);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "q is 1"
+  at ./honest_same.rsh:25:17:application
+  at ./honest_same.rsh:23:9:application call to [unknown function] (defined at: ./honest_same.rsh:23:48:function exp)
+  at ./honest_same.rsh:23:9:application call to [unknown function] (defined at: ./honest_same.rsh:23:9:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const q/155 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./honest_same.rsh:15:3:while
+
+  // Theorem Formalization
+
+  const v206 = q/155 == 1;
+  //    ^ would be false
+  assert(v206);
+
+  Verifying when NO participants are honest
+Checked 20 theorems; 2 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

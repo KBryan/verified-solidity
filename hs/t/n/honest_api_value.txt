@@ -1,0 +1,52 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "r is small"
+  at ./honest_api_value.rsh:22:11:application
+  at ./honest_api_value.rsh:20:3:application call to [unknown function] (defined at: ./honest_api_value.rsh:20:41:function exp)
+  at ./honest_api_value.rsh:20:3:application call to [unknown function] (defined at: ./honest_api_value.rsh:20:3:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const p/72 = "Alice".interact.p;
+  //    ^ could = 1999
+  //      from: ./honest_api_value.rsh:6:37:property binding
+
+  // Theorem Formalization
+
+  const v95 = (p/72 % 1000) < 6;
+  //    ^ would be false
+  assert(v95);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "p is 2"
+  at ./honest_api_value.rsh:23:11:application
+  at ./honest_api_value.rsh:20:3:application call to [unknown function] (defined at: ./honest_api_value.rsh:20:41:function exp)
+  at ./honest_api_value.rsh:20:3:application call to [unknown function] (defined at: ./honest_api_value.rsh:20:3:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const p/72 = "Alice".interact.p;
+  //    ^ could = 0
+  //      from: ./honest_api_value.rsh:6:37:property binding
+
+  // Theorem Formalization
+
+  const isTwo/82 = p/72 == 2;
+  //    ^ would be false
+  assert(isTwo/82);
+
+  Verifying when NO participants are honest
+Checked 10 theorems; 2 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

@@ -219,8 +219,8 @@ data SMTCtxt = SMTCtxt
     ctxt_guards :: IORef (M.Map SLPart Guards)
   , -- | Not `ctxt_idx`, which also numbers the variables of the emitted code
     ctxt_guard_idx :: Counter
-  , -- | Who sends as a class (each function of an API is one)
-    ctxt_classes :: S.Set SLPart
+  , -- | The functions of APIs: each call can come from somebody else
+    ctxt_apis :: S.Set SLPart
   , -- | The sender (or timeout) of each `publish` on the way here
     ctxt_site :: [String]
   , -- | Failures held back to be shown after the honest mode's
@@ -260,8 +260,9 @@ data SharedChecks
 data Guards = Guards
   { -- | Since the last publication, if there was any local code
     g_now :: Maybe SExpr
-  , -- | Before it. Always empty for a class, because each time somebody else
-    -- can send for it.
+  , -- | Before it. Always empty for an API, because each call can come from
+    -- somebody else. A `Participant`, or a member of a class, runs all of its
+    -- code from the start, and stops where an assumption is false.
     g_before :: [SExpr]
   }
 
@@ -1871,13 +1872,18 @@ smtGuards who = do
 smtSentBy :: SLPart -> App ()
 smtSentBy who = do
   ref <- asks ctxt_guards
-  classes <- asks ctxt_classes
   gs <- liftIO $ readIORef ref
   withRecorder becauseRan $ mapM_ smtAssert $ maybe [] guardExprs $ M.lookup who gs
-  let next p g
-        | p `S.member` classes = Guards Nothing []
-        | otherwise = Guards Nothing $ guardExprs g
-  liftIO $ writeIORef ref $ M.mapWithKey next gs
+  liftIO $ writeIORef ref $ M.map (Guards Nothing . guardExprs) gs
+  smtForgetApis
+
+-- | From here on, whoever calls an API need not be who called it before. The
+-- optimizer does the same, in `forgetApiCaller`.
+smtForgetApis :: App ()
+smtForgetApis = do
+  ref <- asks ctxt_guards
+  apis <- asks ctxt_apis
+  liftIO $ modifyIORef ref $ flip M.withoutKeys apis
 
 data BlockMode
   = B_Assume Bool
@@ -1970,6 +1976,7 @@ smt_n = \case
   LLC_Switch at ov csm ->
     smtSwitch SM_Consensus at ov csm smt_n
   LLC_FromConsensus _ _ _ s -> do
+    smtForgetApis
     smt_s s
   LLC_While at asn invs cond body k ->
     mapM_ ctxtNewScope [before_m, loop_m, after_m]
@@ -1977,12 +1984,14 @@ smt_n = \case
       with_inv = local (\e -> e {ctxt_while_invariants = invs})
       before_m = with_inv $ smt_while_jump False asn
       loop_m = do
+        smtForgetApis
         smtMapRefresh at
         smt_asn_def at asn
         mapM_ smt_assume_inv invs
         smt_invblock (B_Assume True) cond Nothing
         (with_inv $ smt_n body)
       after_m = do
+        smtForgetApis
         smtMapRefresh at
         smt_asn_def at asn
         mapM_ smt_assume_inv invs
@@ -2002,7 +2011,7 @@ smt_s = \case
     let atSite x = local (\e -> e {ctxt_site = x : ctxt_site e})
     let timeout = case mtime of
           Nothing -> mempty
-          Just (_delay_a, delay_s) -> atSite "timeout" $ smt_s delay_s
+          Just (_delay_a, delay_s) -> atSite "timeout" $ smtForgetApis >> smt_s delay_s
     let bind_time = do
           let publishOrig = Just $ SMTModel O_Publish
           -- XXX technically, didSend is guaranteed to be true if send has one
@@ -2243,25 +2252,6 @@ smt_eb (DLinExportBlock at margs b) = ctxtNewScope $
       pathAddUnbound at (Just arg) (Just $ SMTModel O_ExportArg)
     void $ smt_block b
 
-sendingClasses :: LLStep -> S.Set SLPart
-sendingClasses = step
-  where
-    step = \case
-      LLS_Com _ k -> step k
-      LLS_Stop _ -> mempty
-      LLS_ToConsensus _ _ send recv mtime ->
-        M.keysSet (M.filter ds_isClass send)
-          <> cons (dr_k recv)
-          <> foldMap (step . snd) mtime
-    cons = \case
-      LLC_Com _ k -> cons k
-      LLC_If _ _ t f -> cons t <> cons f
-      LLC_Switch _ _ (SwitchCases csm) -> foldMap (cons . sc_k) csm
-      LLC_FromConsensus _ _ _ k -> step k
-      LLC_While _ _ _ _ body k -> cons body <> cons k
-      LLC_Continue _ _ -> mempty
-      LLC_ViewIs _ _ _ _ k -> cons k
-
 _verify_smt :: Maybe Connector -> VerifySt -> IORef Bool -> Solver -> LLProg -> IO ()
 _verify_smt mc ctxt_vst ctxt_cached smt lp = do
   let ctxt_connector = case mc of
@@ -2309,7 +2299,7 @@ _verify_smt mc ctxt_vst ctxt_cached smt lp = do
   ctxt_map_vars <- newIORef mempty
   ctxt_guards <- newIORef mempty
   ctxt_guard_idx <- newCounter 0
-  let ctxt_classes = sendingClasses s
+  let ctxt_apis = sps_apis
   flip runReaderT (SMTCtxt {..}) $ do
     let defineMap (mpv, SMTMapInfo {..}) = do
           mi <- liftIO $ incCounter sm_c
