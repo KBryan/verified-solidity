@@ -406,6 +406,12 @@ jobs:
       - *foundry
       - *foundry-again
 
+      # The project that new users copy, with this compiler. starter.yml follows
+      # its README on clean machines, with the latest release.
+      - name: Check the starter project
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: scripts/check-starter.sh
+
       # examples/verum: each program verifies, each rejected variant is
       # refused for the reason it names, and the contracts pass their tests.
       - name: Check the Verum playground
@@ -449,6 +455,12 @@ jobs:
       # docs/Learn-Verum.html, which static.yml publishes: each program that it
       # labels "Verified" verifies with that number of theorems, each that it
       # labels "Refused" is refused for the reason it shows, and links resolve.
+      # What an AI agent reads is made from the documentation and the guide.
+      - name: Check the files for AI agents
+        run: |
+          scripts/make-agent-docs.py --check
+          agent-skills/verum/review.py --self-test
+
       # The self-test first shows that a wrong label or reason is noticed.
       - name: Check the programs and the links of the guide
         run: |

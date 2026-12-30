@@ -1,0 +1,42 @@
+name: Verify Verum contracts
+description: Prove Verum programs with a pinned compiler, and fail unless each report meets the policy
+inputs:
+  programs:
+    description: The .verum or .rsh programs, one path or glob on each line. Each must match a file.
+    required: true
+  version:
+    description: The version of reachc. The default is the newest that this action knows.
+    default: ''
+  installer-sha256:
+    description: The SHA-256 of install.sh of that release. Needed only for a version that action/releases.txt does not have.
+    default: ''
+  allow-assumptions:
+    description: Assumptions that you have reviewed, one "KIND CALLEE" on each line, as the job summary shows them. Any other fails.
+    default: ''
+  verum-only:
+    description: Refuse a .verum program that imports anything but .verum files. "false" allows it.
+    default: 'true'
+outputs:
+  version:
+    description: The version of reachc that was used
+    value: ${{ steps.install.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - name: Install reachc
+      id: install
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        INSTALLER_SHA256: ${{ inputs.installer-sha256 }}
+        ACTION: ${{ github.action_path }}
+      run: '"$ACTION/install.sh"'
+    - name: Verify
+      shell: bash
+      env:
+        PROGRAMS: ${{ inputs.programs }}
+        ALLOW_ASSUMPTIONS: ${{ inputs.allow-assumptions }}
+        VERUM_ONLY: ${{ inputs.verum-only }}
+        REACHC_VERSION: ${{ steps.install.outputs.version }}
+        ACTION: ${{ github.action_path }}
+      run: python3 "$ACTION/verify.py"

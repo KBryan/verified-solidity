@@ -41,12 +41,15 @@
 | `js/` | runtime | Runner, react-runner, rpc-server, js-deps Docker images | `js/Makefile` |
 | `reach` | cli | POSIX sh wrapper script users invoke | `./reach` |
 | `scripts/reach-sol` | cli | Standalone verified-Solidity compile driver | `scripts/reach-sol` |
+| `agent-skills/verum/` | tool | Skill for an AI agent that writes Verum. `context.md` and `docs/llms.txt` are made by `scripts/make-agent-docs.py` | `agent-skills/verum/SKILL.md` |
+| `action/` | tool | GitHub action that other repositories use to verify their contracts; tested by `.github/workflows/action.yml`. A new release needs a line in `action/releases.txt` | `action/README.md` |
 | `examples/` | tests | ~255 example DApps, used as integration tests | `examples/*/index.rsh` |
 | `examples/verified-solidity/` | example | Worked verified-Solidity example incl. Foundry deploy test | `examples/verified-solidity/index.rsh` |
 | `examples/verified-solidity-interop/` | example | Companion-Solidity example: hand-written `Vault.sol` deployed/called from Reach, SMTChecker-verified | `examples/verified-solidity-interop/index.rsh` |
 | `examples/verified-*/` | example | Curated set that verifies under `--sol` (escrow, ERC-20, ERC-721, name registry, games, DeFi), catalogued in `docs/src/guide/verified-solidity-examples/`; checked by `scripts/check-verified-examples.sh` | `examples/verified-escrow/index.rsh` |
 | `examples/verum/` | example | Verum playground: fourteen levels and a merchant treasury, each with a `rejected-*.verum` variant and behavioural tests; checked by `scripts/check-verum-playground.sh` and `scripts/check-verum-guards.py` | `examples/verum/README.md` |
 | `examples/verum-hunt/` | tool | Adapters and fixtures of `scripts/verum-hunt.py`, which looks for bugs in deployed contracts by comparing them with proved Verum models; checked by `scripts/check-verum-hunt.sh` | `examples/verum-hunt/README.md` |
+| `starter/` | example | The project that new users copy: a Verum contract, a variant that is refused, Foundry tests and CI; checked by `scripts/check-starter.sh` | `starter/README.md` |
 | `examples/sale-verum/` | example | Verum `fork` and a Verum library (`terms.verum`), with a Foundry test | `examples/sale-verum/index.verum` |
 | `examples/spending-limit-verum/` | example | Verum treasury with a spending limit per period, with a Foundry test | `examples/spending-limit-verum/index.verum` |
 | `research/verum/mainnet/` | docs | What is known about using the output on Ethereum mainnet, and six assessed contracts; checked by `scripts/check-mainnet-readiness.py` | `research/verum/mainnet/README.md` |
@@ -82,6 +85,7 @@
 | `hs/package.yaml` | `hs/package.open.yaml` | `mo` template expansion (`make expand`) |
 | `hs/src/Reach/Version.hs` | `VERSION` + `hs/src/Reach/Version.mo.hs` | `make expand` |
 | `hs/sol/stdlib.sol` | `hs/sol/stdlib_reach.sol` + OpenZeppelin | `make expand` |
+| `agent-skills/verum/context.md`, `docs/llms.txt` | The Verum reference, agent guide, error index and three examples | `scripts/make-agent-docs.py` |
 | Golden outputs in `hs/t/` | test runs | `make hs-test-accept` |
 
 ---
@@ -167,6 +171,15 @@ scripts/check-verified-examples.sh
 
 # Check the Verum playground: programs verify, rejected variants are refused for the expected reason, forge tests pass
 scripts/check-verum-playground.sh
+
+# After a change of the Verum reference, the agent guide, the error index or an example in it: write agent-skills/verum/context.md and docs/llms.txt again
+scripts/make-agent-docs.py
+
+# Check the policy of the GitHub action in action/
+action/verify.py --self-test
+
+# Check the project that new users copy; --clean follows its README in an empty home folder, and times it
+scripts/check-starter.sh
 
 # Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
 scripts/check-learn-verum.py
