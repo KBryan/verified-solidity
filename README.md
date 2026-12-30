@@ -87,10 +87,10 @@ If you want to work on the Reach compiler, you'll need:
 - stack v2.15 or newer (the resolver targets GHC 9.6)
 - `z3`
 - `solc`
-- [`goal`](https://github.com/algorand/go-algorand) OR link [`goal-devnet`](https://github.com/reach-sh/reach-lang/blob/master/scripts/goal-devnet) to `goal` in your `PATH`
+- [`goal`](https://github.com/algorand/go-algorand) OR link [`goal-devnet`](scripts/goal-devnet) to `goal` in your `PATH`
 - `mo`
 
-The versions of our dependencies are specified in [`DEPS`](https://github.com/reach-sh/reach-lang/blob/master/DEPS).
+The versions of our dependencies are specified in [`DEPS`](DEPS).
 
 Run the `mo` commands below from the root of your clone: they read its pinned URL and checksum from `DEPS`.
 
