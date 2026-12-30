@@ -105,7 +105,7 @@ run:
   compile-interop-example: "REACH_DOCKER=0 ./reach sol examples/verified-solidity-interop/index.rsh"  # companion Solidity (ContractCode) + SMTChecker; adds .companion.<Contract>.sol
   foundry-test-interop: "examples/verified-solidity-interop/foundry-test/run.sh"
   check-verum-playground: "scripts/check-verum-playground.sh"  # examples/verum: verify, reject variants for the expected category, forge tests
-  check-learn-verum: "scripts/check-learn-verum.py"  # docs/Learn-Verum.html: programs labelled Verified or Refused, and links
+  check-learn-verum: "scripts/check-learn-verum.py"  # docs/Learn-Verum.html: programs labelled Verified or Refused, tests labelled Passed, and links (needs forge)
   check-verum-tests: "scripts/check-verum-tests.py"  # every *.test.verum with `reachc --test`; --self-test checks that it notices mistakes (needs forge)
   check-verum-guards: "scripts/check-verum-guards.py"  # examples/verum: remove each guard; the verifier or a test must notice (guards.json)
   check-verum-lean: "scripts/check-verum-lean.sh"  # proofs, axioms, tests and fixtures of research/verum/formal/lean (needs elan; no compiler)
