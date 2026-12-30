@@ -22,6 +22,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
   The JavaScript standard library already refused to deploy it, but the `.teal` file could be deployed in another way.
   Ethereum is not affected.
   **Contracts that are already deployed keep the problem.**
++ 2026/12/29: `{!rsh} <<` and `{!rsh} >>` work on Algorand, on `{!rsh} UInt` and `{!rsh} UInt256`.
+  Before, the compiler stopped with an internal error.
 
 ## 0.1.18: 2026/12
 
