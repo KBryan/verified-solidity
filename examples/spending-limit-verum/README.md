@@ -33,7 +33,8 @@ The compiler refuses it.
 ## Tests
 
 `index.test.verum` has tests in Verum. Run them with `reachc --test index.test.verum`, which needs Foundry.
-`foundry-test/` has the same in Solidity, and random payments.
+Two of them run on random values.
+`foundry-test/` has tests in Solidity, with long random sequences of payments.
 
 ## What is not proved
 

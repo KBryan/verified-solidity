@@ -6,7 +6,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
-+ 2026/12/29: Added `reachc --test FILE.test.verum`, which runs tests that are written in Verum on the emitted contract, with Foundry; see [its options](##ref-usage-compile).
++ 2026/12/29: Added `reachc --test FILE.test.verum`, which runs tests that are written in Verum on the emitted contract, with Foundry, also on random values; see [its options](##ref-usage-compile).
 
 ## 0.1.19: 2026/12
 
