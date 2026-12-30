@@ -6,6 +6,12 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/29: **Security:** On Ethereum, `{!rsh} Contract.rawCall` could give the callee less gas than the program asked for.
+  Whoever sends the transaction could choose a gas limit for which the contract went on, but the callee got less, by about 60 gas on Osaka and 3,100 on Amsterdam, if the call paid a cold account that delegates to other code (EIP-7702).
+  The callee could then fail where it should have succeeded.
+  On Amsterdam, which costs more, a payment to any cold contract is affected too.
+  The contract now keeps 20,000 gas for the call itself, and not 14,500, so a transaction needs up to 5,500 more gas.
+  **Contracts that are already deployed keep the problem**: if yours makes a raw call that pays, compile it again and replace it.
 + 2026/12/29: Added `reachc --test FILE.test.verum`, which runs tests that are written in Verum on the emitted contract, with Foundry; see [its options](##ref-usage-compile).
 
 ## 0.1.19: 2026/12
