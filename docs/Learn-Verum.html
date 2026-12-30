@@ -1371,12 +1371,14 @@ ok    test_the_creator_is_paid_when_it_is_met
 </ul>
 <p>What isn't supported is refused with its line, and never skipped. The spending limit also has <a href="https://github.com/KBryan/verified-solidity/blob/main/examples/spending-limit-verum/foundry-test/SpendingLimit.t.sol">tests in Solidity</a>, with random payments.</p>
 <h2 id="book-shipping-foundry-settings">Foundry settings</h2>
-<p>Tests in Verum use the right settings by themselves. For tests in Solidity, compile the emitted contract with the target it was written for:</p>
+<p>Tests in Verum use the right settings by themselves. For tests in Solidity, compile the emitted contract as the compiler does. With other settings, you test other bytecode than the report is about:</p>
 <figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>[profile.default]
 solc = "0.8.26"
 evm_version = "paris"
 optimizer = true
-via_ir = true</code></pre></figure>
+optimizer_runs = 1
+via_ir = true
+bytecode_hash = "none"</code></pre></figure>
 <p>In Solidity, you see the contract revert with <code>ReachError(uint256)</code> and not with your message. Look the number up in the table from the same build:</p>
 <figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>jq '.errors[] | select(.number == 17)' build/index.main.errors.json</code></pre></figure>
 <h2 id="book-shipping-gate-ci-on-the-report">Gate CI on the report</h2>
