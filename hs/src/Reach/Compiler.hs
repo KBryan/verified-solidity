@@ -57,6 +57,7 @@ import Reach.Tools
 import Reach.UnsafeUtil
 import Reach.Util
 import Reach.Verify
+import Reach.Verify.Vacuity
 import Reach.VerifyReport
 import Reach.Verum (isVerumPath)
 import Reach.Warning
@@ -333,6 +334,7 @@ mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
           let vo_verifyArithmetic = dlo_verifyArithmetic
           acc_r <- newIORef $ emptyVerifyReportAccum {vra_cacheEnabled = isJust ccSmtCacheDir}
           let vo_report = Just acc_r
+          vo_recorder <- newRecorder
           let wantReport = ccSolOnly || ccVerifyReport
           ec <- verify (VerifyOpts {..}) p
           -- Companion Solidity modules (ContractCode sources) were registered
@@ -418,6 +420,16 @@ mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
             a {vra_stuckFunds = Just $ map (stuckJson $ T.pack . redactAbsStr cwd . show) sfs}
           forM_ (listToMaybe $ concatMap sf_at sfs) $ \at ->
             emitWarning (Just at) $ W_StuckFunds sfs
+          -- The same holds for this: it asks a solver of its own.
+          mvac <- findVacuous defaultLimits =<< takeRecord vo_recorder
+          forM_ mvac $ \(Vacuity {..}) -> do
+            modifyIORef acc_r $ \a ->
+              a
+                { vra_vacuous = Just $ map (vacuousJson $ T.pack . redactAbsStr cwd . show) vac_found
+                , vra_vacuousUndecided = Just vac_undecided
+                }
+            forM_ (listToMaybe vac_found) $ \v ->
+              emitWarning (Just $ vc_at v) $ W_Vacuous vac_found
           return $ \solc -> do
             when ccSolOnly $
               forM_ (filter (isJust . smr_artifact) companions) $ \smr -> do

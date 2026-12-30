@@ -14,6 +14,7 @@
 module Reach.Diagnostics
   ( Diagnostic (..)
   , DiagStatus (..)
+  , PossibleFault (..)
   , Binding (..)
   , AppResult (..)
   , fromCompilationError
@@ -46,6 +47,7 @@ import Reach.BuildInfo
 import Reach.OutputUtil
 import Reach.StuckFunds
 import Reach.Util
+import Reach.Verify.Vacuity (Vacuous (..))
 import Safe (atMay)
 import System.Directory
 import System.FilePath
@@ -53,6 +55,12 @@ import System.IO.Unsafe (unsafePerformIO)
 
 schemaVersion :: String
 schemaVersion = "1.0"
+
+-- | What a warning about a program that verified has found
+data PossibleFault
+  = PF_StuckFunds [StuckFunds]
+  | PF_Vacuous [Vacuous]
+  deriving (Eq, Show)
 
 -- | What is known about the claim a diagnostic is about.
 data DiagStatus
@@ -63,8 +71,8 @@ data DiagStatus
     DS_Timeout
   | -- | The solver gave up for another reason: the claim may be true or false
     DS_Unknown
-  | -- | A heuristic found this, and nothing was proved or refuted
-    DS_Possible [StuckFunds]
+  | -- | A warning about a program that verified: no claim was refuted
+    DS_Possible PossibleFault
   | -- | The compiler, not the program, went wrong
     DS_Error
   deriving (Eq, Show)
@@ -237,6 +245,7 @@ suggestion (Diagnostic {..}) =
   where
     heuristic =
       [ ("stuck_funds", "Give the money another way out: let anyone take the step that pays it, or add a deadline after which someone else can. If the program never holds money there, say so with `balance() == 0` in the loop's invariant.")
+      , ("vacuous_proof", "Compare the condition at this line with those before it: they cannot all be true, so this step always fails. Correct whichever is wrong. If the step is meant to be impossible, ignore this.")
       ]
     failed =
       [ ("insufficient_balance", "Require the obligation before the transfer: `check` it when the amount is received, or transfer only inside an `if` that implies it. If the program already implies it, state how the balance relates to your state in the loop's invariant.")
@@ -305,7 +314,10 @@ diagJson cwd d@(Diagnostic {..}) = do
   cex <- mapM (mapM binding) dg_counterexample
   der <- mapM binding dg_derivation
   stuck <- case dg_status of
-    DS_Possible sfs -> Just <$> mapM stuckJson sfs
+    DS_Possible (PF_StuckFunds sfs) -> Just <$> mapM stuckJson sfs
+    _ -> return Nothing
+  vacuous <- case dg_status of
+    DS_Possible (PF_Vacuous vs) -> Just <$> mapM vacuousJson vs
     _ -> return Nothing
   return $
     object
@@ -326,6 +338,7 @@ diagJson cwd d@(Diagnostic {..}) = do
       , "solverReason" .= dg_solverReason
       , "alternatives" .= dg_alternatives
       , "stuckFunds" .= stuck
+      , "vacuous" .= vacuous
       , "suggestion" .= suggestion d
       ]
   where
@@ -340,6 +353,15 @@ diagJson cwd d@(Diagnostic {..}) = do
           , "needs" .= sf_needs
           , "onlyPayer" .= sf_onlyPayer
           , "waitsAt" .= ats
+          ]
+    vacuousJson (Vacuous {..}) = do
+      at <- locJson cwd False vc_at
+      return $
+        object
+          [ "source" .= at
+          , "label" .= vc_label
+          , "cause" .= vc_cause
+          , "participantModel" .= vc_mode
           ]
     binding (Binding {..}) = do
       at <- maybe (return Null) (locJson cwd False) bi_at

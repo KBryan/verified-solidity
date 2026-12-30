@@ -1,9 +1,6 @@
 # Fix: the honest mode assumes what every sender assumes
 
-Status on 2026-12-30: **implemented** on the branch `fix/honest-senders`, and not reviewed yet.
-The part of the test suite that needs Algorand's `goal` has not run: see [Measurements](#measurements).
-
-> This describes a gap in released versions. It is to be published with the correction, and not before.
+Status on 2026-12-30: **implemented**, and merged in #256.
 
 ## Problem
 
@@ -123,7 +120,7 @@ The small programs that show the rule:
 
 Asking Z3 whether the assumptions on each path can hold together, the last program and `12-agent-coordination` each have one contradiction between assumptions before the change, and none after it.
 
-**Not run**: what comes after verification for Algorand, because Docker could not start `goal`: most goldens of `hs/t/y` and the examples, and 12 of the 222 other tests. The large `verifier.rsh`, which takes 16 minutes, was not run either.
+**Run later, before the merge**: the whole test suite with Algorand's `goal` (1561 tests, all passed), and the large `verifier.rsh`, which verifies in 342 s.
 
 ## Relevant Files
 

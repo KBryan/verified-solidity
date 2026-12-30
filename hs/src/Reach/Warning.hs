@@ -12,9 +12,10 @@ import Data.List.Extra (splitOn)
 import Data.Maybe (fromMaybe)
 import GHC.Generics
 import Reach.AST.Base (ErrorMessageForJson, ErrorSuggestions (..), HasErrorCode (..), SrcLoc, getErrorMessage, makeCompilationError, makeErrorJson, srcloc_line_col)
-import Reach.Diagnostics (DiagStatus (..), Diagnostic (..), fromCompilationError, recordDiagnostic)
+import Reach.Diagnostics (DiagStatus (..), Diagnostic (..), PossibleFault (..), fromCompilationError, recordDiagnostic)
 import Reach.StuckFunds
 import Reach.UnsafeUtil (unsafeIsErrorFormatJson, unsafeTermSupportsColor)
+import Reach.Verify.Vacuity (Vacuous (..))
 import qualified System.Console.Pretty as TC
 import System.IO (hPutStrLn)
 import System.IO.Extra (stderr)
@@ -64,6 +65,8 @@ data Warning
   | -- | The tool, the version found if it says, and the one that is needed
     W_ToolVersion String (Maybe String) String
   | W_SolidityTooLarge CodeSize
+  | -- | Not empty
+    W_Vacuous [Vacuous]
   deriving (Eq, Generic, ErrorMessageForJson)
 
 instance HasErrorCode Warning where
@@ -79,6 +82,7 @@ instance HasErrorCode Warning where
     W_StuckFunds {} -> 7
     W_ToolVersion {} -> 8
     W_SolidityTooLarge {} -> 9
+    W_Vacuous {} -> 10
 
 instance ErrorSuggestions Warning where
   errorSuggestions w = case w of
@@ -123,17 +127,34 @@ instance Show Warning where
       "This compiler is tested with " <> t <> " " <> pinned <> ", but the `" <> t <> "` on your PATH " <> maybe "does not say which version it is" ("is version " <>) found <> ". What it proves or emits can differ."
     W_SolidityTooLarge cs ->
       "This contract is too large to deploy on Ethereum: " <> show cs <> ". Only a network that allows larger contracts will accept it."
+    W_Vacuous vs -> "Some proofs hold only because a step can never succeed:\n" <> showVacuous vs <> "What follows was proved about something that cannot happen. The lack of this warning is not a proof that a step can succeed."
 
--- | One line for each account. `getErrorMessage` cuts long messages short, so
--- this leaves out what would not fit; the reports have it all.
-showStuckFunds :: [StuckFunds] -> String
-showStuckFunds sfs0 = concat shown <> rest
+-- | `getErrorMessage` cuts long messages short, so this leaves out the lines
+-- that would not fit; the reports have them all.
+showSome :: Int -> [String] -> String
+showSome room ls = concat shown <> rest
   where
-    ls = map line sfs0
-    shown = map snd $ takeWhile ((<= 310) . fst) $ zip (scanl1 (+) $ map length ls) ls
+    shown = map snd $ takeWhile ((<= room) . fst) $ zip (scanl1 (+) $ map length ls) ls
     rest = case length ls - length shown of
       0 -> ""
-      n -> " * and " <> show n <> " more, listed by --diagnostics and in verify.json\n"
+      n -> " * " <> (if null shown then "" else "and ") <> show n <> (if null shown then "" else " more") <> ", listed by --diagnostics and in verify.json\n"
+
+-- | One line for each claim that contradicts what comes before it
+showVacuous :: [Vacuous] -> String
+showVacuous = showSome 220 . map line
+  where
+    line (Vacuous {..}) =
+      let place = case srcloc_line_col vc_at of
+            l : _ -> "line " <> show l
+            _ -> "some step"
+          name = maybe "" (\m -> ", " <> show m) vc_label
+          who = if vc_honest then " This is when all participants are honest." else ""
+       in " * After " <> place <> name <> ": the conditions up to there cannot all be true." <> who <> "\n"
+
+-- | One line for each account
+showStuckFunds :: [StuckFunds] -> String
+showStuckFunds = showSome 310 . map line
+  where
     line (StuckFunds {..}) =
       let money = maybe "its network tokens" (\t -> if ' ' `elem` t then t else "its " <> named t) sf_currency
           who = case sf_needs of
@@ -161,7 +182,13 @@ emitWarning at d = do
       diag
         { dg_phase = "analysis"
         , dg_category = "stuck_funds"
-        , dg_status = DS_Possible sfs
+        , dg_status = DS_Possible $ PF_StuckFunds sfs
+        }
+    W_Vacuous vs ->
+      diag
+        { dg_phase = "verification"
+        , dg_category = "vacuous_proof"
+        , dg_status = DS_Possible $ PF_Vacuous vs
         }
     -- It is about the installation, and the program may be right.
     W_ToolVersion {} ->
