@@ -155,7 +155,7 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
   A random `Address` is an account without ether.
   It is never a contract, and never one of the first 65,536 addresses, so these tests say nothing about the address 0.
   For now, the programs can have only `api` functions after their first step.
-  `examples/spending-limit-verum/index.test.verum` is an example.
+  See @{seclink("guide-verum-tests")}.
   Tests are not a proof.
 
 + The environment variable `{!cmd} REACH_DEBUG`, if set to any non-empty value, enables debug messages from the Reach compiler, which will appear in the console.

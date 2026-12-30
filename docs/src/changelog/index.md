@@ -6,6 +6,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
++ 2026/12/30: Added a page on tests that are written in Verum (@{seclink("guide-verum-tests")}).
 + 2026/12/30: `reachc --test` also runs tests on random values: a test with parameters is one; see [its options](##ref-usage-compile).
 
 ## 0.1.20: 2026/12
