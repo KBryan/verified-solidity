@@ -445,11 +445,14 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/provers
       - uses: ./.github/actions/compiler
+      - *foundry
+      - *foundry-again
 
       # docs/Learn-Verum.html, which static.yml publishes: each program that it
       # labels "Verified" verifies with that number of theorems, each that it
-      # labels "Refused" is refused for the reason it shows, and links resolve.
-      # The self-test first shows that a wrong label or reason is noticed.
+      # labels "Refused" is refused for the reason it shows, the tests that it
+      # labels "Passed" pass, and links resolve.
+      # The self-test first shows that a wrong label, reason or contract is noticed.
       - name: Check the programs and the links of the guide
         run: |
           scripts/check-learn-verum.py --self-test
