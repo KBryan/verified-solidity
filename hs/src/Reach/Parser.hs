@@ -39,7 +39,7 @@ import Reach.PackageImport
 import Reach.Rmo (RmoError (..), isRmoPath, lowerRmo)
 import Reach.Texty
 import Reach.Util
-import Reach.Verum (VerumError (..), isVerumPath, lowerVerum)
+import Reach.Verum (VerumError (..), isVerumPath, isVerumTestPath, lowerVerum)
 import System.Directory
 import System.FilePath
 import System.IO.Error
@@ -83,6 +83,7 @@ data ParserError
   | Err_Parse_Rmo String
   | Err_Parse_Verum String
   | Err_Parse_NotVerum GatherContext FilePath FilePath
+  | Err_Parse_VerumTest GatherContext FilePath
   deriving (Generic, Eq, ErrorMessageForJson, ErrorSuggestions)
 
 instance HasErrorCode ParserError where
@@ -109,6 +110,7 @@ instance HasErrorCode ParserError where
     Err_Parse_Rmo {} -> 13
     Err_Parse_Verum {} -> 14
     Err_Parse_NotVerum {} -> 15
+    Err_Parse_VerumTest {} -> 16
 
 --- FIXME implement a custom show that is useful
 instance Show ParserError where
@@ -147,6 +149,10 @@ instance Show ParserError where
     where
       -- A package need not name its file.
       which = if takeFileName file `isSuffixOf` raw then "" else ", which is the file `" <> takeFileName file <> "`"
+  show (Err_Parse_VerumTest GatherTop raw) =
+    "`" <> raw <> "` is a file of tests, and not a program. Run the tests with `reachc --test " <> raw <> "`"
+  show (Err_Parse_VerumTest GatherNotTop raw) =
+    "The import `" <> raw <> "` is a file of tests, which a program cannot import. Move the code that they share to another file"
 
 --- Helpers
 parseIdent :: SrcLoc -> JSIdent -> (SrcLoc, String)
@@ -330,6 +336,9 @@ gatherDeps_file gctxt raw = do
   -- Every file but the standard library comes through here, whoever imports it.
   when (e_verumOnly && not (isVerumPath src_abs)) $
     expect_thrown e_at (Err_Parse_NotVerum gctxt raw src_abs)
+  -- They use functions that only `reachc --test` has.
+  when (isVerumTestPath src_abs) $
+    expect_thrown e_at (Err_Parse_VerumTest gctxt raw)
   let no_stdlib = impossible $ "gatherDeps_file: source file became stdlib"
   let ret_key = \case
         ReachSourceFile x -> x
