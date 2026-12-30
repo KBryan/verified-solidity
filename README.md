@@ -64,6 +64,8 @@ Verified means that specific claims were proved, not that the contract is safe.
 
 See [What Verum guarantees](docs/src/guide/verum-guarantees/index.md).
 
+If a false claim verifies, or the output differs from the verified program, [report it privately](SECURITY.md).
+
 An experiment, [`verum-hunt`](docs/src/guide/verum-hunt/index.md), looks for bugs in contracts that are already deployed, by comparing them with a proved Verum program.
 It found 5 of 19 known mistakes in contracts that others chose, so do not use it to decide that a contract is safe.
 
