@@ -1262,6 +1262,17 @@ doConcat dv x y = do
 getBalance :: Doc -> App Doc
 getBalance tok = solTokenCall "tokenBalanceOf" [tok, "address(this)"]
 
+-- The most that a raw call spends between its gas check and the gas it forwards,
+-- at the prices of Amsterdam: cold target 3000 (EIP-8038), its delegated code
+-- another 3000 (EIP-7702), value transfer 11300, and 2700 for a few opcodes and
+-- a margin. Earlier forks charge less (2600, 2600 and 9000 from Prague). A fork
+-- that makes the sum larger than this lets a caller give the callee too little
+-- gas again; examples/sha256-rawcall tests it at the prices of several forks.
+-- Not counted: the charge for paying an account that does not exist, which has
+-- no code to run out of gas.
+rawCallOverhead :: Integer
+rawCallOverhead = 20000
+
 instance SolStmts DLStmt where
   solS = \case
     DL_Nop _ -> return $ mempty
@@ -1380,9 +1391,8 @@ instance SolStmts DLStmt where
       err_msg <- solRequireMsgAt at fs $ "remote " <> f <> " failed"
       -- A raw call forwards exactly `gas`, or reverts so that nothing it did is
       -- kept. EIP-150 forwards at most 63/64 of the gas left, so before the CALL
-      -- at least gas + gas/63 + 1 must remain beyond the CALL's own charge: cold
-      -- target 2600 (EIP-2929), its delegated code 2600 (EIP-7702), value
-      -- transfer 9000, and a few opcodes. The check comes after calldata is in
+      -- at least gas + gas/63 + 1 must remain beyond the CALL's own charge,
+      -- which is `rawCallOverhead`. The check comes after calldata is in
       -- memory, whose expansion grows with its length. Afterwards, a failure
       -- with at most gas/63 left may have been the 63/64 cap, so it reverts too.
       (rawPre, rawPost) <- case mgas' of
@@ -1401,7 +1411,7 @@ instance SolStmts DLStmt where
               nnTokRecvZero
           pre_ <-
             solRequireS (solRequireMsgAt at fs "rawCall: insufficient gas to forward") $
-              "gasleft() >=" <+> g <+> "+" <+> g63 <+> "+ 1 + 14500"
+              "gasleft() >=" <+> g <+> "+" <+> g63 <+> "+ 1 +" <+> pretty rawCallOverhead
           post <-
             solRequireS (solRequireMsgAt at fs "rawCall: gas cap reached") $
               v_succ <+> "|| gasleft() >" <+> g63
