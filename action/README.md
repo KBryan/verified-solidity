@@ -41,7 +41,7 @@ The Solidity, ABI and report are in `build/` next to the program, for your tests
 |---|---|
 | `programs` | One path or glob on each line |
 | `version` | The version of `reachc`. The default is the last in [`releases.txt`](releases.txt), which has a checksum for each version |
-| `installer-sha256` | The checksum of `install.sh`, for a version that is not in that file. **Such a version can have accepted false claims** |
+| `installer-sha256` | The checksum of `install.sh`, for a version that is not in that file. **Such a version can have accepted false claims, or emitted wrong contracts** |
 | `allow-assumptions` | Assumptions that you have reviewed, such as `evmRead 0x100`, one on each line, as the summary shows them |
 | `verum-only` | `false` lets a `.verum` program import `.rsh` files, where Verum's rules do not apply |
 
