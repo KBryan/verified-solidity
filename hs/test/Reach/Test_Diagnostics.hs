@@ -153,6 +153,16 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       -- In the file that has the import, not the one that was compiled
       e .:. "source" .:. "excerpt" `shouldBe` str "import \"verum_helper_interface.rsh\" (I)"
     length (errorsOf d) `shouldBe` 1
+  it "says how to run a file of tests" $ do
+    let f = "t/verum-test/forms.test.verum"
+    (ec, d, arts) <- compileWith [] [] f
+    (ec, arts) `shouldBe` (ExitFailure 1, [])
+    d .:. "outcome" `shouldBe` str "rejected"
+    e <- theError d
+    (e .:. "code", e .:. "category") `shouldBe` (str "RP0016", str "import")
+    case e .:. "message" of
+      String m -> T.unpack m `shouldSatisfy` (("reachc --test " <> f) `isInfixOf`)
+      v -> expectationFailure $ "no message: " <> show v
   it "reports a verified program with no errors" $ do
     (ec, d, arts) <- compileWith [] [] $ playground </> "merchant-treasury/index.verum"
     ec `shouldBe` ExitSuccess

@@ -3541,6 +3541,21 @@ import "helpers.verum" (triple)
 
 If you need the other file, compile without `--verum-only`, and review that file as Reach.
 
+## {#RP0016} RP0016
+
+This error indicates that you are compiling, or importing, a file of tests as if it were a program.
+A file whose name ends with `.test.verum` has tests, which use functions that programs do not have, such as `deploy` and `refused`.
+
+You can fix this error by running the tests:
+
+```cmd
+$ reachc --test index.test.verum
+```
+
+This verifies the programs that the tests import, and then tests the contracts; see [its options](##ref-usage-compile).
+To compile a program, give its own file, such as `index.verum`.
+If a program needs code from a file of tests, move that code to a `.verum` file with another name, and import it from there.
+
 ## {#RX0000} RX0000
 
 This error indicates that you are trying to inspect or use the value produced from `{!rsh} forall`
