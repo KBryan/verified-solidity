@@ -1,0 +1,45 @@
+verum 0.1
+// What tests in Verum can use of a program: see forms.test.verum.
+
+type Amount = UInt
+type Pair = (UInt, Address)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { secret: Digest, name: Bytes(5), pair: Pair, on: Bool }
+  api User by anyone {
+    keep: (Amount) -> ()
+    swap: (Pair) -> (Address, UInt)
+    open: (UInt, Bool) -> Digest
+    greet: (Bytes(5)) -> Bytes(5)
+  }
+  api Admin by Owner { stop: () -> Bool }
+  view Look { kept: (Address) -> UInt, plus: (Address, UInt) -> UInt, name: Bytes(5), who: Address }
+
+  at Owner { let (secret, name, pair, on) = reveal((interact.secret, interact.name, interact.pair, interact.on)) }
+  Owner publishes (secret, name, pair, on)
+    checking { check(on, "it must be on") } {
+    let (first, whom) = pair
+    Look.name = name
+    Look.who = whom
+    let keeps = Map.new(UInt)
+    let keptBy = fn(a: Address) => fromSome(keeps[a], first)
+    Look.kept = keptBy
+    Look.plus = fn(a: Address, n: UInt) => if n < 100 { keptBy(a) % 100 + n } else { 0 }
+    reduce (going = true)
+      invariant balance() == 0
+      while going {
+        on api User.keep(n) as k { keeps[this] = n; k(()); next true }
+        on api User.swap(p) as k {
+          let (n, a) = p
+          k((a, n))
+          next true
+        }
+        on api User.open(salt, b)
+          checking { check(digest(salt, b) == secret) }
+          as k { k(digest(salt)); next true }
+        on api User.greet(b) as k { k(b); next true }
+        on api Admin.stop() as k { k(true); next false }
+      }
+  }
+}

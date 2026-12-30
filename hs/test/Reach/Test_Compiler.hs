@@ -143,7 +143,8 @@ goldenTests subdir expect =
   withCurrentDirectory subdir $ do
     -- .rmo and .verum programs are lowered to .rsh by the parser, so they share the goldens.
     fs <- findByExtension [".rsh", ".rmo", ".verum"] "."
-    let fs' = filter (not . (".reach" `isInfixOf`)) fs
+    -- Tests are not programs: scripts/check-verum-tests.py runs them.
+    let fs' = filter (\f -> not $ ".reach" `isInfixOf` f || ".test.verum" `isSuffixOf` f) fs
     cwd <- getCurrentDirectory
     let cmd r n = ["diff", "-u", r, n]
     let mkTest fp = do

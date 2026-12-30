@@ -19,6 +19,7 @@ import Reach.Diagnostics
 import Reach.Report
 import Reach.Reproduce
 import Reach.Version
+import Reach.VerumTest
 import Safe
 import System.Directory
 import System.Environment
@@ -72,10 +73,12 @@ main = do
             print x
             exitWith $ ExitFailure 1
     exitSuccess
-  -- It takes other options, and exits with other codes, than a compile.
-  let isReproduce a = a == "--reproduce" || "--reproduce=" `isPrefixOf` a
-  when (any isReproduce $ takeWhile (/= "--") rawArgs) $
+  -- These take other options, and exit with other codes, than a compile.
+  let isCommand c a = a == c || (c <> "=") `isPrefixOf` a
+  when (any (isCommand "--reproduce") $ takeWhile (/= "--") rawArgs) $
     reproduceMain versionCliDisp
+  when (any (isCommand "--test") $ takeWhile (/= "--") rawArgs) $
+    verumTestMain versionCliDisp
   args@CompilerToolArgs {..} <- getCompilerArgs versionCliDisp
   let CompilerOpts {..} = cta_co
   let ccSource = co_source

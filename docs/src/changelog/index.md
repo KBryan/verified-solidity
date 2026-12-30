@@ -4,6 +4,24 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## 0.1.20: 2026/12
+
+This version corrects a mistake in the compiler for Ethereum: a contract that makes a raw call could give the callee less gas than the program asked for.
+**Contracts that are already deployed keep the problem.**
+Versions 0.1.14 to 0.1.19 have it.
+
+You are affected if your program pays with `{!rsh} Contract.rawCall`, as in `{!rsh} Contract.rawCall(target).pay(amount)(data, gas)`, also in a `.rsh` file that a `.verum` program imports.
+Other programs are not affected.
+If yours is, compile it again with this version and replace the contract.
+It matters most if the contract uses something up even when the call fails, such as a signature or an allowance.
+
++ 2026/12/29: **Security:** On Ethereum, `{!rsh} Contract.rawCall` could give the callee less gas than the program asked for.
+  Whoever sends the transaction could choose a gas limit for which the contract went on, but the callee got less, by about 60 gas on Osaka and 3,100 on Amsterdam, if the call paid a cold account that delegates to other code (EIP-7702).
+  The callee could then fail where it should have succeeded.
+  On Amsterdam, which costs more, a payment to any cold contract is affected too.
+  The contract now keeps 20,000 gas for the call itself, and not 14,500, so a transaction needs up to 5,500 more gas.
++ 2026/12/29: Added `reachc --test FILE.test.verum`, which runs tests that are written in Verum on the emitted contract, with Foundry; see [its options](##ref-usage-compile).
+
 ## 0.1.19: 2026/12
 
 This version corrects three mistakes in the compiler for Algorand.
