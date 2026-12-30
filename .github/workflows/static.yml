@@ -1,4 +1,4 @@
-# Publishes docs/Learn-Verum.html, and nothing else, to GitHub Pages
+# Publishes docs/Learn-Verum.html, and two files for AI agents, to GitHub Pages
 name: Deploy the Verum guide to Pages
 
 on:
@@ -6,6 +6,8 @@ on:
     branches: ["main"]
     paths:
       - "docs/Learn-Verum.html"
+      - "docs/llms.txt"
+      - "agent-skills/verum/context.md"
       - ".github/workflows/static.yml"
 
   # Allows you to run this workflow manually from the Actions tab
@@ -39,6 +41,8 @@ jobs:
         run: |
           mkdir _site
           cp docs/Learn-Verum.html _site/index.html
+          cp docs/llms.txt _site/llms.txt
+          cp agent-skills/verum/context.md _site/verum-context.md
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:

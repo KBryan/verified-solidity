@@ -513,6 +513,7 @@ Emit an event instead.
    ```
 
    Drop the last condition if you call other contracts or accept tokens, and review the list instead.
+   On GitHub, [an action](@{REPO}/tree/main/action) does this with a pinned release, and fails on any assumption that you have not allowed by name.
 3. Use the same settings in your own tooling: solc 0.8.26, `evm_version = "paris"`, and the optimizer on. Large contracts exceed the 24 KB limit without it.
 4. Run the Foundry tests against the exact `.sol` you will deploy.
 5. Deploy to a testnet, read every `View`, and take every path to `exit()`, including the timeouts.

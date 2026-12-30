@@ -95,6 +95,15 @@ spec_verumTest = describe "Tests in Verum" $ do
       Left e -> expectationFailure $ show e
       Right t -> tr_solidity t `shouldSatisfy` (not . ("evil" `isInfixOf`))
 
+  it "say which random values they are for" $
+    case whole ["verum 0.1", "import \"jar.verum\" as Jar", "fn test_a(n: { m: UInt | m > 3 }, p: (Bool, Address)) { expect(true, \"x\") }"] of
+      Left e -> expectationFailure $ show e
+      Right (Translated {..}) -> do
+        map te_params tr_tests `shouldBe` [[("n", TyUInt), ("p", TyTuple [TyBool, TyAddress])]]
+        tr_solidity `shouldSatisfy` ("function test_0(uint256 v0, bool v1, address v2) public" `isInfixOf`)
+        tr_solidity `shouldSatisfy` ("vm.assume((v0 > uint256(3)));" `isInfixOf`)
+        tr_solidity `shouldSatisfy` ("_given(v2);" `isInfixOf`)
+
   it "refuse what they do not support, with its line" $
     forM_
       [ ("start() |> balance", "`|>`")
@@ -143,10 +152,18 @@ spec_verumTest = describe "Tests in Verum" $ do
     refusedAt 3 "is never called" $ file ["fn tset_a() { expect(true, \"x\") }", ok]
     refusedAt 3 "calls itself" $ file ["fn f() { f() }", "fn test_a() { f(); expect(true, \"x\") }"]
     refusedAt 3 "is a test, so no function can call it" $ file [ok, "fn test_b() { test_ok(); expect(true, \"x\") }"]
-    refusedAt 3 "parameters is not supported yet" $ file ["fn test_a(n: UInt) { expect(n == n, \"x\") }"]
+    refusedAt 3 "needs a type" $ file ["fn test_a(n) { expect(n == n, \"x\") }"]
+    refusedAt 3 "no random values" $ file ["fn test_a(a: App) { expect(true, \"x\") }"]
+    refusedAt 3 "no random values" $ file ["fn test_a(a: (), n: UInt) { expect(true, \"x\") }"]
+    -- A condition that was ignored would look as if it held.
+    refusedAt 3 "a refinement is not supported here" $ file ["fn test_a(p: ({ n: UInt | n > 1 }, UInt)) { expect(true, \"x\") }"]
+    refusedAt 3 "a refinement is not supported here" $ file ["fn test_a(p: { q: { n: UInt | n > 1 } | q > 2 }) { expect(true, \"x\") }"]
+    refusedAt 3 "only be used in the body" $ file ["fn test_a(n: { n: UInt | n > now() }) { expect(true, \"x\") }"]
+    refusedAt 3 "must be Bool" $ file ["fn test_a(n: { n: UInt | n + 1 }) { expect(true, \"x\") }"]
+    refusedAt 3 "is not bound" $ file ["fn test_a(a: { n: UInt | n > b }, b: UInt) { expect(true, \"x\") }"]
     refusedAt 4 "already the name" $ file [ok, "fn test_ok() { expect(true, \"x\") }"]
     refusedAt 3 "only imports, `let` and functions" $ file ["type T = UInt", ok]
-    refusedAt 3 "can only be used in a function" $ file ["let t = now()", ok]
+    refusedAt 3 "can only be used in the body of a function" $ file ["let t = now()", ok]
     refusedAt 3 "is not bound" $ file ["let unused = missing", ok]
     refusedAt 3 "a refinement is not supported here" $ file ["fn f(n: { n: UInt | n > 1 }) { () }", "fn test_a() { f(0); expect(true, \"x\") }"]
     refusedAt 1 "nothing to test" $ whole ["verum 0.1", ok]

@@ -239,4 +239,7 @@ Reach's step builders (`.publish`, `.pay`, `.only`, `.timeout` and the rest), `c
 
 + Reach has no `max` or `min` on two numbers; write `if a > b { a } else { b }`.
 + `Map.sum` can be called, but not proved; use [a sum that stops at `UInt.max`](##vsp-map-invariants).
++ There is no unit for ether: write amounts in wei, so 1 ether is `1_000_000_000_000_000_000`.
++ A view cannot be set inside a `reduce` case.
+  To show a number that changes, set a view before the `reduce` that reads a `Map`: it always shows the current entry, as `owed` does in `examples/verum/14-pull-auction`.
 + A type that is imported cannot be used in a `participant`, `api`, `view` or `events` declaration; declare it again in that file.

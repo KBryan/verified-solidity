@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Measure how reliably an AI agent repairs a rejected Verum program.
 
-usage: verum-agent-repair.py --runs N --model MODEL --out DIR [--task CONTRACT]... [--jobs N]
+usage: verum-agent-repair.py --runs N --model MODEL --out DIR [--task CONTRACT]... [--jobs N] [--docs guides|context]
        verum-agent-repair.py --self-test
 
 Each task is one playground contract with one mistake. The agent is given the
 program without comments, the compiler's JSON, the contract's requirements and
-the Verum guides, and answers with a whole program, at most 5 times. A repair
+the Verum guides (or, with --docs context, only agent-skills/verum/context.md), and answers with a whole program, at most 5 times. A repair
 succeeds only if the program verifies, its functions are unchanged, no guarantee
 is weaker, and it passes the behavioural and differential tests, which the agent
 never sees. Everything is recorded in DIR.
@@ -211,9 +211,18 @@ def ask(command, prompt, cwd, seconds):
     return last["result"], last.get("total_cost_usd") or 0, sorted(last.get("modelUsage") or {})
 
 
-def prompt_for(contract, attempts):
-    guide = "\n\n".join("<document name=%s>\n%s\n</document>" % (json.dumps(n), read(ROOT, "docs/src/guide", n, "index.md"))
-                        for n in ("verum", "verum-reference", "verum-agents"))
+def documents(docs, contract):
+    if docs == "context":
+        # Three tasks are also examples in this file, which would be the answer.
+        parts = re.split(r"(?m)^(?=## )", read(ROOT, "agent-skills", "verum", "context.md"))
+        texts = [("verum-context", "".join(p for p in parts if "examples/verum/%s/index.verum`](" % contract not in p))]
+    else:
+        texts = [(n, read(ROOT, "docs/src/guide", n, "index.md")) for n in ("verum", "verum-reference", "verum-agents")]
+    return "\n\n".join("<document name=%s>\n%s\n</document>" % (json.dumps(n), t) for n, t in texts)
+
+
+def prompt_for(contract, attempts, docs="guides"):
+    guide = documents(docs, contract)
     tries = "\n\n".join("<attempt number=\"%d\">\n<program>\n%s</program>\n<diagnostics>\n%s\n</diagnostics>\n</attempt>"
                         % (i, src, json.dumps(doc, indent=1)) for i, (src, doc) in enumerate(attempts))
     return ("%s\n\n<requirements>\n%s\n</requirements>\n\n%s\n\nAttempt 0 is the program as it was given to you. The compiler "
@@ -234,12 +243,12 @@ def save(path, value):
     os.replace(path + ".tmp", path)
 
 
-def session(contract, run, command, out, playground, reachc):
+def session(contract, run, command, out, playground, reachc, docs="guides"):
     """Runs one session and records it. It counts as `incomplete` until it ends."""
     d = os.path.join(out, contract, "run-%d" % run)
     os.makedirs(d)
     result = {"contract": contract, "run": run, "outcome": "incomplete", "reason": "it did not end",
-              "answers": 0, "cost_usd": 0, "models": []}
+              "answers": 0, "cost_usd": 0, "models": [], "docs": docs}
     save(os.path.join(d, "result.json"), result)
     work = tempfile.mkdtemp(prefix="verum-repair-")
     began = time.time()
@@ -256,7 +265,7 @@ def session(contract, run, command, out, playground, reachc):
         cwd = os.path.join(work, "agent")
         os.makedirs(cwd)
         for n in range(1, MAX_ATTEMPTS + 1):
-            text, cost, models = ask(command, prompt_for(contract, attempts), cwd, MAX_SECONDS - (time.time() - began))
+            text, cost, models = ask(command, prompt_for(contract, attempts, docs), cwd, MAX_SECONDS - (time.time() - began))
             result.update(answers=n, cost_usd=round(result["cost_usd"] + cost, 6), models=models)
             save(os.path.join(d, "answer-%d.md" % n), text)
             answer = program_in(text)
@@ -323,12 +332,12 @@ def build_playground(work):
     return out
 
 
-def run_all(contracts, runs, command, out, playground, jobs=1):
+def run_all(contracts, runs, command, out, playground, jobs=1, docs="guides"):
     planned = [(c, r) for r in range(1, runs + 1) for c in contracts]
     reachc = guards.find_reachc()
     pool = ThreadPoolExecutor(jobs)
     try:
-        for f in as_completed([pool.submit(session, c, r, command, out, playground, reachc) for c, r in planned]):
+        for f in as_completed([pool.submit(session, c, r, command, out, playground, reachc, docs) for c, r in planned]):
             res = f.result()
             print("%-10s %s run %d: %s" % (res["outcome"], res["contract"], res["run"], res["reason"]), flush=True)
     finally:
@@ -378,6 +387,11 @@ def self_test():
             good, broken = task_programs(c)
             assert "//" not in good and good != broken
             assert requirements(c) and "Test`" not in requirements(c)
+            # The agent must not read the solution of its own task
+            for docs in "guides", "context":
+                assert good.strip() not in without_comments(documents(docs, c)), (c, docs)
+            shown = "examples/verum/%s/index.verum`](" % c
+            assert shown not in documents("context", c) and "# Error index" in documents("context", c)
             doc, _ = guards.compile_program(reachc, broken, os.path.join(work, "t-" + c))
             assert doc["outcome"] == "rejected", (c, doc["outcome"])
             print("ok   %s: rejected, %s" % (c, doc["diagnostics"][0]["category"]))
@@ -489,6 +503,7 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--jobs", type=int, default=1, help="sessions at a time")
     ap.add_argument("--task", action="append", choices=sorted(TASKS))
+    ap.add_argument("--docs", choices=["guides", "context"], default="guides", help="what the agent reads")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
@@ -504,7 +519,7 @@ def main():
     os.makedirs(a.out)
     work = tempfile.mkdtemp(prefix="verum-repair-")
     try:
-        s = run_all(contracts, a.runs, claude(a.model), a.out, build_playground(work), a.jobs)
+        s = run_all(contracts, a.runs, claude(a.model), a.out, build_playground(work), a.jobs, a.docs)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     print(json.dumps({k: v for k, v in s.items() if k != "results"}, indent=2))

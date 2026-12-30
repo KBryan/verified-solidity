@@ -48,7 +48,7 @@ d = json.loads(r.stdout)
 next(iter(d.values()))["test_results"].popitem()
 print(json.dumps(d))
 sys.exit(r.returncode)
-""", "ran 6 tests, and not the 7"),
+""", "ran 8 tests, and not the 9"),
     "forge crashes": ("forge", "os.kill(os.getpid(), 9)", "gave no results"),
     "forge says nothing": ("forge", "sys.exit(0)", "gave no results"),
     "forge skips a test": ("forge", """
@@ -59,6 +59,10 @@ print(r.stdout.decode().replace('"Success"', '"Skipped"', 1))
 subprocess.run([REAL] + sys.argv[1:])
 sys.exit(1)
 """, "does not fit its results"),
+    "forge tries fewer random values": ("forge", """
+r = subprocess.run([REAL] + sys.argv[1:], stdout=subprocess.PIPE)
+print(r.stdout.decode().replace('"runs":256', '"runs":255', 1))
+""", "with each of its random values"),
     "solc gives other bytecode": ("solc", """
 if "--standard-json" not in sys.argv:
     os.execv(REAL, [REAL] + sys.argv[1:])
@@ -82,8 +86,8 @@ def reachc():
                           stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
 
 
-def run(compiler, path, env=None):
-    r = subprocess.run([compiler, "--test", path], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+def run(compiler, path, env=None, args=()):
+    r = subprocess.run([compiler, "--test", path, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                        universal_newlines=True, timeout=600, env=dict(os.environ, **(env or {})))
     return r.returncode, r.stdout
 
@@ -124,16 +128,16 @@ def self_test(compiler):
     with tempfile.TemporaryDirectory() as tmp:
         cases = []
 
-        def case(name, code, says, change=None, tests=None, tool=None, env=None):
+        def case(name, code, says, change=None, tests=None, tool=None, env=None, args=()):
             work = os.path.join(tmp, "case %d" % len(cases))  # with a space
             path = copy(work, change, tests)
             if tool:
                 env = stand_in(work, *tool)
-            cases.append((name, path, env, code, says))
+            cases.append((name, path, env, code, says, args))
 
-        case("nothing is wrong", 0, "7 of 7 tests passed")
+        case("nothing is wrong", 0, "9 of 9 tests passed")
         # `ffi` stays off, and a filter from elsewhere leaves no test out.
-        case("settings from elsewhere", 0, "7 of 7 tests passed", env={"FOUNDRY_FFI": "true", "FOUNDRY_MATCH_TEST": "none"})
+        case("settings from elsewhere", 0, "9 of 9 tests passed", env={"FOUNDRY_FFI": "true", "FOUNDRY_MATCH_TEST": "none"})
         for name, (a, b, code, says) in FAULTS.items():
             case(name, code, says if code == 2 else "FAIL  " + says, change=(a, b))
         for name, (tool, code, says) in TOOLS.items():
@@ -148,15 +152,35 @@ def self_test(compiler):
              tests=("spend(app, 30) == limit - 30", "spend(app, 101) == 0"))
         case("a mistake in the test's arithmetic", 1, "in the test itself",
              tests=("limit - 30", "limit - 101"))
+        amount = ("caller: { a: Address | a != spender }, amount: UInt", "caller: { a: Address | a != spender }, amount: { n: UInt | n > 6 }")
+        case("random values are named", 1, "with amount = ", tests=(
+            amount[0] + ") {", amount[1] + ") {\n  expect(amount < 7, \"it is small\")"))
+        case("a random account can be a known one", 1, "with caller = account \"spender\"", tests=(
+            "a != spender }, amount: UInt) {", "a == spender }, amount: UInt) {"))
+        case("no value fits", 1, "too few random values fit", tests=(amount[0], amount[1].replace("n > 6", "n > 6 and n < 6")))
+        case("other numbers of values", 0, "Tests with parameters had 20 random values each, from seed 9.", args=("--runs", "20", "--seed", "9"))
+        case("no values", 2, "from 1 to 1000000", args=("--runs", "0"))
+        # Without a smallest value, what is printed depends on the seed only.
+        parity = ("first: { n: UInt | n <= limit }, second: { n: UInt | n <= limit }) {",
+                  "first: { n: UInt | n <= limit }, second: { n: UInt | n <= limit }, any: Digest) {\n  expect(any == digest(1), \"no\")")
+        again = [len(cases) + i for i in range(3)]
+        for seed in ("1", "1", "2"):
+            case("a failure with seed " + seed, 1, "with any = 0x", tests=parity, args=("--seed", seed))
         failed = 0
+        seen = []
         with concurrent.futures.ThreadPoolExecutor(JOBS) as pool:
-            for (name, _, _, code, says), (got, text) in zip(cases, pool.map(lambda c: run(compiler, c[1], c[2]), cases)):
+            for (name, _, _, code, says, _), (got, text) in zip(cases, pool.map(lambda c: run(compiler, c[1], c[2], c[5]), cases)):
+                seen.append([ln for ln in text.split("\n") if ln.startswith("      with ")])
                 ok = got == code and says in text
                 failed += not ok
                 print("%s %s" % ("ok  " if ok else "FAIL", name))
                 if not ok:
                     print("expected exit %d and %r, got exit %d and:\n%s" % (code, says, got, text))
-        print("%d of %d checks passed" % (len(cases) - failed, len(cases)))
+        a, b, _ = [seen[i] for i in again]
+        if not a or a != b:
+            failed += 1
+            print("FAIL the same seed gives the same values: %r and %r" % (a, b))
+        print("%d of %d checks passed" % (len(cases) + 1 - failed, len(cases) + 1))
         return 1 if failed else 0
 
 

@@ -4,6 +4,10 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2026/12/30: `reachc --test` also runs tests on random values: a test with parameters is one; see [its options](##ref-usage-compile).
+
 ## 0.1.20: 2026/12
 
 This version corrects a mistake in the compiler for Ethereum: a contract that makes a raw call could give the callee less gas than the program asked for.
