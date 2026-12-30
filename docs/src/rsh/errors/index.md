@@ -3810,6 +3810,39 @@ This warning indicates that a contract is too large to deploy on Ethereum, as @{
 Only a network that allows larger contracts will accept it, such as a local one that is told to.
 The compiler tries several settings for `solc`, and uses the one that gives the smallest contract.
 
+## {#RW0010} RW0010
+
+This warning indicates that a step of your program can never succeed, so what the verifier proved about it says nothing.
+
+From conditions that contradict each other, anything follows.
+If a step requires `n > 5` and then `n < 3`, every later claim in it is proved, whatever it says.
+The warning names the first condition that cannot be true together with those before it.
+Those can be other conditions in the step, or a loop's invariant.
+
+If it says that this is when all participants are honest, the conditions are in one participant's own local code.
+Then that participant can never publish there, unless they change their code.
+
+It does not change what is proved or emitted.
+`--diagnostics` and `verify.json` have the same information for tools.
+**A program without this warning can still have such a step**; @{seclink("guide-verum-guarantees-vacuous")} lists what it misses.
+
+### Problematic code:
+
+```reach
+check(n > 5, "large enough");
+check(n < 3, "small enough");   // Never true here
+assert(n == 1000);              // Proved, but about nothing
+```
+
+### Correct code:
+
+```reach
+check(n > 5, "large enough");
+check(n < 30, "small enough");
+```
+
+If a step is meant to be impossible, as with `{!rsh} check(false)`, you can ignore the warning.
+
 ## {#RV0000} RV0000
 
 This error indicates your program has failed verification.

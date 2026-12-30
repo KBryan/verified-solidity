@@ -99,6 +99,12 @@ In that case there is no `verify.json` either.
   It is not a proof, and `vr_verified` does not depend on it.
   It is `[]` if the compiler found none, which does not mean that there are none, and `null` if the program did not verify.
   Each entry has `sf_currency` (`"network"`, or the token's name), `sf_needs` (the account without which nothing is paid out, or `null` if no step pays out), `sf_onlyPayer` (whether nobody else pays in) and `sf_at` (where the program waits).
++ `vr_vacuous` — conditions that contradict what comes before them, as warning @{seclink("RW0010")} describes.
+  What follows such a condition was proved about something that cannot happen.
+  `vr_verified` does not depend on it.
+  It is `[]` if the compiler found none, which is not a proof that every step can succeed, and `null` if the program did not verify or the search did not finish.
+  Each entry has `at`, `label` (the condition's message, or `null`), `cause` (`assume`, `enforce`, `require` or `invariant`) and `mode` (the connector, and who is honest).
++ `vr_vacuousUndecided` — on how many paths the solver could not say whether they are possible, or `null` where `vr_vacuous` is.
 + `vr_schemaVersion` — the version of this format, now `"1.0"`.
   A new field does not change it; renaming or removing a field, or changing what one means, does.
   Reports without it were made by 0.1.14 or older, and do not have the fields below.
