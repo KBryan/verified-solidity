@@ -11,16 +11,16 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const v53 = selfAddress("C", True, 23 )();
+  const addr1/56 = <a publication>;
   //    ^ could = <abstract address 0>
-  //      from: ./class_addr.rsh:12:13:application
-  const v59 = selfAddress("C", True, 31 )();
+  //      from: ./class_addr.rsh:14:9:dot
+  const addr2/62 = <a publication>;
   //    ^ could = <abstract address 1>
-  //      from: ./class_addr.rsh:17:13:application
+  //      from: ./class_addr.rsh:19:9:dot
 
   // Theorem Formalization
 
-  const v65 = v53 == v59;
+  const v65 = addr1/56 == addr2/62;
   //    ^ would be false
   require(v65);
 

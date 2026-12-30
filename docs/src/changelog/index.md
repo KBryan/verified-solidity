@@ -17,6 +17,12 @@ The compiler is now called `verumc`, and there is one command in place of two.
   The contracts that the compiler emits, and what it proves, do not change.
   `reach sol` and `reach compile` stay as they are.
 + 2026/12/31: `--sol` lists the files that it wrote, which `reach-sol` did before.
++ 2026/12/30: The verifier took the private values of a `{!rsh} ParticipantClass` to be the same for all of its members.
+  So a `{!rsh} require` that compares what two members publish could be proved, though an honest member can fail it.
+  If a member checked that its value is not that of an earlier sender, every later `{!rsh} require` could be proved, even a false one.
+  Now each publication of a class comes from a member with values of its own, and two are the same member only if they have the same address.
+  Contracts do not change, and they always checked each `{!rsh} require`.
+  Programs with only `{!rsh} Participant`s and `{!rsh} API`s are not affected.
 
 ## 0.1.21: 2026/12
 

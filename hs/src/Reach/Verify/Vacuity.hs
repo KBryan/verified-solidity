@@ -22,6 +22,9 @@ module Reach.Verify.Vacuity
   , record
   , because
   , becauseRan
+  , Why
+  , whyNow
+  , withWhy
   , unrecorded
   , takeRecord
   , findVacuous
@@ -108,6 +111,13 @@ because r = with (rec_why r) . W_Claim
 -- | What is assumed here is that a participant's local code ran.
 becauseRan :: Recorder -> IO a -> IO a
 becauseRan r = with (rec_why r) W_Ran
+
+-- | Why what is said now is assumed, for saying the same again later.
+whyNow :: Recorder -> IO Why
+whyNow = readIORef . rec_why
+
+withWhy :: Why -> Recorder -> IO a -> IO a
+withWhy w r = with (rec_why r) w
 
 -- | For the question whether a claim holds, which assumes its negation.
 unrecorded :: Recorder -> IO a -> IO a

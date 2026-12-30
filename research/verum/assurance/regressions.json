@@ -340,6 +340,43 @@
    ]
   },
   {
+   "id": "class-members",
+   "area": "Honest participants",
+   "commits": [],
+   "pulls": [],
+   "property": "Each publication of a participant class comes from a member with private values of its own.",
+   "cases": [
+    {
+     "program": "hs/t/n/class_two_members.rsh",
+     "outcome": "rejected",
+     "category": "honest_requirement",
+     "claims": [
+      "same"
+     ]
+    },
+    {
+     "program": "hs/t/n/class_conflict.rsh",
+     "outcome": "rejected",
+     "category": "honest_requirement",
+     "claims": [
+      "nonsense"
+     ]
+    },
+    {
+     "program": "hs/t/n/class_local.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "mine"
+     ]
+    },
+    {
+     "program": "hs/t/y/class_members.rsh",
+     "outcome": "success"
+    }
+   ]
+  },
+  {
    "id": "honest-senders",
    "area": "Honest participants",
    "commits": [
