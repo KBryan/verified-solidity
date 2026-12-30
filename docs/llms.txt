@@ -1,0 +1,30 @@
+# Verum
+
+> A small functional language for smart contracts. Its compiler writes Solidity only after Z3 proves a fixed set of properties and the claims of the program.
+
+**Verified does not mean safe.** The compiler proves the claims of the program, and arithmetic, balances and invariants.
+It does not cover front-running, block time, recipients that refuse a payment, whether money can ever leave, or whether the right accounts may act.
+Every contract still needs tests and a review. Do not hold real assets on mainnet with this yet.
+
+To write Verum, read the first file: it has the reference, the error index and three examples.
+
+## Start here
+
+- [Verum for an AI agent](https://kbryan.github.io/verified-solidity/verum-context.md): all that is needed to write a contract, in one file
+- [Skill for an agent](https://raw.githubusercontent.com/KBryan/verified-solidity/main/agent-skills/verum/SKILL.md): write, compile, repair, test, and what to report to a person
+- [What Verum guarantees](https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/guide/verum-guarantees/index.md): what is proved, what is only checked, and what is neither
+- [Install](https://raw.githubusercontent.com/KBryan/verified-solidity/main/README.md): the compiler, for Linux on x86-64 and macOS on Apple silicon
+
+## More
+
+- [The Verum guide](https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/guide/verum/index.md): the language, explained
+- [JSON diagnostics](https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/guide/compiler-diagnostics/index.md): the fields and categories of `--diagnostics`
+- [Verified Solidity output](https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/guide/verified-solidity/index.md): the emitted files, the ABI and the fields of `verify.json`
+- [Programming guide](https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/guide/verified-solidity-programming/index.md): patterns, tests, and a checklist before deployment
+- [Examples](https://github.com/KBryan/verified-solidity/tree/main/examples/verum): fourteen contracts, each with a variant that is refused
+
+## Optional
+
+- [Learn Verum](https://kbryan.github.io/verified-solidity/): the same as a book for people
+- [What is known about mainnet](https://raw.githubusercontent.com/KBryan/verified-solidity/main/research/verum/mainnet/README.md): what was checked, and what stands in the way
+- [Changelog](https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/changelog/index.md): among other things, false claims that earlier versions accepted

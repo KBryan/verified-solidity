@@ -1,6 +1,6 @@
 # Feature: write contract tests in Verum
 
-Status on 2026-12-29: **approved**, with the recommendations under [Decisions](#decisions). The main assumptions were tried by hand, and the results are under [What was tried](#what-was-tried). Ticket 1 is implemented, and waits for review.
+Status on 2026-12-29: **approved**, with the recommendations under [Decisions](#decisions). The main assumptions were tried by hand, and the results are under [What was tried](#what-was-tried). Ticket 1 is implemented (#243), and so is ticket 2.
 
 ## Feature Description
 `reachc --test TipJar.test.verum` runs tests that are written in Verum, on the contract that `reachc --sol` emits.
@@ -209,7 +209,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 - Run the tests of step 1 on the correct program, and on each fault.
 
 ### 5. Random parameters
-- A refinement on a parameter becomes `vm.assume`. If too few values fit, `forge` fails the test, and the tool says why.
+- A refinement on a parameter becomes `vm.assume`. One inside a tuple is refused, because it would be ignored. If too few values fit, `forge` fails the test, and the tool says why.
 - A random `Address` is never the contract, the test itself, a precompile or one of Foundry's own addresses. The guide says so.
 - The seed is fixed and printed. `--seed` and `--runs` change it.
 - A failure prints the values, by the names of the parameters.

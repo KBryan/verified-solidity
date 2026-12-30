@@ -23,14 +23,14 @@ import Data.ByteArray.Encoding (Base (..), convertFromBase)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as BL
 import Data.Foldable (toList)
-import Data.List (intercalate, isPrefixOf, sort)
-import Data.List.Extra (splitOn)
+import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
+import Data.List.Extra (chunksOf, splitOn)
 import qualified Data.Map.Strict as M
 import Data.Maybe
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Encoding.Error as TE
-import Options.Applicative (execParser, failureCode, fullDesc, header, help, helper, info, long, metavar, progDesc, strOption, (<**>))
+import Options.Applicative (eitherReader, execParser, failureCode, fullDesc, header, help, helper, info, long, metavar, option, progDesc, showDefault, strOption, value, (<**>))
 import Reach.Inputs (sha256Hex)
 import Reach.Reproduce (clean, runGroup)
 import Reach.Verum.Syntax (Pos (..), VerumError (..))
@@ -45,7 +45,13 @@ import System.Posix.Signals
 import System.Process
 import Text.Read (readMaybe)
 
-getTestArgs :: String -> IO FilePath
+data TestArgs = TestArgs
+  { ta_file :: FilePath
+  , ta_seed :: Integer
+  , ta_runs :: Integer
+  }
+
+getTestArgs :: String -> IO TestArgs
 getTestArgs versionCliDisp =
   execParser $
     info
@@ -55,7 +61,14 @@ getTestArgs versionCliDisp =
          <> header versionCliDisp
          <> failureCode 2)
   where
-    parser = strOption (long "test" <> metavar "FILE.test.verum" <> help "The tests. They import the programs that they test")
+    parser =
+      TestArgs
+        <$> strOption (long "test" <> metavar "FILE.test.verum" <> help "The tests. They import the programs that they test")
+        <*> option (within 0 (2 ^ (64 :: Int) - 1)) (long "seed" <> metavar "N" <> value 1 <> showDefault <> help "Which random values the parameters of tests have")
+        <*> option (within 1 1000000) (long "runs" <> metavar "N" <> value 256 <> showDefault <> help "How many random values each test with parameters has")
+    within a b = eitherReader $ \s -> case readMaybe s of
+      Just n | a <= n && n <= b -> Right n
+      _ -> Left $ "this must be a number from " <> show a <> " to " <> show b <> ": " <> s
 
 -- | Why tests did not run
 newtype NotRun = NotRun [String]
@@ -199,6 +212,10 @@ emitted solc (Report {..}) sol = do
 data Ran = Ran
   { ra_ok :: Bool
   , ra_reason :: Maybe String
+  , -- | How many random values it passed with, if it takes any
+    ra_runs :: Maybe Integer
+  , -- | The data of the call that failed
+    ra_call :: Maybe String
   }
 
 -- | The results, by the name of the function
@@ -212,13 +229,17 @@ resultsP v = do
     one = withObject "result" $ \o -> do
       s <- o .: "status"
       r <- o .:? "reason"
+      k <- o .: "kind"
+      ra_runs <- mapM (.: "runs") =<< k .:? "Fuzz"
+      c <- o .:? "counterexample"
+      ra_call <- join <$> mapM (\x -> mapM (.: "calldata") =<< x .:? "Single") c
       case s :: String of
-        "Success" -> return $ Ran True r
-        "Failure" -> return $ Ran False r
+        "Success" -> return $ Ran {ra_ok = True, ra_reason = r, ..}
+        "Failure" -> return $ Ran {ra_ok = False, ra_reason = r, ..}
         _ -> fail $ "a test has the status " <> show s
 
-forgeToml :: FilePath -> String
-forgeToml solc =
+forgeToml :: TestArgs -> FilePath -> String
+forgeToml (TestArgs {..}) solc =
   unlines
     [ "[profile.default]"
     , "src = \"src\""
@@ -232,12 +253,19 @@ forgeToml solc =
     , "optimizer = true"
     , "ffi = false"
     , "fs_permissions = [{ access = \"read\", path = \"./\" }]"
+    , "[fuzz]"
+    , "runs = " <> show ta_runs
+    , "seed = " <> show (show ta_seed)
     ]
 
-runForge :: FilePath -> FilePath -> FilePath -> Translated -> IO (M.Map String Ran)
-runForge forge solc dir (Translated {..}) = do
+-- | A test as Foundry names it
+signature :: Test -> String
+signature (Test {..}) = te_function <> "(" <> intercalate "," (map solidityType $ concatMap (flat . snd) te_params) <> ")"
+
+runForge :: TestArgs -> FilePath -> FilePath -> FilePath -> Translated -> IO (M.Map String Ran)
+runForge args forge solc dir (Translated {..}) = do
   forM_ ["src", "test"] $ createDirectoryIfMissing True . (dir </>)
-  writeFile (dir </> "foundry.toml") $ forgeToml solc
+  writeFile (dir </> "foundry.toml") $ forgeToml args solc
   writeFile (dir </> "test" </> "Verum.t.sol") tr_solidity
   env0 <- getEnvironment
   let quiet (k, _) = not $ any (`isPrefixOf` k) ["FOUNDRY_", "DAPP_", "FORGE_", "ETH_"]
@@ -256,9 +284,14 @@ runForge forge solc dir (Translated {..}) = do
   complaints <- T.unpack . TE.decodeUtf8With TE.lenientDecode . (said <>) <$> BS.readFile err
   let failed why = notRun $ ("forge " <> why) : map (("  " <>) . clean) (take 40 $ lines complaints)
   rs <- either (const $ failed "gave no results") return $ parseEither resultsP =<< eitherDecodeStrict said
-  let want = sort $ map ((<> "()") . te_function) tr_tests
+  let want = sort $ map signature tr_tests
   unless (M.keys rs == want) $
     failed $ "ran " <> show (M.size rs) <> " tests, and not the " <> show (length want) <> " that there are"
+  forM_ tr_tests $ \t -> do
+    let Ran {..} = rs M.! signature t
+    let wanted = if null (te_params t) then Nothing else Just (ta_runs args)
+    when (ra_ok && ra_runs /= wanted) $
+      failed $ "did not run " <> te_name t <> " with each of its random values"
   let code = if all ra_ok rs then ExitSuccess else ExitFailure 1
   unless (ec == code) $ failed $ "exited with " <> show ec <> ", which does not fit its results"
   return rs
@@ -278,6 +311,9 @@ explain (Translated {..}) reasons (Test {..}) mr = case splitOn "|" $ fromMaybe 
         (WRefuse _ r f, "a") -> ["`" <> f <> "` was accepted", "it must be refused: " <> clean r]
         (WRefuse a r f, _) -> ["`" <> f <> "` was refused for another reason: " <> why a dat, "the test expects:  " <> clean r]
   ["VT", "money"] -> Failure te_line ["an account cannot have more than UInt.max"]
+  [m]
+    | "vm.assume" `isInfixOf` m ->
+      Failure te_line ["too few random values fit the refinements of its parameters, so nothing is known"]
   _ -> Failure te_line ["it failed in a way that this does not know: " <> clean (fromMaybe "no reason" mr)]
   where
     contract a = let (p, n) = tr_apps !! a in p <> "." <> n
@@ -294,20 +330,38 @@ explain (Translated {..}) reasons (Test {..}) mr = case splitOn "|" $ fromMaybe 
     values t dat = case (t, splitAt 64 dat) of
       (Just ty, (a, b)) | length a == 64 && length b == 64 -> ["left:  " <> word ty a, "right: " <> word ty b]
       _ -> []
-    word ty w = case ty of
-      TyUInt -> show $ hexNumber w
-      TyBool -> if hexNumber w == 0 then "false" else "true"
-      TyAddress -> let a = "0x" <> drop 24 w in maybe a (\n -> "account " <> show n) $ lookup a tr_accounts
-      _ -> "0x" <> w
-    hexNumber = foldl (\n c -> n * 16 + maybe 0 toInteger (lookup c $ zip "0123456789abcdef" [0 :: Int ..])) 0
+    word = showWord tr_accounts
+
+showWord :: [(String, String)] -> Ty -> String -> String
+showWord accounts ty w = case ty of
+  TyUInt -> show $ hexNumber w
+  TyBool -> if hexNumber w == 0 then "false" else "true"
+  TyAddress -> let a = "0x" <> drop 24 w in maybe a (\n -> "account " <> show n) $ lookup a accounts
+  TyBytes n -> "0x" <> take (2 * n) w
+  _ -> "0x" <> w
+
+hexNumber :: String -> Integer
+hexNumber = foldl (\n c -> n * 16 + maybe 0 toInteger (lookup c $ zip "0123456789abcdef" [0 :: Int ..])) 0
+
+-- | The random values with which a test failed, by the names of its parameters
+given :: [(String, String)] -> Test -> Maybe String -> [String]
+given accounts (Test {..}) = \case
+  Just ('0' : 'x' : dat) | length dat == 8 + 64 * length (concatMap (flat . snd) te_params) -> go te_params (chunksOf 64 $ drop 8 dat)
+  _ -> []
+  where
+    go [] _ = []
+    go ((x, t) : ps) ws =
+      let (here, rest) = splitAt (length (flat t)) ws
+          shown = zipWith (showWord accounts) (flat t) here
+       in ("with " <> x <> " = " <> (if length shown == 1 then concat shown else "(" <> intercalate ", " shown <> ")")) : go ps rest
 
 -- The command ----------------------------------------------------------------------
 
 tool :: String -> String -> IO FilePath
 tool t hint = findExecutable t >>= maybe (notRun [t <> " is not on the PATH." <> hint]) makeAbsolute
 
-runTests :: FilePath -> IO Bool
-runTests file = do
+runTests :: TestArgs -> IO Bool
+runTests args@(TestArgs {ta_file = file, ..}) = do
   unless (".test.verum" `isExtensionOf` file) $ notRun [clean file <> ": the name of a test file ends with .test.verum"]
   src <- readText file
   m <- inFile file src $ parseFile file src
@@ -348,18 +402,20 @@ runTests file = do
     createDirectory dir
     forM_ (zip [0 :: Int ..] tr_apps) $ \(i, x) ->
       let (_, code, _) = extra x in BL.writeFile (dir </> ("app" <> show i <> ".emitted.json")) $ encode code
-    rs <- runForge forge solc dir t
+    rs <- runForge args forge solc dir t
     forM_ programs $ \(_, path, _, as) ->
       putStrLn $ clean path <> ": verified, " <> show (sum [k | (_, _, k) <- M.elems as]) <> " claims proved"
     let reasons i = let (App {..}, _, _) = extra (tr_apps !! i) in app_reasons
     forM_ tr_tests $ \te@(Test {..}) -> do
-      let Ran {..} = rs M.! (te_function <> "()")
+      let Ran {..} = rs M.! signature te
       case ra_ok of
         True -> putStrLn $ "ok    " <> te_name
         False -> do
           let Failure {..} = explain t reasons te ra_reason
           putStrLn $ "FAIL  " <> te_name <> " (" <> clean file <> ":" <> show fa_line <> ")"
-          forM_ fa_message $ putStrLn . ("      " <>)
+          forM_ (fa_message <> given tr_accounts te ra_call) $ putStrLn . ("      " <>)
+    unless (all (null . te_params) tr_tests) $
+      putStrLn $ "Tests with parameters had " <> show ta_runs <> " random values each, from seed " <> show ta_seed <> "."
     let bad = length $ filter (not . ra_ok) $ M.elems rs
     let n = M.size rs
     putStrLn $ show (n - bad) <> " of " <> show n <> " tests passed. Tests are examples, and not a proof."
@@ -368,13 +424,13 @@ runTests file = do
 -- | The whole command. It never returns.
 verumTestMain :: String -> IO a
 verumTestMain versionCliDisp = do
-  file <- getTestArgs versionCliDisp
+  args <- getTestArgs versionCliDisp
   -- Paths can have any letter, whatever the terminal is set to.
   forM_ [stdout, stderr] $ flip hSetEncoding utf8
   -- To be stopped is to end, so that the folder and the processes go too.
   me <- myThreadId
   forM_ [sigTERM, sigHUP] $ \s -> installHandler s (CatchOnce $ throwTo me $ NotRun ["it was stopped"]) Nothing
-  r <- try $ runTests file <* hFlush stdout
+  r <- try $ runTests args <* hFlush stdout
   case r of
     Right True -> exitSuccess
     Right False -> exitWith $ ExitFailure 1

@@ -25,6 +25,8 @@ module Reach.VerumTest.Translate
   , Test (..)
   , Translated (..)
   , parseFile
+  , flat
+  , solidityType
   , imports
   , protocols
   , accountAddress
@@ -116,6 +118,8 @@ data Test = Test
   , te_line :: Int
   , -- | Its function in the Solidity
     te_function :: String
+  , -- | What it takes: Foundry chooses the values
+    te_params :: [(String, Ty)]
   }
   deriving (Eq, Show)
 
@@ -371,11 +375,14 @@ translate cx_programs m = do
   let cx0 = Ctx {cx_fns = M.empty, ..}
   fns <- forM (zip [0 :: Int ..] bodies) $ \(i, (p, f, ps, r, _)) -> do
     let isT = isTest f
-    when (isT && not (null ps)) $ refuse p "a test with parameters is not supported yet"
     when (isT && isJust r) $ refuse p "a test has no result"
     ts <- forM ps $ \(Param q x mt) -> case mt of
       Nothing -> refuse q $ "`" <> x <> "` needs a type"
-      Just t -> (,) x <$> testType cx0 t
+      Just t -> do
+        t' <- testType cx0 $ if isT then unrefined t else t
+        when (isT && (null (flat t') || any isApp (flat t'))) $
+          refuse q $ "a test cannot have " <> showTy cx0 t' <> " as a parameter: there are no random values of it"
+        return (x, t')
     res <- maybe (return TyUnit) (testType cx0) r
     return (f, Fn p ts res ((if isT then "test_" else "fn_") <> show i))
   let cx = cx0 {cx_fns = M.fromList fns}
@@ -390,7 +397,7 @@ translate cx_programs m = do
   forM_ bodies $ \(p, f, _, _, _) ->
     when (isTest f && all (S.null . (texts M.!)) (f : S.toList (reach calls (calls M.! f)))) $
       refuse p $ "`" <> f <> "` tests nothing: it has no `expect`, `send` or `refused`"
-  let tests = [Test f (p_line p) (fn_solidity (cx_fns cx M.! f)) | (p, f, _, _, _) <- bodies, isTest f]
+  let tests = [Test f (p_line p) (fn_solidity fn) (fn_params fn) | (p, f, _, _, _) <- bodies, isTest f, let fn = cx_fns cx M.! f]
   when (null tests) $
     refuse (m_versionPos m) "there are no tests: the name of a test starts with `test_`"
   (sol, st) <- runStateT (concat <$> mapM (function cx) bodies) $ St 0 [] [] M.empty
@@ -407,6 +414,9 @@ translate cx_programs m = do
   where
     isTest = ("test_" `isPrefixOf`)
     looks = ["expect", "send", "refused"]
+    isApp = \case
+      TyApp _ -> True
+      _ -> False
     posOf (Expr p _) = p
     reach calls = go S.empty . S.toList
       where
@@ -416,12 +426,13 @@ translate cx_programs m = do
           | otherwise = go (S.insert x seen) (S.toList (M.findWithDefault S.empty x calls) <> xs)
 
 testType :: Ctx -> Type -> Either VerumError Ty
-testType cx t0@(Type p0 k0) = do
-  case k0 of
-    TRefine _ _ _ -> refuse p0 "a refinement is not supported here: use `expect`"
-    _ -> return ()
-  typeIn named t0
+testType cx t0 = refinements t0 >> typeIn named t0
   where
+    -- Otherwise it would be ignored, and the author would think that it holds.
+    refinements (Type p k) = case k of
+      TRefine _ _ _ -> refuse p "a refinement is not supported here, but only as the whole type of a test's parameter"
+      TTuple ts -> mapM_ refinements ts
+      _ -> return ()
     apps = zip (cx_apps cx) [0 ..]
     named p = \case
       "App" -> case apps of
@@ -429,6 +440,12 @@ testType cx t0@(Type p0 k0) = do
         _ -> refuse p $ "there are several contracts, so say which: " <> intercalate " or " [q <> "." <> a | ((q, a), _) <- apps]
       n | [i] <- [i | ((q, a), i) <- apps, q <> "." <> a == n] -> return $ TyApp i
       n -> refuse p $ "tests do not support the type `" <> n <> "`"
+
+-- | The type of a test's parameter, without the condition for its values
+unrefined :: Type -> Type
+unrefined = \case
+  Type _ (TRefine _ t _) -> t
+  t -> t
 
 -- | Which of these functions a body calls
 called :: S.Set String -> Body -> S.Set String
@@ -470,7 +487,10 @@ function cx (p, f, ps, _, b) = do
   bound <- forM (zip ps fn_params) $ \(Param q _ _, (x, t)) -> do
     (v, ws) <- variables t
     return ((q, x, v), ws)
-  env <- foldM (\e (q, x, v) -> name cx q x v e) M.empty (map fst bound)
+  (env, chosen) <- capture $ do
+    let isRandom = "test_" `isPrefixOf` f
+    forM_ [a | isRandom, (_, ws) <- bound, (TyAddress, a) <- ws] $ \a -> emit $ "_given(" <> a <> ");"
+    foldM (\e (((q, x, v), _), Param _ _ mt) -> when isRandom (condition1 e v mt) >> name cx q x v e) M.empty (zip bound ps)
   (_, ls) <- capture $ case fn_result of
     TyUnit -> statements cx env b
     t -> do
@@ -486,8 +506,18 @@ function cx (p, f, ps, _, b) = do
         ts -> " returns (" <> commas (map solidityType ts) <> ")"
   return $
     ["", "// line " <> show (p_line p), "function " <> fn_solidity <> "(" <> args <> ") " <> (if isT then "public" else "internal") <> results <> " {"]
-      <> map ("    " <>) (["_begin();" | isT] <> ls)
+      <> map ("    " <>) (["_begin();" | isT] <> chosen <> ls)
       <> ["}"]
+  where
+    -- A refinement says which values the test is for. It can use the parameters
+    -- before this one.
+    condition1 env v = \case
+      Just (Type q (TRefine x _ e)) -> do
+        onlyPure cx e
+        env' <- name cx q x v env
+        c <- condition cx env' e
+        emit $ "vm.assume(" <> c <> ");"
+      _ -> return ()
 
 -- | Give a value a name. Names are not used twice.
 name :: Ctx -> Pos -> String -> Val -> Env -> Tr Env
@@ -580,12 +610,17 @@ blockValue cx env0 (Block is0 end) = go env0 is0
 global :: Ctx -> Pos -> String -> Tr Val
 global cx _ x = do
   let (before, rest) = break ((== x) . fst) (cx_globals cx)
-  let e@(Expr p _) = snd (head rest)
+  let e = snd (head rest)
   -- It is written again where it is used, so it must mean the same everywhere.
+  onlyPure cx e
+  expr (cx {cx_globals = before}) M.empty e
+
+-- | Refuse what depends on when it is computed, or changes something.
+onlyPure :: Ctx -> Expr -> Tr ()
+onlyPure cx e@(Expr p _) =
   forM_ (S.toList $ called (S.fromList $ builtins <> M.keys (cx_fns cx)) (BodyExpr e)) $ \f ->
     unless (f `elem` ["account", "digest"]) $
-      no p $ "`" <> f <> "` can only be used in a function"
-  expr (cx {cx_globals = before}) M.empty e
+      no p $ "`" <> f <> "` can only be used in the body of a function"
 
 condition :: Ctx -> Env -> Expr -> Tr String
 condition cx env e@(Expr p _) =
@@ -996,6 +1031,7 @@ prelude =
   , "    function prank(address sender) external;"
   , "    function roll(uint256 number) external;"
   , "    function warp(uint256 seconds_) external;"
+  , "    function assume(bool condition) external pure;"
   , "    function getBlockNumber() external view returns (uint256);"
   , "    function getBlockTimestamp() external view returns (uint256);"
   , "    function getCode(string calldata artifact) external view returns (bytes memory);"
@@ -1005,6 +1041,17 @@ prelude =
   , ""
   , "contract VerumTest {"
   , "    Vm constant vm = Vm(address(uint160(uint256(keccak256(\"hevm cheat code\")))));"
+  , ""
+  , "    // The random accounts of this test"
+  , "    address[] _accounts;"
+  , ""
+  , "    // Like any other account, a random one starts with nothing. It is no"
+  , "    // contract, and none of the addresses that Ethereum or Foundry use."
+  , "    function _given(address a) internal {"
+  , "        vm.assume(uint160(a) > 0xffff && a.code.length == 0 && a.balance == 0);"
+  , "        vm.assume(a != address(uint160(0x00000000000000000000636f6e736f6c652e6c6f67)));"
+  , "        _accounts.push(a);"
+  , "    }"
   , ""
   , "    function _begin() internal {"
   , "        vm.roll(1000);"
@@ -1096,6 +1143,7 @@ prelude =
   , "            }"
   , "            vm.deal(who, had);"
   , "        }"
+  , "        for (uint256 i = 0; i < _accounts.length; i++) vm.assume(_accounts[i] != a);"
   , "    }"
   , ""
   , "    function _deploy(uint256 app, address who, uint256 pay, bytes memory args, uint256 site) internal returns (address a) {"

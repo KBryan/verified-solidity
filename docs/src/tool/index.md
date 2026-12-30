@@ -149,7 +149,12 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
   This is an option of `reachc` and `reach-sol`, and needs `forge`, from Foundry.
   It verifies the programs that the tests import, and runs the tests on the bytecode that each report is about.
   It exits with 0 if all tests pass, 1 if one fails, and 2 if they did not all run.
-  For now, the programs can have only `api` functions after their first step, and tests have no parameters.
+  A test with parameters runs on 256 random values of them, or as many as `--runs N` says.
+  They are the same each time, unless `--seed N` chooses others.
+  A refinement says which values the test is for, as in `fn test_x(n: { n: UInt | n <= 100 })`.
+  A random `Address` is an account without ether.
+  It is never a contract, and never one of the first 65,536 addresses, so these tests say nothing about the address 0.
+  For now, the programs can have only `api` functions after their first step.
   `examples/spending-limit-verum/index.test.verum` is an example.
   Tests are not a proof.
 
