@@ -181,7 +181,7 @@ action/verify.py --self-test
 # Check the project that new users copy; --clean follows its README in an empty home folder, and times it
 scripts/check-starter.sh
 
-# Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, and links resolve; --self-test checks the check
+# Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, its tests in Verum pass, and links resolve; --self-test checks the check (needs forge)
 scripts/check-learn-verum.py
 
 # Run the tests that are written in Verum (*.test.verum) with `reachc --test`; --self-test checks that it notices mistakes (needs forge)

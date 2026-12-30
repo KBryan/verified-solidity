@@ -8,7 +8,7 @@
 // rule) always gets a token, since the grammar can take one for the other.
 
 import {
-  Analysis, BUILTIN_MEMBERS, BUILTIN_TYPES, BUILTINS, Completer, CompletionKind, CompletionOptions,
+  Analysis, BUILTIN_MEMBERS, builtinsOf, builtinTypesOf, Completer, CompletionKind, CompletionOptions,
   interactParticipants, isApiBy, isTypePosition, moduleExports, RESERVED, Span, STDLIB_INTERFACES, VerumCompletion,
 } from './completion';
 import { CALLERS, isKeyword, isRefinement } from './hover';
@@ -192,7 +192,7 @@ class Classifier {
     const type = this.typeKind(text);
     if (type !== undefined && a.typeAt.get(text)?.start === start) { return kind(type, 'declaration'); }
     if (a.ctorAt.get(text)?.start === start) { return kind('enumMember', 'declaration'); }
-    const builtinType = BUILTIN_TYPES.some(t => t[0] === text) ? kind('type', 'defaultLibrary') : undefined;
+    const builtinType = builtinTypesOf(this.opts).some(t => t[0] === text) ? kind('type', 'defaultLibrary') : undefined;
     if (isTypePosition(a, k)) {
       if (type !== undefined) { return kind(type); }
       if (builtinType !== undefined) { return builtinType; }
@@ -219,7 +219,7 @@ class Classifier {
     if (a.ctors.has(text)) { return kind('enumMember'); }
     if (type !== undefined) { return kind(type); }
     if (prev === '..' && has(STDLIB_INTERFACES, text)) { return kind('interface', 'defaultLibrary'); }
-    const builtin = BUILTINS.filter(x => x.name === text)[0];
+    const builtin = builtinsOf(this.opts).filter(x => x.name === text)[0];
     const bk = builtin && BUILTIN_KIND[builtin.kind];
     return bk ? kind(bk, 'defaultLibrary') : builtinType;
   }

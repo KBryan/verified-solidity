@@ -12,7 +12,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## 0.1.20: 2026/12
 
-This version corrects a mistake in the compiler for Ethereum: a contract that makes a raw call could give the callee less gas than the program asked for.
+This version corrects a mistake in the compiler for Ethereum: a contract that pays with a raw call could give the callee too little gas.
 **Contracts that are already deployed keep the problem.**
 Versions 0.1.14 to 0.1.19 have it.
 
@@ -21,10 +21,12 @@ Other programs are not affected.
 If yours is, compile it again with this version and replace the contract.
 It matters most if the contract uses something up even when the call fails, such as a signature or an allowance.
 
-+ 2026/12/29: **Security:** On Ethereum, `{!rsh} Contract.rawCall` could give the callee less gas than the program asked for.
++ 2026/12/29: **Security:** On Ethereum, a `{!rsh} Contract.rawCall` that pays could give the callee too little gas.
   Whoever sends the transaction could choose a gas limit for which the contract went on, but the callee got less, by about 60 gas on Osaka and 3,100 on Amsterdam, if the call paid a cold account that delegates to other code (EIP-7702).
+  On Amsterdam, which costs more, a payment to any cold contract is affected too, by about 160 gas.
+  The EVM adds 2,300 gas to a call that pays, so the callee still got what the program asked for, except on Amsterdam if the account delegates: there it could get about 800 less.
   The callee could then fail where it should have succeeded.
-  On Amsterdam, which costs more, a payment to any cold contract is affected too.
+  In the other cases, only a callee that also relies on the 2,300 gas could fail.
   The contract now keeps 20,000 gas for the call itself, and not 14,500, so a transaction needs up to 5,500 more gas.
 + 2026/12/29: Added `reachc --test FILE.test.verum`, which runs tests that are written in Verum on the emitted contract, with Foundry; see [its options](##ref-usage-compile).
 

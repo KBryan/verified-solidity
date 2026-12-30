@@ -1309,31 +1309,82 @@ Checked 30 theorems; 6 failures (and 4 omitted repeats) :'(</code></pre></figure
 <span class="add">+           <i class="k">transfer</i> mine <i class="k">to</i> <i class="t">Creator</i></span>
 <span class="">            <i class="t">Log</i>.refunded(<i class="b">this</i>, mine)</span></code></pre></figure><div class="out pass"><p><b>It verifies.</b> 443 theorems, no failures.</p></div>
 <p>Every theorem passes. The accounts still add up, and the balance is still right. The verifier follows the totals you state, and not whose money it is.</p>
-<p>This Foundry test catches it:</p>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>function test_each_backer_is_refunded_when_it_is_not() public {
-    pledge(alice, 70);
-    pledge(bob, 20);
-    vm.roll(50);                       // the deadline
-    vm.prank(alice);
-    fund.Backer_refund();
-    require(alice.balance == 70, "alice gets her pledge back");
-    require(fund.Fund_pledgedBy(alice) == 0, "and it is crossed out");
+<p>A test catches it.</p>
+<h2 id="book-shipping-write-the-test-in-verum">Write the test in Verum</h2>
+<div class="notice" role="note"><p><strong>This needs compiler 0.1.20 or later</strong>, and <code>forge</code> from <a href="https://getfoundry.sh">Foundry</a>, which runs the tests. You don't write any Solidity.</p></div>
+<p>Save the contract as <code>index.verum</code>, and this next to it as <code>index.test.verum</code>. Each function whose name starts with <code>test_</code> is a test, and gets new contracts and accounts:</p>
+<figure class="code"><figcaption><span class="ok">Passed: 2 tests</span><span>index.test.verum</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
+<i class="k">import</i> <i class="s">"index.verum"</i> <i class="k">as</i> <i class="t">Crowdfunding</i>
+
+<i class="k">let</i> creator = <i class="b">account</i>(<i class="s">"creator"</i>)
+<i class="k">let</i> alice = <i class="b">account</i>(<i class="s">"alice"</i>)
+<i class="k">let</i> bob = <i class="b">account</i>(<i class="s">"bob"</i>)
+
+<i class="c">// Alice and Bob pledge 90 of the 100 that are needed.</i>
+<i class="k">fn</i> start() -&gt; <i class="t">App</i> {
+  <i class="k">let</i> app = <i class="b">deploy</i>(<i class="t">Crowdfunding</i>.main, creator, { goal: <i class="n">100</i>, deadline: <i class="b">now</i>() + <i class="n">50</i> })
+  <i class="b">send</i>(app.<i class="t">Backer</i>.pledge(<i class="n">70</i>), { from: alice, pay: <i class="n">70</i> })
+  <i class="b">send</i>(app.<i class="t">Backer</i>.pledge(<i class="n">20</i>), { from: bob, pay: <i class="n">20</i> })
+  app
+}
+
+<i class="k">fn</i> test_each_backer_is_refunded_when_it_is_not_met() {
+  <i class="k">let</i> app = start()
+  <i class="b">refused</i>(app.<i class="t">Backer</i>.refund(), { from: alice }, <i class="s">"still open"</i>)
+  <i class="b">wait</i>(<i class="n">50</i>)
+  <i class="b">send</i>(app.<i class="t">Backer</i>.refund(), { from: alice })
+  <i class="b">expect</i>(<i class="b">balance</i>(alice) == <i class="n">70</i>, <i class="s">"alice gets her pledge back"</i>)
+  <i class="b">expect</i>(app.<i class="t">Fund</i>.pledgedBy(alice) == <i class="n">0</i>, <i class="s">"and it is crossed out"</i>)
+  <i class="b">expect</i>(<i class="b">balance</i>(app) == <i class="n">20</i>, <i class="s">"bob's pledge stays"</i>)
+}
+
+<i class="k">fn</i> test_the_creator_is_paid_when_it_is_met() {
+  <i class="k">let</i> app = start()
+  <i class="b">send</i>(app.<i class="t">Backer</i>.pledge(<i class="n">10</i>), { from: bob, pay: <i class="n">10</i> })
+  <i class="b">refused</i>(app.<i class="t">Anyone</i>.payout(), { from: bob }, <i class="s">"still open"</i>)
+  <i class="b">wait</i>(<i class="n">50</i>)
+  <i class="b">refused</i>(app.<i class="t">Backer</i>.refund(), { from: alice }, <i class="s">"the goal was met"</i>)
+  <i class="b">send</i>(app.<i class="t">Anyone</i>.payout(), { from: bob })
+  <i class="b">expect</i>(<i class="b">balance</i>(creator) == <i class="n">100</i>, <i class="s">"the creator gets everything"</i>)
 }</code></pre></figure>
-<figure class="code frag"><pre tabindex="0"><code>[PASS] test_creator_is_paid_when_the_goal_is_met() (gas: 190313)
-[FAIL: alice gets her pledge back] test_each_backer_is_refunded_when_it_is_not() (gas: 232152)
-[PASS] test_no_payout_before_the_deadline() (gas: 140506)</code></pre></figure>
-<p>With the right contract, all three pass. So test <strong>who is paid, whose account changes, and each path to the end</strong>, including the deadlines.</p>
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reachc --test index.test.verum</code></pre></figure>
+<p>With the right contract, both tests pass. With the changed one, the contract still verifies, and a test fails:</p>
+<figure class="code frag"><pre tabindex="0"><code>Verifying index.verum
+index.verum: verified, 443 claims proved
+FAIL  test_each_backer_is_refunded_when_it_is_not_met (index.test.verum:21)
+      alice gets her pledge back
+      left:  0
+      right: 70
+ok    test_the_creator_is_paid_when_it_is_met
+1 of 2 tests passed. Tests are examples, and not a proof.</code></pre></figure>
+<p>The command verifies the contract first, and then tests the bytecode that its report is about. It exits with 0 if all tests pass, 1 if one fails, and 2 if they didn't all run.</p>
+<table class="stack"><thead><tr><th>Function</th><th>Meaning</th></tr></thead><tbody><tr><td><code>account("alice")</code></td><td>An account, which starts with no ether. The same name is always the same account</td></tr><tr><td><code>deploy(P.main, who, { … })</code></td><td><code>who</code> takes the first step, and publishes these values</td></tr><tr><td><code>send(app.Api.f(x), { from: who, pay: n })</code></td><td>Calls an API function, which must accept, and gives its answer. Leave out <code>pay</code> if nothing is paid</td></tr><tr><td><code>refused(call, { from: who }, "reason")</code></td><td>The contract must refuse the call, and for this reason</td></tr><tr><td><code>app.View.f(x)</code></td><td>Reads a view</td></tr><tr><td><code>expect(claim, "label")</code></td><td>Fails the test if the claim is false</td></tr><tr><td><code>balance(x)</code></td><td>The ether of an account or a contract</td></tr><tr><td><code>now(), wait(n), waitSecs(n)</code></td><td>The block number, and moving on by blocks or by seconds</td></tr></tbody></table>
+<p><strong>Always say why a call is refused.</strong> The reason is the message of the <code>check</code>, <code>enforce</code> or other rule that refuses it. If the contract refuses for another reason, the test fails. So a test that a stranger can't withdraw doesn't pass only because the amount was wrong.</p>
+<p>Test <strong>who is paid, whose account changes, and each path to the end</strong>, including the deadlines. Passing tests are examples, and not a proof: they say nothing about the cases that you didn't write.</p>
+<p>The <a href="https://github.com/KBryan/verified-solidity/blob/main/examples/spending-limit-verum/index.test.verum">tests of the spending limit</a> are a longer example.</p>
+<h2 id="book-shipping-when-to-use-solidity">When to use Solidity</h2>
+<p>In compiler 0.1.20, tests in Verum can't do everything. Write a Foundry test in Solidity if you need:</p>
+<ul>
+<li>a contract in which a participant acts after the first step, or a step has a time limit, such as the <a href="#example-coin-toss">coin toss</a></li>
+<li>random values or random sequences of calls</li>
+<li>tokens, events, or other contracts, such as a recipient that refuses payment</li>
+</ul>
+<p>What isn't supported is refused with its line, and never skipped. The spending limit also has <a href="https://github.com/KBryan/verified-solidity/blob/main/examples/spending-limit-verum/foundry-test/SpendingLimit.t.sol">tests in Solidity</a>, with random payments.</p>
 <h2 id="book-shipping-foundry-settings">Foundry settings</h2>
-<p>Compile the emitted Solidity with the target it was written for:</p>
+<p>Tests in Verum use the right settings by themselves. For tests in Solidity, compile the emitted contract as the compiler does. With other settings, you test other bytecode than the report is about:</p>
 <figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>[profile.default]
 solc = "0.8.26"
 evm_version = "paris"
 optimizer = true
-via_ir = true</code></pre></figure>
-<p>The contract reverts with <code>ReachError(uint256)</code> and not with your message. Look the number up in the table from the same build:</p>
+optimizer_runs = 1
+via_ir = true
+bytecode_hash = "none"</code></pre></figure>
+<p>In Solidity, you see the contract revert with <code>ReachError(uint256)</code> and not with your message. Look the number up in the table from the same build:</p>
 <figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>jq '.errors[] | select(.number == 17)' build/index.main.errors.json</code></pre></figure>
 <h2 id="book-shipping-gate-ci-on-the-report">Gate CI on the report</h2>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reach-sol --no-smt-cache index.verum
+<p>Run your tests, and then check the report of the build that you will deploy:</p>
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reachc --test index.test.verum
+reach-sol --no-smt-cache index.verum
 jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
   and (.vr_assumptions | length == 0) and (.vr_cache.enabled | not)' \
   build/index.main.verify.json</code></pre></figure>
@@ -1372,7 +1423,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
   <i class="k">invariant</i> <i class="t">Map</i>.reduce(pledges, <i class="n">0</i>, addUp) == raised, <i class="s">"the pledges add up"</i>
   <i class="k">invariant</i> raised &lt; <i class="t">UInt</i>.max, <i class="s">"the sum is exact"</i></code></pre></figure>
 <h2 id="book-project-the-whole-program">The whole program</h2>
-<figure class="code"><figcaption><span class="ok">Verified: 443 theorems</span><span></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
+<figure class="code"><figcaption><span class="ok">Verified: 443 theorems</span><span>index.verum</span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
 <i class="c">// Backers pledge toward a goal before a deadline. If the goal is met, anyone</i>
 <i class="c">// can send the total to the creator. If not, each backer takes a refund.</i>
 
@@ -1458,7 +1509,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <li>Let the creator cancel, which opens refunds at once.</li>
 <li>Accept an ERC-20 token. Start from the <a href="#example-token-vault">token vault</a>.</li>
 </ol>
-<p>For each one, first write what should always hold, and then change the steps.</p><nav class="pn" aria-label="Previous and next"><a href="#book-shipping">Previous: Testing and shipping</a><span></span></nav></article></section>
+<p>For each one, first write what should always hold, and then change the steps. Then <a href="#book-shipping">test</a> who is paid.</p><nav class="pn" aria-label="Previous and next"><a href="#book-shipping">Previous: Testing and shipping</a><span></span></nav></article></section>
 <section class="view" id="examples" data-g="examples" data-t="Verum by example"><article><h1>Verum by example</h1><p class="lede">Sixteen complete contracts from the repository. All but the last come with a plausible mistake that the compiler refuses.</p><ol class="exl"><li><a href="#example-hello">Hello</a><span>Shows a greeting and answers one wave.</span><small><code>protocol</code>, <code>view</code>, <code>api</code>, <code>call</code></small></li><li><a href="#example-calculator">Calculator</a><span>Averages and divides, for any two numbers.</span><small>functions, <code>assert</code> as a test, <code>check</code></small></li><li><a href="#example-health">Health bar</a><span>A number that always stays between 0 and 100.</span><small>refinement types, <code>reduce</code>, invariants</small></li><li><a href="#example-inventory">Inventory</a><span>Each player holds one item, and can use it.</span><small>data types, <code>match</code>, <code>Map</code></small></li><li><a href="#example-coin-toss">Coin toss</a><span>A fair toss for a stake.</span><small>commitments, <code>unknowable</code>, deadlines</small></li><li><a href="#example-rock-paper-scissors">Rock, paper, scissors</a><span>One round for a stake.</span><small><code>makeEnum</code>, a secret with three outcomes</small></li><li><a href="#example-shop">Merchant shop</a><span>Sells a limited stock at a fixed price.</span><small><code>loop</code>, <code>events</code>, a price that depends on an argument</small></li><li><a href="#example-escrow">Escrow with a deadline</a><span>The buyer pays the seller in time, or recovers the deposit.</span><small>choosing who is paid, <code>closeTo</code></small></li><li><a href="#example-auction">Auction</a><span>The highest bid wins, and losing bids go back at once.</span><small>a <code>reduce</code> with a time limit</small></li><li><a href="#example-multisig">Multisig treasury</a><span>One owner proposes a payment and another approves it.</span><small>data types as state, <code>assert</code> for authorisation</small></li><li><a href="#example-granary">Village granary</a><span>Members share what is there equally.</span><small><code>Map.count</code></small></li><li><a href="#example-coordination">Agent coordination</a><span>Propose, accept, ready, execute.</span><small>a state machine as a data type</small></li><li><a href="#example-token-vault">Token vault</a><span>Keeps an ERC-20 token for anyone, who can take back what they put in.</span><small>tokens, and the sum of a map</small></li><li><a href="#example-pull-auction">Pull auction</a><span>An auction that nobody can block.</span><small>payments that people collect, <code>delete</code></small></li><li><a href="#example-treasury">Merchant treasury</a><span>Anyone pays in, and only the merchant spends.</span><small><code>api ... by P</code>, asserted where money moves</small></li><li><a href="#example-sale">Sale with a verdict</a><span>A seller withdraws an offer, or a buyer pays and then judges the item.</span><small><code>fork</code> with <code>then</code>, a library, guards</small></li></ol></article></section>
 <section class="view two" id="example-hello" data-g="examples" data-t="Hello"><nav class="side" aria-label="Verum by example"><details><summary>Verum by example: all pages</summary><ol><li><a href="#example-hello" aria-current=page>Hello</a></li><li><a href="#example-calculator">Calculator</a></li><li><a href="#example-health">Health bar</a></li><li><a href="#example-inventory">Inventory</a></li><li><a href="#example-coin-toss">Coin toss</a></li><li><a href="#example-rock-paper-scissors">Rock, paper, scissors</a></li><li><a href="#example-shop">Merchant shop</a></li><li><a href="#example-escrow">Escrow with a deadline</a></li><li><a href="#example-auction">Auction</a></li><li><a href="#example-multisig">Multisig treasury</a></li><li><a href="#example-granary">Village granary</a></li><li><a href="#example-coordination">Agent coordination</a></li><li><a href="#example-token-vault">Token vault</a></li><li><a href="#example-pull-auction">Pull auction</a></li><li><a href="#example-treasury">Merchant treasury</a></li><li><a href="#example-sale">Sale with a verdict</a></li></ol></details></nav><article><h1>Hello</h1><p class="lede">Shows a greeting and answers one wave.</p><p>The smallest useful contract. It deploys, sets a view, answers one call and ends.</p><p class="new"><b>New here:</b> <code>protocol</code>, <code>view</code>, <code>api</code>, <code>call</code></p><figure class="code"><figcaption><span class="ok">Verified: 5 theorems</span><span><a href="https://github.com/KBryan/verified-solidity/blob/main/examples/verum/01-hello/index.verum">examples/verum/01-hello/index.verum</a></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
 <i class="c">// The smallest useful contract: it shows a greeting, and answers one wave.</i>
@@ -3878,7 +3929,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <p><strong>Compiler 0.1.17 and earlier can accept a false claim that a secret is <code>unknowable</code></strong>, which version 0.1.18 corrects. Contracts that are already deployed keep the problem.</p>
 <p>This affects programs that use <code>unknowable</code> about a value that they compute more than once. If one copy of <code>_s % 10</code> was published, the claim that another <code>_s % 10</code> is unknowable was still accepted. Compile the program again. If <code>unknowable</code> is now refused, read this as a leak, and check whether the deployed contract relies on that secret. If it still verifies, this mistake is no reason to replace the contract.</p>
 <p><strong>If you compile for Algorand</strong>, versions 0.1.14 to 0.1.18, and maybe earlier ones, have three mistakes that 0.1.19 corrects. The proofs were right, but the contract for Algorand could do something else. The Solidity output isn't affected. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/changelog/index.md">changelog</a> says which programs to check, and how.</p>
-<p><strong>If your program pays with <code>Contract.rawCall</code></strong>, which a Verum program can do only in a <code>.rsh</code> file that it imports, versions 0.1.14 to 0.1.19 have a mistake that 0.1.20 corrects. On Ethereum, whoever sends the transaction could make the contract give the callee less gas than the program asked for. Compile the program again, and replace the contract. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/changelog/index.md">changelog</a> says more.</p>
+<p><strong>If your program pays with <code>Contract.rawCall</code></strong>, which a Verum program can do only in a <code>.rsh</code> file that it imports, versions 0.1.14 to 0.1.19 have a mistake that 0.1.20 corrects. On Ethereum, whoever sends the transaction could make the contract give the callee too little gas, so that it fails where it should have succeeded. At the gas prices of Osaka, that takes a callee that also relies on the 2,300 gas that the EVM adds to a payment. At those of Amsterdam, the callee can get less than the program asked for. Compile the program again, and replace the contract. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/changelog/index.md">changelog</a> says more.</p>
 <p>Other mistakes, which also let the verifier prove some false claims, were fixed on 25 and 26 December 2026. If you deployed a contract that an earlier compiler verified, compile its source again. If it no longer verifies, read the failure as a possible bug in the deployed contract. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/guide/verum-guarantees/index.md">full account</a> is in the repository.</p>
 <h2 id="guarantees-going-deeper">Going deeper</h2>
 <ul>

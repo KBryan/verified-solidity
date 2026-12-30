@@ -12,7 +12,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { lex, RESERVED } from './completion';
+import { isTestFile, lex, RESERVED } from './completion';
 import { verumDefinition } from './definition';
 import { isKeyword } from './hover';
 import { verumSyntaxErrors } from './syntax';
@@ -29,7 +29,7 @@ const IMPORTS: { [p: string]: string } = {
 const show = (src: string, ts: VerumToken[]): string =>
   ts.map(t => `${src.slice(t.start, t.end)}:${t.type}${t.modifiers.includes('declaration') ? '!' : ''}${t.modifiers.includes('defaultLibrary') ? '*' : ''}`).join(' ');
 
-interface Case { name: string; src: string; want: string }
+interface Case { name: string; src: string; want: string; test?: boolean }
 const cases: Case[] = [
   { name: 'empty', src: '', want: '' },
   { name: 'values and functions', src: 'let a = 1\nfn f(b: UInt, _) -> Bool = a == b\nlet g = fn(c) => f(c, a)', want: 'a:variable! f:function! b:parameter! UInt:type* Bool:type* a:variable b:parameter g:function! c:parameter! f:function c:parameter a:variable' },
@@ -48,6 +48,8 @@ const cases: Case[] = [
   { name: 'one name in two scopes', src: 'fn f(a: UInt) = a\nfn g() { let a = fn(x) => x\n a }\nlet b = a', want: 'f:function! a:parameter! UInt:type* a:parameter g:function! a:function! x:parameter! x:parameter a:function b:variable!' },
   { name: 'names like an object\'s', src: 'let a = toString(constructor.toString)\nlet b = Array.toString', want: 'a:variable! toString:property b:variable! Array:type* toString:property' },
   { name: 'comments and strings', src: '// let a = at\nlet s = "at P"', want: 's:variable!' },
+  { name: 'test functions', test: true, src: 'let a = account("a")\nfn f(app: App) -> UInt {\n  wait(1)\n  balance(app)\n}', want: 'a:variable! account:function* f:function! app:parameter! App:type* UInt:type* wait:function* balance:function* app:parameter' },
+  { name: 'test functions in a program', src: 'let a = account("a")', want: 'a:variable!' },
   { name: 'half typed', src: 'fn f(a: UInt, \nlet b = {\n  a: at', want: 'f:function! a:parameter! UInt:type* b:variable! a:property at:variable' },
 ];
 
@@ -55,7 +57,7 @@ let bad = 0;
 const fail = (m: string): void => { if (++bad <= 40) { console.log(`FAIL ${m}`); } };
 for (const c of cases) {
   const src = `verum 0.1\n${c.src}`;
-  const got = show(src, verumTokens(src, { readImport: p => IMPORTS[p] }));
+  const got = show(src, verumTokens(src, { readImport: p => IMPORTS[p], test: c.test }));
   if (got !== c.want) { fail(`${c.name}: has\n  ${got}\nexpected\n  ${c.want}`); }
 }
 console.log(`${cases.length} semantic token cases, ${bad} failures`);
@@ -71,9 +73,6 @@ function verumFiles(dir: string): string[] {
 const corpus = verumFiles(path.join(root, 'hs/t')).concat(verumFiles(path.join(root, 'examples')));
 // Names from Reach's library that completion does not list.
 const LEFT_TO_GRAMMAR = new Set(['forall', 'getContract', 'isNone', 'lsh', 'rsh']);
-// What `reachc --test` gives to test files. The editor does not know these yet:
-// see step 8 of specs/verum-tests.md.
-const TEST_FUNCTIONS = new Set(['App', 'account', 'balance', 'deploy', 'expect', 'now', 'refused', 'send', 'wait', 'waitSecs']);
 const CUTS = 40;
 let count = 0;
 let compared = 0;
@@ -83,9 +82,10 @@ for (const p of corpus) {
   const readImport = (f: string): string | undefined => {
     try { return fs.readFileSync(path.join(path.dirname(p), f), 'utf-8'); } catch (e) { return undefined; }
   };
+  const opts = { readImport, test: isTestFile(p) };
   try {
-    for (let i = 1; i < CUTS; i++) { verumTokens(src.slice(0, Math.floor(src.length * i / CUTS)), { readImport }); }
-    const tokens = verumTokens(src, { readImport });
+    for (let i = 1; i < CUTS; i++) { verumTokens(src.slice(0, Math.floor(src.length * i / CUTS)), opts); }
+    const tokens = verumTokens(src, opts);
     count += tokens.length;
     const T = lex(src);
     const words = new Map(T.filter(t => t.kind === 'word').map(t => [t.start, t.end]));
@@ -96,7 +96,7 @@ for (const p of corpus) {
     // The rejected programs (hs/t/n) use names nothing declares.
     if (!file.startsWith(path.join('hs', 't', 'n')) && verumSyntaxErrors(src).length === 0) {
       T.forEach((t, k) => {
-        if (t.kind === 'word' && t.text !== '_' && !RESERVED.has(t.text) && !LEFT_TO_GRAMMAR.has(t.text) && !(file.endsWith('.test.verum') && TEST_FUNCTIONS.has(t.text)) && !isKeyword(T, k) && !at.has(t.start)) {
+        if (t.kind === 'word' && t.text !== '_' && !RESERVED.has(t.text) && !LEFT_TO_GRAMMAR.has(t.text) && !isKeyword(T, k) && !at.has(t.start)) {
           fail(`${file}: \`${t.text}\` at ${t.start} has no token`);
         }
       });
