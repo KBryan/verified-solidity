@@ -19,14 +19,15 @@ You can be affected if both of these are true:
 + It has a `{!rsh} require`, a `check` in the `checking` part of a Verum program, or a claim in a participant's local code.
 
 To find out, compile your program again with this version.
-If it verifies, those claims are proved without the mistake.
+If it verifies, none of those claims rests on this mistake.
+That does not mean that the verifier has no others.
 If it is refused, the message names the claim that nobody had proved.
 
 + 2026/12/30: The verifier could prove, for free, that an honest participant's step is not refused.
   When it assumed that all participants are honest, it took what each of them checks before a publication to be true at once, though only one of them sends.
   So a `{!rsh} require`, or a claim in a participant's local code, could be proved from what somebody else checked, and any such claim was proved if two participants or API functions check opposite things.
   A claim in an API's local code, or a `{!rsh} require`, could also be proved from what an earlier caller had checked.
-  Now a claim rests only on what the sender checked.
+  Now what one participant, or one caller of an API, checked no longer counts for another.
   Claims in consensus steps other than `{!rsh} require`, such as `{!rsh} assert`, invariants and balances, were also proved with nobody honest, and are not affected.
   Contracts do not change, and they always checked each `{!rsh} require`.
   If your program is now refused, make the participant that publishes `{!rsh} assume` the condition as well.
