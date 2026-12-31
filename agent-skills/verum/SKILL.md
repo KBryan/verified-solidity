@@ -18,7 +18,12 @@ If it is missing, ask the person to install it, as in the README of https://gith
    If the request does not say who may call something, ask. Do not choose `by anyone` for them.
    **Look for rules that cannot all hold**, such as "the box always covers every record" and "anything in the box can be spent". Show an example with numbers, and ask which one gives way.
    If nobody can answer, take the most cautious choice, and put it first in the report as a decision to confirm.
-2. **Write the claims first**: each requirement as `assert`, `invariant`, `check`, a refinement or `unknowable`.
+   **Number the requirements**, in the person's words. The report has a row for each.
+2. **Attack each requirement on paper**: write the shortest series of steps that would break it.
+   Try the wrong caller, the same call twice, another order, an amount of zero or the largest one, and somebody who never acts.
+   Each attack must end up as a claim or as a test.
+   **Then write the claims**: each requirement as `assert`, `invariant`, `check`, a refinement or `unknowable`.
+   If Verum cannot state one, plan a test for it.
    Then write the steps. Save this first draft as `claims-before.verum`, next to the program.
    It has the rules as the person gave them, also those that turn out to be wrong, so that the report shows what changed.
 3. **Compile**:
@@ -35,8 +40,13 @@ If it is missing, ask the person to install it, as in the README of https://gith
 5. **Correct the first diagnostic only**, and compile again. Later ones are often consequences of it.
    After five attempts at the same one, stop and show it to the person.
 6. **Test** `build/index.main.sol` with Foundry for what is not proved: who is paid and how much, who is refused, each path to the end, and what happens if someone never acts.
+   Include each attack from step 2 that no claim covers.
    See [Tests](#tests). Never edit the `.sol`.
-7. **Report**, as below.
+7. **Get a review from somebody who did not write it**: a person, or a new agent if you can start one.
+   Give them the numbered requirements, the program and the tests, but not your conclusions.
+   Ask which requirement no claim or test states, and which claim says less than its requirement. The compiler cannot find either.
+   If you change the program after that, do steps 3 to 6 again.
+8. **Report**, as below.
 
 ## Tests
 
@@ -69,10 +79,27 @@ It lists who may call each function, every payment, every assumption, and each c
 It exits with 1 if a claim is gone or changed, even if only renamed. **Explain each of those first.**
 It reads the text and proves nothing, so correct it if you know better.
 
+Then add a table with a row for each numbered requirement, also those that nothing checks:
+
+| Requirement | Evidence | Where |
+|---|---|---|
+| 1. Only the seller can cancel | proved | the `assert` on line 31 |
+| 2. The buyer gets the whole deposit back | tested | `test_refund` |
+| 3. The seller cannot delay forever | **not verified** | |
+
+Use only these words for evidence, and do not present one as a stronger one:
+
+- **proved**: a claim in the program states the whole requirement, and the last compile was a `success`;
+- **tested**: a test that you ran passes. It covers only the cases that it tries;
+- **read**: you or a reviewer read the code, and nothing ran;
+- **not verified**: none of these.
+
+If a claim or test covers only a part, use a row for each part.
+
 Then add, in your own words:
 
-- what was proved, and the number of claims;
-- what the tests check, and what nothing checks;
+- the number of claims that were proved;
+- who reviewed it, whether that was a person or an agent, and what they found. If nobody did, say so. A review by an agent is not an audit;
 - what happens if each account never acts, loses its key, or refuses a payment;
 - that front-running and block time are outside of the proof;
 - which of these the person has to decide. Ask them to confirm each account that may act or is paid.
