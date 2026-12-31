@@ -152,6 +152,7 @@ export const BUILTINS: Builtin[] = [
   { name: 'closeTo', kind: 'function', where: 'any', detail: 'closeTo(P, f)', doc: 'Ends the program: any participant can publish, `P` receives the balance, and `f` runs.' },
   { name: 'makeCommitment', kind: 'function', where: 'local', detail: 'makeCommitment(interact, x)', doc: 'A commitment to `x` and a random salt. Needs `..hasRandom` in the interface.' },
   { name: 'checkCommitment', kind: 'function', where: 'consensus', detail: 'checkCommitment(c, salt, x)', doc: 'Checks that `salt` and `x` match the commitment `c`.' },
+  { name: 'remote', kind: 'function', where: 'consensus', detail: 'remote(c, I)', doc: 'The contract at `c`, with the functions of the interface `I`. The verifier knows nothing about its answers, so `enforce` what you rely on.' },
   { name: 'makeEnum', kind: 'function', where: 'any', detail: 'makeEnum(n)', doc: 'A predicate and `n` distinct values: `let (isHand, ROCK, PAPER, SCISSORS) = makeEnum(3)`.' },
   { name: 'digest', kind: 'function', where: 'any', detail: 'digest(a, b)', doc: 'A hash of its arguments, of type `Digest`.' },
   { name: 'sha256', kind: 'function', where: 'any', detail: 'sha256(a, b)', doc: 'The SHA-256 hash of the bytes of its arguments, one after another, of type `Bytes(32)`.' },
