@@ -80,6 +80,9 @@ The other corrections were not undone here.
 |  |  |  | [`class_conflict.rsh`](../../../hs/t/n/class_conflict.rsh) | refused: `honest_requirement` (nonsense) | nothing is emitted |
 |  |  |  | [`class_local.rsh`](../../../hs/t/n/class_local.rsh) | refused: `assertion` (mine) | nothing is emitted |
 |  |  |  | [`class_members.rsh`](../../../hs/t/y/class_members.rsh) | verifies |  |
+| did-publish | `didPublish` has an answer for each participant, and for each member of a class, and `true` only for the one that sent. | none: always required | [`did_publish_members.rsh`](../../../hs/t/n/did_publish_members.rsh) | refused: `honest_requirement` (same) | nothing is emitted |
+|  |  |  | [`did_publish_conflict.rsh`](../../../hs/t/n/did_publish_conflict.rsh) | refused: `honest_requirement` (nonsense) | nothing is emitted |
+|  |  |  | [`did_publish.rsh`](../../../hs/t/y/did_publish.rsh) | verifies |  |
 | honest-senders | What a participant assumes is used only for its own local code, and after a publication that it made. | `11b7673` (#256) | [`honest_conflict.rsh`](../../../hs/t/n/honest_conflict.rsh) | refused: `honest_requirement` (x is small) | nothing is emitted |
 |  |  |  | [`honest_other.rsh`](../../../hs/t/n/honest_other.rsh) | refused: `honest_requirement` (p is 2) | nothing is emitted |
 |  |  |  | [`honest_local.rsh`](../../../hs/t/n/honest_local.rsh) | refused: `assertion` (x is below 3) | nothing is emitted |

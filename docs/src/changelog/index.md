@@ -22,7 +22,12 @@ The compiler is now called `verumc`, and there is one command in place of two.
   If a member checked that its value is not that of an earlier sender, every later `{!rsh} require` could be proved, even a false one.
   Now each publication of a class comes from a member with values of its own, and two are the same member only if they have the same address.
   Contracts do not change, and they always checked each `{!rsh} require`.
-  Programs with only `{!rsh} Participant`s and `{!rsh} API`s are not affected.
+  Programs without a `{!rsh} ParticipantClass` are not affected by this.
++ 2026/12/31: The verifier took the answer of `{!rsh} didPublish` to be the same for everybody, though it is `{!rsh} true` only for the one who sent.
+  So if one participant went on after `{!rsh} true` and another after `{!rsh} false`, every later `{!rsh} require` could be proved, even a false one.
+  This needs no `{!rsh} ParticipantClass`.
+  Now each participant, and each member of a class, has an answer of its own, and `{!rsh} true` says that it is the sender.
+  Contracts do not change, and they always checked each `{!rsh} require`.
 
 ## 0.1.21: 2026/12
 

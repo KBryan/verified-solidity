@@ -14,10 +14,10 @@ Verification failed:
   const UInt.max = 18446744073709551615;
 
   const x2/55 = "Carol".interact.x;
-  //    ^ could = 1
+  //    ^ could = 0
   //      from: ./class_local.rsh:6:42:property binding
   const x1/62 = <a publication>;
-  //    ^ could = 0
+  //    ^ could = 1
   //      from: ./class_local.rsh:11:5:dot
 
   // Theorem Formalization
