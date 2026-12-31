@@ -651,6 +651,7 @@ The `reach-sol` Rust host crate is a separate spec (`specs/reach-sol-rust-crate.
   - Unbounded data structures beyond `Map` and `Set` are not possible.
   For a contract language this boundary is an asset: everything Verum can express, the verifier can check.
 - **Escape hatch:** anything v1 does not cover can be written in an `.rsh` module and imported, including `fork`, views, events, token minting, remote calls and `ContractCode` companions.
+  (Since then, `fork`, views and events have their own syntax, and `remote` works in `.verum` files, except to send ether.)
   The verifier still checks the whole program.
 - **Roadmap** (each item is its own spec):
   1. **v1.1:** nested and guarded patterns, by desugaring into nested `.match` and ternaries; `fork` as `race { on Alice ... ; on Bob ... }`; `view` and `event` declarations; branching steps inside `match` arms.

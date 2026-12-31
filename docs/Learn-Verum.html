@@ -1200,10 +1200,17 @@ contract.p.Merchant({ price: stdlib.parseCurrency(1), stock: 3 });</code></pre><
 <p><code>cut</code> is proved again in every program that calls it, with the values that program can pass. Here the program must show that <code>bps</code> is at most <code>WHOLE</code>, which the first <code>check</code> gives, and that the product fits, which the second one gives.</p>
 <p>It follows that compiling a library alone proves only what its own <code>assert</code>s call. Give each function at least one.</p>
 <p>One limit: a type from another file can't be used in a <code>participant</code>, <code>api</code>, <code>view</code> or <code>events</code> declaration. Verum can't see whether it hides a refinement, so write the type again in the file that needs it.</p>
+<h2 id="book-modules-calling-other-contracts">Calling other contracts</h2>
+<p>A program can call a contract that is already deployed, such as a price feed written in Solidity. Declare its functions in an <code>interface</code>, and give <code>remote</code> its address:</p>
+<figure class="code frag"><pre tabindex="0"><code><i class="k">let</i> feed = remote(feedAddress, <i class="t">Feed</i>)
+<i class="k">let</i> price = feed.price()
+<i class="b">enforce</i>(price &lt;= most, <i class="s">"the price is more than the buyer accepts"</i>)</code></pre></figure>
+<p>The verifier knows nothing about the answer. Your proofs hold whatever it is, so use <code>enforce</code> for what you rely on. The other contract is trusted: nothing shows that its price is right. If the call fails, the whole step reverts.</p>
+<p>The <a href="https://github.com/KBryan/verified-solidity/tree/main/examples/price-feed-verum"><code>price-feed-verum</code></a> example is the whole program, with tests.</p>
 <h2 id="book-modules-reaching-below-verum">Reaching below Verum</h2>
 <p>Verum can also import <code>.rsh</code> files, which are written in Reach:</p>
 <figure class="code frag"><pre tabindex="0"><code><i class="k">import</i> <i class="s">"helpers.rsh"</i> (triple)</code></pre></figure>
-<p>Use this for things Verum doesn't cover yet, such as calls to other contracts. None of Verum's refusals apply inside such a file. It can contain <code>assume</code>, for example, which claims something without proof. Review these files with more care than the rest.</p>
+<p>Use this for things Verum doesn't cover yet, such as deploying another contract, or sending ether with a call to one. None of Verum's refusals apply inside such a file. It can contain <code>assume</code>, for example, which claims something without proof. Review these files with more care than the rest.</p>
 <p>If you don't need such files, compile with <code>--verum-only</code>:</p>
 <figure class="code frag"><pre tabindex="0"><code>reach-sol --verum-only index.verum</code></pre></figure>
 <p>It refuses the import above with <code>RP0015</code>, also when another file that you import makes it. Verum's rules then hold for the whole program, and not only for the file you are reading. It doesn't look at the standard library, which is part of the compiler, or at Solidity that the program deploys with <code>ContractCode</code>. The program can still be wrong.</p>
@@ -3902,7 +3909,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <p><strong>ERC-777 and other tokens with hooks.</strong> Such a token calls the sender or the recipient during a transfer. The transfer works, but the hook can't start a step of your contract or read its views. If the hook insists and reverts, so does the whole step.</p>
 <p>These are still yours:</p>
 <ul>
-<li><strong>Views during a call to another contract.</strong> You can only make such a call through a <a href="#book-modules-reaching-below-verum">Reach module</a>. The other contract can't start a step, but it can read your views, and they show the state from before the step. This is read-only reentrancy. Don't call a contract that relies on your views, directly or through others.</li>
+<li><strong>Views during a call to another contract.</strong> While your program <a href="#book-modules-calling-other-contracts">calls another contract</a>, that contract can't start a step, but it can read your views, and they show the state from before the step. This is read-only reentrancy. Don't call a contract that relies on your views, directly or through others.</li>
 <li><strong>What another contract does.</strong> The lock protects only the contract that holds it. The other one is trusted to behave as declared.</li>
 <li><strong>Recipients who refuse.</strong> A recipient that reverts takes the whole step with it, and every other payment in the step. <a href="#book-races-losers-should-not-hold-up-winners">Let people collect what they are owed</a>.</li>
 <li><strong>Old contracts.</strong> Compilers before 0.1.14 don't hold the lock while a token is sent. In a test, such a contract was proved to allow at most three claims, and paid nine. A contract that is already deployed doesn't change.</li>

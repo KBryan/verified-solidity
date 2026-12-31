@@ -27,7 +27,7 @@ Status on 2026-12-22.
 | Views and events | Thin | levels 01, 07 and 13; a view cannot be set inside a `reduce` case |
 | Commitments and `unknowable` | Tested | levels 05 and 06, `hs/t/{y,n}/verum_unknowable_*`, [probes](evidence/smartbugs/README.md#a-gap-in-unknowable) |
 | Tokens other than the network token | Tested | level 13, on Ethereum, with five kinds of token. Tokens that take a fee or rebase are not supported |
-| Calls to other contracts | Thin | through Reach; no Verum program uses them |
+| Calls to other contracts with `remote` | Tested | [`price-feed-verum`](../../examples/price-feed-verum/README.md), in Foundry. The answer is trusted. A call that sends ether, and `new Contract`, need an imported `.rsh` module |
 | Reading precompiles and system contracts, and running opcodes that solc does not have, with `Contract.evmRead` | Tested | `evm_read_*` goldens, and [`evm-features-verum`](../../examples/evm-features-verum/README.md) on five hardforks in Foundry, not on a real network. Only reads; the answer is trusted |
 | `Array.reduce`, `xs.reduce` and other members named by a keyword | Tested | `hs/t/y/verum_reference`; after `.` a keyword is a member name |
 | Importing `.rsh` modules | Tested | `verum_helper`; Verum's refusals do not apply inside |

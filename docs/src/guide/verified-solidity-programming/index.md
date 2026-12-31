@@ -403,6 +403,7 @@ When anyone may trigger an action for someone else, pay the recorded address and
 
 A `remote` call returns a value that the verifier treats as arbitrary, so your proofs hold whatever the other contract returns.
 Narrow the result with a `Refine` postcondition or an `enforce`, not with a comment.
+In a `.verum` file, use `enforce`; see [Calling other contracts](##guide-verum-remote).
 
 Every such call is listed in `vr_assumptions` in `verify.json`.
 Read that list in review: it is where your proof ends and your trust begins.

@@ -410,6 +410,47 @@ Seller publishes price {
   A refinement type in a field is refused, since Reach would assume it rather than prove it.
   Outside a declaration, `view` and `events` are ordinary names.
 
+## {#guide-verum-remote} Calling other contracts
+
+A program can call a contract that is already deployed, written in Solidity or anything else.
+Declare the functions that you need in an `interface`, and give `remote` the address:
+
+```verum
+interface Feed { price: () -> UInt }
+```
+
+```verum
+call Buyer.buy(most) paying most as answer {
+  let feed = remote(feedAddress, Feed)
+  let price = feed.price()
+  enforce(price <= most, "the price is more than the buyer accepts")
+  transfer price to Seller
+  transfer most - price to this
+  answer(price)
+}
+```
+
+- **The verifier knows nothing about the answer**, so state what you need with `enforce`.
+  Without it, this program is refused, because the price could be more than the buyer paid.
+  `check` does not verify here, because nobody can promise what another contract answers.
+  A refinement type in the interface is refused.
+- **The other contract is trusted.**
+  Your proofs hold whatever it answers, but nothing shows that the answer is right.
+  `vr_assumptions` in `verify.json` lists each call.
+- **If the call fails, the whole step reverts.**
+  So a contract that always fails can block every step that calls it.
+- **The other contract cannot start a step of yours during the call.**
+  Your contract refuses that when it runs.
+  It can read your views, which show the state from before the step.
+
+Two things need [an imported `.rsh` module](##guide-verum):
+
+- a call that sends ether or tokens, because Verum refuses `.pay`;
+- deploying a contract, because `new` is reserved.
+  [The interop guide](##guide-verified-solidity-interop) shows how to deploy one, and how its Solidity is checked.
+
+`examples/price-feed-verum` is the whole program, with tests of feeds that fail, ask too much or call back.
+
 ## {#guide-verum-evm} Parts of Ethereum that solc does not have
 
 The emitted Solidity is for solc 0.8.26 and `paris`, which know nothing of later precompiles and opcodes.

@@ -225,11 +225,12 @@ These are the ones Verum programs use most:
 | `Set.new()`, `s.insert(x)`, `s.member(x)` | Consensus blocks | A set of addresses. |
 | `UInt.max` | Anywhere | The largest `UInt`. |
 
-Two more are in programs that CI compiles, but not in that file:
+Three more are in programs that CI compiles, but not in that file:
 
 | Form | Where | Meaning |
 |---|---|---|
 | `paying [0, [n, token]]`, `transfer [0, [n, token]] to who`, `balance(token)` | Clauses and consensus blocks | An amount of ether, here 0, and of an ERC-20 token. A step whose block sends a token and takes none in writes `paying [0, [0, token]]`. See `examples/verum/13-token-vault`. |
+| `remote(c, I)` | Consensus blocks | The contract at `c`, a `Contract`, with the functions of the interface `I`: `remote(c, Feed).price()`. The verifier knows nothing about the answers. See [the guide](##guide-verum-remote) and `examples/price-feed-verum`. |
 | `Contract.evmRead({ ... })` | Declared at the top level, called in consensus blocks | A read from a precompile, a system contract or EVM code of your own, on Ethereum. See [the guide](##guide-verum-evm) and `examples/evm-features-verum`. |
 
 For the rest of the library, see the Reach reference: [computations](##ref-programs-compute), [arrays](##ref-programs-arrays), [local steps](##ref-programs-local) and [consensus steps](##ref-programs-consensus).

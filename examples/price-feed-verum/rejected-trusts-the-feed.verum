@@ -1,0 +1,24 @@
+verum 0.1
+// A sale whose price comes from another contract, which Verum calls directly.
+// Refused: nothing checks the answer, so it can be more than the buyer paid.
+
+interface Feed { price: () -> UInt }
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Seller { feed: Contract }
+  api Buyer by anyone { buy: (UInt) -> UInt }
+  view Sale { feed: Contract }
+
+  at Seller { let feedAddress = reveal(interact.feed) }
+  Seller publishes feedAddress { Sale.feed = feedAddress }
+
+  // The buyer pays the most that they accept, and gets the change back.
+  call Buyer.buy(most) paying most as answer {
+    let feed = remote(feedAddress, Feed)
+    let price = feed.price()
+    transfer price to Seller
+    transfer most - price to this
+    answer(price)
+  }
+}
