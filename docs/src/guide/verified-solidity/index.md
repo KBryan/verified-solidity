@@ -201,7 +201,7 @@ When the contract refuses a call, it reverts with `ReachError(uint256)`: a numbe
 ```json
 {
   "schemaVersion": "1.0",
-  "compiler": { "name": "reachc", "version": "0.1.21" },
+  "compiler": { "name": "verumc", "version": "0.1.22" },
   "sol": { "file": "index.main.sol", "sha256": "…" },
   "error": "ReachError(uint256)",
   "errors": [

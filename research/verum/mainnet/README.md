@@ -274,6 +274,7 @@ On 2026-12-28 it found no reason for a 0.1.18, and that was soon out of date:
 | 0.1.19 | three mistakes in the output for Algorand | the assessment is about Ethereum. Their Solidity and ABI are the same as with 0.1.18, except for the version in them |
 | 0.1.20 | a raw call that pays could give the callee too little gas | none of them makes a raw call |
 | 0.1.21 | the verifier could prove that an honest participant's step is not refused from what somebody else checked | their Solidity, ABI and number of theorems are the same as with 0.1.20, except for the version in them |
+| 0.1.22 | the verifier took private values of a `ParticipantClass`, and the answer of `didPublish`, to be the same for everybody | none of them uses either. Their Solidity, ABI and number of theorems are the same as with 0.1.21, except for the name and version of the compiler in them |
 
 So this assessment missed a mistake in the verifier, because no contract in it uses the feature that was wrong.
 Use the newest release, and read the [changelog](../../../docs/src/changelog/index.md) for what each one corrects.

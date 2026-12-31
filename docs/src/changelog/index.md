@@ -4,9 +4,26 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.22: 2026/12
 
-The compiler is now called `verumc`, and there is one command in place of two.
+This version corrects two mistakes in the verifier, and the compiler has a new name: `reachc` is now `verumc`.
+
+The verifier could say that an honest participant's step is never refused, when it can be.
+Versions 0.1.14 to 0.1.21 have both mistakes, and earlier ones can have them too.
+
+**The contracts that the compiler emits do not change, and they always checked each condition.**
+So nobody gets past a condition because of this, and you do not have to replace a contract only because it was compiled with an earlier version.
+But if your program needs such a step to pay money out, the money can wait for a step that is always refused.
+
+You can be affected if your program has a `{!rsh} require`, a `check` in the `checking` part of a Verum program, or a claim in a participant's local code, and one of these is true:
+
++ It has a `{!rsh} ParticipantClass`.
++ It uses `{!rsh} didPublish`.
+
+To find out, compile your program again with this version.
+If it verifies, none of those claims rests on these mistakes.
+That does not mean that the verifier has no others.
+If it is refused, the message names the claim that nobody had proved.
 
 + 2026/12/31: `reachc` is now `verumc`, with the same options.
   `reach-sol FILE` is now `verumc --sol FILE`, also with the same options.
