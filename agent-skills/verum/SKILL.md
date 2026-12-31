@@ -20,7 +20,7 @@ If it is missing, ask the person to install it, as in the README of https://gith
    If nobody can answer, take the most cautious choice, and put it first in the report as a decision to confirm.
    **Number the requirements**, in the person's words. The report has a row for each.
 2. **Attack each requirement on paper**: write the shortest series of steps that would break it.
-   Try the wrong caller, the same call twice, another order, an amount of zero or the largest one, and somebody who never acts.
+   Try the wrong caller, the same call twice, another order, an amount of zero or the largest one, somebody who never acts, and somebody who acts at the last moment allowed.
    Each attack must end up as a claim or as a test.
    **Then write the claims**: each requirement as `assert`, `invariant`, `check`, a refinement or `unknowable`.
    If Verum cannot state one, plan a test for it.
@@ -69,6 +69,8 @@ If it is missing, ask the person to install it, as in the README of https://gith
 
 ## The report
 
+Start with the decisions that the person has to confirm. The output of the script can come last.
+
 Run this, and give the person all of what it prints:
 
 ```sh
@@ -89,7 +91,8 @@ Then add a table with a row for each numbered requirement, also those that nothi
 
 Use only these words for evidence, and do not present one as a stronger one:
 
-- **proved**: a claim in the program states the whole requirement, and the last compile was a `success`;
+- **proved**: an `assert`, `invariant`, refinement, `unknowable` or `allowing` states the whole requirement, and the last compile was a `success`.
+  A `check` or `enforce` alone is not enough: the contract refuses the call when it runs, but nothing proves that the condition is the right one, so test it;
 - **tested**: a test that you ran passes. It covers only the cases that it tries;
 - **read**: you or a reviewer read the code, and nothing ran;
 - **not verified**: none of these.
