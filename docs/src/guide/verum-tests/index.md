@@ -4,12 +4,12 @@ The verifier proves the claims that you state.
 It does not prove that the right account is paid, that you named the right account, or that money can leave.
 Test those things.
 
-You can write the tests in Verum, in a file whose name ends with `.test.verum`, and run them with `reachc --test`.
+You can write the tests in Verum, in a file whose name ends with `.test.verum`, and run them with `verumc --test`.
 They run on the contract that the compiler emits, and you need no Solidity.
 
 You need:
 
-+ `reachc` 0.1.20 or later, with `z3` and `solc`.
++ `verumc`, with `z3` and `solc`.
   Tests with [parameters](##guide-verum-tests-random), and `publish` and `timeout`, need 0.1.21 or later.
 + `forge`, from [Foundry](https://getfoundry.sh), which runs the tests.
 
@@ -24,7 +24,7 @@ These are the first lines of its tests:
 
 ```
 load: /examples/spending-limit-verum/index.test.verum
-md5: 0ea8e767a5cdc32611770d8e634df542
+md5: b11500bafc15094c80827975ddd041a0
 range: 8-40
 ```
 
@@ -40,7 +40,7 @@ range: 8-40
 Run them in the directory of the example:
 
 ```cmd
-$ reachc --test index.test.verum
+$ verumc --test index.test.verum
 ```
 
 The command verifies each program that the file imports.
@@ -143,7 +143,7 @@ None of these steps is an `api`, so its tests use `publish`:
 
 ```
 load: /examples/verum/05-coin-toss/index.test.verum
-md5: b6be7b07aa2bb6e9adcaa03f41396767
+md5: 1f6a269019be69f10db012e0bb4ec0c1
 range: 5-33
 ```
 
@@ -158,7 +158,7 @@ If Bob never guesses, a time limit lets the contract end.
 
 ```
 load: /examples/verum/05-coin-toss/index.test.verum
-md5: b6be7b07aa2bb6e9adcaa03f41396767
+md5: 1f6a269019be69f10db012e0bb4ec0c1
 range: 63-72
 ```
 
@@ -175,7 +175,7 @@ A test with parameters runs on random values of them:
 
 ```
 load: /examples/spending-limit-verum/index.test.verum
-md5: 0ea8e767a5cdc32611770d8e634df542
+md5: b11500bafc15094c80827975ddd041a0
 range: 42-56
 ```
 
@@ -233,8 +233,8 @@ For these, write [Foundry](https://getfoundry.sh) tests in Solidity:
 Run the tests next to the build that you deploy:
 
 ```cmd
-$ reachc --test index.test.verum
-$ reach-sol --no-smt-cache index.verum
+$ verumc --test index.test.verum
+$ verumc --sol --no-smt-cache index.verum
 ```
 
 Treat 2 as a failure too: it means that tests did not run.

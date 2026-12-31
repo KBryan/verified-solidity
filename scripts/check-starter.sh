@@ -39,7 +39,6 @@ if [ "${1:-}" = --clean ]; then
   exit 0
 fi
 
-export PATH="$ROOT/scripts:$PATH"
 cp -R "$ROOT/starter" "$T/right"
 "$T/right/check.sh"
 python3 - "$T/right" <<'EOF'

@@ -1,6 +1,6 @@
 # Security policy
 
-`reachc` decides whether a smart contract is reported as verified, and writes the contract.
+`verumc` decides whether a smart contract is reported as verified, and writes the contract.
 A mistake in it can cost people money, so please tell us about it privately first.
 
 **Do not hold real assets on mainnet with this yet.**
@@ -14,7 +14,7 @@ Do not open a public issue, pull request or discussion about it.
 
 Please include:
 
-- the output of `reachc --version`, and your system;
+- the output of `verumc --version`, and your system;
 - the smallest `.verum` or `.rsh` program that shows the problem, and the command that you ran;
 - what you expected, and what happened: for a contract, the calls that show it on a local chain;
 - `verify.json`, if there is one;

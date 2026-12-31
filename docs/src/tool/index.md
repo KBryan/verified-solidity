@@ -146,7 +146,7 @@ The output name of a library is the same as if it exported a `{!rsh} Reach.App` 
   To verify a program again from the report of an earlier run, see @{seclink("guide-verified-solidity-reproduce")}.
 
 + `--test FILE.test.verum` --- Runs tests that are written in Verum, instead of compiling.
-  This is an option of `reachc` and `reach-sol`, and needs `forge`, from Foundry.
+  This is an option of `verumc`, and needs `forge`, from Foundry.
   It verifies the programs that the tests import, and runs the tests on the bytecode that each report is about.
   It exits with 0 if all tests pass, 1 if one fails, and 2 if they did not all run.
   A test with parameters runs on 256 random values of them, or as many as `--runs N` says.

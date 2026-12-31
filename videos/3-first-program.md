@@ -71,7 +71,7 @@ protocol main {
 **Screen:** save, then type:
 
 ```sh
-reach-sol index.verum
+verumc --sol index.verum
 ```
 
 ```
@@ -121,7 +121,7 @@ index.main.verify.json
 > Now let us charge for a wave. Five wei. Two words, and it reads perfectly well.
 > Pause here if you like: what is wrong with it?
 
-**Screen:** run `reach-sol index.verum` again.
+**Screen:** run `verumc --sol index.verum` again.
 
 ```
 Verification failed:
@@ -158,7 +158,7 @@ index.main.verify.json
 
 > The fix is to send the money somewhere. Transfer five to the Host, and then answer.
 
-**Screen:** run `reach-sol index.verum` again.
+**Screen:** run `verumc --sol index.verum` again.
 
 ```
 Checked 7 theorems; No failures!

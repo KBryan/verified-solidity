@@ -48,7 +48,7 @@ export interface CompletionOptions {
   // The text of an imported file, by the path written in the import, or
   // undefined when it cannot be read. Used for `M.` after `import "f" as M`.
   readImport?: (path: string) => string | undefined;
-  // Whether this is a file of tests (isTestFile), which `reachc --test` runs.
+  // Whether this is a file of tests (isTestFile), which `verumc --test` runs.
   test?: boolean;
 }
 

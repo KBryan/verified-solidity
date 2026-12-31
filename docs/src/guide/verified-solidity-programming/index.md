@@ -428,7 +428,7 @@ Start with the message:
 Values in the witness such as `UInt.max = 1` are normal: the verifier picks small numbers.
 See [how to read verification failures](##how-to-read-verification-failures) for the format.
 
-While you iterate, `reachc --sol --verify-fail-once index.rsh` stops at the first failure.
+While you iterate, `verumc --sol --verify-fail-once index.rsh` stops at the first failure.
 If a theorem times out rather than failing, simplify it before you raise `--verify-timeout`: nonlinear arithmetic, such as multiplying two variables, is the usual cause.
 
 ## {#vsp-mutate} Test the proof by breaking the program

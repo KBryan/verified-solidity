@@ -1,6 +1,6 @@
 # Verify Verum contracts on GitHub
 
-This action installs a pinned release of `reachc`, proves your programs, and fails unless each report meets a policy.
+This action installs a pinned release of `verumc`, proves your programs, and fails unless each report meets a policy.
 
 ```yaml
 name: Verum
@@ -40,7 +40,7 @@ The Solidity, ABI and report are in `build/` next to the program, for your tests
 | Input | |
 |---|---|
 | `programs` | One path or glob on each line |
-| `version` | The version of `reachc`. The default is the last in [`releases.txt`](releases.txt), which has a checksum for each version |
+| `version` | The version of `verumc`. The default is the last in [`releases.txt`](releases.txt), which has a checksum for each version |
 | `installer-sha256` | The checksum of `install.sh`, for a version that is not in that file. **Such a version can have accepted false claims, or emitted wrong contracts** |
 | `allow-assumptions` | Assumptions that you have reviewed, such as `evmRead 0x100`, one on each line, as the summary shows them |
 | `verum-only` | `false` lets a `.verum` program import `.rsh` files, where Verum's rules do not apply |

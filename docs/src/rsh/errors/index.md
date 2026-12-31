@@ -3550,7 +3550,7 @@ A file whose name ends with `.test.verum` has tests, which use functions that pr
 You can fix this error by running the tests:
 
 ```cmd
-$ reachc --test index.test.verum
+$ verumc --test index.test.verum
 ```
 
 This verifies the programs that the tests import, and then tests the contracts; see [its options](##ref-usage-compile).

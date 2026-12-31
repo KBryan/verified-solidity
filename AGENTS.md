@@ -40,7 +40,6 @@
 | `js/stdlib/` | runtime | TypeScript standard library for compiled DApps | `js/stdlib/index.ts` |
 | `js/` | runtime | Runner, react-runner, rpc-server, js-deps Docker images | `js/Makefile` |
 | `reach` | cli | POSIX sh wrapper script users invoke | `./reach` |
-| `scripts/reach-sol` | cli | The old name of `verumc --sol`, for `starter/` and `action/` until they use a release that has `verumc` | `scripts/reach-sol` |
 | `agent-skills/verum/` | tool | Skill for an AI agent that writes Verum. `context.md` and `docs/llms.txt` are made by `scripts/make-agent-docs.py` | `agent-skills/verum/SKILL.md` |
 | `action/` | tool | GitHub action that other repositories use to verify their contracts; tested by `.github/workflows/action.yml`. A new release needs a line in `action/releases.txt` | `action/README.md` |
 | `examples/` | tests | ~255 example DApps, used as integration tests | `examples/*/index.rsh` |
@@ -298,7 +297,7 @@ cd hs && make watch-verumc     # or watch, watch-reach-cli
 | `hs/src/Reach/Verum.hs`, `hs/src/Reach/Verum/`, `hs/grammar/` | High | Verum lowering decides what program the verifier sees: a lowering bug verifies a different contract than the author wrote; it also enforces always-on arithmetic verification and no `assume` |
 | `hs/src/Reach/Eval/`, `EPP.hs`, `Linearize.hs` | Medium | Core compiler semantics — changes ripple into all backends |
 | `VERSION`, `DEPS`, `hs/stack.yaml`, Dockerfiles | Medium | Release and reproducibility surface |
-| `reach`, `hs/app/reach/`, `scripts/reach-sol` | Medium | User-facing CLI |
+| `reach`, `hs/app/reach/`, `hs/app/verumc/` | Medium | User-facing CLI |
 | `examples/`, `hs/t/` | Low | Test material (but golden-output churn needs review) |
 | `docs/`, `svg/`, `specs/` | Low | Documentation only |
 

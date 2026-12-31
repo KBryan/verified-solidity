@@ -14,7 +14,7 @@ Verum adds rules of its own on top:
   Arithmetic verification is always on: overflow, underflow and division by zero are proved impossible on every compile.
   Type annotations are checked, and refinement types are proof obligations.
 
-`reachc`, `reach compile` and `reach sol` accept `.verum` files directly.
+`verumc`, `reach compile` and `reach sol` accept `.verum` files directly.
 `.verum`, `.rsh` and `.rmo` files can import each other.
 The normative grammar is `hs/grammar/Verum.g4`.
 
@@ -572,7 +572,7 @@ Importing a `.rsh` module is an escape hatch: its code is Reach, so none of thes
 With `--verum-only`, the compiler refuses a program that is not made of `.verum` files only (@{seclink("RP0015")}):
 
 ```cmd
-$ scripts/reach-sol --verum-only index.verum
+$ verumc --sol --verum-only index.verum
 ```
 
 It looks at the program, at everything that is imported, directly or not, and at the files of packages.
@@ -589,7 +589,7 @@ A program is only Verum if the path of every `source`, `import` and `package` in
 The lowering keeps every construct on the line where it was written.
 Compiler errors, verification failures and their counterexamples therefore name the `.verum` file and line.
 Columns may differ.
-`reachc --diagnostics FILE` also writes the errors as JSON (@{seclink("guide-diagnostics")}).
+`verumc --diagnostics FILE` also writes the errors as JSON (@{seclink("guide-diagnostics")}).
 
 "Verified" does not cover everything: the verifier does not know who should be allowed to act unless you say so.
 See @{seclink("guide-verum-guarantees")}.

@@ -1,4 +1,4 @@
-# Versions of reachc that this action installs, and the SHA-256 of the
+# Versions of verumc that this action installs, and the SHA-256 of the
 # install.sh of each release. The last one is the default.
 # Leave out versions that can accept a false claim about a program in Solidity,
 # or emit a contract that does something else than the program:

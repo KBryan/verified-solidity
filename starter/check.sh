@@ -5,14 +5,14 @@ set -eu
 cd "$(dirname "$0")"
 
 die() { echo "check.sh: $*" >&2; exit 1; }
-for t in reach-sol forge jq; do
+for t in verumc forge jq; do
   command -v "$t" >/dev/null 2>&1 || die "$t is not installed, or not in PATH"
 done
 
 rm -rf build out cache
 for src in src/*.verum; do
   echo "== $src must verify"
-  reach-sol --no-smt-cache --verum-only -o build "$src"
+  verumc --sol --no-smt-cache --verum-only -o build "$src"
   report="build/$(basename "$src" .verum).main.verify.json"
   # If your contract uses tokens, other contracts or evmRead, vr_assumptions is
   # not empty: read it, and then change its line below to the number you expect.
@@ -27,7 +27,7 @@ for src in rejected/*.verum; do
   o="out/rejected/$(basename "$src" .verum)"
   mkdir -p "$o"
   want="$(sed -n 's,^// expect: ,,p' "$src")"
-  if reach-sol --no-smt-cache --verum-only --diagnostics "$o/diagnostics.json" -o "$o" "$src" >"$o/log" 2>&1; then
+  if verumc --sol --no-smt-cache --verum-only --diagnostics "$o/diagnostics.json" -o "$o" "$src" >"$o/log" 2>&1; then
     die "$src was accepted"
   fi
   got="$(jq -r '"\(.outcome): \([.diagnostics[] | select(.severity == "error")][0].category)"' "$o/diagnostics.json")"

@@ -41,10 +41,6 @@ components:
     path: "reach"
     entry: "reach"
     what: "POSIX sh entry script users invoke; `reach sol` drives the verified-Solidity path (no Docker with REACH_DOCKER=0)"
-  reach-sol:
-    path: "scripts/reach-sol"
-    entry: "scripts/reach-sol"
-    what: "The old name of `verumc --sol`, for starter/ and action/ until they use a release that has verumc"
   docs:
     path: "docs/"
     entry: "docs/src"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove programs with reach-sol, and check each report. action.yml runs this.
+"""Prove programs with verumc --sol, and check each report. action.yml runs this.
 
 Reads PROGRAMS, ALLOW_ASSUMPTIONS, VERUM_ONLY and REACHC_VERSION, and appends to
 GITHUB_STEP_SUMMARY. Fails unless each program verifies without the cache of
@@ -30,7 +30,7 @@ def problems(report, version, allowed):
     if report.get("vr_cache", {}).get("enabled") is not False:
         out.append("the cache of solver answers was on")
     if report.get("vr_compiler", {}).get("version") != version:
-        out.append("the report is not from reachc " + version)
+        out.append("the report is not from verumc " + version)
     if not isinstance(report.get("vr_assumptions"), list):
         out.append("it does not say what was assumed")
     else:
@@ -80,7 +80,7 @@ def compile_program(src, verum_only):
         if os.path.exists(f):
             os.remove(f)
     os.makedirs(out, exist_ok=True)
-    args = ["reach-sol", "--no-smt-cache", "--diagnostics", diagnostics, "-o", out]
+    args = ["verumc", "--sol", "--no-smt-cache", "--diagnostics", diagnostics, "-o", out]
     if verum_only and src.endswith(".verum"):
         args.append("--verum-only")
     status = subprocess.run(args + ["./" + src if src.startswith("-") else src]).returncode
@@ -118,7 +118,7 @@ def check(src, verum_only, version, allowed):
         error("%s: %s" % (src, bad[0]), src)
         return False, text + ["❌ **Refused**", ""] + ["- " + code(b) for b in bad] + [""] + assumptions(reports)
     proved = sum(r["vr_succeeded"] for _, r in reports)
-    return True, text + ["✅ %d claims proved by reachc %s" % (proved, version), ""] + assumptions(reports) + stuck(reports)
+    return True, text + ["✅ %d claims proved by verumc %s" % (proved, version), ""] + assumptions(reports) + stuck(reports)
 
 
 def assumptions(reports):

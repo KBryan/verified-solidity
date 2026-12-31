@@ -1,6 +1,6 @@
 ---
 name: verum
-description: Write or repair a smart contract in Verum (`.verum`), whose compiler emits Solidity only after it proves a set of claims. Use when asked for a Verum contract, for formally verified Solidity, or when `reach-sol` or `reachc` refuses a program.
+description: Write or repair a smart contract in Verum (`.verum`), whose compiler emits Solidity only after it proves a set of claims. Use when asked for a Verum contract, for formally verified Solidity, or when `verumc` refuses a program.
 ---
 
 # Writing Verum
@@ -9,7 +9,7 @@ Read `context.md`, next to this file, before you write any Verum.
 It has the whole reference, what each refusal means, and three programs.
 Do not guess syntax from Solidity or Rust.
 
-You need `reach-sol` in `PATH`.
+You need `verumc` in `PATH`.
 If it is missing, ask the person to install it, as in the README of https://github.com/KBryan/verified-solidity.
 
 ## The loop
@@ -29,7 +29,7 @@ If it is missing, ask the person to install it, as in the README of https://gith
 3. **Compile**:
 
    ```sh
-   reach-sol --no-smt-cache --verum-only -o build --diagnostics build/diagnostics.json index.verum
+   verumc --sol --no-smt-cache --verum-only -o build --diagnostics build/diagnostics.json index.verum
    ```
 
 4. **Read `outcome`** in `build/diagnostics.json`, and not only the exit status:

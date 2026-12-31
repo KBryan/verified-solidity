@@ -11,7 +11,7 @@ For Claude Code, copy its folder to `.claude/skills/verum` in your project.
 1. Compile:
 
    ```cmd
-   $ reach-sol --no-smt-cache --verum-only -o out --diagnostics out.json index.verum
+   $ verumc --sol --no-smt-cache --verum-only -o out --diagnostics out.json index.verum
    ```
 
 1. Read `outcome` in `out.json`, not only the exit status.

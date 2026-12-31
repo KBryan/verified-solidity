@@ -2,7 +2,7 @@
 
 # Verum, for an AI agent
 
-Verum (`.verum`) is a small functional language for smart contracts. Its compiler, `reach-sol`, writes Solidity only if it proves every claim of the program.
+Verum (`.verum`) is a small functional language for smart contracts. Its compiler, `verumc --sol`, writes Solidity only if it proves every claim of the program.
 
 **Verified does not mean safe.** The compiler proves the claims of the program, and arithmetic, balances and invariants.
 It does not cover front-running, block time, recipients that refuse a payment, whether money can ever leave, or whether the right accounts may act.
@@ -21,7 +21,7 @@ For Claude Code, copy its folder to `.claude/skills/verum` in your project.
 1. Compile:
 
    ```cmd
-   $ reach-sol --no-smt-cache --verum-only -o out --diagnostics out.json index.verum
+   $ verumc --sol --no-smt-cache --verum-only -o out --diagnostics out.json index.verum
    ```
 
 1. Read `outcome` in `out.json`, not only the exit status.

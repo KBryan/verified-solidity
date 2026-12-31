@@ -1,12 +1,11 @@
 # {#guide-diagnostics} Compiler diagnostics as JSON
 
-`reachc --diagnostics FILE` writes a JSON document that says whether the program compiled and verified, and describes every error.
+`verumc --diagnostics FILE` writes a JSON document that says whether the program compiled and verified, and describes every error.
 It works for `.verum` and `.rsh` programs, and is meant for editors, continuous integration and AI agents.
 The text that the compiler prints is unchanged.
 
 ```cmd
-$ reachc --sol --diagnostics out.json index.verum
-$ scripts/reach-sol -o out --diagnostics out.json index.verum
+$ verumc --sol --diagnostics out.json index.verum
 ```
 
 The compiler deletes an existing `FILE` before it starts, so a document always describes the latest run.
