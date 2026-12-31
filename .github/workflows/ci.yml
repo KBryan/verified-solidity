@@ -240,7 +240,7 @@ jobs:
             )
             echo "::endgroup::"
           done
-          for ex in evm-features-verum sale-verum spending-limit-verum; do
+          for ex in evm-features-verum price-feed-verum sale-verum spending-limit-verum; do
             (
               cd "examples/$ex"
               reachc --disable-reporting --sol index.verum

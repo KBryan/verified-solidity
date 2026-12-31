@@ -28,6 +28,7 @@ To write your own contract, read [the programming guide](##guide-verified-solidi
 | States and decisions as data types | `examples/verum/04-inventory`, `examples/verum/12-agent-coordination` |
 | A count of entries that a proof relies on | `examples/verum/11-village-granary` |
 | Functions shared by several programs | `examples/sale-verum`, which imports `terms.verum` |
+| A call to another contract | `examples/price-feed-verum` |
 | P-256 signatures, or opcodes that solc does not have | `examples/evm-features-verum` |
 
 ### The playground
@@ -43,6 +44,8 @@ Its [README](@{REPO}/tree/main/examples/verum#readme) says what each one proves,
 + `examples/fee-splitter-verum`: forwards payments less a fee in basis points.
 + `examples/sale-verum`: a seller can withdraw an offer until a buyer pays, which is a `fork`; the buyer then keeps the item, asks for a discount or returns it before a deadline.
   The arithmetic is in a Verum library with refinement types, and a Foundry test checks who is paid.
++ `examples/price-feed-verum`: a sale at a price that another contract gives.
+  A Foundry test tries feeds that ask too much, fail, answer nothing or call back.
 + `examples/spending-limit-verum`: anyone can pay into a treasury, and one account can spend from it, up to a limit in each period, until the owner closes it.
   A Foundry test compares it with a list of all payments, in random sequences.
   Its README says what the limit does not prevent.

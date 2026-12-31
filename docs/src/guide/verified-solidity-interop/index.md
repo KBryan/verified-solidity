@@ -16,6 +16,9 @@ const v = remote(vault, {
 const n = v.net(amt);
 ```
 
+This is a `.rsh` program.
+A `.verum` file can call a contract that is already deployed [with `remote`](##guide-verum-remote), but needs an imported `.rsh` module to deploy one.
+
 See `examples/verified-solidity-interop/` for the complete worked example, including a Foundry test that exercises the emitted contract together with its companion.
 
 ## {#guide-verified-solidity-interop-evm} Companions that need a newer EVM
