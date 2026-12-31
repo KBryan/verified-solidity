@@ -49,11 +49,11 @@ make hs-clean
 make hs-doc
 ```
 
-# Run reachc and get a profiling flamegraph
+# Run verumc and get a profiling flamegraph
 
 ```bash
 # Note: rebuilds whole hs project for profiling
 export REACHC_PROFILE=Y
 ../../reach compile src.rsh ident
-../../hs/sbin/prof2svg.sh reachc.prof
+../../hs/sbin/prof2svg.sh verumc.prof
 ```

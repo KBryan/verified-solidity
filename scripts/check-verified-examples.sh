@@ -1,6 +1,6 @@
 #!/bin/sh
 # check-verified-examples: compile the curated verified-Solidity examples
-# with `reachc --sol`, require a fully verified report, and build each
+# with `verumc --sol`, require a fully verified report, and build each
 # emitted contract with the pinned solc (evmVersion paris).
 #
 # usage: scripts/check-verified-examples.sh [EXAMPLE...]
@@ -11,7 +11,7 @@
 # (verified-solidity, verified-solidity-interop, verified-escrow-deadline,
 # verified-bank, erc1155-companion, erc8001-atomic-swap) are checked by CI's Foundry step instead.
 #
-# Uses `reachc` from PATH, or from `stack exec` in hs/ if it is not on PATH.
+# Uses `verumc` from PATH, or from `stack exec` in hs/ if it is not on PATH.
 # Needs `z3` and `solc` on PATH at the versions pinned in DEPS.
 
 set -eu
@@ -32,10 +32,10 @@ if [ "$#" -eq 0 ]; then
     verified-fee-splitter
 fi
 
-if command -v reachc >/dev/null 2>&1; then
-  REACHC=$(command -v reachc)
+if command -v verumc >/dev/null 2>&1; then
+  REACHC=$(command -v verumc)
 else
-  REACHC=$(cd "$ROOT/hs" && stack exec -- which reachc)
+  REACHC=$(cd "$ROOT/hs" && stack exec -- which verumc)
 fi
 
 OUT=$(mktemp -d)

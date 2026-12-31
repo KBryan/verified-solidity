@@ -12,19 +12,19 @@ Each directory has:
 `foundry-test/operations.verum` uses the parts of the language that no level does.
 They check what the proofs do not: who is paid, who is refused, and what a caller sees.
 They also compare each contract with one written by hand in Solidity (`Reference.sol`), on random sequences of calls.
-`05-coin-toss/index.test.verum` has tests of the coin toss in Verum, which `reachc --test` runs.
+`05-coin-toss/index.test.verum` has tests of the coin toss in Verum, which `verumc --test` runs.
 [The evaluation](../../research/verum/evaluation/README.md) has the requirements, results and findings for every level.
 
 ## Running it
 
-With `reachc`, `z3`, `solc` and (for the behavioural tests) `forge` installed:
+With `verumc`, `z3`, `solc` and (for the behavioural tests) `forge` installed:
 
 ```bash
 scripts/check-verum-playground.sh          # everything below, for every level
 scripts/check-verum-differential.sh        # compare each contract with an interpreter of the source
 scripts/check-verum-guards.py              # remove each guard, and make other mistakes: something must notice
-scripts/reach-sol -o out examples/verum/08-escrow/index.verum
-scripts/reach-sol -o out --diagnostics out.json examples/verum/08-escrow/rejected-stuck-funds.verum
+verumc --sol -o out examples/verum/08-escrow/index.verum
+verumc --sol -o out --diagnostics out.json examples/verum/08-escrow/rejected-stuck-funds.verum
 ```
 
 The last command exits with status 1, emits no Solidity, and explains why in `out.json`.

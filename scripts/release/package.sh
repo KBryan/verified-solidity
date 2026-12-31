@@ -1,9 +1,9 @@
 #!/bin/sh
-# Pack the reachc that hs/ has built, for a release.
+# Pack the verumc that hs/ has built, for a release.
 #
 # usage: scripts/release/package.sh NAME OUTDIR
 #
-# Writes OUTDIR/NAME.tar.gz, such as reachc-0.1.14-linux-x86_64. Fails if the
+# Writes OUTDIR/NAME.tar.gz, such as verumc-0.1.22-linux-x86_64. Fails if the
 # license of a package that is linked in cannot be found.
 # See specs/prebuilt-reachc.md.
 set -eu
@@ -19,15 +19,14 @@ D="$W/$NAME"
 mkdir -p "$D/bin" "$D/licenses"
 
 cd "$ROOT/hs"
-cp "$(stack path --local-install-root)/bin/reachc" "$D/bin/reachc"
+cp "$(stack path --local-install-root)/bin/verumc" "$D/bin/verumc"
 if [ "$(uname -s)" = Darwin ]; then
-  strip "$D/bin/reachc"
+  strip "$D/bin/verumc"
   # Apple silicon runs only signed code; this signature names nobody.
-  codesign --force --sign - "$D/bin/reachc"
+  codesign --force --sign - "$D/bin/verumc"
 else
-  strip "$D/bin/reachc"
+  strip "$D/bin/verumc"
 fi
-cp "$ROOT/scripts/reach-sol" "$D/bin/reach-sol"
 cp "$ROOT/DEPS" "$ROOT/LICENSE" "$ROOT/NOTICE" "$D/"
 
 # GHC's own packages come without license files; GHC.txt is for those. GMP is

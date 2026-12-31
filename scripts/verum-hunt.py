@@ -29,7 +29,7 @@ SEED (1), SEQUENCES (500) and CALLS (16 in each) override what is run.
 Exit codes: 0, no difference was found; 1, a difference; 2, wrong use, or the
 hunt is refused; 3, nothing can be concluded.
 
-Uses `reachc` 0.1.16 or later from PATH, or from `stack exec` in hs/. Needs
+Uses `verumc` 0.1.16 or later from PATH, or from `stack exec` in hs/. Needs
 `z3`, `solc`, `forge` and `cast`.
 """
 
@@ -421,15 +421,15 @@ class Tools:
         self.home = os.path.join(work, "home")
         os.makedirs(self.home)
         self.at = {}
-        for t in ("z3", "solc", "forge", "cast", "reachc"):
+        for t in ("z3", "solc", "forge", "cast", "verumc"):
             self.at[t] = shutil.which(t)
-        if not self.at["reachc"] and shutil.which("stack"):
+        if not self.at["verumc"] and shutil.which("stack"):
             # Only one that is built already: stack would install a GHC in silence.
             try:
-                r = subprocess.run(["stack", "--no-install-ghc", "exec", "--", "which", "reachc"],
+                r = subprocess.run(["stack", "--no-install-ghc", "exec", "--", "which", "verumc"],
                                    cwd=os.path.join(ROOT, "hs"), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                    stderr=subprocess.DEVNULL, universal_newlines=True, timeout=60)
-                self.at["reachc"] = r.stdout.strip() if r.returncode == 0 else None
+                self.at["verumc"] = r.stdout.strip() if r.returncode == 0 else None
             except subprocess.TimeoutExpired:
                 pass
         for t, where in self.at.items():
@@ -467,7 +467,7 @@ class Tools:
 
     def versions(self):
         first = {}
-        for t in ("reachc", "z3", "solc", "forge"):
+        for t in ("verumc", "z3", "solc", "forge"):
             lines = [ln for ln in self.run(t, "--version").stdout.splitlines() if re.search(r"\d+\.\d+\.\d+", ln)]
             first[t] = lines[0].strip() if lines else "unknown"
         return first
@@ -486,21 +486,21 @@ def new_enough(version):
 def prove(hunt, tools):
     """Compiles the model now, whatever an older report says. Gives the path of
     its contract and the number of claims proved."""
-    version = tools.run("reachc", "--version").stdout
+    version = tools.run("verumc", "--version").stdout
     if not new_enough(version):
-        refuse("needs reachc %d.%d.%d or later, which corrects false proofs about time; found: %s" % (
+        refuse("needs verumc %d.%d.%d or later, which corrects false proofs about time; found: %s" % (
             OLDEST_COMPILER + (version.strip()[:60],)))
     out = os.path.join(tools.work, "model")
     os.makedirs(out)
     diagnostics = os.path.join(out, "diagnostics.json")
-    r = tools.run("reachc", "--disable-reporting", "--sol", "--verum-only", "--diagnostics", diagnostics,
+    r = tools.run("verumc", "--disable-reporting", "--sol", "--verum-only", "--diagnostics", diagnostics,
                   "--dir-dot-reach", os.path.join(out, ".reach"), "-o", out, os.path.basename(hunt.model),
                   cwd=os.path.dirname(hunt.model))
     try:
         with open(diagnostics) as f:
             d = json.load(f)
     except (OSError, ValueError):
-        raise Stop(INFRASTRUCTURE, "reachc wrote no diagnostics:\n" + tail(r.stdout))
+        raise Stop(INFRASTRUCTURE, "verumc wrote no diagnostics:\n" + tail(r.stdout))
     if d["outcome"] == "rejected":
         raise Stop(MODEL_REJECTED, "\n".join(
             "line %s: %s: %s" % ((x.get("source") or {}).get("line"), x["category"], x["message"])
@@ -508,7 +508,7 @@ def prove(hunt, tools):
     sols = [f for f in os.listdir(out) if f.endswith(".main.sol")]
     claims = sum(a["theorems"]["proved"] for a in d["apps"])
     if r.returncode != 0 or d["outcome"] != "success" or not d["verified"] or claims < 1 or len(sols) != 1:
-        raise Stop(INFRASTRUCTURE, "reachc: %s\n%s" % (d["outcome"], tail(r.stdout)))
+        raise Stop(INFRASTRUCTURE, "verumc: %s\n%s" % (d["outcome"], tail(r.stdout)))
     return os.path.join(out, sols[0]), claims
 
 
@@ -1316,7 +1316,7 @@ def self_test():
             self.assertEqual(tail("a\nno-difference-found\x1b"), "  | a\n  | no-difference-found\\x1b")
 
         def test_versions(self):
-            for v, ok in (("reachc 0.1.16 - x", True), ("reachc 0.2.0", True), ("reachc 1.0.0", True),
+            for v, ok in (("reachc 0.1.16 - x", True), ("verumc 0.2.0", True), ("verumc 1.0.0", True),
                           ("reachc 0.1.15 - x", False), ("reachc 0.0.99", False), ("", False)):
                 self.assertEqual(new_enough(v), ok, v)
 

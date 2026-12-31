@@ -19,8 +19,8 @@ if ! command -v forge >/dev/null 2>&1 || ! command -v anvil >/dev/null 2>&1; the
 fi
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-if ! command -v reachc >/dev/null 2>&1; then
-  PATH=$(dirname "$(cd "$ROOT/hs" && stack exec -- which reachc)"):$PATH
+if ! command -v verumc >/dev/null 2>&1; then
+  PATH=$(dirname "$(cd "$ROOT/hs" && stack exec -- which verumc)"):$PATH
   export PATH
 fi
 python3 "$ROOT/scripts/verum-hunt.py" --self-test
@@ -1171,7 +1171,7 @@ interface Rpc { function rpc(string calldata url, string calldata method, string
 def test_no_key_reaches_a_child():
     c = Case("env")
     os.makedirs(c.dir + "/bin")
-    for t in ("forge", "reachc", "cast"):
+    for t in ("forge", "verumc", "cast"):
         with open("%s/bin/%s" % (c.dir, t), "w") as f:
             f.write('#!/bin/sh\nenv >>"%s/env"\nexec "%s" "$@"\n' % (c.dir, shutil.which(t)))
         os.chmod("%s/bin/%s" % (c.dir, t), 0o755)
@@ -1311,7 +1311,7 @@ exec "%s" "$@"
 def test_a_failure_of_the_script_is_not_a_difference():
     c = Case("crash")
     # It is not written for diagnostics that are a list.
-    env = stand_in(c, "reachc", """case "$*" in *--version*) echo "reachc 0.1.16"; exit;; esac
+    env = stand_in(c, "verumc", """case "$*" in *--version*) echo "verumc 0.1.16"; exit;; esac
 while [ "$1" != --diagnostics ]; do shift; done
 echo "[]" >"$2"
 """)
@@ -1361,9 +1361,9 @@ def test_a_model_that_is_not_only_verum():
 def test_an_old_compiler():
     c = Case("old")
     os.makedirs(c.dir + "/bin")
-    with open(c.dir + "/bin/reachc", "w") as f:
+    with open(c.dir + "/bin/verumc", "w") as f:
         f.write("#!/bin/sh\necho 'reachc 0.1.15 - Reach compiler'\n")
-    os.chmod(c.dir + "/bin/reachc", 0o755)
+    os.chmod(c.dir + "/bin/verumc", 0o755)
     expect(c, c.run(env={"PATH": c.dir + "/bin:" + os.environ["PATH"]}), 2, "0.1.15")
 
 

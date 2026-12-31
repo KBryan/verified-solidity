@@ -73,7 +73,7 @@ run bin cache args src =
     let dot = tmp </> ".reach"
     (r_exit, _, _) <-
       flip readCreateProcessWithExitCode "" $
-        (proc "reachc" $ ["--disable-reporting", "--sol", "-o", out, "--dir-dot-reach", dot] <> args <> [src])
+        (proc "verumc" $ ["--disable-reporting", "--sol", "-o", out, "--dir-dot-reach", dot] <> args <> [src])
           { env = Just $ env' <> filter ((`notElem` map fst env') . fst) env0
           }
     -- The program's own cache is not used in place of the shared one.

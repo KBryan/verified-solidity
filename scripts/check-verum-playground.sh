@@ -3,7 +3,7 @@
 #
 # usage: scripts/check-verum-playground.sh [OUTDIR]
 #
-# 1. Each program must verify under `reachc --sol --verum-only`, and warn that
+# 1. Each program must verify under `verumc --sol --verum-only`, and warn that
 #    money can get stuck only where STUCK, below, says so.
 # 2. Each rejected-*.verum must be refused, its first diagnostic must have the
 #    category its `// expect:` line names, and no Solidity may be emitted.
@@ -16,16 +16,16 @@
 # Artifacts and diagnostics are left in OUTDIR if one is given. Programs
 # compile in parallel, 6 at a time (JOBS overrides this).
 #
-# Uses `reachc` from PATH, or from `stack exec` in hs/. Needs `z3`, `solc` and
+# Uses `verumc` from PATH, or from `stack exec` in hs/. Needs `z3`, `solc` and
 # `python3`.
 
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-if command -v reachc >/dev/null 2>&1; then
-  REACHC=$(command -v reachc)
+if command -v verumc >/dev/null 2>&1; then
+  REACHC=$(command -v verumc)
 else
-  REACHC=$(cd "$ROOT/hs" && stack exec -- which reachc)
+  REACHC=$(cd "$ROOT/hs" && stack exec -- which verumc)
 fi
 export REACHC
 

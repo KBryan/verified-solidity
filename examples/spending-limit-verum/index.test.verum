@@ -1,7 +1,7 @@
 verum 0.1
 // Who can take money out, how much of it, and when. The compiler proves that
 // the limit holds. It does not prove that the right account is paid, or that
-// the money can leave. Run these with `reachc --test index.test.verum`.
+// the money can leave. Run these with `verumc --test index.test.verum`.
 //
 // They are most of foundry-test/SpendingLimit.t.sol, which also has long random
 // sequences of payments, and the gas that each call uses.

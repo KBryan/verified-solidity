@@ -2,7 +2,7 @@
 # Run the emitted Solidity under Foundry.  CI-optional: exits 0 with a
 # notice when forge is not installed.
 #
-# Also compiles examples/getUntrackedFunds1 and 2, with `reachc` from PATH, or
+# Also compiles examples/getUntrackedFunds1 and 2, with `verumc` from PATH, or
 # from `stack exec` in hs/.
 set -eu
 
@@ -18,10 +18,10 @@ if [ ! -f build/index.main.sol ]; then
   exit 1
 fi
 
-if command -v reachc >/dev/null 2>&1; then
-  REACHC=$(command -v reachc)
+if command -v verumc >/dev/null 2>&1; then
+  REACHC=$(command -v verumc)
 else
-  REACHC=$(cd ../../hs && stack exec -- which reachc)
+  REACHC=$(cd ../../hs && stack exec -- which verumc)
 fi
 
 rm -rf foundry-test/scratch

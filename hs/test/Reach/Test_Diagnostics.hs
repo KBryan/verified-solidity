@@ -48,7 +48,7 @@ compileIn tmp env args src = do
   -- A document from an earlier run must be replaced.
   writeFile doc "stale"
   let cp =
-        (proc "reachc" $
+        (proc "verumc" $
            ["--disable-reporting", "--sol", "--diagnostics", doc, "-o", out, "--dir-dot-reach", tmp </> ".reach"]
              <> args
              <> [src])
@@ -124,7 +124,7 @@ numbersIn sol = mapMaybe number $ zip (tails sol) $ inits' sol
       x : s -> x : takeUntil e s
 
 spec_diagnostics :: Spec
-spec_diagnostics = describe "reachc --diagnostics" $ do
+spec_diagnostics = describe "verumc --diagnostics" $ do
   it "gives every rejected playground variant the category it expects, and emits no Solidity" $ do
     ds <- filterM (doesDirectoryExist . (playground </>)) =<< listDirectory playground
     fs <- forM ds $ \d -> map ((playground </> d) </>) . filter isRejected <$> listDirectory (playground </> d)
@@ -161,7 +161,7 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
     e <- theError d
     (e .:. "code", e .:. "category") `shouldBe` (str "RP0016", str "import")
     case e .:. "message" of
-      String m -> T.unpack m `shouldSatisfy` (("reachc --test " <> f) `isInfixOf`)
+      String m -> T.unpack m `shouldSatisfy` (("verumc --test " <> f) `isInfixOf`)
       v -> expectationFailure $ "no message: " <> show v
   it "reports a verified program with no errors" $ do
     (ec, d, arts) <- compileWith [] [] $ playground </> "merchant-treasury/index.verum"
@@ -204,7 +204,7 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
     withSystemTempDirectory "off" $ \tmp -> do
       (ec, _, _) <-
         readCreateProcessWithExitCode
-          (proc "reachc" ["--disable-reporting", "-o", tmp, f]) {env = Just $ (off, "1") : env0}
+          (proc "verumc" ["--disable-reporting", "-o", tmp, f]) {env = Just $ (off, "1") : env0}
           ""
       ec `shouldBe` ExitFailure 1
       listDirectory tmp `shouldReturn` []
@@ -344,8 +344,8 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       let f = tmp </> "index.rsh"
       -- The comment must not end early: what follows would be code.
       writeFile f $ program "ETH" "small */); EVIL; (0 /*"
-      let reachc args out = readProcessWithExitCode "reachc" (["--disable-reporting", "-o", out, "--dir-dot-reach", tmp </> ".reach"] <> args <> [f]) ""
-      (ec, _, _) <- reachc ["--sol"] $ tmp </> "build"
+      let verumc args out = readProcessWithExitCode "verumc" (["--disable-reporting", "-o", out, "--dir-dot-reach", tmp </> ".reach"] <> args <> [f]) ""
+      (ec, _, _) <- verumc ["--sol"] $ tmp </> "build"
       ec `shouldBe` ExitSuccess
       sol <- readFile $ tmp </> "build" </> "index.main.sol"
       sol `shouldSatisfy` isInfixOf "small * /); EVIL"
@@ -353,14 +353,14 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       sol `shouldSatisfy` (not . isInfixOf "small */")
       writeFile f $ program "ALGO" "small\nEVIL"
       let out = tmp </> "algo"
-      (ec', _, _) <- reachc ["--intermediate-files"] out
+      (ec', _, _) <- verumc ["--intermediate-files"] out
       ec' `shouldBe` ExitSuccess
       teal <- readFile $ out </> "index.main.appApproval.teal"
       filter (isInfixOf "EVIL") (lines teal) `shouldBe` ["// ^ Claim: small EVIL"]
   it "names a missing solver as a fault of the environment, not of the program" $ do
-    reachc <- maybe (fail "reachc is not on PATH") return =<< findExecutable "reachc"
+    verumc <- maybe (fail "verumc is not on PATH") return =<< findExecutable "verumc"
     withSystemTempDirectory "bin" $ \tmp -> do
-      createFileLink reachc $ tmp </> "reachc"
+      createFileLink verumc $ tmp </> "verumc"
       (ec, d, _) <- compileWith [("PATH", tmp)] [] $ playground </> "merchant-treasury/index.verum"
       ec `shouldNotBe` ExitSuccess
       d .:. "outcome" `shouldBe` str "environment_error"
@@ -368,10 +368,10 @@ spec_diagnostics = describe "reachc --diagnostics" $ do
       e .:. "category" `shouldBe` str "environment"
       message e `shouldContain` "cannot find `z3`"
   it "looks for solc before it proves anything" $ do
-    [reachc, z3] <- forM ["reachc", "z3"] $ \t ->
+    [verumc, z3] <- forM ["verumc", "z3"] $ \t ->
       maybe (fail $ t <> " is not on PATH") return =<< findExecutable t
     withSystemTempDirectory "bin" $ \tmp -> do
-      createFileLink reachc $ tmp </> "reachc"
+      createFileLink verumc $ tmp </> "verumc"
       createFileLink z3 $ tmp </> "z3"
       (ec, d, arts) <- compileWith [("PATH", tmp)] [] $ playground </> "01-hello/index.verum"
       ec `shouldBe` ExitFailure 1

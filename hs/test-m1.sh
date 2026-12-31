@@ -42,7 +42,7 @@ set -e
 
 echo Finished reach-cli
 
-echo Running reachc
+echo Running verumc
 
 docker run -i --rm \
   -e "REACH_DEBUG" \
@@ -51,7 +51,7 @@ docker run -i --rm \
   -v "$CNF:/app/config" \
   -l "sh.reach.dir-project=$(pwd)" \
   -u "$(id -ru):$(id -rg)" \
-  --name "reachc-$$" \
+  --name "verumc-$$" \
   --platform linux/arm64 \
   reachsh/reach \
   examples/rps-7-loops/index.rsh

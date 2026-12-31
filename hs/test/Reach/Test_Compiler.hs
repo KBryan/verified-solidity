@@ -125,7 +125,7 @@ testCompileOut cwd afp = do
   (ec, outs, errs) <-
     withCurrentDirectory dir $ do
       rfp <- makeRelativeToCurrentDirectory cfp
-      readProcessWithExitCode "reachc" (["--disable-reporting"] <> solOnlyArgs afp <> algoStrictArgs afp <> verumOnlyArgs afp <> [rfp]) ""
+      readProcessWithExitCode "verumc" (["--disable-reporting"] <> solOnlyArgs afp <> algoStrictArgs afp <> verumOnlyArgs afp <> [rfp]) ""
   arts <- solOnlyArtifacts dir afp
   let out = bpack outs
   let err = bpack errs
@@ -200,4 +200,4 @@ test_printKeywordInfo = do
       "print-keyword-info"
       (\ref new -> ["diff", "-u", ref, new])
       (cwd </> "../vsce/data/print-keyword-info.json")
-      $ (readProcess "reachc" ["--print-keyword-info"] "") >>= (return . lbpack)
+      $ (readProcess "verumc" ["--print-keyword-info"] "") >>= (return . lbpack)

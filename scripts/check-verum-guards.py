@@ -90,14 +90,14 @@ def without(src, guard):
     return src[: guard[0]] + open_ + src[guard[1]:]
 
 
-def compile_program(reachc, src, d):
+def compile_program(verumc, src, d):
     """Compile the text `src` in `d`: (diagnostics, path of the Solidity or None)."""
     os.makedirs(d)
     with open(os.path.join(d, "index.verum"), "w") as f:
         f.write(src)
     diag = os.path.join(d, "diagnostics.json")
     subprocess.run(
-        [reachc, "--disable-reporting", "--sol", "--diagnostics", diag,
+        [verumc, "--disable-reporting", "--sol", "--diagnostics", diag,
          "--dir-dot-reach", os.path.join(d, ".reach"), "-o", os.path.join(d, "out"), "index.verum"],
         cwd=d, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -163,10 +163,10 @@ def with_mistake(src, m):
     return src.replace(m["from"], m["to"])
 
 
-def observe(reachc, base, prefix, entry, src, d):
+def observe(verumc, base, prefix, entry, src, d):
     """What notices the change that `entry` names and `src` has, as a ledger entry."""
     contract = entry["contract"]
-    doc, sol = compile_program(reachc, src, d)
+    doc, sol = compile_program(verumc, src, d)
     errors = [x for x in doc["diagnostics"] if x["severity"] == "error"]
     if doc["outcome"] == "rejected":
         e = errors[0]
@@ -274,14 +274,14 @@ def self_test():
     assert missing_rows({"c": [f]}, 'row("d", "f((uint256,bool))", x);') == [("c", "f((uint256,bool))")]
 
 
-def find_reachc():
-    found = shutil.which("reachc")
+def find_verumc():
+    found = shutil.which("verumc")
     if found:
         return found
-    p = subprocess.run(["stack", "exec", "--", "which", "reachc"], cwd=os.path.join(ROOT, "hs"),
+    p = subprocess.run(["stack", "exec", "--", "which", "verumc"], cwd=os.path.join(ROOT, "hs"),
                        stdout=subprocess.PIPE, universal_newlines=True)
     if p.returncode:
-        raise Broken("reachc not found")
+        raise Broken("verumc not found")
     return p.stdout.strip()
 
 
@@ -291,7 +291,7 @@ def main(out, work):
         raise Broken("no built Foundry project in %s; is forge installed?" % out)
     with open(LEDGER) as f:
         book = json.load(f)
-    prefixes, reachc = book["tests"], find_reachc()
+    prefixes, verumc = book["tests"], find_verumc()
 
     abis = {}
     for c in prefixes:
@@ -316,7 +316,7 @@ def main(out, work):
         if m["contract"] not in srcs:
             raise Broken("no contract %s" % m["contract"])
         todo.append(({"contract": m["contract"], "mistake": m["mistake"]}, with_mistake(srcs[m["contract"]], m)))
-    jobs = [(reachc, base, prefixes[e["contract"]], e, src, os.path.join(work, "m%02d" % i))
+    jobs = [(verumc, base, prefixes[e["contract"]], e, src, os.path.join(work, "m%02d" % i))
             for i, (e, src) in enumerate(todo)]
     with ThreadPoolExecutor(int(os.environ.get("JOBS", "6"))) as ex:
         observed = list(ex.map(lambda j: observe(*j), jobs))

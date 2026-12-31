@@ -86,7 +86,7 @@ spec_baseAndStdlibIdentifiers =
 
 baseAndStdlibIdentifiers :: IO [T.Text]
 baseAndStdlibIdentifiers = do
-  json <- readProcess "reachc" ["--print-keyword-info"] ""
+  json <- readProcess "verumc" ["--print-keyword-info"] ""
   let obj = A.decode (lbpack json) :: Maybe (M.Map T.Text A.Value)
   case obj of
     Nothing -> return ["Error getting base and stdlib identifiers for test" :: T.Text]

@@ -71,7 +71,7 @@ getReproduceArgs versionCliDisp =
   where
     parser =
       ReproduceArgs
-        <$> strOption (long "reproduce" <> metavar "REPORT" <> help "The verify.json that `reachc --sol` made")
+        <$> strOption (long "reproduce" <> metavar "REPORT" <> help "The verify.json that `verumc --sol` made")
         <*> optional (strOption (long "root" <> metavar "DIR" <> help "The folder that the first run was started in (default: this one)"))
         <*> optional (strOption (long "output" <> short 'o' <> metavar "DIR" <> help "Also write reproduction.json in this folder"))
 
@@ -274,7 +274,7 @@ checkInput root dir (Listed {..}) = do
       doesFileExist real >>= \case
         False -> return $
           Just $ case li_role of
-            IR_Package -> clean li_path <> " is not installed; `reachc --install-pkgs` does that"
+            IR_Package -> clean li_path <> " is not installed; `verumc --install-pkgs` does that"
             _ -> clean li_path <> " is missing"
         True -> do
           sha <- sha256Hex <$> BS.readFile real
@@ -298,10 +298,10 @@ checkTools (Request {..}) = do
   z3 <- toolSays "z3" $ \l -> takeWhile (not . isSpace) <$> stripPrefix "Z3 version " l
   solc <- toolSays "solc" $ stripPrefix "Version: "
   return $
-    [ "the report was made by reachc " <> clean rq_version <> ", and this is " <> versionStr
+    [ "the report was made by verumc " <> clean rq_version <> ", and this is " <> versionStr
     | rq_version /= versionStr
     ]
-      <> [ "the report was made by a reachc of commit " <> clean theirs <> ", and this is " <> ours
+      <> [ "the report was made by a verumc of commit " <> clean theirs <> ", and this is " <> ours
          | (Just theirs, Just ours) <- [(rq_commit, buildCommit)]
          , theirs /= ours
          ]
@@ -377,13 +377,13 @@ runAgain root (Request {..}) =
     there <- doesFileExist f
     -- With several applications, another one can be what failed.
     case (ec, there) of
-      (_, False) -> failed $ "reachc made no report, and exited with " <> showExit ec
+      (_, False) -> failed $ "verumc made no report, and exited with " <> showExit ec
       (ExitSuccess, _) -> return ()
       (ExitFailure 1, _) -> return ()
-      _ -> failed $ "reachc exited with " <> showExit ec
+      _ -> failed $ "verumc exited with " <> showExit ec
     r <- either (failed . ("its report is not JSON: " <>)) return =<< eitherDecodeFileStrict f
     when (ec == ExitSuccess && field "vr_verified" r /= Just (Bool True)) $
-      failed "reachc succeeded, but its report does not say so"
+      failed "verumc succeeded, but its report does not say so"
     return r
   where
     lastOf n xs = drop (length xs - n) xs

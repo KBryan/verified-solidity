@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/KBryan/verified-solidity/main/docs/src/guide/verified-solidity/verify.schema.json",
   "title": "verify.json",
-  "description": "The verification report of reachc, version 1.0. It says what one run of the compiler did. It is not a proof certificate: anyone can edit it, and only verifying again shows that it is true. A later compiler can add fields without changing the version, so ignore a field that you do not know. Reports of 0.1.14 and older have no vr_schemaVersion, and this does not describe them.",
+  "description": "The verification report of verumc, version 1.0. It says what one run of the compiler did. It is not a proof certificate: anyone can edit it, and only verifying again shows that it is true. A later compiler can add fields without changing the version, so ignore a field that you do not know. Reports of 0.1.14 and older have no vr_schemaVersion, and this does not describe them.",
   "type": "object",
   "properties": {
     "vr_schemaVersion": {
@@ -397,7 +397,7 @@
       "type": "object",
       "properties": {
         "name": {
-          "description": "Always \"reachc\" today.",
+          "description": "\"verumc\", or \"reachc\" in a report of 0.1.21 or older.",
           "type": "string"
         },
         "version": {

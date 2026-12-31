@@ -2,6 +2,7 @@
 -- that a version proved something false has to find the proofs it made.
 module Reach.BuildInfo
   ( buildCommit
+  , compilerName
   , compilerJson
   )
 where
@@ -29,10 +30,13 @@ buildCommit =
          Just c -> fail $ "REACHC_BUILD_COMMIT is not a full commit hash: " <> show c
    )
 
+compilerName :: String
+compilerName = "verumc"
+
 compilerJson :: Value
 compilerJson =
   object
-    [ "name" .= ("reachc" :: String)
+    [ "name" .= compilerName
     , "version" .= versionStr
     , "commit" .= buildCommit
     ]

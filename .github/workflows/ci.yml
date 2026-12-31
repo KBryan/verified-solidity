@@ -115,7 +115,7 @@ jobs:
       - name: Pack the compiler, the tests and the generated files
         run: |
           mkdir compiler
-          cp "$(cd hs && stack exec -- which reachc)" compiler/
+          cp "$(cd hs && stack exec -- which verumc)" compiler/
           cp "$(cd hs && stack exec -- which verum-interp)" compiler/
           cp "hs/$(cd hs && stack path --dist-dir)/build/reach-test/reach-test" compiler/
           tar -czf compiler.tar.gz compiler \
@@ -202,7 +202,7 @@ jobs:
       - name: Compile and deploy verified-Solidity examples
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         env:
-          # Build the emitted .sol with the same solc that reachc used.
+          # Build the emitted .sol with the same solc that verumc used.
           FOUNDRY_SOLC_VERSION: ${{ env.SOLC_VERSION }}
         # The ERC examples compile with --companion-check off, as their
         # Makefiles do: SMTChecker over their OpenZeppelin closures is slow
@@ -234,7 +234,7 @@ jobs:
               cd "examples/$ex"
               rm -rf build
               # shellcheck disable=SC2086 # $flags is intentionally split
-              reachc --disable-reporting --sol $flags index.rsh
+              verumc --disable-reporting --sol $flags index.rsh
               python3 -c 'import json,sys; d=json.load(open("build/index.main.verify.json")); sys.exit(0 if d["vr_verified"] else "vr_verified is false")'
               ./foundry-test/run.sh
             )
@@ -243,7 +243,7 @@ jobs:
           for ex in evm-features-verum price-feed-verum sale-verum spending-limit-verum; do
             (
               cd "examples/$ex"
-              reachc --disable-reporting --sol index.verum
+              verumc --disable-reporting --sol index.verum
               ./foundry-test/run.sh
             )
           done
@@ -290,7 +290,7 @@ jobs:
           mkdir "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-data-digest
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.rsh
           ./algod-test/run.py
 
       # Arguments that are not valid for their type must be refused. The test
@@ -301,7 +301,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-check-args
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.rsh
           ./algod-test/run.py
 
       # The JavaScript standard library must shift as the contract does. The
@@ -316,7 +316,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-shifts-js
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.verum
           ./algod-test/run.py
 
   algorand-calls:
@@ -339,7 +339,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-loop-budget
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.rsh
           ./algod-test/run.py
 
       # An array must be read only in the branch that is taken.
@@ -349,7 +349,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/array-read-in-branch
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.rsh
           ./algod-test/run.py
 
       # The optimizer must not change what arithmetic gives.
@@ -359,7 +359,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-mul-div
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.verum
           ./algod-test/run.py
 
       # A value from outside of a loop must last until the loop ends.
@@ -369,7 +369,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-loop-values
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.verum
           ./algod-test/run.py
 
       # A shift must give the same as on Ethereum, also by 64 bits or more.
@@ -379,7 +379,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-shifts
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.verum
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.verum
           ./algod-test/run.py
 
       # What a remote call returns must be made a value of its type, or refused.
@@ -389,7 +389,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/goal"
           cp scripts/goal-devnet "$RUNNER_TEMP/goal/goal"
           cd examples/algo-check-remote
-          PATH="$RUNNER_TEMP/goal:$PATH" reachc --disable-reporting index.rsh
+          PATH="$RUNNER_TEMP/goal:$PATH" verumc --disable-reporting index.rsh
           ./algod-test/run.py
 
   verum-playground:
@@ -428,7 +428,7 @@ jobs:
           scripts/check-verum-tests.py --self-test
           scripts/check-verum-tests.py
 
-      # `reachc --reproduce` must get the same result from each report that the
+      # `verumc --reproduce` must get the same result from each report that the
       # step above made. release.yml does this between Linux and macOS.
       - name: Verify the playground again from its reports
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
@@ -652,7 +652,7 @@ jobs:
           rm -rf build
           start=$SECONDS
           status=0
-          timeout "${LIMIT_MINUTES}m" reachc --disable-reporting --sol verifier.rsh || status=$?
+          timeout "${LIMIT_MINUTES}m" verumc --disable-reporting --sol verifier.rsh || status=$?
           echo "took $((SECONDS - start)) seconds"
           if [ "$status" = 124 ]; then
             echo "::error::verifier.rsh took more than $LIMIT_MINUTES minutes to verify: did a change make the solver slower?"

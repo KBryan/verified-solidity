@@ -204,7 +204,7 @@ data Evald m a = Evald
   }
 
 -- `forceVerifyArith` turns on arithmetic verification for every app,
--- overriding setOptions({verifyArithmetic: false}); `reachc --sol` sets it.
+-- overriding setOptions({verifyArithmetic: false}); `verumc --sol` sets it.
 evalBundle :: Bool -> Connectors -> JSBundle -> Bool -> IO (Evald m a)
 evalBundle forceVerifyArith cns (JSBundle mods) addToEnvForEditorInfo = do
   evUniC <- newCounter 0

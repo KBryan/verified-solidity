@@ -27,7 +27,7 @@ approval opts decls steps =
           <> steps
           <> ["  commit();", "  exit();", "});"]
     let args = ["--disable-reporting", "--no-smt-cache", "-o", "out"] <> opts <> ["index.rsh"]
-    (ec, o, e) <- readCreateProcessWithExitCode ((proc "reachc" args) {cwd = Just d}) ""
+    (ec, o, e) <- readCreateProcessWithExitCode ((proc "verumc" args) {cwd = Just d}) ""
     case ec of
       ExitFailure _ -> return ([], o <> e)
       ExitSuccess -> do

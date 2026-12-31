@@ -31,6 +31,7 @@ import Generics.Deriving (Generic)
 import Reach.AST.Base
 import Reach.AST.CL
 import Reach.AST.DLBase
+import Reach.BuildInfo (compilerName)
 import Reach.CLike
 import Reach.Connector
 import Reach.Connector.ETH_SolCheck
@@ -2553,7 +2554,7 @@ writeRevertTable solf fp rvs = do
     (<> "\n") . encodePretty' (defConfig {confCompare = compare}) $
       object
         [ "schemaVersion" .= ("1.0" :: String)
-        , "compiler" .= object ["name" .= ("reachc" :: String), "version" .= versionStr]
+        , "compiler" .= object ["name" .= compilerName, "version" .= versionStr]
         , "sol" .= object ["file" .= takeFileName solf, "sha256" .= show (hash sol :: Digest SHA256)]
         , "error" .= ("ReachError(uint256)" :: String)
         , "errors" .= errors

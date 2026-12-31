@@ -19,10 +19,10 @@ if ! command -v forge >/dev/null 2>&1 || ! command -v anvil >/dev/null 2>&1; the
 fi
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-if command -v reachc >/dev/null 2>&1; then
-  REACHC=$(command -v reachc)
+if command -v verumc >/dev/null 2>&1; then
+  REACHC=$(command -v verumc)
 else
-  REACHC=$(cd "$REPO/hs" && stack exec -- which reachc)
+  REACHC=$(cd "$REPO/hs" && stack exec -- which verumc)
 fi
 export REACHC
 
@@ -40,7 +40,7 @@ trap 'exit 1' HUP INT TERM
 # Run a copy of it from a root that has only a test .env.
 ROOT="$T/a root"
 mkdir -p "$ROOT/scripts" "$T/tmp"
-cp "$REPO/scripts/verum-testnet.sh" "$REPO/scripts/reach-sol" "$ROOT/scripts/"
+cp "$REPO/scripts/verum-testnet.sh" "$ROOT/scripts/"
 cp "$REPO/DEPS" "$ROOT/"
 ln -s "$REPO/examples" "$ROOT/examples"
 unset AA_DEPLOYER_KEY AA_SEPOLIA_RPC_URL BASE_SEPOLIA_RPC_URL ETHERSCAN_API_KEY
@@ -246,7 +246,7 @@ group_verify() {
   # A root with no .env and no private key: `verify` needs none.
   V="$T/verify root"
   mkdir -p "$V/scripts"
-  cp "$ROOT/scripts/verum-testnet.sh" "$ROOT/scripts/reach-sol" "$V/scripts/"
+  cp "$ROOT/scripts/verum-testnet.sh" "$V/scripts/"
   cp "$REPO/DEPS" "$V/"
   ln -s "$REPO/examples" "$V/examples"
   shims "$V"

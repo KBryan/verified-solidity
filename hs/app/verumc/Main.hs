@@ -5,7 +5,7 @@ import Control.Monad
 import Data.Aeson
 import Data.ByteString.Lazy.Char8 (pack, unpack)
 import Data.Either.Extra
-import Data.List.Extra (isPrefixOf, replace)
+import Data.List.Extra (isPrefixOf)
 import Data.Maybe
 import qualified Data.Set as S
 import qualified Data.Text as T
@@ -48,7 +48,7 @@ main = do
   let hashStr = case mhash of
         Just hash -> " (" <> hash <> ")"
         Nothing -> ""
-  let versionCliDisp = ("reachc " <> versionStr <> hashStr <> " - Reach compiler")
+  let versionCliDisp = ("verumc " <> versionStr <> hashStr <> " - Verum compiler")
   rawArgs <- getArgs
   when ("--version" `elem` rawArgs) $ do
     putStrLn versionCliDisp
@@ -95,7 +95,7 @@ main = do
         case parseCompanionCheckLevel s of
           Just l -> return l
           Nothing -> do
-            hPutStrLn stderr $ "reachc: invalid --companion-check level " <> show s <> "; expected require, warn, or off"
+            hPutStrLn stderr $ "verumc: invalid --companion-check level " <> show s <> "; expected require, warn, or off"
             exitWith $ ExitFailure 1
   let ccCompanionNoSolver = co_companionNoSolver
   let ccAllowOversized = co_allowOversized
@@ -122,7 +122,7 @@ main = do
       case co_printKeywordInfo of
         True -> printKeywordInfo
         False ->
-          withSystemTempDirectory "reachc" $ \tmp -> do
+          withSystemTempDirectory "verumc" $ \tmp -> do
             let ccOutput opt f = (wr, p)
                   where
                     wr = opt || co_intermediateFiles || cte_REACH_DEBUG
@@ -146,5 +146,5 @@ main = do
     report :: Either CompileErrorException () -> IO ()
     report a = do
       x <- getExecutablePath
-      let f = replace "'" "'\\''" . unpack . encode
-      void . spawnCommand $ x <> " --error-format-json --report '" <> f a <> "'"
+      -- Not through a shell, because the path can have a space.
+      void . createProcess $ proc x ["--error-format-json", "--report", unpack $ encode a]

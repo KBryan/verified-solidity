@@ -2,7 +2,7 @@
 
 // A minimal "verified Solidity" contract: a payable deposit that can only be
 // withdrawn, in full, by the original depositor.  Compile it with
-// `reach sol` (or `reachc --sol`) to get plain Solidity + ABI + a
+// `reach sol` (or `verumc --sol`) to get plain Solidity + ABI + a
 // machine-readable verification report; the Z3 checks (balance sufficiency,
 // token linearity, overflow, assertion honesty) run on every compile.
 

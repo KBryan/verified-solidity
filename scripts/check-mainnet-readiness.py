@@ -27,7 +27,7 @@ manifest, and it counts for one commit of the compiler and one source:
   {"contract": "escrow", "reviewer": "...", "date": "...", "report": "URL",
    "compilerCommit": "...", "inputs": {"index.verum": "SHA-256"}}
 
---evidence says, for the output of any `reachc --sol`, which apps it deploys and
+--evidence says, for the output of any `verumc --sol`, which apps it deploys and
 which companions it uses, what is proved and assumed of each, and whether the
 reports, the Solidity and the bytecode belong together. That the solver's cache
 was on is said, and is wrong only if an answer came from it.
@@ -35,7 +35,7 @@ was on is said, and is wrong only if an answer came from it.
 Exit codes: 0, no contract is BLOCKED or RESEARCH_ONLY; 1, one is BLOCKED;
 2, wrong use; 3, one is RESEARCH_ONLY, or --evidence could not be tried. For
 --evidence: 0, it belongs together and is verified; 1, it does not, or is not.
-Uses `reachc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
+Uses `verumc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
 `z3`, `solc`, `forge` and `anvil`.
 """
 
@@ -179,7 +179,7 @@ def integrity(e):
 def gate_reproducible(e):
     bad = ["another folder gives another " + f for f in e["differentFiles"]]
     if e["reproduceExit"] != 0:
-        bad.append("reachc --reproduce ended with %s" % e["reproduceExit"])
+        bad.append("verumc --reproduce ended with %s" % e["reproduceExit"])
     return bad
 
 
@@ -374,10 +374,10 @@ def collect_compile(c, e, tmp):
     base = os.path.basename(c["program"])[:-len(".verum")] + ".main"
     report = os.path.join(out, base + ".verify.json")
     if not os.path.exists(report):
-        raise NotChecked("reachc wrote no report: " + (r.stdout + r.stderr)[-500:])
+        raise NotChecked("verumc wrote no report: " + (r.stdout + r.stderr)[-500:])
     e["report"] = read_json(report)
     if r.returncode != 0:
-        raise NotChecked("reachc refused it")
+        raise NotChecked("verumc refused it")
     e["reportSha256"] = emitted_bytecode.digest(emitted_bytecode.read(report))
     e["outputs"], e["apps"], e["embedded"], e["unknownFiles"] = collect_apps(out, base)
     e["inputs"] = {i["path"]: emitted_bytecode.digest(emitted_bytecode.read(os.path.join(d, i["path"]))) for i in e["report"]["vr_inputs"]}
@@ -533,7 +533,7 @@ def environment():
     return {
         "commit": first(git + ["rev-parse", "HEAD"]), "changedFiles": bool(first(git + ["status", "--porcelain"])),
         "system": platform.system(), "systemVersion": platform.release(), "machine": platform.machine(),
-        "reachc": first([REACHC, "--version"]).split("\n")[0], "z3": first(["z3", "--version"]),
+        "verumc": first([REACHC, "--version"]).split("\n")[0], "z3": first(["z3", "--version"]),
         "solc": first(["solc", "--version"]).split("\n")[-1], "forge": first(["forge", "--version"]).split("\n")[0],
     }
 
@@ -565,7 +565,7 @@ def companions(r):
 
 
 def evidence(path):
-    """What a reviewer can learn from a folder that reachc wrote."""
+    """What a reviewer can learn from a folder that verumc wrote."""
     folder, base = os.path.dirname(os.path.abspath(path)), os.path.basename(path)[:-len(".verify.json")]
     r = read_json(path)
     outputs, apps, embedded, unknown = collect_apps(folder, base)
@@ -577,7 +577,7 @@ def evidence(path):
     creation = {x["vr_outputs"]["creationCode"]["sha256"]: n for n, x in everything.items()}
     for name, x in everything.items():
         sol = os.path.join(folder, base[:-len(r["vr_app"])] + name + ".sol")
-        print("%s: %s, %d claims, by reachc %s (%s)" % (name, "verified" if x["vr_verified"] else "NOT VERIFIED", x["vr_theoremCount"],
+        print("%s: %s, %d claims, by verumc %s (%s)" % (name, "verified" if x["vr_verified"] else "NOT VERIFIED", x["vr_theoremCount"],
                                                        x["vr_compiler"]["version"], x["vr_compiler"]["commit"] or "not a release"))
         print("  creation code %s" % x["vr_outputs"]["creationCode"]["sha256"])
         print("  itself deploys: %s" % (", ".join(sorted(creation[h] for h in embedded.get(name, []) if h in creation)) or "no app"))
@@ -609,10 +609,10 @@ def deploys_example(tmp):
     for flags in (["--no-smt-cache", "-o", "out"], ["--dir-dot-reach", os.path.join(d, ".reach"), "-o", "default"]):
         r = run([REACHC, "--disable-reporting", "--sol"] + flags + ["index.rsh"], cwd=d)
         if r.returncode != 0:
-            raise NotChecked("reachc does not compile the app that deploys others: " + (r.stdout + r.stderr)[-500:])
+            raise NotChecked("verumc does not compile the app that deploys others: " + (r.stdout + r.stderr)[-500:])
     usual = run(script + [default])
     if usual.returncode != 0 or "cache was on: 0 answers" not in usual.stdout:
-        return "what reachc writes without options is not accepted: " + (usual.stdout + usual.stderr)[-900:]
+        return "what verumc writes without options is not accepted: " + (usual.stdout + usual.stderr)[-900:]
     changed = read_json(default)
     changed["vr_cache"]["hits"] = 1
     with open(default, "w") as f:
@@ -753,13 +753,13 @@ def self_test(manifest):
         wrong += result != want
         print("%s a finding is open whose severity is %s: %s" % ("ok  " if result == want else "FAIL", severity, result))
     global REACHC
-    old, REACHC = REACHC, os.path.join(ROOT, "no-such-reachc")
+    old, REACHC = REACHC, os.path.join(ROOT, "no-such-verumc")
     with tempfile.TemporaryDirectory() as tmp:
         broken, unchecked = check_deploys(tmp)
     REACHC = old
     ok = broken is None and unchecked is not None
     wrong += not ok
-    print("%s there is no reachc: %s" % ("ok  " if ok else "FAIL", unchecked))
+    print("%s there is no verumc: %s" % ("ok  " if ok else "FAIL", unchecked))
     return 1 if wrong else 0
 
 
@@ -802,7 +802,7 @@ def main(args):
     return {"BLOCKED": 1, "RESEARCH_ONLY": 3}.get(worst, 3 if unchecked else 0)
 
 
-REACHC = shutil.which(os.environ.get("REACHC", "reachc")) or "reachc"
+REACHC = shutil.which(os.environ.get("REACHC", "verumc")) or "verumc"
 INTERP = shutil.which(os.environ.get("INTERP", "verum-interp")) or "verum-interp"
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

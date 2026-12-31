@@ -5,7 +5,7 @@ or in Verum, stay corrected?
 usage: scripts/check-verum-regressions.py [--write] [ID...]
 
 research/verum/assurance/regressions.json lists the corrections, and for each
-the programs that show it. Each is compiled with `reachc --sol --no-smt-cache`.
+the programs that show it. Each is compiled with `verumc --sol --no-smt-cache`.
 What is checked is the meaning of the outcome, not the words of a message:
 whether the program is refused, for which category of reason, which claims
 fail, that the solver decided them, and that no Solidity is emitted. For some,
@@ -16,7 +16,7 @@ the reference interpreter must also find calls that make the claim false.
   ID        check only these corrections
 
 Exit codes: 0, all pass; 1, a case fails; 2, wrong use; 3, a case could not be
-checked, which is not a pass. Uses `reachc` and `verum-interp` from PATH, or
+checked, which is not a pass. Uses `verumc` and `verum-interp` from PATH, or
 from REACHC and INTERP. Needs `z3` and `solc`.
 """
 
@@ -77,7 +77,7 @@ def check(case):
             with open(report) as f:
                 got = json.load(f)
         except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-            return INFRASTRUCTURE, "no answer from reachc: %s" % e
+            return INFRASTRUCTURE, "no answer from verumc: %s" % e
         emitted = [f for f in os.listdir(tmp) if f.endswith(".sol")]
     ds = got["diagnostics"]
     if got["outcome"] == "environment_error" and case["outcome"] != "environment_error":
@@ -165,7 +165,7 @@ def main(args):
     return 1 if bad[FAIL] else 3 if bad[INFRASTRUCTURE] else 0
 
 
-REACHC = shutil.which(os.environ.get("REACHC", "reachc")) or "reachc"
+REACHC = shutil.which(os.environ.get("REACHC", "verumc")) or "verumc"
 INTERP = shutil.which(os.environ.get("INTERP", "verum-interp")) or "verum-interp"
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

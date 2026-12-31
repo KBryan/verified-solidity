@@ -70,14 +70,14 @@ runIn dir vars p = do
   env0 <- getEnvironment
   return $ p {cwd = Just dir, env = Just $ vars <> filter ((`notElem` map fst vars) . fst) env0}
 
-reachc :: FilePath -> [(String, String)] -> [String] -> IO Run
-reachc dir vars args = do
-  p <- runIn dir vars $ proc "reachc" args
+verumc :: FilePath -> [(String, String)] -> [String] -> IO Run
+verumc dir vars args = do
+  p <- runIn dir vars $ proc "verumc" args
   (r_exit, o, e) <- readCreateProcessWithExitCode p ""
   return $ Run {r_out = o <> e, ..}
 
 compileIn :: FilePath -> [(String, String)] -> [String] -> IO Run
-compileIn dir vars args = reachc dir vars $ ["--disable-reporting", "--sol", "-o", "out"] <> args
+compileIn dir vars args = verumc dir vars $ ["--disable-reporting", "--sol", "-o", "out"] <> args
 
 reportOf :: FilePath -> FilePath
 reportOf dir = dir </> "out" </> "index.main.verify.json"
@@ -91,7 +91,7 @@ report dir args = do
   either fail return =<< eitherDecodeFileStrict (reportOf dir)
 
 reproduceWith :: FilePath -> FilePath -> [(String, String)] -> [String] -> IO Run
-reproduceWith dir tmp vars args = reachc dir (("TMPDIR", tmp) : vars) $ ["--reproduce", "out/index.main.verify.json"] <> args
+reproduceWith dir tmp vars args = verumc dir (("TMPDIR", tmp) : vars) $ ["--reproduce", "out/index.main.verify.json"] <> args
 
 -- | It ends like this, and says each of these things.
 ends :: Run -> Int -> [String] -> IO ()
@@ -253,12 +253,12 @@ spec_reproduce = describe "--reproduce" $ do
       let snap = snapshot d
       was <- snap
       reproduceWith d tmp [] [] >>= \r -> ends r 0 ["verified, "]
-      reachc d [("TMPDIR", tmp)] ["--reproduce=out/index.second.verify.json"] >>= \r -> ends r 0 []
+      verumc d [("TMPDIR", tmp)] ["--reproduce=out/index.second.verify.json"] >>= \r -> ends r 0 []
       -- From elsewhere, with the root named, and a folder that nobody can write
       let locked = [d, d </> "my app", d </> "contracts", d </> "my app" </> "é"]
       let writable b = forM_ locked $ \x -> setPermissions x . setOwnerWritable b =<< getPermissions x
       writable False
-      r <- reachc tmp [("TMPDIR", tmp)] ["--reproduce", reportOf d, "--root", d]
+      r <- verumc tmp [("TMPDIR", tmp)] ["--reproduce", reportOf d, "--root", d]
       writable True
       ends r 0 []
       snap `shouldReturn` was
@@ -269,7 +269,7 @@ spec_reproduce = describe "--reproduce" $ do
         reproduceWith d tmp [] [] >>= \x -> ends x 2 [takeFileName f]
         BS.writeFile (d </> f) old
       -- From the folder of the program, the companion is beyond the root.
-      reachc (d </> "my app") [("TMPDIR", tmp)] ["--reproduce", reportOf d] >>= \x -> ends x 2 []
+      verumc (d </> "my app") [("TMPDIR", tmp)] ["--reproduce", reportOf d] >>= \x -> ends x 2 []
   it "does not leave the root through a link" $
     withProject $ \d tmp -> do
       createDirectory $ d </> "root"
@@ -364,8 +364,8 @@ spec_reproduce = describe "--reproduce" $ do
       withTool "z3" [version, "exit 3"] $ \bin -> do
         p <- pathWith bin
         reproduceWith d tmp [p] [] >>= \x -> ends x 2 []
-      reachcAt <- toolPath "reachc"
-      p0 <- runIn d [("TMPDIR", tmp), ("PATH", "/nowhere")] $ proc reachcAt ["--reproduce", "out/index.main.verify.json"]
+      verumcAt <- toolPath "verumc"
+      p0 <- runIn d [("TMPDIR", tmp), ("PATH", "/nowhere")] $ proc verumcAt ["--reproduce", "out/index.main.verify.json"]
       (ec, o, e) <- readCreateProcessWithExitCode p0 ""
       ends (Run ec $ o <> e) 2 ["z3"]
       -- A solver that never answers, first with the inner compiler killed, and
@@ -373,7 +373,7 @@ spec_reproduce = describe "--reproduce" $ do
       forM_ [True, False] $ \inner ->
         withTool "z3" [version, "echo $PPID $$ > '" <> d </> "pid" <> "'", "exec sleep 600"] $ \bin -> do
           p <- pathWith bin
-          c <- runIn d [("TMPDIR", tmp), p] $ proc "reachc" ["--reproduce", "out/index.main.verify.json"]
+          c <- runIn d [("TMPDIR", tmp), p] $ proc "verumc" ["--reproduce", "out/index.main.verify.json"]
           -- Its output would hide the result of this test in the log.
           logh <- openFile (d </> "log") WriteMode
           (_, _, _, ph) <- createProcess $ c {std_out = UseHandle logh, std_err = UseHandle logh}
@@ -404,7 +404,7 @@ spec_reproduce = describe "--reproduce" $ do
       forM_ [d </> "prog" </> "index.rsh", "../prog/index.rsh"] $ \src -> do
         r <- report (d </> "work") [src]
         at r ["vr_options", "source"] `shouldBe` Null
-        reachc (d </> "prog") [("TMPDIR", tmp)] ["--reproduce", reportOf $ d </> "work"] >>= \x -> ends x 0 ["index.main.sol"]
+        verumc (d </> "prog") [("TMPDIR", tmp)] ["--reproduce", reportOf $ d </> "work"] >>= \x -> ends x 0 ["index.main.sol"]
   describe "comparing two reports" $ do
     let entry st by n = object ["kind" .= ("assert" :: String), "message" .= ("m" :: String), "at" .= Null, "mode" .= Null, "status" .= (st :: String), "by" .= (by :: String), "count" .= (n :: Int)]
     let r es = object ["vr_obligations" .= (es :: [Value])]

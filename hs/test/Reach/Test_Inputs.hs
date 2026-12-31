@@ -42,7 +42,7 @@ list = from
 -- is one.
 run :: FilePath -> [String] -> IO (ExitCode, String, Maybe Value)
 run dir args = do
-  let cmd = (proc "reachc" $ ["--disable-reporting", "--sol", "--no-smt-cache", "-o", "out"] <> args) {cwd = Just dir}
+  let cmd = (proc "verumc" $ ["--disable-reporting", "--sol", "--no-smt-cache", "-o", "out"] <> args) {cwd = Just dir}
   (ec, o, e) <- readCreateProcessWithExitCode cmd ""
   let f = dir </> "out" </> "index.main.verify.json"
   there <- doesFileExist f
@@ -185,7 +185,7 @@ spec_inputs = describe "what a report was made from" $ do
       only `shouldBe` plain
       map (\i -> (from $ i .:. "role", from $ i .:. "path")) (list $ only .:. "vr_inputs")
         `shouldBe` [("source" :: String, "index.verum" :: String), ("package", "@github.com:u/r#" <> rev <> ":src/x.verum")]
-      let again = (proc "reachc" ["--reproduce", "out/index.main.verify.json"]) {cwd = Just d}
+      let again = (proc "verumc" ["--reproduce", "out/index.main.verify.json"]) {cwd = Just d}
       (ec, o, e) <- readCreateProcessWithExitCode again ""
       (o <> e, ec) `shouldBe` (o <> e, ExitSuccess)
   it "has the settings that make the bytecode again, and does not depend on the folder" $

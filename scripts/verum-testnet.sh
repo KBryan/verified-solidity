@@ -27,7 +27,7 @@
 # environment, never as arguments, and are removed from what is printed.
 #
 # Needs `forge`, `cast` and `python3`; `deploy` and `verify` also need `z3`,
-# `solc`, and `reachc` from PATH or from `stack exec` in hs/.
+# `solc`, and `verumc` from PATH or from `stack exec` in hs/.
 
 set -eu
 umask 077
@@ -266,11 +266,11 @@ base_sepolia = "\${L2_URL}"
 EOT
 
 if [ "$STEP" = deploy ] || [ "$STEP" = verify ]; then
-  if ! command -v "${REACHC:-reachc}" >/dev/null 2>&1; then
-    REACHC=$(cd "$ROOT/hs" && stack exec -- which reachc)
+  if ! command -v "${REACHC:-verumc}" >/dev/null 2>&1; then
+    REACHC=$(cd "$ROOT/hs" && stack exec -- which verumc)
     export REACHC
   fi
-  "$ROOT/scripts/reach-sol" -o "$W/build" "$ARG" || die "$ARG did not verify; nothing was sent"
+  "${REACHC:-verumc}" --sol -o "$W/build" "$ARG" || die "$ARG did not verify; nothing was sent"
   THEOREMS=$(python3 - "$W/build" <<'PY'
 import glob, json, sys
 

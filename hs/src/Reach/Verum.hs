@@ -51,7 +51,7 @@ import Reach.Verum.Syntax (VerumError (..))
 isVerumPath :: FilePath -> Bool
 isVerumPath = (".verum" `isSuffixOf`)
 
--- | Whether a file has tests, which @reachc --test@ runs, and not a program.
+-- | Whether a file has tests, which @verumc --test@ runs, and not a program.
 isVerumTestPath :: FilePath -> Bool
 isVerumTestPath = (".test.verum" `isSuffixOf`)
 

@@ -17,12 +17,12 @@ for tool in docker z3 solc; do
 done
 docker info >/dev/null 2>&1 || die "the Docker daemon is not running"
 
-REACHC="${REACHC:-$(command -v reachc || true)}"
+REACHC="${REACHC:-$(command -v verumc || true)}"
 if [ -z "$REACHC" ]; then
   # shellcheck disable=SC2012 # the newest build; paths have no odd characters
-  REACHC="$(ls -t "$ROOT"/hs/.stack-work/install/*/*/*/bin/reachc 2>/dev/null | head -1 || true)"
+  REACHC="$(ls -t "$ROOT"/hs/.stack-work/install/*/*/*/bin/verumc 2>/dev/null | head -1 || true)"
 fi
-[ -x "$REACHC" ] || die "reachc not found; build it (cd hs && make hs-build) or set REACHC"
+[ -x "$REACHC" ] || die "verumc not found; build it (cd hs && make hs-build) or set REACHC"
 
 # Not in the repository: Docker Desktop on macOS cannot read ~/Documents.
 WORK="$(cd "$(mktemp -d)" && pwd -P)"
@@ -49,7 +49,7 @@ ln -s "$ROOT/scripts/goal-devnet" "$WORK/bin/goal"
 cp "$HERE/../index.verum" "$HERE/token.rsh" "$HERE/test.mjs" "$WORK/"
 compile() {
   (cd "$WORK" && PATH="$WORK/bin:$PATH" TMPDIR="$WORK/tmp" "$REACHC" --disable-reporting "$1") >"$WORK/$1.log" 2>&1 \
-    || { tail -20 "$WORK/$1.log" >&2; die "reachc $1 failed"; }
+    || { tail -20 "$WORK/$1.log" >&2; die "verumc $1 failed"; }
 }
 compile index.verum
 compile token.rsh

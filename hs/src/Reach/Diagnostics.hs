@@ -1,5 +1,5 @@
 -- | Machine-readable diagnostics: one JSON document per run of the compiler,
--- written by @reachc --diagnostics FILE@ for tools and AI agents.
+-- written by @verumc --diagnostics FILE@ for tools and AI agents.
 --
 -- Everything here only observes. Nothing in the compiler reads a recorded
 -- diagnostic back, so this module cannot change what is proved or emitted.
