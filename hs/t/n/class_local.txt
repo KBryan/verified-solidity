@@ -1,0 +1,32 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "mine"
+  at ./class_local.rsh:13:51:application
+  at ./class_local.rsh:13:9:application call to [unknown function] (defined at: ./class_local.rsh:13:13:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const x2/55 = "Carol".interact.x;
+  //    ^ could = 0
+  //      from: ./class_local.rsh:6:42:property binding
+  const x1/62 = <a publication>;
+  //    ^ could = 1
+  //      from: ./class_local.rsh:11:5:dot
+
+  // Theorem Formalization
+
+  const v67 = x1/62 == x2/55;
+  //    ^ would be false
+  assert(v67);
+
+  Verifying when NO participants are honest
+Checked 8 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

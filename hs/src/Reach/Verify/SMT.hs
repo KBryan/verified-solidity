@@ -31,6 +31,7 @@ import Reach.AST.Base
 import Reach.AST.DLBase
 import Reach.AST.LL
 import Reach.AddCounts (add_counts)
+import Reach.CollectCounts (countsS)
 import Reach.CollectTypes
 import Reach.Connector
 import Reach.Counter
@@ -48,7 +49,7 @@ import Reach.Util
 import Reach.Verify.SMTAst
 import Reach.Verify.SMTParser
 import Reach.Verify.Shared
-import Reach.Verify.Vacuity (Recorder, Vacuous (..), because, becauseRan, record, unrecorded)
+import Reach.Verify.Vacuity (Recorder, Vacuous (..), Why, because, becauseRan, record, unrecorded, whyNow, withWhy)
 import Reach.VerifyReport
 import SimpleSMT (Logger (Logger), Result (..), SExpr (..), Solver (..))
 import qualified SimpleSMT as SMT
@@ -221,6 +222,19 @@ data SMTCtxt = SMTCtxt
     ctxt_guard_idx :: Counter
   , -- | The functions of APIs: each call can come from somebody else
     ctxt_apis :: S.Set SLPart
+  , -- | The participant classes, without APIs: each member has values of its own
+    ctxt_classes :: S.Set SLPart
+  , -- | What was said of each class's private values, on the way here
+    ctxt_private :: IORef (M.Map SLPart Private)
+  , -- | The class whose private values are being described, if any
+    ctxt_private_of :: Maybe SLPart
+  , -- | Whose expressions these are, in local code and where its values are sent
+    ctxt_reader :: Maybe SLPart
+  , -- | The answers of `didPublish`. Each participant has its own: whoever did
+    -- not send gets `false`.
+    ctxt_did_send :: M.Map DLVar (M.Map SLPart String)
+  , -- | What the local code of each participant refers to
+    ctxt_local_uses :: M.Map SLPart (S.Set DLVar)
   , -- | The sender (or timeout) of each `publish` on the way here
     ctxt_site :: [String]
   , -- | Failures held back to be shown after the honest mode's
@@ -266,6 +280,31 @@ data Guards = Guards
     g_before :: [SExpr]
   }
 
+-- | A class has many members, and each has its own private values. The local
+-- code is read once, for any member. So that a value which one member published
+-- is not taken for another member's, each publication gets a copy of all that
+-- was said of the class's private values: see `smtMember`.
+data Private = Private
+  { -- | Newest first
+    pr_said :: [Said]
+  , -- | Those that are computed from others
+    pr_defined :: S.Set String
+  , -- | The addresses that stand for the member, one for each step
+    pr_addrs :: S.Set String
+  , -- | The members that sent before: each one's address, and its copies' names
+    pr_senders :: [(SExpr, M.Map String String)]
+  }
+
+data Said
+  = Said_Declare String SExpr
+  | Said_Assert Why SExpr
+
+instance Semigroup Private where
+  Private a b c d <> Private w x y z = Private (a <> w) (b <> x) (c <> y) (d <> z)
+
+instance Monoid Private where
+  mempty = Private mempty mempty mempty mempty
+
 guardExprs :: Guards -> [SExpr]
 guardExprs (Guards {..}) = maybeToList g_now <> g_before
 
@@ -289,9 +328,13 @@ ctxt_mode =
 smtNewScope :: App a -> App a
 smtNewScope m = do
   smt <- ctxt_smt <$> ask
+  private_r <- asks ctxt_private
+  private <- liftIO $ readIORef private_r
   liftIO $ SMT.push smt
   x <- m
   liftIO $ SMT.pop smt
+  -- What was said in this scope is forgotten by the solver too.
+  liftIO $ writeIORef private_r private
   return $ x
 
 ctxtNewScope :: App a -> App a
@@ -350,7 +393,12 @@ getVarName (DLVar _ _ _ i) = "v" ++ show i
 
 smtVar :: DLVar -> App String
 smtVar dv = do
-  let name = getVarName dv
+  who <- asks ctxt_reader
+  did <- asks $ M.lookup dv . ctxt_did_send
+  let name = case (who, did) of
+        (Just p, Just m) ->
+          fromMaybe (impossible $ "smtVar: didPublish of " <> show p) $ M.lookup p m
+        _ -> getVarName dv
   v2dv <- ctxt_v_to_dv <$> ask
   liftIO $ modifyIORef v2dv $ M.insert name dv
   return $ name
@@ -369,10 +417,62 @@ smtTypeInv t se = do
     Just (_, i) -> smtAssertCtxt $ i se
     Nothing -> impossible $ "smtTypeInv " <> show t
 
+privately :: SLPart -> App a -> App a
+privately who m = do
+  classes <- asks ctxt_classes
+  local (\e -> e {ctxt_private_of = if who `S.member` classes then Just who else Nothing}) m
+
+notePrivate :: App Said -> App ()
+notePrivate said =
+  asks ctxt_private_of >>= \mwho -> forM_ mwho $ \who -> do
+    x <- said
+    notePrivateOf who $ mempty {pr_said = [x]}
+
+notePrivateOf :: SLPart -> Private -> App ()
+notePrivateOf who x = do
+  ref <- asks ctxt_private
+  liftIO $ modifyIORef ref $ M.insertWith (<>) who x
+
+-- | The member of a class that sends next: a copy of all that was said of the
+-- class's private values, under new names. Gives what turns an expression of
+-- the local code into the sender's.
+--
+-- Two publications come from the same member if they come from the same
+-- address, and then the member's values are the same too. So are those of any
+-- member that the local code is read for, if it has that address. It is enough
+-- to say this of the values that the others are computed from.
+smtMember :: SLPart -> App (SExpr -> SExpr)
+smtMember who = do
+  smt <- asks ctxt_smt
+  Private {..} <- M.findWithDefault mempty who <$> (liftIO . readIORef =<< asks ctxt_private)
+  i <- liftIO . incCounter =<< asks ctxt_guard_idx
+  let new v = "member" <> show i <> "_" <> v
+  let said = reverse pr_said
+  let names = M.fromList [(v, new v) | Said_Declare v _ <- said]
+  let me = new "address"
+  let known = names <> M.fromSet (const me) pr_addrs
+  let copy = \case
+        Atom v -> Atom $ M.findWithDefault v v known
+        List es -> List $ map copy es
+  pathAddUnbound_v me T_Address Nothing
+  forM_ said $ \case
+    Said_Declare v s -> liftIO $ void $ SMT.declare smt (new v) s
+    Said_Assert w se -> withRecorder (withWhy w) $ smtAssert $ copy se
+  anyone <- Atom <$> smtCurrentAddress who
+  let given = M.withoutKeys names pr_defined
+  let itself = M.mapWithKey const given
+  forM_ ((anyone, itself) : pr_senders) $ \(them, theirs) -> do
+    let same = [smtEq (Atom a) (Atom b) | (a, b) <- M.elems $ M.intersectionWith (,) theirs given]
+    unless (null same) $
+      smtAssert $ smtApply "=>" [smtEq them $ Atom me, smtAndAll same]
+  notePrivateOf who $ mempty {pr_senders = [(Atom me, given)]}
+  return copy
+
 smtDeclare :: Solver -> String -> SExpr -> Maybe SMTLet -> App ()
 smtDeclare smt v s ml = do
   smt_trace_r <- asks ctxt_smt_trace
   liftIO $ modifyIORef smt_trace_r (\st -> maybe st (: st) ml)
+  notePrivate $ return $ Said_Declare v s
   liftIO $ void $ SMT.declare smt v s
 
 smtDeclare_v :: String -> DLType -> Maybe SMTLet -> App ()
@@ -961,6 +1061,7 @@ smtAssertCtxt se = smtAssert =<< smtAddPathConstraints se
 smtAssert :: SExpr -> App ()
 smtAssert se = do
   smt <- ctxt_smt <$> ask
+  notePrivate $ flip Said_Assert se <$> withRecorder' whyNow
   liftIO $
     Exn.catch (do SMT.assert smt se) $
       \(e :: Exn.SomeException) ->
@@ -972,6 +1073,9 @@ withRecorder :: (forall b. Recorder -> IO b -> IO b) -> App a -> App a
 withRecorder f m = do
   e <- ask
   liftIO $ f (vo_recorder $ vst_vo $ ctxt_vst e) $ runReaderT m e
+
+withRecorder' :: (Recorder -> IO a) -> App a
+withRecorder' f = liftIO . f =<< asks (vo_recorder . vst_vo . ctxt_vst)
 
 -- | What `m` assumes is this claim.
 assuming :: String -> SrcLoc -> [SLCtxtFrame] -> Maybe B.ByteString -> App a -> App a
@@ -1167,6 +1271,7 @@ pathAddBound at_dv (Just dv) de se sc = do
   v <- smtVar dv
   let smlet = Just . SMTLet at_dv dv (DLV_Let DVC_Once dv) sc =<< de
   smtDeclare_v v t smlet
+  asks ctxt_private_of >>= mapM_ (\who -> notePrivateOf who $ mempty {pr_defined = S.singleton v})
   assertInvariants at_dv t v
   --- This does not need the path. `v` was declared just above and `se` has a
   --- value for all arguments, so naming that value says nothing about any
@@ -1848,8 +1953,9 @@ smt_lm who l =
     True -> do
       gs <- smtGuards who
       smtNewPathConstraint (smtAndAll gs) $
-        local (\e -> e {ctxt_in_local = True}) $
-          smt_l l
+        privately who $
+          local (\e -> e {ctxt_in_local = True, ctxt_reader = Just who}) $
+            smt_l l
     False -> mempty
 
 -- | The guards of a participant whose local code comes next.
@@ -1862,20 +1968,26 @@ smtGuards who = do
     Nothing -> do
       i <- liftIO . incCounter =<< asks ctxt_guard_idx
       smt <- asks ctxt_smt
-      g <- liftIO $ SMT.declare smt ("ran" <> show i) (Atom "Bool")
+      let v = "ran" <> show i
+      privately who $ notePrivate $ return $ Said_Declare v $ Atom "Bool"
+      g <- liftIO $ SMT.declare smt v (Atom "Bool")
       return $ gs {g_now = Just g}
   liftIO $ modifyIORef ref $ M.insert who gs'
   return $ guardExprs gs'
 
 -- | From here on `who` has sent, so its local code ran. This is for the scope
--- of that sender: elsewhere nothing is known of the guards.
-smtSentBy :: SLPart -> App ()
+-- of that sender: elsewhere nothing is known of the guards. Gives what turns
+-- an expression of the local code into the sender's.
+smtSentBy :: SLPart -> App (SExpr -> SExpr)
 smtSentBy who = do
   ref <- asks ctxt_guards
   gs <- liftIO $ readIORef ref
-  withRecorder becauseRan $ mapM_ smtAssert $ maybe [] guardExprs $ M.lookup who gs
+  classes <- asks ctxt_classes
+  sender <- if who `S.member` classes then smtMember who else return id
+  withRecorder becauseRan $ mapM_ (smtAssert . sender) $ maybe [] guardExprs $ M.lookup who gs
   liftIO $ writeIORef ref $ M.map (Guards Nothing . guardExprs) gs
   smtForgetApis
+  return sender
 
 -- | From here on, whoever calls an API need not be who called it before. The
 -- optimizer does the same, in `forgetApiCaller`.
@@ -1954,6 +2066,17 @@ freshAddrs m = do
         pathAddUnbound at (Just dv') (Just $ SMTModel O_BuiltIn)
         return dv'
   addrs' <- mapM go =<< (ctxt_addrs <$> ask)
+  classes <- asks ctxt_classes
+  -- The local code of a class is read for any one member, whose address stays.
+  before <- asks ctxt_addrs
+  known <- asks ctxt_private >>= liftIO . readIORef
+  forM_ (M.toList $ M.restrictKeys addrs' classes) $ \(who, dv) -> do
+    v <- smtVar dv
+    old <- mapM smtVar $ M.lookup who before
+    forM_ old $ \o ->
+      when (maybe False (S.member o . pr_addrs) $ M.lookup who known) $
+        smtAssert $ smtEq (Atom v) (Atom o)
+    notePrivateOf who $ mempty {pr_addrs = S.singleton v}
   local (\e -> e {ctxt_addrs = addrs'}) m
 
 smtCurrentAddress :: SLPart -> App String
@@ -2017,10 +2140,16 @@ smt_s = \case
           -- XXX technically, didSend is guaranteed to be true if send has one
           -- thing in it
           void $ traverse (flip (pathAddUnbound at) publishOrig . Just) [timev, secsv, didSendv]
-    let after = freshAddrs $ bind_time <> smt_n next_n
+    let after = freshAddrs $ do
+          bind_time
+          dids <- smtDidSend (M.keysSet send) whov didSendv
+          local (\e -> e {ctxt_did_send = M.insert didSendv dids $ ctxt_did_send e}) $
+            smt_n next_n
     let go (from, DLSend isClass msgas amta whena) = atSite (bunpack from) $ do
           should <- shouldSimulate from
-          when should $ smtSentBy from
+          sender <- if should then smtSentBy from else return id
+          classes <- asks ctxt_classes
+          let smt_a_s a = sender <$> local (\e -> e {ctxt_reader = Just from}) (smt_a at a)
           let maybe_pathAdd v mde se = do
                 case should of
                   False -> pathAddUnbound at (Just v) (Just $ SMTModel O_Publish)
@@ -2033,9 +2162,16 @@ smt_s = \case
                         pathAddUnbound at (Just whov) (Just $ SMTModel $ O_ClassJoin from)
                       True -> do
                         from' <- smtCurrentAddress from
-                        pathAddBound at (Just whov) (Just $ SMTModel $ O_Join from True) (Atom $ from') Witness
+                        pathAddBound at (Just whov) (Just $ SMTModel $ O_Join from True) (sender $ Atom from') Witness
                   _ -> maybe_pathAdd whov Nothing (Atom $ smtAddress from)
-          let bind_msg = zipWithM_ (\dv da -> maybe_pathAdd dv (Just $ SMTProgram $ DLE_Arg at da) =<< (smt_a at da)) msgvs msgas
+          -- What a class publishes comes from the member that sent, and not from
+          -- the local code that is shown, so a counterexample shows its value.
+          let bind_msg1 dv da = do
+                se <- smt_a_s da
+                case should && from `S.member` classes of
+                  True -> pathAddBound at (Just dv) (Just $ SMTModel O_Publish) se Witness
+                  False -> maybe_pathAdd dv (Just $ SMTProgram $ DLE_Arg at da) se
+          let bind_msg = zipWithM_ bind_msg1 msgvs msgas
           let bind_amt m = do
                 let DLPayAmt {..} = amta
                 let mki f = do
@@ -2056,15 +2192,15 @@ smt_s = \case
                 smtTypeInv T_Token $ pv_tok'
                 smtDeclare smt pv_ks (smtApply "Array" [Atom "Token", Atom "UInt"]) Nothing
                 smtTypeInv (T_UInt UI_Word) $ smtApply "select" [pv_ks', pv_tok']
-                let one v a = smtAssert =<< (smtEq v <$> smt_a at a)
+                let one v a = smtAssert =<< (smtEq v <$> smt_a_s a)
                 when should $ do
                   one pv_net' pa_net
                   forM_ pa_ks $ \(ka, kt) -> do
-                    kt' <- smt_a at kt
+                    kt' <- smt_a_s kt
                     one (smtApply "select" [pv_ks', kt']) ka
                 local (\e -> e {ctxt_pay_amt = Just (pv_net', pv_ks')}) m
           let this_case = bind_from <> bind_msg <> bind_amt after
-          when' <- smt_a at whena
+          when' <- smt_a_s whena
           case should of
             True -> do
               r <-
@@ -2252,6 +2388,83 @@ smt_eb (DLinExportBlock at margs b) = ctxtNewScope $
       pathAddUnbound at (Just arg) (Just $ SMTModel O_ExportArg)
     void $ smt_block b
 
+-- | Each participant's answer to `didPublish`, if its local code uses it. It
+-- sent if the answer is `true`, so it is `false` for one that does not send in
+-- this step, even from the same address. The other way round is not certain: the
+-- frontend of a sender can lose its connection, and then see its own publication
+-- as somebody else's.
+smtDidSend :: S.Set SLPart -> DLVar -> DLVar -> App (M.Map SLPart String)
+smtDidSend senders whov didSendv = do
+  uses <- asks $ M.filter (S.member didSendv) . ctxt_local_uses
+  apis <- asks ctxt_apis
+  classes <- asks ctxt_classes
+  from <- Atom <$> smtVar whov
+  flip M.traverseWithKey uses $ \who _ -> do
+    let v = getVarName didSendv <> "_" <> bunpack who
+    v2dv <- asks ctxt_v_to_dv
+    liftIO $ modifyIORef v2dv $ M.insert v didSendv
+    should <- shouldSimulate who
+    when should $
+      privately who $ do
+        smtDeclare_v v T_Bool $ Just $ SMTLet (srclocOf didSendv) didSendv (DLV_Let DVC_Once didSendv) Witness $ SMTModel O_Publish
+        me <- if who `S.member` classes then smtCurrentAddress who else return $ smtAddress who
+        -- Somebody else can make the next call of an API.
+        if who `S.member` senders
+          then
+            unless (who `S.member` apis) $
+              smtAssert $ smtApply "=>" [Atom v, smtEq (Atom me) from]
+          else smtAssert $ smtNot $ Atom v
+    return v
+
+-- | What the local code of each participant, and what it sends, refers to
+localUses :: LLStep -> M.Map SLPart (S.Set DLVar)
+localUses = M.unionsWith (<>) . step
+  where
+    only who = \x -> [M.singleton who $ countsS x]
+    stmt = \case
+      DL_Only _ (Left who) t -> only who t
+      DL_LocalDo _ _ t -> tl t
+      DL_LocalIf _ _ _ t f -> tl t <> tl f
+      DL_LocalSwitch _ _ (SwitchCases csm) -> foldMap (tl . sc_k) csm
+      _ -> []
+    tl = \case
+      DT_Return _ -> []
+      DT_Com m k -> stmt m <> tl k
+    step = \case
+      LLS_Com m k -> stmt m <> step k
+      LLS_Stop _ -> []
+      LLS_ToConsensus _ _ send recv mtime ->
+        concatMap (uncurry only) (M.toList send)
+          <> cons (dr_k recv)
+          <> foldMap (step . snd) mtime
+    cons = \case
+      LLC_Com m k -> stmt m <> cons k
+      LLC_If _ _ t f -> cons t <> cons f
+      LLC_Switch _ _ (SwitchCases csm) -> foldMap (cons . sc_k) csm
+      LLC_FromConsensus _ _ _ k -> step k
+      LLC_While _ _ _ _ body k -> cons body <> cons k
+      LLC_Continue _ _ -> []
+      LLC_ViewIs _ _ _ _ k -> cons k
+
+sendingClasses :: LLStep -> S.Set SLPart
+sendingClasses = step
+  where
+    step = \case
+      LLS_Com _ k -> step k
+      LLS_Stop _ -> mempty
+      LLS_ToConsensus _ _ send recv mtime ->
+        M.keysSet (M.filter ds_isClass send)
+          <> cons (dr_k recv)
+          <> foldMap (step . snd) mtime
+    cons = \case
+      LLC_Com _ k -> cons k
+      LLC_If _ _ t f -> cons t <> cons f
+      LLC_Switch _ _ (SwitchCases csm) -> foldMap (cons . sc_k) csm
+      LLC_FromConsensus _ _ _ k -> step k
+      LLC_While _ _ _ _ body k -> cons body <> cons k
+      LLC_Continue _ _ -> mempty
+      LLC_ViewIs _ _ _ _ k -> cons k
+
 _verify_smt :: Maybe Connector -> VerifySt -> IORef Bool -> Solver -> LLProg -> IO ()
 _verify_smt mc ctxt_vst ctxt_cached smt lp = do
   let ctxt_connector = case mc of
@@ -2300,6 +2513,12 @@ _verify_smt mc ctxt_vst ctxt_cached smt lp = do
   ctxt_guards <- newIORef mempty
   ctxt_guard_idx <- newCounter 0
   let ctxt_apis = sps_apis
+  let ctxt_classes = sendingClasses s S.\\ sps_apis
+  ctxt_private <- newIORef mempty
+  let ctxt_private_of = Nothing
+  let ctxt_reader = Nothing
+  let ctxt_did_send = mempty
+  let ctxt_local_uses = localUses s
   flip runReaderT (SMTCtxt {..}) $ do
     let defineMap (mpv, SMTMapInfo {..}) = do
           mi <- liftIO $ incCounter sm_c
@@ -2326,7 +2545,7 @@ _verify_smt mc ctxt_vst ctxt_cached smt lp = do
             IT_UDFun {} -> mempty
             IT_Val itv ->
               pathAddUnbound_v (smtInteract who v) itv Nothing
-    let definePIE (who, InteractEnv iem) = do
+    let definePIE (who, InteractEnv iem) = privately who $ do
           pathAddUnbound_v (smtAddress who) T_Address Nothing
           mapM_ (defineIE who) $ M.toList iem
     mapM_ definePIE $ M.toList pies_m

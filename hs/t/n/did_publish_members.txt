@@ -1,0 +1,31 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: require
+  msg: "same"
+  at ./did_publish_members.rsh:20:10:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const did1/71 = <a publication>;
+  //    ^ could = false
+  //      from: ./did_publish_members.rsh:16:5:dot
+  const did2/77 = <a publication>;
+  //    ^ could = true
+  //      from: ./did_publish_members.rsh:19:5:dot
+
+  // Theorem Formalization
+
+  const v81 = (did1/71 ? did2/77 : (did2/77 ? false : true));
+  //    ^ would be false
+  require(v81);
+
+  Verifying when NO participants are honest
+Checked 10 theorems; 1 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
