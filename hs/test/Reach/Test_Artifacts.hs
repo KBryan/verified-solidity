@@ -10,7 +10,7 @@ import Data.Aeson
 import qualified Data.Aeson.Key as K
 import qualified Data.Aeson.KeyMap as KM
 import qualified Data.ByteString as BS
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, sort, stripPrefix)
 import Data.Maybe
 import Reach.Inputs (sha256Hex)
 import Reach.Test_VerifySchema
@@ -47,16 +47,20 @@ standIn d tool script = do
   path <- getEnv "PATH"
   return [("PATH", bin <> ":" <> path)]
 
-reachc :: FilePath -> [(String, String)] -> [String] -> IO (ExitCode, String)
-reachc dir vars args = do
+verumc :: FilePath -> [(String, String)] -> [String] -> IO (ExitCode, String)
+verumc dir vars args = do
   env0 <- getEnvironment
   let vars' = vars <> filter ((`notElem` map fst vars) . fst) env0
-  let cmd = (proc "reachc" $ ["--disable-reporting", "--no-smt-cache", "-o", "out"] <> args) {cwd = Just dir, env = Just vars'}
+  let cmd = (proc "verumc" $ ["--disable-reporting", "--no-smt-cache", "-o", "out"] <> args) {cwd = Just dir, env = Just vars'}
   (ec, o, e) <- readCreateProcessWithExitCode cmd ""
   return (ec, o <> e)
 
 sol :: FilePath -> [(String, String)] -> [String] -> IO (ExitCode, String)
-sol dir vars args = reachc dir vars $ "--sol" : args <> ["index.rsh"]
+sol dir vars args = verumc dir vars $ "--sol" : args <> ["index.rsh"]
+
+-- | The files that it says it wrote
+wrote :: String -> [FilePath]
+wrote = mapMaybe (stripPrefix "Wrote ") . lines
 
 out :: FilePath -> IO [FilePath]
 out dir = do
@@ -178,7 +182,7 @@ spec_artifacts = describe "what a compile leaves in the output folder" $ do
             r `refusedNaming` ["a/V.sol:" <> n1, "b/V.sol:" <> n2]
             nothingVerified d
             -- Without --sol there are no copies, so nothing is confused.
-            fst <$> reachc d [] ["index.rsh"] `shouldReturn` ExitSuccess
+            fst <$> verumc d [] ["index.rsh"] `shouldReturn` ExitSuccess
     it "are refused for contracts with the same text that import different files" $
       withDir $ \d -> do
         sameTextIn d [("a", 2), ("b", 3)]
@@ -326,11 +330,11 @@ spec_artifacts = describe "what a compile leaves in the output folder" $ do
         it ("does not stay with " <> unwords mode <> " if " <> what) $
           withDir $ \d -> do
             simple d ["  assert(x > 5 || x < 9);"]
-            fst <$> reachc d [] (mode <> ["index.rsh"]) `shouldReturn` ExitSuccess
+            fst <$> verumc d [] (mode <> ["index.rsh"]) `shouldReturn` ExitSuccess
             was <- reportOf d "main"
             was .:. "vr_verified" `shouldBe` Bool True
             vars <- breakIt d
-            (ec, _) <- reachc d vars (mode <> ["index.rsh"])
+            (ec, _) <- verumc d vars (mode <> ["index.rsh"])
             ec `shouldNotBe` ExitSuccess
             fs <- out d
             forM_ (filter (".verify.json" `isSuffixOf`) fs) $ \f -> do
@@ -349,39 +353,74 @@ spec_artifacts = describe "what a compile leaves in the output folder" $ do
       it ("does not stay for an app that the named one deploys, and does for others, after " <> unwords first) $
         withDir $ \d -> do
           family d
-          fst <$> reachc d [] ("--sol" : first) `shouldReturn` ExitSuccess
+          fst <$> verumc d [] ("--sol" : first) `shouldReturn` ExitSuccess
           by <- forM ["Kid", "main", "other"] $ \a -> from . (.:. "vr_deployedBy") <$> reportOf d a
           by `shouldBe` [Just ("main" :: String), Nothing, Nothing]
           others <- ofApp "other" <$> out d
           length others `shouldBe` 5
           appendFile (d </> "index.rsh") "("
-          fst <$> reachc d [] ["--sol", "index.rsh", "main"] `shouldReturn` ExitFailure 1
+          fst <$> verumc d [] ["--sol", "index.rsh", "main"] `shouldReturn` ExitFailure 1
           out d `shouldReturn` others
     it "does not stay for an app that the named one deploys, without --sol" $
       withDir $ \d -> do
         family d
-        fst <$> reachc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
+        fst <$> verumc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
         appendFile (d </> "index.rsh") "("
-        fst <$> reachc d [] ["index.rsh", "main"] `shouldReturn` ExitFailure 1
+        fst <$> verumc d [] ["index.rsh", "main"] `shouldReturn` ExitFailure 1
         filter (".verify.json" `isSuffixOf`) <$> out d `shouldReturn` ["index.other.verify.json"]
     it "is made again for an app that the named one deploys" $
       withDir $ \d -> do
         family d
-        replicateM_ 2 $ fst <$> reachc d [] ["--sol", "index.rsh", "main"] `shouldReturn` ExitSuccess
+        replicateM_ 2 $ fst <$> verumc d [] ["--sol", "index.rsh", "main"] `shouldReturn` ExitSuccess
         length . ofApp "Kid" <$> out d `shouldReturn` 5
+    it "is listed with all that --sol wrote, once each" $
+      withDir $ \d -> do
+        family d
+        (ec, said) <- verumc d [] ["--sol", "index.rsh"]
+        ec `shouldBe` ExitSuccess
+        fs <- out d
+        sort (wrote said) `shouldBe` map ("out" </>) fs
+        length fs `shouldBe` 14
+        t <- either fail return =<< eitherDecodeFileStrict (d </> "out" </> "index.main.errors.json")
+        r <- reportOf d "main"
+        t .:. "compiler" .:. "name" `shouldBe` "verumc"
+        r .:. "vr_compiler" .:. "name" `shouldBe` "verumc"
+    it "is not listed if the program is refused, also after one that was not" $
+      withDir $ \d -> do
+        simple d []
+        (_, first) <- sol d [] []
+        length (wrote first) `shouldBe` 4
+        simple d ["  assert(x == 0);"]
+        (ec, said) <- sol d [] []
+        ec `shouldBe` ExitFailure 1
+        wrote said `shouldBe` []
+    it "is not listed if a later app is refused" $
+      withDir $ \d -> do
+        let bad = init (init $ init $ app "export const z = " []) <> ["  assert(balance() == 1);", "  commit();", "  exit();", "});"]
+        index d $ app "export const a = " [] <> bad
+        (ec, said) <- sol d [] []
+        ec `shouldBe` ExitFailure 1
+        filter ("Compiling" `isPrefixOf`) (lines said) `shouldBe` ["Compiling `a`...", "Compiling `z`..."]
+        wrote said `shouldBe` []
+    it "is not listed without --sol" $
+      withDir $ \d -> do
+        simple d []
+        (ec, said) <- verumc d [] ["index.rsh"]
+        ec `shouldBe` ExitSuccess
+        wrote said `shouldBe` []
     it "does not stay if the next compile, that fails, is not asked for one" $
       withDir $ \d -> do
         simple d []
-        fst <$> reachc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
+        fst <$> verumc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
         simple d ["  assert(x == 0);"]
-        fst <$> reachc d [] ["index.rsh"] `shouldReturn` ExitFailure 1
+        fst <$> verumc d [] ["index.rsh"] `shouldReturn` ExitFailure 1
         filter (".verify.json" `isSuffixOf`) <$> out d `shouldReturn` []
     it "stays if nothing is compiled, and so do the files of others" $
       withDir $ \d -> do
         simple d []
-        fst <$> reachc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
+        fst <$> verumc d [] ["--verify-report", "index.rsh"] `shouldReturn` ExitSuccess
         writeFile (d </> "out" </> "other.main.verify.json") "{}"
-        fst <$> reachc d [] ["--stop-after-eval", "index.rsh"] `shouldReturn` ExitSuccess
+        fst <$> verumc d [] ["--stop-after-eval", "index.rsh"] `shouldReturn` ExitSuccess
         filter (".verify.json" `isSuffixOf`) <$> out d `shouldReturn` ["index.main.verify.json", "other.main.verify.json"]
-        fst <$> reachc d [] ["index.rsh"] `shouldReturn` ExitSuccess
+        fst <$> verumc d [] ["index.rsh"] `shouldReturn` ExitSuccess
         filter ("other" `isPrefixOf`) <$> out d `shouldReturn` ["other.main.verify.json"]

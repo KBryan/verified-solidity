@@ -1,4 +1,4 @@
-reachc: error[RP0014]: float literals are not part of Verum: numbers are unsigned integers
+verumc: error[RP0014]: float literals are not part of Verum: numbers are unsigned integers
 
   ./verum_float.verum:2:9
 

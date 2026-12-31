@@ -1,4 +1,4 @@
-reachc: error[RE0084]: The `timeRemaining` branch of `parallelReduce` expects 1 argument, but received 2
+verumc: error[RE0084]: The `timeRemaining` branch of `parallelReduce` expects 1 argument, but received 2
 
   ./Err_ParallelReduceBranchArgs.rsh:18:24:application
 

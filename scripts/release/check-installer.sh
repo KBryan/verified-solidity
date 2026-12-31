@@ -70,10 +70,11 @@ cp "$ROOT/examples/verum/01-hello/index.verum" "$ROOT/examples/verum/01-hello/re
 cp "$ROOT/examples/verified-solidity-interop/"*.rsh "$ROOT/examples/verified-solidity-interop/"*.sol "$T/w/"
 mv "$T/w/index.rsh" "$T/w/interop.rsh"
 
-clean "$P/bin/reach-sol" -o "$T/w/good" "$T/w/index.verum" > "$T/log" 2>&1 || bad "verifies a program"
+clean "$P/bin/verumc" --sol -o "$T/w/good" "$T/w/index.verum" > "$T/log" 2>&1 || bad "verifies a program"
 [ -s "$T/w/good/index.main.sol" ] || bad "verifies a program: there is no Solidity"
 r="$T/w/good/index.main.verify.json"
 grep -q '"vr_verified": true' "$r" || bad "verifies a program: the report does not say so"
+if grep -q "No such file" "$T/log"; then bad "verifies a program: something was not found"; fi
 if grep -q RW0008 "$T/log"; then bad "verifies a program: a solver has another version"; fi
 ok "verifies a program"
 
@@ -82,30 +83,32 @@ if [ -n "$COMMIT" ]; then
   ok "the report names the commit"
 fi
 
-if clean "$P/bin/reachc" --sol -o "$T/w/bad" "$T/w/rejected-type.verum" > "$T/log" 2>&1; then bad "refuses a wrong program"; fi
+if clean "$P/bin/verumc" --sol -o "$T/w/bad" "$T/w/rejected-type.verum" > "$T/log" 2>&1; then bad "refuses a wrong program"; fi
 grep -q 'error\[' "$T/log" || bad "refuses a wrong program: for another reason"
 [ -z "$(find "$T/w/bad" -name '*.sol')" ] || bad "refuses a wrong program: there is Solidity"
 ok "refuses a wrong program, without any Solidity"
 
 # solc has to find z3 for this one, or its checks prove nothing.
-(cd "$T/w" && clean "$P/bin/reachc" --sol -o "$T/w/comp" interop.rsh) > "$T/log" 2>&1 || bad "checks a companion contract"
+(cd "$T/w" && clean "$P/bin/verumc" --sol -o "$T/w/comp" interop.rsh) > "$T/log" 2>&1 || bad "checks a companion contract"
 grep -q '"spr_status": "proven"' "$T/w/comp/interop.main.verify.json" || { cp "$T/w/comp/interop.main.verify.json" "$T/log"; bad "checks a companion contract: nothing was proved"; }
 ok "checks a companion contract, with z3 in solc"
 
 clean sh "$DIST/install.sh" --prefix "$P" > "$T/log" 2>&1 || bad "installs again over itself"
-clean "$P/bin/reachc" --version > "$T/log" 2>&1 || bad "installs again over itself: it does not run"
-[ -z "$(find "$P/share/reachc" -name '.new.*')" ] || bad "installs again over itself: it left files"
+clean "$P/bin/verumc" --version > "$T/log" 2>&1 || bad "installs again over itself: it does not run"
+[ -z "$(find "$P/share/verumc" -name '.new.*')" ] || bad "installs again over itself: it left files"
 ok "installs again over itself"
 
-refused "refuses a damaged compiler" "checksum" BREAK=reachc-
+refused "refuses a damaged compiler" "checksum" BREAK=verumc-
 refused "refuses a damaged solc" "checksum" BREAK=/solc-
 refused "refuses a damaged z3" "checksum" BREAK=/z3-
 refused "refuses an unknown platform" "there is no build for Plan9 on riscv64" FAKE_OS=Plan9
 
 mkdir -p "$T/mine/bin"
-echo mine > "$T/mine/bin/reachc"
+echo mine > "$T/mine/bin/verumc"
 if clean sh "$DIST/install.sh" --prefix "$T/mine" > "$T/log" 2>&1; then bad "leaves a file that it did not make"; fi
-[ "$(cat "$T/mine/bin/reachc")" = mine ] || bad "leaves a file that it did not make: it is gone"
+grep -qF "this installer did not make it" "$T/log" || bad "leaves a file that it did not make: it failed for another reason"
+if grep -q Downloading "$T/log"; then bad "leaves a file that it did not make: only after a download"; fi
+[ "$(cat "$T/mine/bin/verumc")" = mine ] || bad "leaves a file that it did not make: it is gone"
 ok "leaves a file that it did not make"
 
 echo "$n checks passed"

@@ -1,4 +1,4 @@
-reachc: error[RP0015]: `--verum-only` refuses the import `verum_helper_interface.rsh`, because Verum's rules do not apply in it. Write it in Verum, or compile without `--verum-only`
+verumc: error[RP0015]: `--verum-only` refuses the import `verum_helper_interface.rsh`, because Verum's rules do not apply in it. Write it in Verum, or compile without `--verum-only`
 
   ./verum_only_import_module.verum:3:20:import from
 

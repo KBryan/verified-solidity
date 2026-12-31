@@ -1,4 +1,4 @@
-reachc: error[RE0071]: Method requires arrays of equal length, but got 5 and 3
+verumc: error[RE0071]: Method requires arrays of equal length, but got 5 and 3
 
   ./array_reduce_length_mismatch.rsh:11:27:application
 

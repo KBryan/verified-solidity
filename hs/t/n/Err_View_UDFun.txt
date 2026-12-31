@@ -1,4 +1,4 @@
-reachc: error[RE0108]: View functions cannot have unconstrained domains.
+verumc: error[RE0108]: View functions cannot have unconstrained domains.
 
   ./Err_View_UDFun.rsh:6:17:application
 

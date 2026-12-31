@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a carriage return must be followed by a newline
+verumc: error[RP0014]: a carriage return must be followed by a newline
 
   ./verum_lone_cr.verum:3:10
 

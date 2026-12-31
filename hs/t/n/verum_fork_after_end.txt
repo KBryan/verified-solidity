@@ -1,4 +1,4 @@
-reachc: error[RP0014]: this can never run: every case of the `fork` before it ends the program
+verumc: error[RP0014]: this can never run: every case of the `fork` before it ends the program
 
   ./verum_fork_after_end.verum:26:3
 

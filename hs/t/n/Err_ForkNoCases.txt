@@ -1,4 +1,4 @@
-reachc: error[RE0126]: A `fork`/`parallelReduce` statement must include a `.case` or `.api` component
+verumc: error[RE0126]: A `fork`/`parallelReduce` statement must include a `.case` or `.api` component
 
   ./Err_ForkNoCases.rsh:7:29:application
 

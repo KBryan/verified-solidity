@@ -1,4 +1,4 @@
-reachc: error[RE0089]: Must be in while invariant at Map.reduce
+verumc: error[RE0089]: Must be in while invariant at Map.reduce
 
   ./Err_Eval_MustBeInWhileInvariant.rsh:9:15:application
 

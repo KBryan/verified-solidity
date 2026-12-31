@@ -22,13 +22,13 @@
 
 | Path | Type | Purpose | Entry Point |
 |------|------|---------|-------------|
-| `hs/` | compiler | Reach compiler, CLI, verifier | `hs/app/reachc/Main.hs` |
+| `hs/` | compiler | Reach compiler, CLI, verifier | `hs/app/verumc/Main.hs` |
 | `hs/src/Reach/` | module | Compiler pipeline (parse → eval → linearize → EPP → verify → backends) | `hs/src/Reach/Compiler.hs` |
 | `hs/src/Reach/Connector/` | module | Blockchain backends (ETH/Solidity, ALGO/TEAL) | `hs/src/Reach/Connector.hs` |
 | `hs/src/Reach/Verify/` | module | Formal verification via Z3 SMT | — |
 | `hs/src/Reach/Verum/` | module | Verum (`.verum`) frontend: lexer, parser, lowering to `.rsh` (keeps lines; enforces Verum's safety rules) | `hs/src/Reach/Verum.hs` |
-| `hs/src/Reach/VerumTest.hs`, `hs/src/Reach/VerumTest/` | module | `reachc --test`: tests in Verum, translated to Solidity for Foundry; uses only Verum's lexer, parser and syntax tree | `specs/verum-tests.md` |
-| `hs/src/Reach/Diagnostics.hs` | module | JSON diagnostics (`reachc --diagnostics FILE`), recorded where the text errors are printed; documented in `docs/src/guide/compiler-diagnostics/` | `hs/src/Reach/Diagnostics.hs` |
+| `hs/src/Reach/VerumTest.hs`, `hs/src/Reach/VerumTest/` | module | `verumc --test`: tests in Verum, translated to Solidity for Foundry; uses only Verum's lexer, parser and syntax tree | `specs/verum-tests.md` |
+| `hs/src/Reach/Diagnostics.hs` | module | JSON diagnostics (`verumc --diagnostics FILE`), recorded where the text errors are printed; documented in `docs/src/guide/compiler-diagnostics/` | `hs/src/Reach/Diagnostics.hs` |
 | `hs/grammar/` | spec | Normative ANTLR 4 grammar of Verum, checked against the corpus by `scripts/check-verum-grammar.sh` | `hs/grammar/Verum.g4` |
 | `hs/app/reach/` | cli | The `reach` CLI tool (Haskell) | `hs/app/reach/Main.hs` |
 | `hs/app/verum-interp/` | test tool | Reference interpreter of Verum, to test the compiler; uses only its parser | `research/verum/assurance/reference-interpreter.md` |
@@ -40,7 +40,7 @@
 | `js/stdlib/` | runtime | TypeScript standard library for compiled DApps | `js/stdlib/index.ts` |
 | `js/` | runtime | Runner, react-runner, rpc-server, js-deps Docker images | `js/Makefile` |
 | `reach` | cli | POSIX sh wrapper script users invoke | `./reach` |
-| `scripts/reach-sol` | cli | Standalone verified-Solidity compile driver | `scripts/reach-sol` |
+| `scripts/reach-sol` | cli | The old name of `verumc --sol`, for `starter/` and `action/` until they use a release that has `verumc` | `scripts/reach-sol` |
 | `agent-skills/verum/` | tool | Skill for an AI agent that writes Verum. `context.md` and `docs/llms.txt` are made by `scripts/make-agent-docs.py` | `agent-skills/verum/SKILL.md` |
 | `action/` | tool | GitHub action that other repositories use to verify their contracts; tested by `.github/workflows/action.yml`. A new release needs a line in `action/releases.txt` | `action/README.md` |
 | `examples/` | tests | ~255 example DApps, used as integration tests | `examples/*/index.rsh` |
@@ -67,11 +67,11 @@
 
 ## Architecture
 
-- **Service type**: Compiler + CLI toolchain; users interact via `./reach` (or `scripts/reach-sol` / `reachc --sol` for the verified-Solidity path, which needs no Docker)
+- **Service type**: Compiler + CLI toolchain; users interact via `./reach` (or `verumc --sol` for the verified-Solidity path, which needs no Docker)
 - **Compiler pipeline**: `.rsh` source → JS-like parse (`Parser.hs`) → evaluation (`Eval/`) → linearization (`Linearize.hs`) → end-point projection (`EPP.hs`) → verification (`Verify/` via Z3 SMT) → backends (`Backend/` emits JS; `Connector/` emits Solidity for EVM chains and TEAL for Algorand)
 - **Verification**: Every compile runs formal verification with Z3 (`hs/smt2/runtime.smt2` is the SMT runtime theory) — token linearity, balance sufficiency, assertion honesty under honest and dishonest participant models; arithmetic overflow/underflow/division only when `verifyArithmetic` is on, which `--sol` forces (`e_forceVerifyArithmetic` in `Eval/Core.hs`; recorded as `vr_verifyArithmetic` in `verify.json`)
 - **Verified-Solidity mode** (`reach sol`): ETH-only compile that emits `index.main.sol` + `index.main.abi.json` + `index.main.errors.json` + `index.main.verify.json` into `build/`, only when verification succeeds; on failure the compile exits nonzero with a counterexample witness and emits no Solidity
-- **Companion Solidity** (`ContractCode({ETH: 'x.sol:C'})` + `new Contract` + `remote`): hand-written `.sol` sources are analyzed with solc's SMTChecker (CHC engine; driver in `hs/src/Reach/Connector/ETH_SolCheck.hs`), results land in `verify.json` (`vr_solidity`) along with every verifier havoc boundary (`vr_assumptions`); gate via `reachc --companion-check=require|warn|off` (default `require` under `--sol`, `warn` otherwise); companion sources are copied to `build/` as `<src>.<app>.companion.<Contract>.sol`
+- **Companion Solidity** (`ContractCode({ETH: 'x.sol:C'})` + `new Contract` + `remote`): hand-written `.sol` sources are analyzed with solc's SMTChecker (CHC engine; driver in `hs/src/Reach/Connector/ETH_SolCheck.hs`), results land in `verify.json` (`vr_solidity`) along with every verifier havoc boundary (`vr_assumptions`); gate via `verumc --companion-check=require|warn|off` (default `require` under `--sol`, `warn` otherwise); companion sources are copied to `build/` as `<src>.<app>.companion.<Contract>.sol`
 - **EVM support**: Generated Solidity is compiled with `solc` 0.8.26 (pinned in `DEPS`), with `evmVersion` pinned to `paris` in `hs/src/Reach/Connector/ETH_solc.hs` (solc ≥0.8.20's default shanghai target emits PUSH0, which pre-shanghai chains and the bundled devnet geth reject); Solidity runtime support in `hs/sol/` includes a vendored OpenZeppelin ERC20
 - **Database**: None
 - **External integrations**: Docker Hub (legacy image distribution), GitHub Actions CI (`.github/workflows/ci.yml`: compiler build, the whole Haskell test suite, Foundry deploys of the verified-Solidity examples); `.circleci/` is inherited from upstream and inactive for this fork, devnets for Algorand (`scripts/devnet-algo`) and Ethereum (`scripts/devnet-eth`)
@@ -155,7 +155,7 @@ make check
 ```bash
 # Verified-Solidity mode: ETH-only compile emitting .sol + .abi.json + .errors.json + .verify.json (no Docker)
 REACH_DOCKER=0 ./reach sol examples/verified-solidity/index.rsh
-# equivalents: reachc --sol, scripts/reach-sol; distributable binary: cd hs && make reachc-dist
+# equivalent: verumc --sol; distributable binary: cd hs && make verumc-dist
 
 # Foundry deploy test against the emitted .sol (forge installed locally)
 examples/verified-solidity/foundry-test/run.sh
@@ -185,7 +185,7 @@ scripts/check-starter.sh
 # Check docs/Learn-Verum.html: each labelled program verifies or is refused as the page says, its tests in Verum pass, and links resolve; --self-test checks the check (needs forge)
 scripts/check-learn-verum.py
 
-# Run the tests that are written in Verum (*.test.verum) with `reachc --test`; --self-test checks that it notices mistakes (needs forge)
+# Run the tests that are written in Verum (*.test.verum) with `verumc --test`; --self-test checks that it notices mistakes (needs forge)
 scripts/check-verum-tests.py
 
 # Remove each guard of the playground in turn: the verifier or a test must notice, as recorded in guards.json
@@ -195,7 +195,7 @@ scripts/check-verum-guards.py
 scripts/check-verum-differential.sh
 
 # Assess six contracts for use on a chain, on exactly the emitted bytecode; --self-test checks the check (needs anvil)
-# With --evidence FILE.verify.json: which apps and companions belong to the output of any `reachc --sol`, and does it all fit together?
+# With --evidence FILE.verify.json: which apps and companions belong to the output of any `verumc --sol`, and does it all fit together?
 scripts/check-mainnet-readiness.py
 
 # Compare parser, interpreter, Lean model, verifier and contracts on many seeds (needs elan); --self-test checks the check
@@ -204,10 +204,10 @@ scripts/verum-correspondence.py protocol 1 25 out
 # Check the Lean proofs about Verum, their axioms and their fixtures (needs elan; no compiler)
 scripts/check-verum-lean.sh
 
-# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` and `evm` compare with reachc
+# Check that the reference interpreter still gives the fixtures of the Lean model; `verifier` and `evm` compare with verumc
 scripts/verum-lean-fixtures.py check
 
-# Make random protocols with false claims: reachc must refuse each. CI does this too; --self-test checks the check (downloads two old releases)
+# Make random protocols with false claims: verumc must refuse each. CI does this too; --self-test checks the check (downloads two old releases)
 scripts/check-verum-false-claims.py 1 260 out
 
 # Check that each mistake found in the verifier stays corrected
@@ -256,7 +256,7 @@ cd js && make build     # or `make b` to skip react-runner
 cd docs && make build && make serve-up
 
 # Interactive compiler development (ghcid watch loops)
-cd hs && make watch-reachc     # or watch, watch-reach-cli
+cd hs && make watch-verumc     # or watch, watch-reach-cli
 ```
 
 ---

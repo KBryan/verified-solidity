@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: Bool from definition
        got: Null from ./remote-ALGO-simStandins-1.rsh:24:19:literal
 

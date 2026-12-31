@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has BALANCE at byte 1; anyone can send ETH to an account, and could then change the answer.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` has BALANCE at byte 1; anyone can send ETH to an account, and could then change the answer.
 
   ./evm_read_code_balance.verum:3:27:application
 

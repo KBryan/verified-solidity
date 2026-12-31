@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SLOAD at byte 2; that is the storage of this code, and not of your contract.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SLOAD at byte 2; that is the storage of this code, and not of your contract.
 
   ./evm_read_code_storage.verum:3:27:application
 

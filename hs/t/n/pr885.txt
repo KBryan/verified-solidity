@@ -1,4 +1,4 @@
-reachc: error[RE0031]: Invalid operation. `to consensus` cannot be used in context: app init, must be in step. You must `init` first.
+verumc: error[RE0031]: Invalid operation. `to consensus` cannot be used in context: app init, must be in step. You must `init` first.
 
   ./pr885.rsh:4:5:dot
 

@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SELFDESTRUCT at byte 5; anyone can call this code directly, and could then remove it. The compiler does not know 0x0c at byte 0, so this may be data of that opcode; it is refused all the same.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SELFDESTRUCT at byte 5; anyone can call this code directly, and could then remove it. The compiler does not know 0x0c at byte 0, so this may be data of that opcode; it is refused all the same.
 
   ./evm_read_code_after_unknown.verum:3:27:application
 

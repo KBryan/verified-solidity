@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: the answer of `example` is not a Digest that is known when compiling; write a Digest as its 32 bytes, with Bytes.fromHex, or as "blockhash(block.number - 1)".
+verumc: error[RE0146]: Invalid `Contract.evmRead`: the answer of `example` is not a Digest that is known when compiling; write a Digest as its 32 bytes, with Bytes.fromHex, or as "blockhash(block.number - 1)".
 
   ./evm_read_deploy_hash_other.verum:3:27:application
 

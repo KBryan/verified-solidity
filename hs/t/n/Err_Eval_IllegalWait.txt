@@ -1,4 +1,4 @@
-reachc: error[RE0027]: Cannot inspect consensus time until after first publication
+verumc: error[RE0027]: Cannot inspect consensus time until after first publication
 
   reach standard library:582:31:application
 

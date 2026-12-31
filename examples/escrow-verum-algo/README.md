@@ -3,7 +3,7 @@
 [`escrow-verum`](../escrow-verum/index.verum) compiled for Algorand.
 Only `connectors: [ALGO]` differs.
 
-`reach sol` emits only Solidity, so compile this with `reachc index.verum`.
+`reach sol` emits only Solidity, so compile this with `verumc index.verum`.
 It needs `goal` on `PATH`; `scripts/goal-devnet` can stand in for it, see `AGENTS.md`.
 
 ## Test
@@ -16,8 +16,8 @@ That test is not part of CI.
 ./devnet-test/run.sh
 ```
 
-It needs Docker, `z3`, `solc` and a built `reachc`.
-It uses `$REACHC`, then `reachc` on `PATH`, then the newest build under `hs/.stack-work`.
+It needs Docker, `z3`, `solc` and a built `verumc`.
+It uses `$REACHC`, then `verumc` on `PATH`, then the newest build under `hs/.stack-work`.
 The first run downloads about 2 GB of images.
 The network has no internet access or published ports, and is removed at the end.
 

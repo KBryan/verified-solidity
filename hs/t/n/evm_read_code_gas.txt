@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has GAS at byte 3; whoever calls your program chooses the gas, and could then choose the answer.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` has GAS at byte 3; whoever calls your program chooses the gas, and could then choose the answer.
 
   ./evm_read_code_gas.verum:3:27:application
 

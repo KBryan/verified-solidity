@@ -145,7 +145,7 @@ getCompilerArgs versionCliDisp = do
           (fullDesc
              <> progDesc "verify and compile a Reach program"
              <> header versionCliDisp
-             <> footer "To verify a program again from its verification report, see `reachc --reproduce REPORT --help`")
+             <> footer "To verify a program again from its verification report, see `verumc --reproduce REPORT --help`")
   execParser opts
 
 data CompilerToolEnv = CompilerToolEnv

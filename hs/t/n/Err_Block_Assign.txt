@@ -1,4 +1,4 @@
-reachc: error[RE0001]: Invalid assignment
+verumc: error[RE0001]: Invalid assignment
 
   ./Err_Block_Assign.rsh:4:21:assign
 

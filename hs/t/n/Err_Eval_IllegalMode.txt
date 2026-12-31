@@ -1,4 +1,4 @@
-reachc: error[RE0031]: Invalid operation. `to consensus` cannot be used in context: consensus step, must be in step. You must `commit` first.
+verumc: error[RE0031]: Invalid operation. `to consensus` cannot be used in context: consensus step, must be in step. You must `commit` first.
 
   ./Err_Eval_IllegalMode.rsh:6:7:dot
 

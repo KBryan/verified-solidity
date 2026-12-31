@@ -1,7 +1,8 @@
 #!/bin/sh
-# reach-sol: compile a Reach program to verified Solidity artifacts.
+# reach-sol: the old name of `verumc --sol`. It goes away when starter/ and
+# action/ use a release that has `verumc`.
 #
-# Runs `reachc --sol`, which formally verifies the program and, only on
+# Runs `verumc --sol`, which formally verifies the program and, only on
 # success, emits these artifacts into the output directory:
 #   <src>.<app>.sol         self-contained Solidity source
 #   <src>.<app>.abi.json    contract ABI
@@ -14,14 +15,14 @@
 # With --allow-oversized, a contract that is too large for Ethereum is a warning
 # and not an error.
 # With --verum-only, the program and all that it imports must be .verum files.
-# With --reproduce, `reachc` verifies a program again from its report; it takes
+# With --reproduce, `verumc` verifies a program again from its report; it takes
 # --root and -o, and exits with 0 (reproduced), 1 (different) or 2 (not compared).
-# With --test, `reachc` runs tests that are written in Verum; it exits with 0
+# With --test, `verumc` runs tests that are written in Verum; it exits with 0
 # (passed), 1 (a test failed) or 2 (they did not all run).
 # Companion sources are analyzed with solc's SMTChecker; see the
-# --companion-check flag of reachc.
+# --companion-check flag of verumc.
 #
-# Requires `reachc`, `z3`, and `solc` on PATH.  Version pins live in the
+# Requires `verumc`, `z3`, and `solc` on PATH.  Version pins live in the
 # repository DEPS file (SOLC_VERSION, Z3_VERSION).
 
 set -eu
@@ -38,18 +39,18 @@ for a in "$@"; do
     --) break ;;
     --reproduce|--reproduce=*)
       # It checks the tools itself, and 1 would say that the report is wrong.
-      command -v "${REACHC:-reachc}" >/dev/null 2>&1 || {
-        echo "not-compared: required tool not on PATH: ${REACHC:-reachc}" >&2
+      command -v "${REACHC:-verumc}" >/dev/null 2>&1 || {
+        echo "not-compared: required tool not on PATH: ${REACHC:-verumc}" >&2
         exit 2
       }
-      exec "${REACHC:-reachc}" "$@"
+      exec "${REACHC:-verumc}" "$@"
       ;;
     --test|--test=*)
-      command -v "${REACHC:-reachc}" >/dev/null 2>&1 || {
-        echo "not-run: required tool not on PATH: ${REACHC:-reachc}" >&2
+      command -v "${REACHC:-verumc}" >/dev/null 2>&1 || {
+        echo "not-run: required tool not on PATH: ${REACHC:-verumc}" >&2
         exit 2
       }
-      exec "${REACHC:-reachc}" "$@"
+      exec "${REACHC:-verumc}" "$@"
       ;;
   esac
 done
@@ -91,7 +92,7 @@ done
 SRC="$1"
 shift
 
-REACHC="${REACHC:-reachc}"
+REACHC="${REACHC:-verumc}"
 
 for tool in "$REACHC" z3 solc; do
   if ! command -v "$tool" >/dev/null 2>&1; then
@@ -119,12 +120,3 @@ if [ -z "$OUTDIR" ]; then
 fi
 
 "$REACHC" --sol --disable-reporting ${DIAGNOSTICS:+--diagnostics "$DIAGNOSTICS"} ${NO_SMT_CACHE:+--no-smt-cache} ${ALLOW_OVERSIZED:+--allow-oversized} ${VERUM_ONLY:+--verum-only} -o "$OUTDIR" "$SRC" "$@"
-
-# The artifact root is the source name without its extension (.rsh, .rmo, .verum).
-base="$(basename "$SRC")"
-base="${base%.*}"
-echo "reach-sol: artifacts in $OUTDIR:"
-for f in "$OUTDIR/$base".*.sol "$OUTDIR/$base".*.abi.json "$OUTDIR/$base".*.errors.json "$OUTDIR/$base".*.verify.json; do
-  [ -e "$f" ] && echo "  $f"
-done
-exit 0

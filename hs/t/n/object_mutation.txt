@@ -1,4 +1,4 @@
-reachc: error[RE0032]: Invalid Reach l-value syntax: JSMemberDot
+verumc: error[RE0032]: Invalid Reach l-value syntax: JSMemberDot
 
   ./object_mutation.rsh:6:12:assign
 

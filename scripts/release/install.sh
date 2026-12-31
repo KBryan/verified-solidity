@@ -1,13 +1,13 @@
 #!/bin/sh
-# Install reachc @VERSION@, the compiler of Verum, with the z3 and solc that it
+# Install verumc @VERSION@, the compiler of Verum, with the z3 and solc that it
 # is tested with.
 #
 # usage: sh install.sh [--prefix DIR]      (DIR is ~/.local if not given)
 #
 # Every file is compared with a SHA-256 before it is used. It never asks for
 # sudo, and writes only to:
-#   DIR/share/reachc/@VERSION@    the compiler and its solvers
-#   DIR/bin/reachc, DIR/bin/reach-sol
+#   DIR/share/verumc/@VERSION@    the compiler and its solvers
+#   DIR/bin/verumc
 # To uninstall, delete those.
 #
 # This is a template: scripts/release/make-installer.sh fills in the words
@@ -22,7 +22,7 @@ SHA256_macos_arm64="@SHA256_MACOS_ARM64@"
 # The oldest that the files work on: z3 is built for this glibc.
 MIN_GLIBC="2.35"
 MIN_MACOS="@MIN_MACOS@"
-MARK="# Made by the installer of reachc"
+MARK="# Made by the installer of verumc"
 
 die() {
   echo "install.sh: $*" >&2
@@ -132,27 +132,25 @@ main() {
   done
   command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 || die "this needs sha256sum or shasum."
 
-  mkdir -p "$PREFIX/bin" "$PREFIX/share/reachc"
+  mkdir -p "$PREFIX/bin" "$PREFIX/share/verumc"
   PREFIX="$(cd "$PREFIX" && pwd)"
-  DEST="$PREFIX/share/reachc/$VERSION"
-  for n in reachc reach-sol; do
-    f="$PREFIX/bin/$n"
-    if [ -e "$f" ] || [ -L "$f" ]; then
-      grep -qF "$MARK" "$f" 2>/dev/null || die "$f exists, and this installer did not make it. Move it away, or choose another directory with --prefix."
-    fi
-  done
-  if [ -e "$DEST" ] && [ ! -e "$DEST/.reachc-installer" ]; then
+  DEST="$PREFIX/share/verumc/$VERSION"
+  f="$PREFIX/bin/verumc"
+  if [ -e "$f" ] || [ -L "$f" ]; then
+    grep -qF "$MARK" "$f" 2>/dev/null || die "$f exists, and this installer did not make it. Move it away, or choose another directory with --prefix."
+  fi
+  if [ -e "$DEST" ] && [ ! -e "$DEST/.verumc-installer" ]; then
     die "$DEST exists, and this installer did not make it. Move it away, or choose another directory with --prefix."
   fi
 
   # Next to DEST, so that the last step is a rename.
-  T="$(mktemp -d "$PREFIX/share/reachc/.new.XXXXXX")"
+  T="$(mktemp -d "$PREFIX/share/verumc/.new.XXXXXX")"
   trap 'rm -rf "$T"' EXIT
   trap 'exit 1' HUP INT TERM
 
-  name="reachc-$VERSION-$PLATFORM"
-  get "$BASE_URL/$name.tar.gz" "$T/reachc.tar.gz" "$SHA256"
-  tar -xzf "$T/reachc.tar.gz" -C "$T"
+  name="verumc-$VERSION-$PLATFORM"
+  get "$BASE_URL/$name.tar.gz" "$T/verumc.tar.gz" "$SHA256"
+  tar -xzf "$T/verumc.tar.gz" -C "$T"
   STAGE="$T/$name"
   mkdir "$STAGE/solvers"
 
@@ -176,19 +174,18 @@ main() {
     ln -s libz3.so "$STAGE/solvers/libz3.so.${z3_v%.*}"
   fi
 
-  for t in bin/reachc solvers/z3 solvers/solc; do
+  for t in bin/verumc solvers/z3 solvers/solc; do
     "$STAGE/$t" --version >/dev/null || die "$t does not run on this computer, so nothing was installed."
   done
 
-  : > "$STAGE/.reachc-installer"
+  : > "$STAGE/.verumc-installer"
   if [ -e "$DEST" ]; then
     mv "$DEST" "$T/old"
   fi
   mv "$STAGE" "$DEST"
-  wrapper reachc
-  wrapper reach-sol
+  wrapper verumc
 
-  echo "Installed $("$PREFIX/bin/reachc" --version), z3 $z3_v and solc $solc_v in $DEST"
+  echo "Installed $("$PREFIX/bin/verumc" --version), z3 $z3_v and solc $solc_v in $DEST"
   case ":$PATH:" in
     *":$PREFIX/bin:"*) ;;
     *)
@@ -196,7 +193,7 @@ main() {
       echo "  export PATH=\"$PREFIX/bin:\$PATH\""
       ;;
   esac
-  echo "To verify a program: reach-sol index.verum"
+  echo "To verify a program: verumc --sol index.verum"
 }
 
 # On the last line, so that a download that is cut off does nothing.

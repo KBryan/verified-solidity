@@ -197,7 +197,7 @@ companionReport args body =
         ]
           <> body
           <> ["  commit();", "  exit();", "});"]
-    void $ readCreateProcessWithExitCode ((proc "reachc" $ ["--disable-reporting", "--no-smt-cache", "-o", "out"] <> args <> ["index.rsh"]) {cwd = Just d}) ""
+    void $ readCreateProcessWithExitCode ((proc "verumc" $ ["--disable-reporting", "--no-smt-cache", "-o", "out"] <> args <> ["index.rsh"]) {cwd = Just d}) ""
     either fail return =<< eitherDecodeFileStrict (d </> "out" </> "index.main.verify.json")
 
 spec_verifySchema :: Spec

@@ -1,4 +1,4 @@
-reachc: error[RE0041]: Invalid array index. Expected an index greater than or equal to 0 and less than 3, but got: 9
+verumc: error[RE0041]: Invalid array index. Expected an index greater than or equal to 0 and less than 3, but got: 9
 
   ./Err_Eval_RefOutOfBounds.rsh:6:15:array ref
 

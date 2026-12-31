@@ -1,4 +1,4 @@
-reachc: error[RP0015]: `--verum-only` refuses the program `verum_only_program.rsh`, because it is not a `.verum` file
+verumc: error[RP0015]: `--verum-only` refuses the program `verum_only_program.rsh`, because it is not a `.verum` file
 
   <top level>
 

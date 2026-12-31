@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: UInt from definition
        got: UInt256 from ./ui256_sub_r.rsh:11:5:dot
 

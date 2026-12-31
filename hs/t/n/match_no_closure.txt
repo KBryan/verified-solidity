@@ -1,4 +1,4 @@
-reachc: error[RE0021]: Invalid binding. Expected closure, got: UInt
+verumc: error[RE0021]: Invalid binding. Expected closure, got: UInt
 
   ./match_no_closure.rsh:17:15:decimal
 

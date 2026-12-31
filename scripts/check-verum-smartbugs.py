@@ -18,7 +18,7 @@ must be the one in outcomes.json; --accept rewrites it. secrecy/ is compiled
 too: small programs that probe `unknowable`. Then test/Attacks.t.sol attacks
 the emitted Solidity (skipped, with a notice, when forge is not installed).
 
-Uses `reachc` from PATH, or from `stack exec` in hs/. Needs z3 and solc. JOBS is
+Uses `verumc` from PATH, or from `stack exec` in hs/. Needs z3 and solc. JOBS is
 how many programs compile at once (default 6).
 """
 
@@ -37,11 +37,11 @@ HERE = os.path.join(ROOT, "research", "verum", "evidence", "smartbugs")
 OUTCOMES = os.path.join(HERE, "outcomes.json")
 
 
-def reachc():
-    found = shutil.which("reachc")
+def verumc():
+    found = shutil.which("verumc")
     if found:
         return found
-    return subprocess.run(["stack", "exec", "--", "which", "reachc"], cwd=os.path.join(ROOT, "hs"),
+    return subprocess.run(["stack", "exec", "--", "which", "verumc"], cwd=os.path.join(ROOT, "hs"),
                           capture_output=True, text=True, check=True).stdout.strip()
 
 
@@ -92,7 +92,7 @@ def differences(want, got, where=""):
 
 
 def main():
-    exe = reachc()
+    exe = verumc()
     with tempfile.TemporaryDirectory() as out:
         todo = []
         for p in sorted(glob.glob(os.path.join(HERE, "ports", "*", "*.verum")) + glob.glob(os.path.join(HERE, "secrecy", "*.verum"))):

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `fact` calls itself: recursion is not part of Verum; write a `loop` or unroll it
+verumc: error[RP0014]: `fact` calls itself: recursion is not part of Verum; write a `loop` or unroll it
 
   ./verum_recursion.verum:2:1
 

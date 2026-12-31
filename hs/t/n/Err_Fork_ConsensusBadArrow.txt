@@ -1,4 +1,4 @@
-reachc: error[RE0082]: Fork consensus block should be arrow with zero or one parameters, but got something else
+verumc: error[RE0082]: Fork consensus block should be arrow with zero or one parameters, but got something else
 
   ./Err_Fork_ConsensusBadArrow.rsh:11:19:consensus block
 

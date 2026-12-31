@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `reduce` case must end with `next`, giving the new state
+verumc: error[RP0014]: a `reduce` case must end with `next`, giving the new state
 
   ./verum_reduce_case_no_next.verum:12:9
 

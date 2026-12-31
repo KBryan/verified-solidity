@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: SwitchToken
+verumc: error[RP0012]: Unexpected token: SwitchToken
 
   ./switch.rsh:8:13
 

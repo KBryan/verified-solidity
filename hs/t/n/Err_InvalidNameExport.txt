@@ -1,4 +1,4 @@
-reachc: error[RE0098]: Invalid Participant name: `getExports`. Reach exports this identifier in the backend.
+verumc: error[RE0098]: Invalid Participant name: `getExports`. Reach exports this identifier in the backend.
 
   ./Err_InvalidNameExport.rsh:6:17:application
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `allowing` says who may call an `api`, on `call A.f(...)` or `on api A.f(...)`; here only the participant can act
+verumc: error[RP0014]: `allowing` says who may call an `api`, on `call A.f(...)` or `on api A.f(...)`; here only the participant can act
 
   ./verum_api_rule_publish.verum:5:18
 

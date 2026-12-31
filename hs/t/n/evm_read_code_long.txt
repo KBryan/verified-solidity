@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has 24577 bytes, and a contract may have 24576.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` has 24577 bytes, and a contract may have 24576.
 
   ./evm_read_code_long.verum:4:27:application
 

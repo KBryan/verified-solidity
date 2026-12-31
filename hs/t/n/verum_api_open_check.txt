@@ -1,4 +1,4 @@
-reachc: error[RP0014]: this condition decides who may call `A.f`, which says that anyone may: declare the `api` `by rule`, and write the condition as `allowing ...`
+verumc: error[RP0014]: this condition decides who may call `A.f`, which says that anyone may: declare the `api` `by rule`, and write the condition as `allowing ...`
 
   ./verum_api_open_check.verum:7:32
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: who may call `A.g`? Its `api` is declared `by rule`, so write `allowing <condition on this>`, or `allowing true` if anyone may call it
+verumc: error[RP0014]: who may call `A.g`? Its `api` is declared `by rule`, so write `allowing <condition on this>`, or `allowing true` if anyone may call it
 
   ./verum_api_rule_missing.verum:8:10
 

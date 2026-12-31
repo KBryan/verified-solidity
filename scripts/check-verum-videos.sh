@@ -5,10 +5,10 @@
 # usage: scripts/check-verum-videos.sh [--accept]
 #
 # Each videos/programs/N.verum is compiled as index.verum, as a viewer does.
-# What `reach-sol` prints, its exit status and the files it leaves in build/
+# What `verumc --sol` prints, its exit status and the files it leaves in build/
 # must be the same as in N.txt. With --accept, N.txt is written instead.
 #
-# Uses `reachc` from PATH, or from `stack exec` in hs/. Needs `z3` and `solc`.
+# Uses `verumc` from PATH, or from `stack exec` in hs/. Needs `z3` and `solc`.
 
 set -eu
 
@@ -21,7 +21,7 @@ case "${1:-}" in
 esac
 
 if [ -z "${REACHC:-}" ]; then
-  REACHC=$(command -v reachc || (cd "$ROOT/hs" && stack exec -- which reachc))
+  REACHC=$(command -v verumc || (cd "$ROOT/hs" && stack exec -- which verumc))
 fi
 export REACHC
 
@@ -41,7 +41,7 @@ for f in "$ROOT"/videos/programs/*.verum; do
   cp "$f" index.verum
   {
     s=0
-    "$ROOT/scripts/reach-sol" --no-smt-cache index.verum 2>&1 || s=$?
+    "$REACHC" --sol --no-smt-cache index.verum 2>&1 || s=$?
     echo "exit status $s"
     echo "build:"
     ls build

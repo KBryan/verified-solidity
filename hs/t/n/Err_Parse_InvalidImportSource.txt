@@ -1,4 +1,4 @@
-reachc: error[RI0004]: Invalid import: @bork
+verumc: error[RI0004]: Invalid import: @bork
 (line 1, column 6):
 unexpected end of input
 expecting "/" or valid git account character (alphanumeric, -, _, .)

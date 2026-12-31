@@ -4,14 +4,14 @@
 usage: scripts/check-verum-tests.py [FILE.test.verum...]
        scripts/check-verum-tests.py --self-test
 
-Runs every *.test.verum in the repository, or these, with `reachc --test`.
---self-test checks that `reachc --test` notices what it is for: contracts with
+Runs every *.test.verum in the repository, or these, with `verumc --test`.
+--self-test checks that `verumc --test` notices what it is for: contracts with
 a mistake that still verify, other bytecode than the report is about, and a
 `forge` that does not say what happened to each test.
 
 Exit codes: 0, all is as it must be; 1, it is not; 2, not used as it says.
 
-Uses `reachc` from PATH, or from `stack` in hs/. Needs `z3`, `solc` and `forge`.
+Uses `verumc` from PATH, or from `stack` in hs/. Needs `z3`, `solc` and `forge`.
 JOBS (4) is how many run at once.
 """
 
@@ -86,11 +86,11 @@ sys.exit(r.returncode)
 }
 
 
-def reachc():
-    found = shutil.which("reachc")
+def verumc():
+    found = shutil.which("verumc")
     if found:
         return found
-    return subprocess.run(["stack", "exec", "--", "which", "reachc"], cwd=os.path.join(ROOT, "hs"), check=True,
+    return subprocess.run(["stack", "exec", "--", "which", "verumc"], cwd=os.path.join(ROOT, "hs"), check=True,
                           stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
 
 
@@ -207,7 +207,7 @@ def main(args):
         if not shutil.which(t):
             print("check-verum-tests: %s is not on PATH" % t, file=sys.stderr)
             return 2
-    compiler = reachc()
+    compiler = verumc()
     if args == ["--self-test"]:
         return self_test(compiler)
     files = args or every()

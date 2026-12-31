@@ -10,7 +10,7 @@ FIRST, COUNT  the seeds: FIRST, FIRST + 1, ... Each gives one program, of the
 OUTDIR        gets results.json, and findings/ with a program for each finding
 
 For `steps`, `invariants` and `maps`, the reference interpreter makes random
-calls until a claim is false. That claim must be among those that `reachc`
+calls until a claim is false. That claim must be among those that `verumc`
 refuses, for any others may be false too: an invariant that a call makes false
 must be refused after a call. Only the first false claim of a run
 counts: the verifier may assume a claim after it, so a later one can be proved
@@ -19,11 +19,11 @@ depend on the order. Refusing that refuses the invariant with the reduction, if
 the map had two entries.
 For `secrets`, the claim is false because of how the program is made.
 
-  REFUSED                 reachc shows that the claim can be false
+  REFUSED                 verumc shows that the claim can be false
   UNDECIDED               it is not proved, but the solver gave up
   NOTHING_SEEN            no false claim was found, so it was not compiled, and
                           this shows nothing
-  FALSE_PROOF             reachc proves the claim, or does not mention it
+  FALSE_PROOF             verumc proves the claim, or does not mention it
   INVALID_PROGRAM         the program is wrong: correct the generator
   INFRASTRUCTURE_FAILURE  a tool failed, or a claim could not be matched
 
@@ -31,9 +31,9 @@ Exit codes: 0, every false claim is refused; 1, a FALSE_PROOF; 2, wrong use; 3,
 something else, or a kind with too few false claims. That all are refused does
 not show that the verifier is sound. A finding is printed without its program.
 
-Uses `reachc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
+Uses `verumc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
 `z3` and `solc`. JOBS (6) programs are checked at a time. The self-test also
-runs reachc 0.1.14 and 0.1.15, which accept some false claims. It downloads
+runs reachc 0.1.14 and 0.1.15, as it was called then, which accept some false claims. It downloads
 them, or takes the archives from the folder RELEASES.
 """
 import collections
@@ -83,19 +83,19 @@ def run(cmd, cwd):
 
 
 def compile_(text, tmp):
-    """What reachc says of a program."""
+    """What verumc says of a program."""
     with tempfile.TemporaryDirectory(dir=tmp) as d:
         with open(os.path.join(d, "p.verum"), "w") as f:
             f.write(text)
-        r = run([tool("REACHC", "reachc"), "--sol", "--disable-reporting", "--no-smt-cache", "--verify-timeout", str(MILLISECONDS),
+        r = run([tool("REACHC", "verumc"), "--sol", "--disable-reporting", "--no-smt-cache", "--verify-timeout", str(MILLISECONDS),
                  "--diagnostics", "d.json", "-o", "out", "p.verum"], d)
         try:
             with open(os.path.join(d, "d.json")) as f:
                 report = json.load(f)
         except (OSError, ValueError):
-            raise Broken("reachc: exit %d, and no diagnostics" % r.returncode)
+            raise Broken("verumc: exit %d, and no diagnostics" % r.returncode)
     if (r.returncode == 0) != (report["outcome"] == "success"):
-        raise Broken("reachc: exit %d, but the outcome is %s" % (r.returncode, report["outcome"]))
+        raise Broken("verumc: exit %d, but the outcome is %s" % (r.returncode, report["outcome"]))
     return report
 
 
@@ -141,16 +141,16 @@ def about(d, seen, kind):
 
 
 def judge(text, seen, kind, tmp):
-    """(outcome, was it compiled again, what reachc says)"""
+    """(outcome, was it compiled again, what verumc says)"""
     report, again = compile_(text, tmp), False
     while True:
         if report["outcome"] == "success":
             return FALSE_PROOF, again, report
         es = errors(report)
         if report["outcome"] not in ("rejected", "undecided"):
-            raise Broken("reachc: %s: %s" % (report["outcome"], es[0]["message"][:200] if es else ""))
+            raise Broken("verumc: %s: %s" % (report["outcome"], es[0]["message"][:200] if es else ""))
         if [d for d in es if d["code"] != "RV0000"]:
-            raise ValueError("reachc: " + next(d["message"] for d in es if d["code"] != "RV0000")[:300])
+            raise ValueError("verumc: " + next(d["message"] for d in es if d["code"] != "RV0000")[:300])
         said = {d["status"] for d in es if about(d, seen, kind)}
         if said:
             return REFUSED if "failed" in said else UNDECIDED, again, report
@@ -193,7 +193,7 @@ def one_program(seed, kind, out, text=None):
         with open(name + ".verum", "w") as f:
             f.write(text)
         with open(name + ".json", "w") as f:
-            json.dump(dict(r, calls=calls, reachc=report), f, indent=1)
+            json.dump(dict(r, calls=calls, verumc=report), f, indent=1)
             f.write("\n")
     return r
 
@@ -231,8 +231,8 @@ def environment():
         with open(path, "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()
 
-    reachc, interp = tool("REACHC", "reachc"), tool("INTERP", "verum-interp")
-    return {"commit": first(["git", "-C", ROOT, "rev-parse", "HEAD"]), "reachc": first([reachc, "--version"]), "reachcSha256": digest(reachc),
+    verumc, interp = tool("REACHC", "verumc"), tool("INTERP", "verum-interp")
+    return {"commit": first(["git", "-C", ROOT, "rev-parse", "HEAD"]), "verumc": first([verumc, "--version"]), "verumcSha256": digest(verumc),
             "interpSha256": digest(interp), "z3": first(["z3", "--version"]), "solc": first(["solc", "--version"], -1),
             "python": platform.python_version(), "system": platform.system(), "machine": platform.machine()}
 
@@ -258,7 +258,7 @@ def write(results, first, count, out):
 # --- Self-test
 
 def released(version, tmp):
-    """The path of a released reachc, whose digest is in DEPS."""
+    """The path of an old release, when it was called reachc, whose digest is in DEPS."""
     system, name = PLATFORMS[platform.system(), platform.machine()]
     with open(os.path.join(ROOT, "DEPS")) as f:
         deps = dict(x.strip().split("=", 1) for x in f if "=" in x and not x.startswith("#"))
@@ -276,7 +276,7 @@ def released(version, tmp):
     return os.path.join(tmp, folder, "bin", "reachc")
 
 
-# In place of reachc. `edit` sees the program as `text`, and what reachc says of
+# In place of verumc. `edit` sees the program as `text`, and what verumc says of
 # it as `report`.
 STAND_IN = """#!%s
 import json, os, subprocess, sys
@@ -344,7 +344,7 @@ TEXTS = {"steps": "b024c17d8adbb6c6", "invariants": "7f18651906f29d04", "maps": 
 def self_test(tmp):
     global SECONDS
     regressions = importlib.import_module("check-verum-regressions")
-    reachc, jobs, bad = tool("REACHC", "reachc"), int(os.environ.get("JOBS", "6")), []
+    verumc, jobs, bad = tool("REACHC", "verumc"), int(os.environ.get("JOBS", "6")), []
     out = os.path.join(tmp, "out")
 
     def expect(what, got, want):
@@ -367,9 +367,9 @@ def self_test(tmp):
                     os.environ[k] = v
 
     def stand_in(edit):
-        path = os.path.join(tempfile.mkdtemp(dir=tmp), "reachc")
+        path = os.path.join(tempfile.mkdtemp(dir=tmp), "verumc")
         with open(path, "w") as f:
-            f.write(STAND_IN % (sys.executable, reachc, edit))
+            f.write(STAND_IN % (sys.executable, verumc, edit))
         os.chmod(path, 0o755)
         return using(REACHC=path)
 
@@ -442,9 +442,9 @@ def self_test(tmp):
     with using(PATH=regressions.solver_path("unknown", solver)):
         expect("a solver that decides nothing", outcomes(two), ([UNDECIDED], 3))
     expect("a program that is wrong", outcomes(own("assert(")), ([INVALID], 3))
-    # This name must not begin with `_`, and only reachc knows.
+    # This name must not begin with `_`, and only verumc knows.
     leak = verum_protocols.secrets(1).replace("  unknowable(", "  at Alice { let _wrong = 7 }\n  unknowable(")
-    expect("  and that only reachc finds wrong", outcomes([(1, "secrets", leak)]), ([INVALID], 3))
+    expect("  and that only verumc finds wrong", outcomes([(1, "secrets", leak)]), ([INVALID], 3))
     expect("a claim of a kind that is not expected", outcomes(own("transfer 1 to this")), ([BROKEN], 3))
 
     # Tools that fail
@@ -482,7 +482,7 @@ def main():
     if not alone and (len(args) != 3 or not args[0].isdigit() or not args[1].isdigit() or args[1] == "0"):
         print(__doc__, file=sys.stderr)
         return 2
-    os.environ["REACHC"], os.environ["INTERP"] = tool("REACHC", "reachc"), tool("INTERP", "verum-interp")
+    os.environ["REACHC"], os.environ["INTERP"] = tool("REACHC", "verumc"), tool("INTERP", "verum-interp")
     missing = [t for t in (os.environ["REACHC"], os.environ["INTERP"], "z3", "solc") if not shutil.which(t)]
     if missing:
         print("not installed, so nothing can be checked: " + ", ".join(missing), file=sys.stderr)

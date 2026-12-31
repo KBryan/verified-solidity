@@ -1,4 +1,4 @@
-reachc: error[RE0070]: Value not spreadable in spread context. Expected tuple or array, got: 2
+verumc: error[RE0070]: Value not spreadable in spread context. Expected tuple or array, got: 2
 
   ./Err_Eval_NotSpreadable.rsh:3:8:spread
 

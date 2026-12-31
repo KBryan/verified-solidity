@@ -32,7 +32,7 @@ The compiler refuses it.
 
 ## Tests
 
-`index.test.verum` has tests in Verum. Run them with `reachc --test index.test.verum`, which needs Foundry.
+`index.test.verum` has tests in Verum. Run them with `verumc --test index.test.verum`, which needs Foundry.
 Two of them run on random values.
 `foundry-test/` has tests in Solidity, with long random sequences of payments.
 

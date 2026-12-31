@@ -1,4 +1,4 @@
-reachc: error[RE0074]: Switch missing cases: ["Hollow"]
+verumc: error[RE0074]: Switch missing cases: ["Hollow"]
 
   ./verum_match_nested_missing.verum:9:46:switch
 

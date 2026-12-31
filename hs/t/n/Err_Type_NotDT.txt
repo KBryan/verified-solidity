@@ -1,4 +1,4 @@
-reachc: error[RE0086]: Value of this type cannot exist at runtime: Fun([], UInt)
+verumc: error[RE0086]: Value of this type cannot exist at runtime: Fun([], UInt)
 
   ./Err_Type_NotDT.rsh:4:19:application
 

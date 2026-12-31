@@ -6,7 +6,7 @@ warning[RW0006]: This program uses network seconds, which are unreliable on most
 
 For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0006-rw0006
 
-reachc: error[RE0128]: Cannot assign the loop variable(s) to a `Tuple` of different length at: ./Err_LoopVariableLength.rsh:26:15:tuple
+verumc: error[RE0128]: Cannot assign the loop variable(s) to a `Tuple` of different length at: ./Err_LoopVariableLength.rsh:26:15:tuple
 
   ./Err_LoopVariableLength.rsh:13:9:array
 

@@ -1,4 +1,4 @@
-reachc: error[RE0053]: Invalid object spread. Expected object, got: 3
+verumc: error[RE0053]: Invalid object spread. Expected object, got: 3
 
   ./Err_Obj_SpreadNotObj.rsh:3:12:...obj
 

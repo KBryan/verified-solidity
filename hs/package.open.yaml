@@ -181,9 +181,9 @@ executables:
     - cryptonite
     - mtl
     - text
-  reachc:
+  verumc:
     <<: *std-exe
-    source-dirs:         app/reachc
+    source-dirs:         app/verumc
     dependencies:
     - reach
     - aeson

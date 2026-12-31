@@ -1,4 +1,4 @@
--- | Run tests that are written in Verum: @reachc --test FILE.test.verum@.
+-- | Run tests that are written in Verum: @verumc --test FILE.test.verum@.
 --
 -- Each program that the tests import is verified and compiled by a new process
 -- of this same compiler. Its bytecode has to have the digest that is in its
@@ -57,7 +57,7 @@ getTestArgs versionCliDisp =
     info
       (parser <**> helper)
       (fullDesc
-         <> progDesc "Run tests that are written in Verum, with Foundry, on the contracts that `reachc --sol` emits. Exits with 0 if they pass, 1 if one fails, and 2 if they did not all run. Tests are not a proof"
+         <> progDesc "Run tests that are written in Verum, with Foundry, on the contracts that `verumc --sol` emits. Exits with 0 if they pass, 1 if one fails, and 2 if they did not all run. Tests are not a proof"
          <> header versionCliDisp
          <> failureCode 2)
   where
@@ -204,7 +204,7 @@ emitted solc (Report {..}) sol = do
   (abi, code) <- either (\e -> notRun ["solc gave no contract for " <> takeFileName sol <> ": " <> clean e]) return $ parseEither get v
   case convertFromBase Base16 (TE.encodeUtf8 code) of
     Right b | sha256Hex b == rp_creationCode -> return ()
-    _ -> notRun ["solc gives other bytecode for " <> takeFileName sol <> " than the report is about. Is it the solc that reachc used?"]
+    _ -> notRun ["solc gives other bytecode for " <> takeFileName sol <> " than the report is about. Is it the solc that verumc used?"]
   return $ object ["abi" .= abi, "bytecode" .= object ["object" .= ("0x" <> code)]]
 
 -- Running -----------------------------------------------------------------------

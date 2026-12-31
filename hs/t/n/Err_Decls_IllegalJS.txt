@@ -1,4 +1,4 @@
-reachc: error[RE0022]: Invalid Reach declaration; expected exactly one declaration
+verumc: error[RE0022]: Invalid Reach declaration; expected exactly one declaration
 
   ./Err_Decls_IllegalJS.rsh:3:1:const
 

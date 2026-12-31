@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `x` is already bound: Verum does not allow shadowing; choose another name
+verumc: error[RP0014]: `x` is already bound: Verum does not allow shadowing; choose another name
 
   ./verum_probe_case_shadow.verum:10:11
 

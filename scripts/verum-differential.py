@@ -96,25 +96,25 @@ class Program:
         self.diagnostics = None
 
     def compile(self, flags=(), cache=None):
-        """With more flags for reachc, and another place for the solver's answers."""
+        """With more flags for verumc, and another place for the solver's answers."""
         shutil.rmtree(self.out, ignore_errors=True)
         os.makedirs(self.out)
         diagnostics = os.path.join(self.out, "diagnostics.json")
         r = run([os.environ["REACHC"], "--disable-reporting", "--sol", "--diagnostics", diagnostics, "--dir-dot-reach",
-                 cache or os.path.join(self.out, ".reach"), *flags, "-o", self.out, os.path.basename(self.compiled)], "reachc",
+                 cache or os.path.join(self.out, ".reach"), *flags, "-o", self.out, os.path.basename(self.compiled)], "verumc",
                 cwd=os.path.dirname(self.compiled))
         try:
             with open(diagnostics) as f:
                 d = json.load(f)
         except (OSError, ValueError):
-            raise Stop(INFRASTRUCTURE, "reachc wrote no diagnostics:\n" + tail(r.stdout + r.stderr))
+            raise Stop(INFRASTRUCTURE, "verumc wrote no diagnostics:\n" + tail(r.stdout + r.stderr))
         self.diagnostics = d
         if d["outcome"] == "rejected":
             raise Stop(REFUSED, ", ".join("line %s: %s" % ((x.get("location") or {}).get("line"), x["category"])
                                           for x in d["diagnostics"] if x["severity"] == "error"))
         sols = glob.glob(self.out + "/*.main.sol")
         if r.returncode != 0 or d["outcome"] != "success" or not d["verified"] or len(sols) != 1:
-            raise Stop(INFRASTRUCTURE, "reachc: %s\n%s" % (d["outcome"], tail(r.stdout + r.stderr)))
+            raise Stop(INFRASTRUCTURE, "verumc: %s\n%s" % (d["outcome"], tail(r.stdout + r.stderr)))
         self.sol = sols[0]
         self.theorems = sum(a["theorems"]["proved"] for a in d["apps"])
         self.steps = numbered_steps(self.sol)
@@ -440,7 +440,7 @@ def environment():
     return {
         "commit": version(git + ["rev-parse", "HEAD"]),
         "changedFiles": bool(version(git + ["status", "--porcelain"])),
-        "reachc": version([os.environ["REACHC"], "--version"]), "z3": version(["z3", "--version"]),
+        "verumc": version([os.environ["REACHC"], "--version"]), "z3": version(["z3", "--version"]),
         "solc": version(["solc", "--version"]), "forge": version(["forge", "--version"]),
         "evmVersion": "paris", "solidityOptimizer": "as in the report of each contract",
     }
@@ -570,7 +570,7 @@ def self_test(options, out):
     treasury = known["merchant-treasury"]
     no = os.path.join(out, "no")
     os.makedirs(no)
-    for name, text in (("forge", "exit 1"), ("reachc", "exit 1")):
+    for name, text in (("forge", "exit 1"), ("verumc", "exit 1")):
         with open(os.path.join(no, name), "w") as f:
             f.write("#!/bin/sh\n%s\n" % text)
         os.chmod(os.path.join(no, name), 0o755)
@@ -589,7 +589,7 @@ def self_test(options, out):
     broken.compile = without_state
     r = check([broken, fine], options, os.path.join(out, "one"), {})
     expect("one contract of two is broken", (r["broken"]["status"], r["fine"]["status"], exit_code(r)), (INFRASTRUCTURE, AGREES, 3))
-    expect("reachc fails", both(status(Program("t", treasury, out), REACHC=no + "/reachc")), (INFRASTRUCTURE, 3))
+    expect("verumc fails", both(status(Program("t", treasury, out), REACHC=no + "/verumc")), (INFRASTRUCTURE, 3))
     expect("no interpreter", both(status(Program("t", treasury, out), INTERP=no + "/none")), (INFRASTRUCTURE, 3))
     expect("a program that does not verify",
            both(status(Program("t", os.path.join(VERUM, "merchant-treasury", "rejected-overspend.verum"), out))), (REFUSED, 3))

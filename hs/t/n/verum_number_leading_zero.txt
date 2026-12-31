@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a decimal number may not start with 0 (JavaScript would read it as octal)
+verumc: error[RP0014]: a decimal number may not start with 0 (JavaScript would read it as octal)
 
   ./verum_number_leading_zero.verum:3:9
 

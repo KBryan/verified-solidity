@@ -137,8 +137,9 @@ deployedBy dir root forApp = do
             return app
         _ -> return Nothing
 
-mkCompileProg :: CompilerConfig -> CompileDLProg
-mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
+-- `noteWrote` gets the files that `--sol` wrote for an app.
+mkCompileProg :: ([FilePath] -> IO ()) -> CompilerConfig -> CompileDLProg
+mkCompileProg noteWrote (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
   unproven_r <- newIORef []
   let asDeployed = DeployedApp (T.pack outputFile) <$> readIORef unproven_r
   let ccOutput' = wrapOutput (T.pack outputFile <> ".") ccOutput
@@ -156,7 +157,7 @@ mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
   p <- showp "dl" dl
   let DLProg {dlp_opts = DLOpts {..}} = p
   when (ccSolOnly && not ccShouldVerify) $
-    solDie "reachc: --sol requires verification; it cannot be combined with disabling verification, because --sol output is verified-or-absent by construction"
+    solDie "verumc: --sol requires verification; it cannot be combined with disabling verification, because --sol output is verified-or-absent by construction"
   dlo_connectors' <-
     case ccSolOnly of
       False -> return dlo_connectors
@@ -164,7 +165,7 @@ mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
         case M.lookup (conName connect_eth) dlo_connectors of
           Just c -> return $ M.singleton (conName c) c
           Nothing ->
-            solDie "reachc: --sol requires the ETH connector, but this application's `connectors` option excludes ETH"
+            solDie "verumc: --sol requires the ETH connector, but this application's `connectors` option excludes ETH"
   -- `compile` already swept this source's artifacts before evaluation; sweep
   -- this app's again in case it is compiled outside the requested tops (e.g. a
   -- child app reached via `new Contract`).
@@ -356,6 +357,9 @@ mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
                   companions
           let collisions = solCheckCollisions companions
           let accepted = null fatals && null collisions
+          let emitted =
+                map (snd . ccOutput' True) ["sol", "abi.json", "errors.json"]
+                  <> nub [compFp smr | smr <- companions, isJust $ smr_artifact smr]
           -- `solc` is what the connector said about compiling the contract:
           -- the settings, and the creation code in hex.
           let writeReport ok solc =
@@ -381,19 +385,18 @@ mkCompileProg (CompilerConfig {..}) mparent deploys appDescr outputFile dl = do
                   ri_outputs <-
                     case (ccSolOnly, solc) of
                       (True, Just (_, code)) -> do
-                        let own = map (snd . ccOutput' True) ["sol", "abi.json", "errors.json"]
-                        let copies = nub [compFp smr | smr <- companions, isJust $ smr_artifact smr]
-                        ou_files <- forM (own <> copies) $ \f ->
+                        ou_files <- forM emitted $ \f ->
                           OutputFile (T.pack $ takeFileName f) . sha256Hex <$> BS.readFile f
                         ou_creationCode <-
                           case B16.decodeBase16Untyped $ TE.encodeUtf8 code of
                             Right b -> return $ sha256Hex b
-                            Left m -> solDie $ "reachc: solc returned creation code that is not hexadecimal: " <> T.unpack m
+                            Left m -> solDie $ "verumc: solc returned creation code that is not hexadecimal: " <> T.unpack m
                         return $ Just $ Outputs {..}
                       _ -> return Nothing
                   let (_, vrf) = ccOutput' True "verify.json"
                   writeVerifyReport vrf $
                     mkVerifyReport (RunIdentity {..}) (T.pack ccSource) (T.pack outputFile) (T.pack <$> mparent) deploys ok dlo_verifyArithmetic companions acc
+                  when (isJust ri_outputs) $ noteWrote $ emitted <> [vrf]
           VerifyReportAccum {..} <- readIORef acc_r
           recordApp $
             AppResult
@@ -616,11 +619,12 @@ compile (CompilerConfig {..}) = do
   solcAllowOversized $ ccAllowOversized || not ccSolOnly
   -- Verum promises that verification cannot be switched off.
   when (isVerumPath ccSource && not ccShouldVerify) $
-    solDie "reachc: a Verum program is always verified; it cannot be compiled with verification disabled"
+    solDie "verumc: a Verum program is always verified; it cannot be compiled with verification disabled"
   let source = ReachSourceFile ccSource
   let ccSourceRoot = takeBaseName ccSource
   let ccOutput' = wrapOutput (T.pack $ ccSourceRoot <> ".") ccOutput
-  let compileProg = mkCompileProg $ CompilerConfig {ccOutput = ccOutput', ..}
+  wrote_r <- newIORef []
+  let compileProg = mkCompileProg (\fs -> modifyIORef wrote_r (<> fs)) $ CompilerConfig {ccOutput = ccOutput', ..}
   -- Remove every artifact that a previous run left for the apps about to be
   -- compiled, or without --sol their reports, before anything can fail, so an
   -- early failure (parse, eval, a renamed export) never leaves stale output next
@@ -668,6 +672,8 @@ compile (CompilerConfig {..}) = do
   -- `compileProg` is embedded into `compileDApp`, and will be called on
   -- the resulting DLProg.
   mapM_ compileDApp $ S.toAscList $ fromMaybe avail ccTops
+  -- Only now, because a later app can be refused.
+  mapM_ (putStrLn . ("Wrote " <>)) . nub =<< readIORef wrote_r
 
 -- | The path to the program from the working directory, if it is below it.
 sourceFromHere :: FilePath -> IO (Maybe FilePath)

@@ -1,4 +1,4 @@
-reachc: error[RE0015]: Invalid interact specification. Expected public type, got: UInt
+verumc: error[RE0015]: Invalid interact specification. Expected public type, got: UInt
 
   ./Err_App_InvalidInteract.rsh:4:33:property binding
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `$` may not appear in names: it is reserved for the compiler
+verumc: error[RP0014]: `$` may not appear in names: it is reserved for the compiler
 
   ./verum_dollar.verum:2:6
 

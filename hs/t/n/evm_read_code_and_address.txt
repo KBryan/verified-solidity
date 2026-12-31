@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: it has both `address` and `code`, and needs one of them.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: it has both `address` and `code`, and needs one of them.
 
   ./evm_read_code_and_address.verum:3:27:application
 

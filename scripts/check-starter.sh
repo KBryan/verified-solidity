@@ -1,12 +1,12 @@
 #!/bin/sh
 # check-starter: check the project in starter/, which new users copy.
 #
-# usage: scripts/check-starter.sh           with the reachc in PATH
+# usage: scripts/check-starter.sh           with the verumc in PATH
 #        scripts/check-starter.sh --clean   as a new user, and time it
 #
 # Without an option: starter/check.sh must pass, its tests must run the bytecode
 # whose digest is in the report, and a mistake that verifies must fail a test.
-# Needs reachc, z3, solc, forge, jq and python3.
+# Needs verumc, z3, solc, forge, jq and python3.
 #
 # --clean runs the commands of starter/README.md in an empty home folder. They
 # install the latest release, and clone this checkout instead of GitHub's.

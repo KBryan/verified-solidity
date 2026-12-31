@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `verifyArithmetic` is fixed by Verum: arithmetic is always verified
+verumc: error[RP0014]: `verifyArithmetic` is fixed by Verum: arithmetic is always verified
 
   ./verum_setoptions_arith.verum:3:3
 

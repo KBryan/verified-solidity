@@ -4,7 +4,7 @@
 #
 # usage: scripts/check-verum-differential.sh [--self-test] [--replay CASE] [OUTDIR]
 #
-# Each program must verify under `reachc --sol`. The interpreter runs the
+# Each program must verify under `verumc --sol`. The interpreter runs the
 # source, without the compiler's lowering, and chooses calls. The same calls
 # are made on the emitted contract, on a local EVM. Then what happened is
 # compared: whether each call is accepted, its answer, who is paid, what is
@@ -23,7 +23,7 @@
 # is false; 2, this command was not used as it says; 3, something could not be
 # compared. Documented in research/verum/assurance/differential-testing.md.
 #
-# Uses `reachc` and `verum-interp` from PATH, or from `stack` in hs/. Needs
+# Uses `verumc` and `verum-interp` from PATH, or from `stack` in hs/. Needs
 # `z3`, `solc`, `python3` and `forge`.
 
 set -eu
@@ -38,7 +38,7 @@ tool() {
     (cd "$ROOT/hs" && stack build --fast "reach:exe:$1" >&2 && stack exec -- which "$1")
   fi
 }
-REACHC=$(tool reachc)
+REACHC=$(tool verumc)
 INTERP=$(tool verum-interp)
 export REACHC INTERP
 exec python3 "$ROOT/scripts/verum-differential.py" "$@"

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `function` is reserved and may not be used as a name
+verumc: error[RP0014]: `function` is reserved and may not be used as a name
 
   ./verum_reserved.verum:2:5
 

@@ -7,8 +7,8 @@ write a contract as a Reach program, let the compiler formally verify it, and co
 
 ```sh
 REACH_DOCKER=0 ../../reach sol index.rsh
-# or, with reachc on PATH:
-../../scripts/reach-sol index.rsh
+# or, with verumc on PATH:
+verumc --sol index.rsh
 ```
 
 On success `build/` contains exactly three artifacts:

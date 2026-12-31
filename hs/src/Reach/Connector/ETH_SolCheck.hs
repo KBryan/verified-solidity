@@ -9,7 +9,7 @@
 -- The registry is process-global because `ContractCode` values are resolved
 -- deep inside evaluation (via conCompileCode, a static field of the
 -- Connector record) while enforcement and reporting happen at the compiler
--- driver level; reachc compiles one source per process, and apps compile
+-- driver level; verumc compiles one source per process, and apps compile
 -- sequentially, so the driver drains the registry per app. Those that are named
 -- outside every app stay in it, because any app can use them, and an app that
 -- another one deploys is compiled with a registry of its own.
@@ -412,7 +412,7 @@ solCheckCollisions smrs =
 solCheckCollisionMsg :: FilePath -> [(T.Text, [SolModuleReport])] -> String
 solCheckCollisionMsg dir cs =
   intercalate "\n" $
-    ["reachc: different companion contracts would be copied to one file:"]
+    ["verumc: different companion contracts would be copied to one file:"]
       <> concat [["  " <> pathFrom dir (smr_srcAbs m) <> ":" <> T.unpack (smr_contract m) | m <- ms] | (_, ms) <- cs]
       <> [ "    (they differ, or a file that they import does; the copy is named after the contract,"
          , "    without regard to case, so rename one of them)"
@@ -450,7 +450,7 @@ solCheckFatalProps lvl solOnly (SolModuleReport {..}) =
 
 solCheckFatalMsg :: [(SolModuleReport, SolPropertyResult)] -> String
 solCheckFatalMsg fs =
-  intercalate "\n" $ "reachc: companion Solidity verification failed:" : concatMap f fs
+  intercalate "\n" $ "verumc: companion Solidity verification failed:" : concatMap f fs
   where
     f (SolModuleReport {..}, SolPropertyResult {..}) =
       [ "  " <> T.unpack smr_path <> ": " <> T.unpack spr_target

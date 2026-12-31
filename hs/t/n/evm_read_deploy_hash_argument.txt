@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: an argument of `example` is not a Digest that is known when compiling; write a Digest as its 32 bytes, with Bytes.fromHex.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: an argument of `example` is not a Digest that is known when compiling; write a Digest as its 32 bytes, with Bytes.fromHex.
 
   ./evm_read_deploy_hash_argument.verum:3:27:application
 

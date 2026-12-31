@@ -1,4 +1,4 @@
-reachc: error[RE0038]: Invalid element reference. Expected array or tuple, got: UInt
+verumc: error[RE0038]: Invalid element reference. Expected array or tuple, got: UInt
 
   ./Err_Eval_RefNotRefable.rsh:6:15:array ref
 

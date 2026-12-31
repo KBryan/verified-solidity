@@ -1,4 +1,4 @@
-reachc: error[RE0102]: Token paid on constructor, which is not possible, because contract does not yet exist and therefore cannot receive tokens.
+verumc: error[RE0102]: Token paid on constructor, which is not possible, because contract does not yet exist and therefore cannot receive tokens.
 
   ./Err_Token_DynamicRef.rsh:23:7:dot
 

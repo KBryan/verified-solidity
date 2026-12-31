@@ -1,4 +1,4 @@
-reachc: error[RE0080]: Cannot optionally transition to consensus or have an empty race without timeout.
+verumc: error[RE0080]: Cannot optionally transition to consensus or have an empty race without timeout.
 
   ./empty_race.rsh:11:14:dot
 

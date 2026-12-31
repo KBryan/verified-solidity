@@ -1,4 +1,4 @@
-reachc: error[RE0132]: REMOTE_FUN.ALGO received illegal fields: Length of simTokensRecv must match the number of tokens billed
+verumc: error[RE0132]: REMOTE_FUN.ALGO received illegal fields: Length of simTokensRecv must match the number of tokens billed
 
   ./remote-ALGO-simStandins-2.rsh:23:20:tuple
 

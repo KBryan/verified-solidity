@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `paying` is a clause keyword and may not be used as a name
+verumc: error[RP0014]: `paying` is a clause keyword and may not be used as a name
 
   ./verum_clause_name.verum:3:4
 

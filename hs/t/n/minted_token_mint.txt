@@ -1,4 +1,4 @@
-reachc: error[RE0042]: Invalid unbound identifier in expression: MintedToken. Did you mean: ["Token","FixedPoint","interval","intervalCC","intervalCO"]
+verumc: error[RE0042]: Invalid unbound identifier in expression: MintedToken. Did you mean: ["Token","FixedPoint","interval","intervalCC","intervalCO"]
 
   ./minted_token_mint.rsh:18:7:id ref
 

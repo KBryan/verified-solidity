@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `T` is not a type constructor: only built-in types take arguments in a type (Array, Bytes, Data, Either, Maybe, Object, Struct, Tuple)
+verumc: error[RP0014]: `T` is not a type constructor: only built-in types take arguments in a type (Array, Bytes, Data, Either, Maybe, Object, Struct, Tuple)
 
   ./verum_type_call.verum:7:22
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `transfer` may only appear in a consensus block
+verumc: error[RP0014]: `transfer` may only appear in a consensus block
 
   ./verum_transfer_step.verum:6:3
 

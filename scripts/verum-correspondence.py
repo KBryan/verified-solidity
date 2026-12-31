@@ -21,17 +21,17 @@ Every comparison has one of these outcomes, and only the first is agreement:
 
   AGREEMENT               the two did the same
   SEMANTIC_DISAGREEMENT   they did not, or a claim was proved that is false
-  EXPECTED_REJECTION      reachc refuses a function, and the interpreter shows
+  EXPECTED_REJECTION      verumc refuses a function, and the interpreter shows
                           arguments for which it fails
-  UNEXPECTED_REJECTION    reachc refuses, and no such arguments were found
+  UNEXPECTED_REJECTION    verumc refuses, and no such arguments were found
   UNSUPPORTED             one side does not have a construct
   SOLVER_UNKNOWN, TIMEOUT the solver did not decide
   INFRASTRUCTURE_FAILURE  a tool failed, or a result is missing
 
-A function that reachc refuses is never counted as run on an EVM.
+A function that verumc refuses is never counted as run on an EVM.
 Exit codes: 0, all is agreement or an expected rejection, except for what KNOWN
 lists; 1, a disagreement; 2, wrong use; 3, something else.
-Uses `reachc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
+Uses `verumc` and `verum-interp` from PATH, or from REACHC and INTERP. Needs
 `z3`, `solc`, `forge` and `lake`. JOBS (6) programs are compared at a time.
 Documented in research/verum/formal/production-correspondence.md.
 """
@@ -70,7 +70,7 @@ PROTOCOLS = {"treasury": F.PROGRAMS["treasury"][0], "coordination": F.PROGRAMS["
 # Refusals that are understood: they stay in the results as what they are, and
 # do not make a run fail. Nothing wrong can come of this one: no contract is
 # emitted, and the function could never have been called.
-KNOWN = {"RC0000": "after a check that no arguments pass, reachc computes a constant that is not a UInt, and refuses it"}
+KNOWN = {"RC0000": "after a check that no arguments pass, verumc computes a constant that is not a UInt, and refuses it"}
 
 
 def sha256(path):
@@ -91,10 +91,10 @@ def environment():
             return None
 
     git = ["git", "-C", ROOT]
-    reachc, interp = tool("REACHC", "reachc"), tool("INTERP", "verum-interp")
+    verumc, interp = tool("REACHC", "verumc"), tool("INTERP", "verum-interp")
     return {
         "commit": first(git + ["rev-parse", "HEAD"]), "changedFiles": bool(first(git + ["status", "--porcelain"])),
-        "reachc": first([reachc, "--version"]), "reachcSha256": sha256(reachc) if os.path.exists(reachc) else None,
+        "verumc": first([verumc, "--version"]), "verumcSha256": sha256(verumc) if os.path.exists(verumc) else None,
         "interpSha256": sha256(interp) if os.path.exists(interp) else None,
         "lean": first(["lake", "--version"], cwd=LEAN), "z3": first(["z3", "--version"]), "solc": first(["solc", "--version"], -1),
         "forge": first(["forge", "--version"]), "evmVersion": "paris", "python": platform.python_version(),
@@ -132,7 +132,7 @@ def verdicts(text, tmp):
     with tempfile.TemporaryDirectory(dir=tmp) as d:
         with open(os.path.join(d, "functions.verum"), "w") as f:
             f.write(text)
-        F.sh([tool("REACHC", "reachc"), "--disable-reporting", "--sol", "--verify-timeout", str(MILLISECONDS), "--diagnostics",
+        F.sh([tool("REACHC", "verumc"), "--disable-reporting", "--sol", "--verify-timeout", str(MILLISECONDS), "--diagnostics",
               os.path.join(d, "d.json"), "--dir-dot-reach", os.path.join(d, ".reach"), "-o", os.path.join(d, "out"), "functions.verum"],
              (0, 1), cwd=d)
         with open(os.path.join(d, "d.json")) as f:
@@ -141,7 +141,7 @@ def verdicts(text, tmp):
     if report["outcome"] == "success" and report["verified"]:
         return found, False
     if report["outcome"] not in ("rejected", "undecided"):
-        raise F.Broken("reachc: %s: %s" % (report["outcome"], "; ".join(x["message"] for x in report["diagnostics"][:3])))
+        raise F.Broken("verumc: %s: %s" % (report["outcome"], "; ".join(x["message"] for x in report["diagnostics"][:3])))
     for x in report["diagnostics"]:
         if x["severity"] != "error":
             continue
@@ -236,7 +236,7 @@ def judge_claims(path, text, cases, tmp):
 
 
 def on_evm(path, text, cases, tmp, compiled=None):
-    """Make the calls on the contract. Functions that reachc refuses are left
+    """Make the calls on the contract. Functions that verumc refuses are left
     out, one after the other, and judged. Gives their outcomes, those of the
     calls, how many of these were accepted, the claims proved, differences."""
     refused, work = {}, os.path.join(tmp, "evm")
@@ -266,7 +266,7 @@ def on_evm(path, text, cases, tmp, compiled=None):
                 if x["severity"] == "error" and f:
                     found.setdefault(f, []).append(x)
             # The place of a constant can be in a function that others call, and
-            # reachc stops at the first. So each function that could be the
+            # verumc stops at the first. So each function that could be the
             # reason is asked for by itself.
             if any(x["code"] in KNOWN for x in d["diagnostics"]):
                 for f in names:
@@ -278,7 +278,7 @@ def on_evm(path, text, cases, tmp, compiled=None):
                 if set(names) & set(refused) and not found:
                     continue
             if not found:
-                raise F.Broken("reachc refuses the program, and not a function: " + e.detail)
+                raise F.Broken("verumc refuses the program, and not a function: " + e.detail)
             for f, xs in found.items():
                 statuses = {x["status"] for x in xs}
                 why = "%s: %s" % (xs[0]["code"], xs[0]["message"][:200])
@@ -414,7 +414,7 @@ def word(v, enums):
 
 class Stored:
     """Which word of what the contract stores is each variable of the program?
-    reachc decides, and does not say. A word is a variable's if it has been
+    verumc decides, and does not say. A word is a variable's if it has been
     equal to it after every call. If a variable has none, the contract does not
     store what the interpreter says. Two that were always equal share words."""
 
@@ -708,7 +708,7 @@ def main():
     if not alone and (len(args) != 4 or args[0] not in ("functions", "protocol") or not args[1].isdigit() or not args[2].isdigit() or args[2] == "0"):
         print(__doc__, file=sys.stderr)
         return 2
-    os.environ["REACHC"], os.environ["INTERP"] = tool("REACHC", "reachc"), tool("INTERP", "verum-interp")
+    os.environ["REACHC"], os.environ["INTERP"] = tool("REACHC", "verumc"), tool("INTERP", "verum-interp")
     missing = [t for t in (os.environ["REACHC"], os.environ["INTERP"], "z3", "solc", "forge", "lake") if not shutil.which(t)]
     if missing:
         print("not installed, so nothing can be compared: " + ", ".join(missing), file=sys.stderr)

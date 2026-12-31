@@ -5,7 +5,7 @@ It is not part of CI.
 
 | Target | Build |
 |---|---|
-| `evm` | The verified Solidity from `reachc --sol`, on Anvil. This is the reference. |
+| `evm` | The verified Solidity from `verumc --sol`, on Anvil. This is the reference. |
 | `reach-algo` | The TEAL from Reach's ALGO connector. |
 | `puya-arc4`, `puya-evm` | The same verified Solidity, compiled to TEAL by [puya-sol](https://github.com/algorandfoundation/puya-sol) in each of its ABI profiles. |
 
@@ -17,8 +17,8 @@ Each target runs 12 deposit and withdrawal scenarios, including wrong amounts, w
 ./run.sh
 ```
 
-It needs Docker, `git`, `uv`, `curl`, `solc`, `z3`, Foundry's `anvil`, and a built `reachc`.
-It uses `$REACHC`, then `reachc` on `PATH`, then the newest build under `hs/.stack-work`.
+It needs Docker, `git`, `uv`, `curl`, `solc`, `z3`, Foundry's `anvil`, and a built `verumc`.
+It uses `$REACHC`, then `verumc` on `PATH`, then the newest build under `hs/.stack-work`.
 
 The first run clones and builds puya-sol, including solc's libraries, so it is slow and needs about 5 GB of disk.
 Later runs reuse that build.

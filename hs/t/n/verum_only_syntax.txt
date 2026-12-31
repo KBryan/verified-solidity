@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `assume` is not part of Verum: write `check`, which the honest frontend enforces in `at` blocks and the contract enforces in consensus
+verumc: error[RP0014]: `assume` is not part of Verum: write `check`, which the honest frontend enforces in `at` blocks and the contract enforces in consensus
 
   ./verum_only_syntax.verum:7:19
 

@@ -1,4 +1,4 @@
-reachc: error[RE0064]: Cannot transfer to unbound participant, Bob
+verumc: error[RE0064]: Cannot transfer to unbound participant, Bob
 
   ./Err_Transfer_NotBound.rsh:8:19:application
 

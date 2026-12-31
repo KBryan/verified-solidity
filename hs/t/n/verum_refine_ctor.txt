@@ -1,4 +1,4 @@
-reachc: error[RP0014]: write a refinement type as `{ x: T | condition }`
+verumc: error[RP0014]: write a refinement type as `{ x: T | condition }`
 
   ./verum_refine_ctor.verum:3:11
 

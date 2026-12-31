@@ -4,7 +4,7 @@
 # usage: scripts/check-reproduce.sh DIR
 #
 # DIR is what scripts/check-verum-playground.sh left in its OUTDIR, on this
-# computer or on another one. `reachc --reproduce` must say `reproduced` for
+# computer or on another one. `verumc --reproduce` must say `reproduced` for
 # each verify.json there, also for the programs that the verifier refuses.
 # There must be a report for each program that is not a rejected-*.verum, and
 # at least one of a program that failed, so that a missing report is noticed.
@@ -12,17 +12,17 @@
 #
 # Reports are repeated in parallel, 6 at a time (JOBS overrides this).
 #
-# Uses `reachc` from PATH, or from `stack exec` in hs/. Needs `z3` and `solc`.
+# Uses `verumc` from PATH, or from `stack exec` in hs/. Needs `z3` and `solc`.
 
 set -eu
 
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 [ "$#" -eq 1 ] || { echo "usage: check-reproduce.sh DIR" >&2; exit 2; }
 IN=$(cd "$1" && pwd)
-if command -v reachc >/dev/null 2>&1; then
-  REACHC=$(command -v reachc)
+if command -v verumc >/dev/null 2>&1; then
+  REACHC=$(command -v verumc)
 else
-  REACHC=$(cd "$ROOT/hs" && stack exec -- which reachc)
+  REACHC=$(cd "$ROOT/hs" && stack exec -- which verumc)
 fi
 LOGS=$(mktemp -d)
 trap 'rm -rf "$LOGS"' EXIT

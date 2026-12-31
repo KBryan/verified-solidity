@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `setOptions` may only be written as a protocol declaration
+verumc: error[RP0014]: `setOptions` may only be written as a protocol declaration
 
   ./verum_setoptions_call.verum:5:3
 

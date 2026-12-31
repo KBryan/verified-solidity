@@ -1,4 +1,4 @@
-reachc: error[RE0136]: Cannot convert value to JSON: <SLV_Prim>
+verumc: error[RE0136]: Cannot convert value to JSON: <SLV_Prim>
 
   ./Err_JSON.rsh:5:26:application
 

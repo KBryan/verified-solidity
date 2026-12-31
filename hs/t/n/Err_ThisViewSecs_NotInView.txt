@@ -1,4 +1,4 @@
-reachc: error[RE0144]: `thisViewSecs` may only be used in the body of a view function, where it is the time of the block in which the view is read.
+verumc: error[RE0144]: `thisViewSecs` may only be used in the body of a view function, where it is the time of the block in which the view is read.
 
   ./Err_ThisViewSecs_NotInView.rsh:8:25:application
 

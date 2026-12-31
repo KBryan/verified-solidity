@@ -1,4 +1,4 @@
-reachc: error[RE0090]: Expected map, got: UInt
+verumc: error[RE0090]: Expected map, got: UInt
 
   ./Err_Expected_Map.rsh:7:17:application
 

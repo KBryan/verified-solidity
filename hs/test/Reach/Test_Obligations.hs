@@ -33,7 +33,7 @@ report :: FilePath -> [String] -> [String] -> IO Value
 report dir args ls = do
   createDirectoryIfMissing True dir
   writeFile (dir </> "index.rsh") $ unlines ls
-  let cmd = proc "reachc" $ ["--disable-reporting", "--sol", "--no-smt-cache", "-o", "out"] <> args <> ["index.rsh"]
+  let cmd = proc "verumc" $ ["--disable-reporting", "--sol", "--no-smt-cache", "-o", "out"] <> args <> ["index.rsh"]
   (_, out, err) <- readCreateProcessWithExitCode (cmd {cwd = Just dir}) ""
   let f = dir </> "out" </> "index.main.verify.json"
   there <- doesFileExist f

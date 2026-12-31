@@ -68,7 +68,7 @@ requireTool t = do
   unless (t `elem` checked) $ do
     findExecutable (toolName t) >>= \case
       Nothing -> do
-        let msg = "reachc: cannot find `" <> toolName t <> "`, which it needs " <> toolUse t <> ". Install version " <> toolPinned t <> " from " <> toolSource t <> " and put it on your PATH."
+        let msg = "verumc: cannot find `" <> toolName t <> "`, which it needs " <> toolUse t <> ". Install version " <> toolPinned t <> " from " <> toolSource t <> " and put it on your PATH."
         recordEnvironment msg
         hPutStrLn stderr msg
         exitWith $ ExitFailure 1

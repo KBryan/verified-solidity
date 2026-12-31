@@ -1,4 +1,4 @@
-reachc: error[RP0014]: parameter `n` of a module-level function needs a type, as in `n: UInt`
+verumc: error[RP0014]: parameter `n` of a module-level function needs a type, as in `n: UInt`
 
   ./verum_annot_missing.verum:2:8
 

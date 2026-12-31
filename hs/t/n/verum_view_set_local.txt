@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a view may only be set in a consensus block
+verumc: error[RP0014]: a view may only be set in a consensus block
 
   ./verum_view_set_local.verum:9:5
 

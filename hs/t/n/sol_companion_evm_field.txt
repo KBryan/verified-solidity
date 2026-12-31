@@ -1,4 +1,4 @@
-reachc: error[RE0137]: Failed to compile or parse contract code for "ETH": Error in $: Unknown field: "evmversion"
+verumc: error[RE0137]: Failed to compile or parse contract code for "ETH": Error in $: Unknown field: "evmversion"
 
   ./sol_companion_evm_field.rsh:7:33:application
 

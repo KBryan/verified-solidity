@@ -6,7 +6,7 @@ warning[RW0000]: Using a bare value as a time argument is now deprecated. Please
 
 For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0000-rw0000
 
-reachc: error[RE0027]: Cannot inspect consensus time until after first publication
+verumc: error[RE0027]: Cannot inspect consensus time until after first publication
 
   reach standard library:582:31:application
 

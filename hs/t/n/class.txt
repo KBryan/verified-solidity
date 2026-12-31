@@ -1,4 +1,4 @@
-reachc: error[RE0002]: Invalid statement
+verumc: error[RE0002]: Invalid statement
 
   ./class.rsh:3:1:class
 

@@ -1,4 +1,4 @@
-reachc: error[RE0057]: Invalid statement block. Expected empty tail, but found 1 more statements
+verumc: error[RE0057]: Invalid statement block. Expected empty tail, but found 1 more statements
 
   ./Err_TailNotEmpty.rsh:5:11:after exit semicolon
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a number and a constructor cannot match the same value
+verumc: error[RP0014]: a number and a constructor cannot match the same value
 
   ./verum_match_lit_ctor.verum:6:5
 

@@ -1,5 +1,5 @@
 name: Get the compiler
-description: Unpacks what the build job of ci.yml made, and puts reachc on PATH.
+description: Unpacks what the build job of ci.yml made, and puts verumc on PATH.
 runs:
   using: composite
   steps:
@@ -14,4 +14,4 @@ runs:
         # Out of the checkout, which check-goldens.py copies
         mv compiler "$RUNNER_TEMP/compiler"
         echo "$RUNNER_TEMP/compiler" >> "$GITHUB_PATH"
-        "$RUNNER_TEMP/compiler/reachc" --version
+        "$RUNNER_TEMP/compiler/verumc" --version

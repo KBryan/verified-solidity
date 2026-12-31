@@ -23,12 +23,12 @@ for tool in docker git uv solc z3 anvil curl; do
 done
 docker info >/dev/null 2>&1 || die "the Docker daemon is not running"
 
-REACHC="${REACHC:-$(command -v reachc || true)}"
+REACHC="${REACHC:-$(command -v verumc || true)}"
 if [ -z "$REACHC" ]; then
   # shellcheck disable=SC2012 # the newest build; paths have no odd characters
-  REACHC="$(ls -t "$ROOT"/hs/.stack-work/install/*/*/*/bin/reachc 2>/dev/null | head -1 || true)"
+  REACHC="$(ls -t "$ROOT"/hs/.stack-work/install/*/*/*/bin/verumc 2>/dev/null | head -1 || true)"
 fi
-[ -x "$REACHC" ] || die "reachc not found; build it (cd hs && make hs-build) or set REACHC"
+[ -x "$REACHC" ] || die "verumc not found; build it (cd hs && make hs-build) or set REACHC"
 
 mkdir -p "$CACHE"
 CACHE="$(cd "$CACHE" && pwd -P)"
@@ -108,8 +108,8 @@ sed 's/connectors: \[ETH\]/connectors: [ETH, ALGO]/' "$HERE/../index.rsh" >"$WOR
 grep -q 'connectors: \[ETH, ALGO\]' "$WORK/algo/index.rsh" || die "could not add the ALGO connector to index.rsh"
 (cd "$WORK/sol" && "$REACHC" --sol index.rsh) >"$WORK/sol.log" 2>&1 & P1=$!
 (cd "$WORK/algo" && PATH="$WORK/bin:$PATH" "$REACHC" index.rsh) >"$WORK/algo.log" 2>&1 & P2=$!
-wait "$P1" || { tail -20 "$WORK/sol.log" >&2; die "reachc --sol failed"; }
-wait "$P2" || { tail -20 "$WORK/algo.log" >&2; die "reachc with the ALGO connector failed"; }
+wait "$P1" || { tail -20 "$WORK/sol.log" >&2; die "verumc --sol failed"; }
+wait "$P2" || { tail -20 "$WORK/algo.log" >&2; die "verumc with the ALGO connector failed"; }
 
 puya_sol() {
   docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e PYTHONDONTWRITEBYTECODE=1 \

@@ -14,7 +14,7 @@ lists has run and passed.
   --jobs N       how many workers (default: the number of CPUs, at most 8)
   --shard I/N    run only the I-th of N parts, for running each on a machine of
                  its own; together they are the whole suite
-  --bin DIR      use the reachc and reach-test in DIR, not those of `stack`
+  --bin DIR      use the verumc and reach-test in DIR, not those of `stack`
   --propose DIR  write the goldens of failed tests as they would be after
                  `make hs-test-accept` to DIR, for review: changed.patch, and
                  new files under new/. The checkout is never changed.
@@ -61,15 +61,15 @@ def shard(text):
 
 def binaries(bin_dir, given):
     if given:
-        for name in ("reachc", "reach-test"):
+        for name in ("verumc", "reach-test"):
             shutil.copy(os.path.join(given, name), bin_dir)
         return
-    reachc = out(["stack", "exec", "--", "which", "reachc"], cwd=HS).strip()
+    verumc = out(["stack", "exec", "--", "which", "verumc"], cwd=HS).strip()
     dist = out(["stack", "path", "--dist-dir"], cwd=HS).strip()
     suite = os.path.join(HS, dist, "build", "reach-test", "reach-test")
     if not os.path.exists(suite):
         sys.exit("check-goldens: no %s; build it with: make -C hs hs-build" % suite)
-    shutil.copy(reachc, bin_dir)
+    shutil.copy(verumc, bin_dir)
     shutil.copy(suite, bin_dir)
 
 

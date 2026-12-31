@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: ReturnToken
+verumc: error[RP0012]: Unexpected token: ReturnToken
 
   ./return.rsh:8:13
 

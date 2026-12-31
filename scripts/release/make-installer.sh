@@ -18,7 +18,7 @@ sum() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi
 }
 sha() {
-  f="$DIR/reachc-$VERSION-$1.tar.gz"
+  f="$DIR/verumc-$VERSION-$1.tar.gz"
   if [ -e "$f" ]; then sum "$f" | cut -d' ' -f1; else echo "no-archive"; fi
 }
 
@@ -33,4 +33,4 @@ if grep -n '@[A-Z0-9_]*@' "$DIR/install.sh"; then
   echo "make-installer.sh: a word was not filled in" >&2
   exit 1
 fi
-(cd "$DIR" && sum reachc-*.tar.gz install.sh > SHA256SUMS)
+(cd "$DIR" && sum verumc-*.tar.gz install.sh > SHA256SUMS)

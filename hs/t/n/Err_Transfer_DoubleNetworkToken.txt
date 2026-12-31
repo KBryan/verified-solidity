@@ -1,4 +1,4 @@
-reachc: error[RE0009]: Pay amount contains multiple network token amounts, but only one is allowed
+verumc: error[RE0009]: Pay amount contains multiple network token amounts, but only one is allowed
 
   ./Err_Transfer_DoubleNetworkToken.rsh:15:14:tuple
 

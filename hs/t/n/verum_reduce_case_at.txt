@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `reduce` case's local block already runs at its participant: write its statements directly, without `at` or `each`
+verumc: error[RP0014]: a `reduce` case's local block already runs at its participant: write its statements directly, without `at` or `each`
 
   ./verum_reduce_case_at.verum:10:16
 

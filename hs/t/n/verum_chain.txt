@@ -1,4 +1,4 @@
-reachc: error[RP0014]: comparisons do not chain: write `a < b and b < c`
+verumc: error[RP0014]: comparisons do not chain: write `a < b and b < c`
 
   ./verum_chain.verum:2:16
 

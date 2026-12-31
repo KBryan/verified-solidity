@@ -1,4 +1,4 @@
-reachc: error[RE0030]: B is bound and cannot be rebound
+verumc: error[RE0030]: B is bound and cannot be rebound
 
   ./Err_Eval_PartSet_Bound.rsh:17:22:application
 

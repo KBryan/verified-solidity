@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a carriage return in a comment must be followed by a newline: an editor shows it as a line break, so the rest of the comment would look like code
+verumc: error[RP0014]: a carriage return in a comment must be followed by a newline: an editor shows it as a line break, so the rest of the comment would look like code
 
   ./verum_comment_cr.verum:3:60
 

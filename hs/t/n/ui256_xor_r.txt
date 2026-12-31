@@ -1,4 +1,4 @@
-reachc: error[RE0129]: ^ expects arguments of either UInt, UInt256, Bool, Digest, or Bytes of the same length, but received: UInt and UInt256
+verumc: error[RE0129]: ^ expects arguments of either UInt, UInt256, Bool, Digest, or Bytes of the same length, but received: UInt and UInt256
 
   ./ui256_xor_r.rsh:12:15:application
 

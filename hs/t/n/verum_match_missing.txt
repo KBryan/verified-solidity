@@ -1,4 +1,4 @@
-reachc: error[RE0074]: Switch missing cases: ["Blue"]
+verumc: error[RE0074]: Switch missing cases: ["Blue"]
 
   ./verum_match_missing.verum:5:53:switch
 

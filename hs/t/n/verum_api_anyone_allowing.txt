@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `allowing` may not be used here: the declaration of this `api` says that anyone may call it. Declare it `by rule` to give each function a rule of its own
+verumc: error[RP0014]: `allowing` may not be used here: the declaration of this `api` says that anyone may call it. Declare it `by rule` to give each function a rule of its own
 
   ./verum_api_anyone_allowing.verum:7:23
 

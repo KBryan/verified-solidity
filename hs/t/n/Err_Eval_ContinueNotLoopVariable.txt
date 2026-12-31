@@ -1,4 +1,4 @@
-reachc: error[RE0028]: Invalid loop variable update. Expected loop variable, got: y
+verumc: error[RE0028]: Invalid loop variable update. Expected loop variable, got: y
 
   ./Err_Eval_ContinueNotLoopVariable.rsh:9:16:continue
 

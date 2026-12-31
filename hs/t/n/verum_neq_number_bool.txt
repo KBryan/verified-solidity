@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: UInt from <builtin>
        got: Bool from ./verum_neq_number_bool.verum:12:51:literal
 

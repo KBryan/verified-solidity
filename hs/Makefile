@@ -92,7 +92,7 @@ hs-clean: expand
 
 .PHONY: hs-build
 hs-build: expand
-	stack build --fast --test --no-run-tests $(MEVEREST) reach:test:reach-test reach:exe:reachc reach:exe:reach reach:exe:verum-interp
+	stack build --fast --test --no-run-tests $(MEVEREST) reach:test:reach-test reach:exe:verumc reach:exe:reach reach:exe:verum-interp
 
 .PHONY: hs-build-all
 hs-build-all: expand
@@ -113,28 +113,27 @@ hs-test-xml: hs-build
 hs-test-accept: hs-build
 	stack test --fast $(MEVEREST) --test-arguments '+RTS -N -RTS --accept $(HS_TEST_ARGS)'
 
-# Standalone distribution of the verified-Solidity compiler: reachc plus the
-# reach-sol wrapper.  Runtime prerequisites (z3, solc) are NOT bundled; their
+# Standalone distribution of the verified-Solidity compiler, verumc.
+# Runtime prerequisites (z3, solc) are NOT bundled; their
 # pinned versions come from $(ROOT)/DEPS and are recorded in the README.
-.PHONY: reachc-dist
-reachc-dist: hs-build
-	rm -rf dist-reachc reachc-dist.tar.gz
-	mkdir -p dist-reachc
-	cp "$$(stack path --local-install-root)/bin/reachc" dist-reachc/
-	cp $(ROOT)/scripts/reach-sol dist-reachc/
+.PHONY: verumc-dist
+verumc-dist: hs-build
+	rm -rf dist-verumc verumc-dist.tar.gz
+	mkdir -p dist-verumc
+	cp "$$(stack path --local-install-root)/bin/verumc" dist-verumc/
 	printf '%s\n' \
-	  '# reachc standalone distribution' \
+	  '# verumc standalone distribution' \
 	  '' \
-	  'Verified-Solidity compiler: `reach-sol [-o OUTDIR] SRC.rsh` (or `reachc --sol`).' \
+	  'Verified-Solidity compiler: `verumc --sol [-o OUTDIR] SRC.verum`.' \
 	  'Emits `<src>.<app>.sol`, `<src>.<app>.abi.json`, `<src>.<app>.errors.json`, and `<src>.<app>.verify.json`.' \
 	  '' \
 	  'Runtime prerequisites (must be on PATH):' \
 	  '- solc $(SOLC_VERSION)' \
 	  '- z3 $(Z3_VERSION)' \
-	  > dist-reachc/README.md
-	tar -czf reachc-dist.tar.gz -C dist-reachc .
-	rm -rf dist-reachc
-	@echo "Wrote reachc-dist.tar.gz"
+	  > dist-verumc/README.md
+	tar -czf verumc-dist.tar.gz -C dist-verumc .
+	rm -rf dist-verumc
+	@echo "Wrote verumc-dist.tar.gz"
 
 .PHONY: hs-deps
 hs-deps: expand
@@ -184,9 +183,9 @@ watch: expand
 watch-reach-cli: expand
 	@REACH_EX=../reach $(call w,exe:reach) -T Main.main
 
-.PHONY: watch-reachc
-watch-reachc: expand
-	@$(call w,exe:reachc)
+.PHONY: watch-verumc
+watch-verumc: expand
+	@$(call w,exe:verumc)
 
 .PHONY: watch-tsa
 watch-tsa: expand

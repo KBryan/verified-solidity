@@ -1,4 +1,4 @@
-reachc: error[RE0031]: Invalid operation. `Contract.evmRead` cannot be used in context: local step, must be in consensus step. You must exit `only`, `each` or `case` first.
+verumc: error[RE0031]: Invalid operation. `Contract.evmRead` cannot be used in context: local step, must be in consensus step. You must exit `only`, `each` or `case` first.
 
   ./evm_read_local.verum:8:41:application
 

@@ -1,4 +1,4 @@
-reachc: error[RE0072]: Switch expects data instance, but got UInt
+verumc: error[RE0072]: Switch expects data instance, but got UInt
 
   ./Err_Switch_NotData.rsh:8:5:switch
 

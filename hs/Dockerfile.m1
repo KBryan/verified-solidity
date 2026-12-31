@@ -105,13 +105,13 @@ WORKDIR /
 COPY --from=solc /usr/local/bin/solc /usr/bin/solc
 RUN chmod +x /usr/bin/solc
 COPY --from=solc /sol/stdlib.json /stdlib_sol.json
-RUN cp /root/.local/bin/reachc /usr/bin/reachc && chmod +x /usr/bin/reachc
+RUN cp /root/.local/bin/verumc /usr/bin/verumc && chmod +x /usr/bin/verumc
 COPY --from=algo /bin/goal /usr/bin/goal
 COPY --from=build-z3 /usr/bin/z3 /usr/bin/z3
 
 # mostly copied from Dockerfile.reachc
 WORKDIR /app
-ENTRYPOINT ["/usr/bin/reachc"]
+ENTRYPOINT ["/usr/bin/verumc"]
 ARG REACH_GIT_HASH
 ENV REACH_GIT_HASH="${REACH_GIT_HASH}"
 ENV REACHC_HASH="${REACH_GIT_HASH}"
@@ -126,12 +126,13 @@ RUN apt-get update && apt-get install -y \
 COPY --from=build /usr/bin/solc /usr/bin/solc
 COPY --from=build /usr/bin/goal /usr/bin/goal
 COPY --from=build /usr/bin/z3 /usr/bin/z3
-COPY --from=build /usr/bin/reachc /usr/bin/reachc
-RUN chmod +x /usr/bin/reachc
+COPY --from=build /usr/bin/verumc /usr/bin/verumc
+# `reach` runs it by its old name, which is the only one in published images.
+RUN chmod +x /usr/bin/verumc && ln -s verumc /usr/bin/reachc
 COPY --from=solc /sol/stdlib.json /stdlib_sol.json
 
 WORKDIR /app
-ENTRYPOINT ["/usr/bin/reachc"]
+ENTRYPOINT ["/usr/bin/verumc"]
 ARG REACH_GIT_HASH
 ENV REACH_GIT_HASH="${REACH_GIT_HASH}"
 ENV REACHC_HASH="${REACH_GIT_HASH}"

@@ -1,4 +1,4 @@
-reachc: error[RE0076]: Expected bytes, got something else: UInt
+verumc: error[RE0076]: Expected bytes, got something else: UInt
 
   ./bytes-concat.rsh:14:22:application
 

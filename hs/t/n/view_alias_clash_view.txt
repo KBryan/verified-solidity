@@ -1,4 +1,4 @@
-reachc: error[RE0123]: The name `x` has already been used by a Participant, View or API at: ./view_alias_clash_view.rsh:4:22:property binding
+verumc: error[RE0123]: The name `x` has already been used by a Participant, View or API at: ./view_alias_clash_view.rsh:4:22:property binding
 
   ./view_alias_clash_view.rsh:5:18:application
 

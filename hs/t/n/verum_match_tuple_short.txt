@@ -1,4 +1,4 @@
-reachc: error[RE0000]: Invalid function application. Expected 1 args, got 1 for function defined at ./verum_match_tuple_short.verum:7:24:function exp
+verumc: error[RE0000]: Invalid function application. Expected 1 args, got 1 for function defined at ./verum_match_tuple_short.verum:7:24:function exp
 
   ./verum_match_tuple_short.verum:7:12:array
 

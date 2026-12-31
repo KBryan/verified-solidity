@@ -44,7 +44,7 @@ compileExport ty body =
         , "});"
         ]
     let args = ["--disable-reporting", "--no-smt-cache", "-o", "out", "index.rsh"]
-    (ec, o, e) <- readCreateProcessWithExitCode ((proc "reachc" args) {cwd = Just d}) ""
+    (ec, o, e) <- readCreateProcessWithExitCode ((proc "verumc" args) {cwd = Just d}) ""
     case ec of
       ExitFailure _ -> fail $ o <> e
       ExitSuccess -> do

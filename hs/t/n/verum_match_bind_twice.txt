@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `x` is bound twice in this pattern
+verumc: error[RP0014]: `x` is bound twice in this pattern
 
   ./verum_match_bind_twice.verum:5:5
 

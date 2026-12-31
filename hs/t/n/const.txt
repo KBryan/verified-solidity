@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: ConstToken
+verumc: error[RP0012]: Unexpected token: ConstToken
 
   ./const.rsh:8:13
 

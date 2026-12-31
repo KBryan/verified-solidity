@@ -1,4 +1,4 @@
-reachc: error[RE0116]: `return`s must be in tail position
+verumc: error[RE0116]: `return`s must be in tail position
 
   ./Err_Return_MustBeTail.rsh:14:7:if
 

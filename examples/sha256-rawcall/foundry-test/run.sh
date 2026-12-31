@@ -21,7 +21,7 @@ mkdir -p foundry-test/scratch/src foundry-test/scratch/test
 cp build/index.main.sol foundry-test/scratch/src/
 cp foundry-test/Deploy.t.sol foundry-test/scratch/test/
 
-# The solc that reachc uses. Later ones refuse the name `amsterdam`.
+# The solc that verumc uses. Later ones refuse the name `amsterdam`.
 SOLC=$(sed -n 's/^SOLC_VERSION=//p' ../../DEPS)
 
 cat > foundry-test/scratch/foundry.toml <<EOF

@@ -150,7 +150,7 @@ instance Show ParserError where
       -- A package need not name its file.
       which = if takeFileName file `isSuffixOf` raw then "" else ", which is the file `" <> takeFileName file <> "`"
   show (Err_Parse_VerumTest GatherTop raw) =
-    "`" <> raw <> "` is a file of tests, and not a program. Run the tests with `reachc --test " <> raw <> "`"
+    "`" <> raw <> "` is a file of tests, and not a program. Run the tests with `verumc --test " <> raw <> "`"
   show (Err_Parse_VerumTest GatherNotTop raw) =
     "The import `" <> raw <> "` is a file of tests, which a program cannot import. Move the code that they share to another file"
 
@@ -336,7 +336,7 @@ gatherDeps_file gctxt raw = do
   -- Every file but the standard library comes through here, whoever imports it.
   when (e_verumOnly && not (isVerumPath src_abs)) $
     expect_thrown e_at (Err_Parse_NotVerum gctxt raw src_abs)
-  -- They use functions that only `reachc --test` has.
+  -- They use functions that only `verumc --test` has.
   when (isVerumTestPath src_abs) $
     expect_thrown e_at (Err_Parse_VerumTest gctxt raw)
   let no_stdlib = impossible $ "gatherDeps_file: source file became stdlib"

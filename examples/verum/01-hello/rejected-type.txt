@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: UInt from <builtin>
        got: Bytes(12) from ./rejected-type.verum:11:35:string
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a string may not contain a carriage return
+verumc: error[RP0014]: a string may not contain a carriage return
 
   ./verum_string_cr.verum:3:11
 

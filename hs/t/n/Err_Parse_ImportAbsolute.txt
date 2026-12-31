@@ -1,4 +1,4 @@
-reachc: error[RP0007]: Invalid import: absolute path imports are not supported: /tmp/blah.rsh
+verumc: error[RP0007]: Invalid import: absolute path imports are not supported: /tmp/blah.rsh
 
   ./Err_Parse_ImportAbsolute.rsh:3:8:import bare
 

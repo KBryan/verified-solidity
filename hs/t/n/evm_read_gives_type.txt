@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `gives` may be UInt, Digest, Bytes(n) with n a multiple of 32, or a Maybe of one, without refinements, but not Bool.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `gives` may be UInt, Digest, Bytes(n) with n a multiple of 32, or a Maybe of one, without refinements, but not Bool.
 
   ./evm_read_gives_type.verum:3:27:application
 

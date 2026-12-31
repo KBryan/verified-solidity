@@ -1,4 +1,4 @@
-reachc: error[RE0133]: Expected a syntactic thunk.
+verumc: error[RE0133]: Expected a syntactic thunk.
 
   ./Err_ExpectedThunk.rsh:10:11:application
 

@@ -1,4 +1,4 @@
-reachc: error[RE0093]: Effects cannot be bound, got: <SLV_Form>
+verumc: error[RE0093]: Effects cannot be bound, got: <SLV_Form>
 
   ./Err_IllegalEffPosition.rsh:8:13:id
 

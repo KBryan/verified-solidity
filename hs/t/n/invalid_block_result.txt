@@ -1,4 +1,4 @@
-reachc: error[RE0003]: Invalid block result type. Expected Null, got UInt
+verumc: error[RE0003]: Invalid block result type. Expected Null, got UInt
 
   ./invalid_block_result.rsh:9:6:application
 

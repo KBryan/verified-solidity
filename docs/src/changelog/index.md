@@ -4,6 +4,20 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
+The compiler is now called `verumc`, and there is one command in place of two.
+
++ 2026/12/31: `reachc` is now `verumc`, with the same options.
+  `reach-sol FILE` is now `verumc --sol FILE`, also with the same options.
+  Neither old name is installed any more.
+  An installation of 0.1.21 or older is not changed, so its `reachc` stays that old version: delete `~/.local/bin/reachc`, `~/.local/bin/reach-sol` and `~/.local/share/reachc`.
+  The new name is also in what a script can read: errors begin with `verumc:`, `--version` prints `verumc`, and `vr_compiler` in `verify.json`, and the same field in the other JSON files, has the name `verumc`.
+  The archives of a release are called `verumc-VERSION-PLATFORM.tar.gz`.
+  The contracts that the compiler emits, and what it proves, do not change.
+  `reach sol` and `reach compile` stay as they are.
++ 2026/12/31: `--sol` lists the files that it wrote, which `reach-sol` did before.
+
 ## 0.1.21: 2026/12
 
 This version corrects a mistake in the verifier: it could say that an honest participant's step is never refused, when it can be.

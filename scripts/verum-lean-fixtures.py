@@ -7,9 +7,9 @@ usage: scripts/verum-lean-fixtures.py write | check | verifier | evm
 write     ask the interpreter, and write research/verum/formal/lean/Fixtures
 check     ask it again, and compare with the recorded fixtures
 verifier  compare what fails in the fixtures of expressions with the proofs
-          that `reachc --sol` cannot find, line by line
+          that `verumc --sol` cannot find, line by line
 evm       make the recorded calls of random-guarded.verum and random-called.verum
-          on the contracts that `reachc --sol` emits for them, on a local EVM,
+          on the contracts that `verumc --sol` emits for them, on a local EVM,
           and those of the two protocols whose recipients refuse to be paid
 explore   make other random functions, and do all of this with them, and the
           Lean model too. Nothing is recorded
@@ -243,7 +243,7 @@ def alone(text, function):
 
 
 def refused(text, exact):
-    """What `reachc --sol` cannot prove, by function, and whether it left out
+    """What `verumc --sol` cannot prove, by function, and whether it left out
     claims that are the same as one that it lists."""
     lines = {n: m.group(1).replace(".", "_") for n, x in enumerate(text.splitlines(), 1)
              if (m := re.search(r"on api (Ops\.\w+)", x))}
@@ -251,14 +251,14 @@ def refused(text, exact):
         report = os.path.join(tmp, "diagnostics.json")
         with open(os.path.join(tmp, "functions.verum"), "w") as f:
             f.write(text)
-        sh([os.environ.get("REACHC", "reachc"), "--disable-reporting", "--sol", "--diagnostics", report]
+        sh([os.environ.get("REACHC", "verumc"), "--disable-reporting", "--sol", "--diagnostics", report]
            + ([] if exact else ["--verify-timeout", "2000"])
            + ["--dir-dot-reach", os.path.join(tmp, ".reach"), "-o", os.path.join(tmp, "out"), "functions.verum"],
            (0, 1), cwd=tmp)
         with open(report) as f:
             d = json.load(f)
     if d["outcome"] not in ("rejected", "success"):
-        raise Broken("reachc: %s: %s" % (d["outcome"], "; ".join(x["message"] for x in d["diagnostics"][:3])))
+        raise Broken("verumc: %s: %s" % (d["outcome"], "; ".join(x["message"] for x in d["diagnostics"][:3])))
     found = {f: set() for f in lines.values()}
     for x in d["diagnostics"]:
         if x["phase"] != "verification" or x["label"] not in LABELS or (exact and x["status"] != "failed"):
@@ -299,7 +299,7 @@ def verifier(program, fixture, exact):
 def evm(program, fixture):
     """Make the calls of a fixture on the contract, and compare what each did
     with what the fixture says, and with everything else that a call must do."""
-    os.environ.setdefault("REACHC", "reachc")
+    os.environ.setdefault("REACHC", "verumc")
     os.environ.setdefault("INTERP", "verum-interp")
     d = importlib.import_module("verum-differential")
     cases = recorded(fixture)
@@ -331,7 +331,7 @@ def evm(program, fixture):
 
 def evm_refusals():
     """Make the calls of the fixtures with recipients that refuse on the contracts."""
-    os.environ.setdefault("REACHC", "reachc")
+    os.environ.setdefault("REACHC", "verumc")
     os.environ.setdefault("INTERP", "verum-interp")
     d = importlib.import_module("verum-differential")
     bad = 0

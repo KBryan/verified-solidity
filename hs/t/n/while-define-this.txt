@@ -1,4 +1,4 @@
-reachc: error[RE0042]: Invalid unbound identifier in expression: this. Did you mean: ["is","Pos","abs","div","exit"]
+verumc: error[RE0042]: Invalid unbound identifier in expression: this. Did you mean: ["is","Pos","abs","div","exit"]
 
   ./while-define-this.rsh:8:18:id ref
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: unary minus is not part of Verum: numbers are unsigned
+verumc: error[RP0014]: unary minus is not part of Verum: numbers are unsigned
 
   ./verum_neg.verum:2:9
 

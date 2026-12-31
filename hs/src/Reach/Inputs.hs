@@ -7,7 +7,7 @@
 --
 -- The registry is global to the process, like that of the companion checks:
 -- the files are read in many places, some of them deep inside evaluation, and
--- `reachc` compiles one program per process.
+-- `verumc` compiles one program per process.
 module Reach.Inputs
   ( InputRole (..)
   , InputFile (..)

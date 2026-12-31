@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `fork` needs a case, as in `on P publishes x { ... }`
+verumc: error[RP0014]: a `fork` needs a case, as in `on P publishes x { ... }`
 
   ./verum_fork_empty.verum:15:3
 

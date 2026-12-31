@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: TypeofToken
+verumc: error[RP0012]: Unexpected token: TypeofToken
 
   ./typeof.rsh:8:13
 

@@ -1,4 +1,4 @@
-reachc: error[RE0037]: Invalid field access. Expected object, got: UInt
+verumc: error[RE0037]: Invalid field access. Expected object, got: UInt
 
   ./Err_Decl_NotType.rsh:3:7:object
 

@@ -1,4 +1,4 @@
-reachc: error[RE0085]: Value cannot exist at runtime: A's interaction interface
+verumc: error[RE0085]: Value cannot exist at runtime: A's interaction interface
 
   ./interact_escape_only.rsh:11:7:dot
 

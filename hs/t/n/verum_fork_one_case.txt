@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `fork` with one case is a single step: write `P publishes x ...` or `call A.f(...) as k { ... }`
+verumc: error[RP0014]: a `fork` with one case is a single step: write `P publishes x ...` or `call A.f(...) as k { ... }`
 
   ./verum_fork_one_case.verum:17:5
 

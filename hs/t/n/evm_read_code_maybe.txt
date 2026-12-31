@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: when `gives` is a Maybe, `example` must say which `Some` it gives; otherwise the contract could be deployed where there is nothing to read.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: when `gives` is a Maybe, `example` must say which `Some` it gives; otherwise the contract could be deployed where there is nothing to read.
 
   ./evm_read_code_maybe.verum:3:27:application
 

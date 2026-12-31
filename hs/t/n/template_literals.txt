@@ -1,4 +1,4 @@
-reachc: error[RE0033]: Invalid Reach expression syntax: JSTemplateLiteral
+verumc: error[RE0033]: Invalid Reach expression syntax: JSTemplateLiteral
 
   ./template_literals.rsh:9:9:const
 

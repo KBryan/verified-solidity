@@ -1,4 +1,4 @@
-reachc: error[RE0004]: Invalid `var` syntax. (Double check your `while` syntax)
+verumc: error[RE0004]: Invalid `var` syntax. (Double check your `while` syntax)
 
   ./Err_Block_Variable.rsh:3:1:var
 

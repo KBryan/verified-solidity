@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `exit` is inserted by the compiler from the protocol's structure; do not write it
+verumc: error[RP0014]: `exit` is inserted by the compiler from the protocol's structure; do not write it
 
   ./verum_exit.verum:7:3
 

@@ -1,4 +1,4 @@
-reachc: error[RE0074]: Switch missing cases: ["None"]
+verumc: error[RE0074]: Switch missing cases: ["None"]
 
   ./Err_Switch_MissingCases.rsh:12:9:switch
 

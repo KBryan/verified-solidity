@@ -4,6 +4,10 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 153 theorems; No failures!
+Wrote ./build/sol_only_oversized.main.sol
+Wrote ./build/sol_only_oversized.main.abi.json
+Wrote ./build/sol_only_oversized.main.errors.json
+Wrote ./build/sol_only_oversized.main.verify.json
 warning[RW0007]: Money can get stuck in this program:
  * Waiting at lines 11 and 13, it needs `D` to pay out its network tokens (nobody else pays in).
 This is a warning, not a proof, and a program without it can have the same problem.

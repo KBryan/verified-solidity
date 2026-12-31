@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `.import` cannot be lowered: `import` is a JavaScript keyword that Reach does not accept after `.`
+verumc: error[RP0014]: `.import` cannot be lowered: `import` is a JavaScript keyword that Reach does not accept after `.`
 
   ./verum_member_import.verum:5:11
 

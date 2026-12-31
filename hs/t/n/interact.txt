@@ -1,4 +1,4 @@
-reachc: error[RE0056]: Invalid name shadowing. Identifier 'interact' is already bound at ./interact.rsh:6:17:application. It cannot be bound again at ./interact.rsh:9:15:id
+verumc: error[RE0056]: Invalid name shadowing. Identifier 'interact' is already bound at ./interact.rsh:6:17:application. It cannot be bound again at ./interact.rsh:9:15:id
 
   ./interact.rsh:9:9:const
 

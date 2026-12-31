@@ -1,4 +1,4 @@
-reachc: error[RE0138]: Invalid coefficient in exponential notation
+verumc: error[RE0138]: Invalid coefficient in exponential notation
 
   ./Err_Invalid_Exponential_Form.rsh:3:1:export
 

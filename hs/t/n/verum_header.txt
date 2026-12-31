@@ -1,4 +1,4 @@
-reachc: error[RP0014]: the first line must be `verum 0.1`
+verumc: error[RP0014]: the first line must be `verum 0.1`
 
   ./verum_header.verum:1:1
 

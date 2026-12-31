@@ -1,4 +1,4 @@
-reachc: error[RP0008]: Invalid import: dotdot path imports are not supported: ../blah.rsh
+verumc: error[RP0008]: Invalid import: dotdot path imports are not supported: ../blah.rsh
 
   ./Err_Parse_ImportDotDot.rsh:3:8:import bare
 

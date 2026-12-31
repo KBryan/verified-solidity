@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: UInt from definition
        got: Bytes(4) from ./stack-example.rsh:8:25:string
 

@@ -224,7 +224,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
             , "vr_queries" .= object ["sha256" .= digest 'd']
             , "vr_compiler"
                 .= object
-                  [ "name" .= ("reachc" :: String)
+                  [ "name" .= ("verumc" :: String)
                   , "version" .= versionStr
                   , "commit" .= buildCommit
                   ]
@@ -311,7 +311,7 @@ spec_verifyReportShape = describe "VerifyReport JSON shape" $ do
     toJSON (vr_cache vr) `shouldBe` object ["enabled" .= False, "hits" .= (0 :: Int), "misses" .= (0 :: Int)]
 
 spec_solCommandLine :: Spec
-spec_solCommandLine = describe "reachc --sol flag" $ do
+spec_solCommandLine = describe "verumc --sol flag" $ do
   it "sets co_solOnly and composes with --intermediate-files" $ do
     cta <- withArgs ["--sol", "--intermediate-files", "x.rsh"] $ getCompilerArgs "test"
     let co = cta_co cta

@@ -1,4 +1,4 @@
-reachc: error[RE0137]: Failed to compile or parse contract code for "ETH": Error in $: `evmVersion` is "osaka", but it must be one of: paris, shanghai, cancun
+verumc: error[RE0137]: Failed to compile or parse contract code for "ETH": Error in $: `evmVersion` is "osaka", but it must be one of: paris, shanghai, cancun
 
   ./sol_companion_evm_version.rsh:7:33:application
 

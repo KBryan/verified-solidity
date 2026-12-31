@@ -1,4 +1,4 @@
-reachc: error[RP0010]: Expected a call-like expression, got something else.
+verumc: error[RP0010]: Expected a call-like expression, got something else.
 
   ./Err_Parse_NotCallLike.rsh:6:15:application
 

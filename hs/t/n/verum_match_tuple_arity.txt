@@ -1,4 +1,4 @@
-reachc: error[RP0014]: tuple patterns in the same position must have the same length
+verumc: error[RP0014]: tuple patterns in the same position must have the same length
 
   ./verum_match_tuple_arity.verum:6:5
 

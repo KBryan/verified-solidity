@@ -243,7 +243,7 @@ def save(path, value):
     os.replace(path + ".tmp", path)
 
 
-def session(contract, run, command, out, playground, reachc, docs="guides"):
+def session(contract, run, command, out, playground, verumc, docs="guides"):
     """Runs one session and records it. It counts as `incomplete` until it ends."""
     d = os.path.join(out, contract, "run-%d" % run)
     os.makedirs(d)
@@ -254,7 +254,7 @@ def session(contract, run, command, out, playground, reachc, docs="guides"):
     began = time.time()
     try:
         _, broken = task_programs(contract)
-        doc, sol = guards.compile_program(reachc, broken, os.path.join(work, "c0"))
+        doc, sol = guards.compile_program(verumc, broken, os.path.join(work, "c0"))
         if doc["outcome"] != "rejected":
             raise Broken("%s: the mistake is not rejected: %s" % (contract, doc["outcome"]))
         result["category"] = doc["diagnostics"][0]["category"]
@@ -276,7 +276,7 @@ def session(contract, run, command, out, playground, reachc, docs="guides"):
             if re.search(r"(?m)^\s*import\b", guards.blank(answer)):
                 result.update(outcome="failed", reason="imports a module")
                 break
-            doc, sol = guards.compile_program(reachc, answer, os.path.join(work, "c%d" % n))
+            doc, sol = guards.compile_program(verumc, answer, os.path.join(work, "c%d" % n))
             save(os.path.join(d, "attempt-%d.json" % n), doc)
             attempts.append((answer, doc))
             outcome, reason = score(broken, answer, doc, sol,
@@ -334,10 +334,10 @@ def build_playground(work):
 
 def run_all(contracts, runs, command, out, playground, jobs=1, docs="guides"):
     planned = [(c, r) for r in range(1, runs + 1) for c in contracts]
-    reachc = guards.find_reachc()
+    verumc = guards.find_verumc()
     pool = ThreadPoolExecutor(jobs)
     try:
-        for f in as_completed([pool.submit(session, c, r, command, out, playground, reachc, docs) for c, r in planned]):
+        for f in as_completed([pool.submit(session, c, r, command, out, playground, verumc, docs) for c, r in planned]):
             res = f.result()
             print("%-10s %s run %d: %s" % (res["outcome"], res["contract"], res["run"], res["reason"]), flush=True)
     finally:
@@ -380,7 +380,7 @@ print(json.dumps({"type": "result", "is_error": False, "result": text}))
 def self_test():
     work = os.path.realpath(tempfile.mkdtemp(prefix="verum-repair-test-"))
     try:
-        play, reachc = build_playground(work), guards.find_reachc()
+        play, verumc = build_playground(work), guards.find_verumc()
         prefixes = json.loads(read(guards.LEDGER))["tests"]
         assert set(TASKS) == set(prefixes), "one task for each contract"
         for c in TASKS:
@@ -392,14 +392,14 @@ def self_test():
                 assert good.strip() not in without_comments(documents(docs, c)), (c, docs)
             shown = "examples/verum/%s/index.verum`](" % c
             assert shown not in documents("context", c) and "# Error index" in documents("context", c)
-            doc, _ = guards.compile_program(reachc, broken, os.path.join(work, "t-" + c))
+            doc, _ = guards.compile_program(verumc, broken, os.path.join(work, "t-" + c))
             assert doc["outcome"] == "rejected", (c, doc["outcome"])
             print("ok   %s: rejected, %s" % (c, doc["diagnostics"][0]["category"]))
 
         def judge(name, contract, change):
             good, broken = task_programs(contract)
             answer = change(good, broken)
-            doc, sol = guards.compile_program(reachc, answer, os.path.join(work, "j-" + name))
+            doc, sol = guards.compile_program(verumc, answer, os.path.join(work, "j-" + name))
             return score(broken, answer, doc, sol, os.path.join(play, contract, "index", "index.main.abi.json"),
                          prefixes[contract], contract, os.path.join(play, "foundry"), work)
 
@@ -478,7 +478,7 @@ def self_test():
         killed = os.path.join(work, "killed")
         child = os.fork()
         if child == 0:
-            session("merchant-treasury", 1, agent("die"), killed, play, reachc)
+            session("merchant-treasury", 1, agent("die"), killed, play, verumc)
             os._exit(0)
         assert os.WIFSIGNALED(os.waitpid(child, 0)[1])
         s = summary(killed, [("merchant-treasury", 1), ("08-escrow", 1)])

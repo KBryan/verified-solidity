@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `call` has no `within`: an API call waits until it is made
+verumc: error[RP0014]: `call` has no `within`: an API call waits until it is made
 
   ./verum_call_within.verum:8:34
 

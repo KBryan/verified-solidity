@@ -1,4 +1,4 @@
-reachc: error[RE0005]: Invalid `while` syntax
+verumc: error[RE0005]: Invalid `while` syntax
 
   ./Err_Block_While.rsh:3:1:while
 

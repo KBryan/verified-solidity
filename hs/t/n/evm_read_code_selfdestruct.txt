@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SELFDESTRUCT at byte 16; anyone can call this code directly, and could then remove it.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` has SELFDESTRUCT at byte 16; anyone can call this code directly, and could then remove it.
 
   ./evm_read_code_selfdestruct.verum:3:27:application
 

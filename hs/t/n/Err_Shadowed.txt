@@ -1,4 +1,4 @@
-reachc: error[RE0056]: Invalid name shadowing. Identifier 'x' is already bound at ./Err_Shadowed.rsh:3:7:id. It cannot be bound again at ./Err_Shadowed.rsh:4:7:id
+verumc: error[RE0056]: Invalid name shadowing. Identifier 'x' is already bound at ./Err_Shadowed.rsh:3:7:id. It cannot be bound again at ./Err_Shadowed.rsh:4:7:id
 
   ./Err_Shadowed.rsh:4:1:const
 

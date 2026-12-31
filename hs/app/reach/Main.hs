@@ -1084,8 +1084,8 @@ compileVia cmdName extraArgs desc = command cmdName $ info f d
 
         export REACH
 
-        if [ "$$CIRCLECI" = "true" ] && [ -x ~/.local/bin/reachc ]; then
-          ~/.local/bin/reachc $args
+        if [ "$$CIRCLECI" = "true" ] && [ -x ~/.local/bin/verumc ]; then
+          ~/.local/bin/verumc $args
 
         elif [ "$${REACH_DOCKER}" = "0" ] \
           && [ -d "$${HS}/.stack-work"  ] \
@@ -1096,7 +1096,7 @@ compileVia cmdName extraArgs desc = command cmdName $ info f d
           export STACK_YAML REACHC_HASH
 
           (cd "$$HS" && make hs-build)
-          stack exec -- reachc $args
+          stack exec -- verumc $args
 
         else
           cid="$(docker ps -f "ancestor=reachsh/reach:$v" --format '{{.ID}} {{.Labels}}' \
@@ -1110,7 +1110,7 @@ compileVia cmdName extraArgs desc = command cmdName $ info f d
               --volume "$$PWD:/app" \
               -l "sh.reach.dir-project=$$PWD" \
               -u "$(id -ru):$(id -rg)" \
-              --name "reachc-${cn}-$$$$" \
+              --name "verumc-${cn}-$$$$" \
               --entrypoint tail \
               $ports \
               reachsh/reach:$v -f /dev/null)"
@@ -1316,8 +1316,8 @@ down' = script $ do
       docker ps -aqf "ancestor=reachsh/$$a" | while IFS= read -r d; do pdr "$$d"; ddr "$$d"; done
     done
 
-    # Remove `dir-project` stragglers (e.g. `reachc` w/out ancestor, which can
-    # happen if `reachc` is rebuilt while containers are still running)
+    # Remove `dir-project` stragglers (e.g. `verumc` w/out ancestor, which can
+    # happen if `verumc` is rebuilt while containers are still running)
     docker ps -aqf 'label=sh.reach.dir-project' | while IFS= read -r d; do
       pdr "$$d"; ddr "$$d"
     done

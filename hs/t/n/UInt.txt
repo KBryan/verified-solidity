@@ -1,4 +1,4 @@
-reachc: error[RE0056]: Invalid name shadowing. Identifier 'UInt' is already bound at <builtin>. It cannot be bound again at ./UInt.rsh:9:15:id
+verumc: error[RE0056]: Invalid name shadowing. Identifier 'UInt' is already bound at <builtin>. It cannot be bound again at ./UInt.rsh:9:15:id
 
   ./UInt.rsh:9:9:const
 

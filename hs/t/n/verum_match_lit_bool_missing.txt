@@ -1,4 +1,4 @@
-reachc: error[RP0014]: this match has no arm for `false`
+verumc: error[RP0014]: this match has no arm for `false`
 
   ./verum_match_lit_bool_missing.verum:6:3
 

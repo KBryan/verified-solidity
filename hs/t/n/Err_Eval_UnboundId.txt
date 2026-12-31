@@ -1,4 +1,4 @@
-reachc: error[RE0042]: Invalid unbound identifier in expression: alfa. Did you mean: ["alpha","Data","abs","add","and"]
+verumc: error[RE0042]: Invalid unbound identifier in expression: alfa. Did you mean: ["alpha","Data","abs","add","and"]
 
   ./Err_Eval_UnboundId.rsh:9:12:id ref
 

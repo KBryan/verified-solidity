@@ -1,4 +1,4 @@
-reachc: error[RE0056]: Invalid name shadowing. Identifier 'x' is already bound at ./verum_probe_call_shadow.verum:9:37:id. It cannot be bound again at ./verum_probe_call_shadow.verum:10:7:id
+verumc: error[RE0056]: Invalid name shadowing. Identifier 'x' is already bound at ./verum_probe_call_shadow.verum:9:37:id. It cannot be bound again at ./verum_probe_call_shadow.verum:10:7:id
 
   ./verum_probe_call_shadow.verum:10:1:const
 

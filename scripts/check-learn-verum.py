@@ -10,7 +10,7 @@ usage: scripts/check-learn-verum.py [--links] [GUIDE]
    the guide shows: the category, the line, its text and the claim must be
    those of the compiler's first error, and no Solidity may be emitted. A
    crash, a timeout or an undecided claim is not a refusal.
-3. Each file of tests that it labels "Passed" must pass with `reachc --test`,
+3. Each file of tests that it labels "Passed" must pass with `verumc --test`,
    with the number of tests that the label gives.
 4. There must be at least MINIMUM labelled programs, so that a change to the
    markup cannot hide some.
@@ -25,7 +25,7 @@ name, and otherwise from the directory of the example that its label links to.
   GUIDE        another copy of the guide
 
 Programs compile in parallel, 6 at a time (JOBS overrides this), and each may
-take TIMEOUT seconds (300). Uses `reachc` from PATH, or from REACHC. Needs `z3`
+take TIMEOUT seconds (300). Uses `verumc` from PATH, or from REACHC. Needs `z3`
 and `solc`, and `forge` for the tests.
 """
 
@@ -279,7 +279,7 @@ def run_tests(program, snippets):
         limit = int(os.environ.get("TIMEOUT", "300"))
         try:
             run = subprocess.run(
-                [os.environ.get("REACHC", "reachc"), "--test", "index.test.verum"],
+                [os.environ.get("REACHC", "verumc"), "--test", "index.test.verum"],
                 cwd=tmp, capture_output=True, text=True, timeout=limit,
             )
         except subprocess.TimeoutExpired:
@@ -307,7 +307,7 @@ def check(program, snippets):
         limit = int(os.environ.get("TIMEOUT", "300"))
         try:
             run = subprocess.run(
-                [os.environ.get("REACHC", "reachc"), "--disable-reporting", "--sol"]
+                [os.environ.get("REACHC", "verumc"), "--disable-reporting", "--sol"]
                 + ["--diagnostics", str(Path(tmp, "d.json")), "--dir-dot-reach", str(Path(tmp, ".reach"))]
                 + ["-o", str(out), "index.verum"],
                 cwd=where, capture_output=True, text=True, timeout=limit,

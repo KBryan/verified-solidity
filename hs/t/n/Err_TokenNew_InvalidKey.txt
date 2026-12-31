@@ -1,4 +1,4 @@
-reachc: error[RE0111]: `coolness` is not an expected key of a `new Token` operation
+verumc: error[RE0111]: `coolness` is not an expected key of a `new Token` operation
 
   ./Err_TokenNew_InvalidKey.rsh:9:24:application
 

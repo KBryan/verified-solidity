@@ -1,4 +1,4 @@
-reachc: error[RE0119]: Cannot inspect publication details until after first publication
+verumc: error[RE0119]: Cannot inspect publication details until after first publication
 
   ./Err_NotAfterFirst.rsh:7:28:application
 
