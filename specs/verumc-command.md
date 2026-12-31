@@ -181,6 +181,7 @@ IMPORTANT: Execute every step in order, top to bottom.
 - The uninstall instructions name the new folder.
 - `starter/check.sh` and `action/verify.py` run `verumc --sol`. Then delete `scripts/reach-sol`, and its entries in `AGENTS.md` and `manifest.yml`.
 - `action/install.sh` runs `verumc`. Replace 0.1.21 in `action/releases.txt` with the new release, and pin that in the starter project.
+- The comments in `examples/spending-limit-verum/index.test.verum` and `examples/verum/05-coin-toss/index.test.verum`, with their `md5` in `docs/src/guide/verum-tests/index.md`.
 - Run `scripts/make-agent-docs.py`.
 - Leave old changelog entries, specs and evidence as they are.
 - Run the `Validation Commands` again.

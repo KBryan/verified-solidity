@@ -1,7 +1,7 @@
 verum 0.1
 // Who gets the stakes, and that a player who stops responding cannot lock them
 // in. The verifier proves that the contract ends with nothing, and not that the
-// right player is paid. Run it with `verumc --test index.test.verum`.
+// right player is paid. Run it with `reachc --test index.test.verum`.
 import "index.verum" as Toss
 
 let alice = account("alice")

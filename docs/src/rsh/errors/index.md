@@ -19,7 +19,7 @@ When you try to compile this program, you will get the following error:
 
 ```
 load: /hs/t/n/stack-example.txt
-md5: e84bbe0312426cbb87d38029145fc337
+md5: 97995324a92efe2751d101dafb3b582f
 ```
 
 The first block (lines 1-4) provides the category (`error` in this case, but could be `warning`), a code (`RE0088`), and an explanation (`These types are mismatched`).
