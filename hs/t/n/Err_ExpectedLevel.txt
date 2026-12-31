@@ -1,4 +1,4 @@
-reachc: error[RE0043]: Invalid declassify. Expected to declassify something private
+verumc: error[RE0043]: Invalid declassify. Expected to declassify something private
 
   ./Err_ExpectedLevel.rsh:8:27:application
 

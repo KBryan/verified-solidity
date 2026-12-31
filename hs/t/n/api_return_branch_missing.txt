@@ -4,7 +4,7 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 5 theorems; No failures!
-reachc: error[RAPI0003]: API "f" does not always return result in same consensus step
+verumc: error[RAPI0003]: API "f" does not always return result in same consensus step
 
   ./api_return_branch_missing.rsh:12:3:application
 

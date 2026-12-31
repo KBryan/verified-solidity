@@ -5,6 +5,11 @@ Verifying for generic connector
   Verifying when NO participants are honest
 Checked 6 theorems; No failures!
 Companion Solidity sol_companion_child.sol:Child: 2 proven, 0 violated, 0 unknown
+Wrote ./build/sol_companion.main.sol
+Wrote ./build/sol_companion.main.abi.json
+Wrote ./build/sol_companion.main.errors.json
+Wrote ./build/sol_companion.main.companion.Child.sol
+Wrote ./build/sol_companion.main.verify.json
 Artifacts: sol_companion.main.abi.json sol_companion.main.companion.Child.sol sol_companion.main.errors.json sol_companion.main.sol sol_companion.main.verify.json
 Assumption: contractNew new Contract at ./sol_companion.rsh:14:25:application: havoc: Contract
 Assumption: remote f at ./sol_companion.rsh:18:16:application: havoc: UInt; then assumed after a runtime check of its Refine postcondition: ([x], r) => r > x

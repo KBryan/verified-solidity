@@ -1,4 +1,4 @@
-reachc: error[RE0045]: Invalid function expression. Anonymous functions must not be named.
+verumc: error[RE0045]: Invalid function expression. Anonymous functions must not be named.
 
   ./Err_Fun_NamesIllegal.rsh:7:18:function name
 

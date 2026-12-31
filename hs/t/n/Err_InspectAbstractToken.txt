@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: UInt from reach standard library:35:14:return
        got: Tuple(UInt, Token) from reach standard library:36:14:return
 

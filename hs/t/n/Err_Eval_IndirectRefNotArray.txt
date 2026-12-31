@@ -1,4 +1,4 @@
-reachc: error[RE0040]: Invalid indirect element reference. Expected array, got: UInt
+verumc: error[RE0040]: Invalid indirect element reference. Expected array, got: UInt
 
   ./Err_Eval_IndirectRefNotArray.rsh:12:14:array ref
 

@@ -1,4 +1,4 @@
-reachc: error[RE0078]: Must be live at to consensus
+verumc: error[RE0078]: Must be live at to consensus
 
   ./Err_Eval_MustBeLive.rsh:11:13:dot
 

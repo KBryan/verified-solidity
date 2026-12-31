@@ -4,7 +4,7 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 3 theorems; No failures!
-reachc: error[RA0004]: `Contract.evmRead` is not supported on Algorand, which has no EVM
+verumc: error[RA0004]: `Contract.evmRead` is not supported on Algorand, which has no EVM
 
   ./evm_read_algo.verum:10:12:application
 

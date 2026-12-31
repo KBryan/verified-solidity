@@ -1,4 +1,4 @@
-reachc: error[RP0014]: constructor names start with a capital letter (`full`): inside a pattern, a lowercase name binds a value
+verumc: error[RP0014]: constructor names start with a capital letter (`full`): inside a pattern, a lowercase name binds a value
 
   ./verum_ctor_lowercase.verum:4:12
 

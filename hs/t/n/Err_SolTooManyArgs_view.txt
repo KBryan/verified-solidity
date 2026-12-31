@@ -4,7 +4,7 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 5 theorems; No failures!
-reachc: error[RETH0000]: The ETH connector supports externally visible functions that have up to 12 arguments, but vSumMany uses 13.
+verumc: error[RETH0000]: The ETH connector supports externally visible functions that have up to 12 arguments, but vSumMany uses 13.
 
   ./Err_SolTooManyArgs_view.rsh:27:13:property binding
 

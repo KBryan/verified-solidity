@@ -1,4 +1,4 @@
-reachc: error[RP0014]: string patterns are not supported: compare in a guard instead, as in `s if s == "..." => ...`
+verumc: error[RP0014]: string patterns are not supported: compare in a guard instead, as in `s if s == "..." => ...`
 
   ./verum_match_lit_string.verum:5:5
 

@@ -1,4 +1,4 @@
-reachc: error[RE0073]: Switch contains duplicate case, None at ./Err_Switch_DoubleCase.rsh:14:9:case; first defined at ./Err_Switch_DoubleCase.rsh:13:9:case
+verumc: error[RE0073]: Switch contains duplicate case, None at ./Err_Switch_DoubleCase.rsh:14:9:case; first defined at ./Err_Switch_DoubleCase.rsh:13:9:case
 
   ./Err_Switch_DoubleCase.rsh:14:9:case
 

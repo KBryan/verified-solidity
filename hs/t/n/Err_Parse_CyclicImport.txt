@@ -1,4 +1,4 @@
-reachc: error[RP0000]: Cyclic import! ./Err_Parse_CyclicImport.rsh
+verumc: error[RP0000]: Cyclic import! ./Err_Parse_CyclicImport.rsh
 
   ./Err_Parse_CyclicImport.rsh:3:8:import bare
 

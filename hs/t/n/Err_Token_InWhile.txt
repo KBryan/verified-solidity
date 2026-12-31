@@ -1,4 +1,4 @@
-reachc: error[RE0103]: Token published within while, which Reach cannot track, yet.
+verumc: error[RE0103]: Token published within while, which Reach cannot track, yet.
 
   ./Err_Token_InWhile.rsh:20:11:dot
 

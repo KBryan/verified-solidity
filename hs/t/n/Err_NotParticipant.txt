@@ -1,4 +1,4 @@
-reachc: error[RE0063]: Expected a participant as an argument, instead got Bool
+verumc: error[RE0063]: Expected a participant as an argument, instead got Bool
 
   ./Err_NotParticipant.rsh:9:15:application
 

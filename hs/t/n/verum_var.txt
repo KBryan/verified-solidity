@@ -1,4 +1,4 @@
-reachc: error[RP0014]: values are immutable: there is no `var`; thread state with `loop ... next`
+verumc: error[RP0014]: values are immutable: there is no `var`; thread state with `loop ... next`
 
   ./verum_var.verum:2:5
 

@@ -1,4 +1,4 @@
-reachc: error[RE0049]: Invalid computed field name. It must be computable at compile time.
+verumc: error[RE0049]: Invalid computed field name. It must be computable at compile time.
 
   ./Err_Obj_IllegalComputedField__interact.rsh:9:20:computed field name
 

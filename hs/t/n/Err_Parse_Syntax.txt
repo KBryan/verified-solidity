@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: RightParenToken
+verumc: error[RP0012]: Unexpected token: RightParenToken
 
   ./Err_Parse_Syntax.rsh:4:28
 

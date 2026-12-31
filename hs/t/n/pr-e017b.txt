@@ -7,7 +7,7 @@ warning[RW0000]: Using a bare value as a time argument is now deprecated. Please
 
 For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0000-rw0000
 
-reachc: error[RL0000]: code must not be reachable: Scope requires explicit return, but none given; typically this is a branch of a `while` body without a `continue` or `exit`
+verumc: error[RL0000]: code must not be reachable: Scope requires explicit return, but none given; typically this is a branch of a `while` body without a `continue` or `exit`
 
   ./pr-e017b.rsh:149:32:block pre
 

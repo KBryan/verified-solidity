@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `next` may only end the last consensus block of a `loop` body or a `reduce` case
+verumc: error[RP0014]: `next` may only end the last consensus block of a `loop` body or a `reduce` case
 
   ./verum_timeout_block_next.verum:15:13
 

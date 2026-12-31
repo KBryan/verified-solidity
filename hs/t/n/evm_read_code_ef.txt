@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` starts with 0xef, which cannot be deployed.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` starts with 0xef, which cannot be deployed.
 
   ./evm_read_code_ef.verum:3:27:application
 

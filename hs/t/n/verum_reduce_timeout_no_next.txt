@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `reduce` time limit's block must end with `next`, giving the new state
+verumc: error[RP0014]: a `reduce` time limit's block must end with `next`, giving the new state
 
   ./verum_reduce_timeout_no_next.verum:15:9
 

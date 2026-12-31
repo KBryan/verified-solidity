@@ -1,4 +1,4 @@
-reachc: error[RE0066]: Incompatible states:
+verumc: error[RE0066]: Incompatible states:
 The expected state of the program varies between branches because:
   * Expected to be in step , but in consensus step.
 

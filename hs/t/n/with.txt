@@ -1,4 +1,4 @@
-reachc: error[RE0002]: Invalid statement
+verumc: error[RE0002]: Invalid statement
 
   ./with.rsh:10:7:with
 

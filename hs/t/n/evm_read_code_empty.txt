@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` is empty.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` is empty.
 
   ./evm_read_code_empty.verum:3:27:application
 

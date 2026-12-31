@@ -1,4 +1,4 @@
-reachc: error[RE0035]: Invalid function application. Cannot apply: UInt
+verumc: error[RE0035]: Invalid function application. Cannot apply: UInt
 
   ./Err_Eval_NotApplicableVals.rsh:8:25:application
 

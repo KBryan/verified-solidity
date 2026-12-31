@@ -1,4 +1,4 @@
-reachc: error[RE0049]: Invalid computed field name. Fields must be bytes, but got: UInt
+verumc: error[RE0049]: Invalid computed field name. Fields must be bytes, but got: UInt
 
   ./Err_Obj_IllegalComputedField.rsh:3:12:computed field name
 

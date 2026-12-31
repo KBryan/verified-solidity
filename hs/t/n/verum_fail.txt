@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `fail` is not part of Verum: it is an `assume`; write `check`
+verumc: error[RP0014]: `fail` is not part of Verum: it is an `assume`; write `check`
 
   ./verum_fail.verum:8:16
 

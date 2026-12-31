@@ -1,4 +1,4 @@
-reachc: error[RE0033]: Invalid Reach expression syntax: JSYieldExpression
+verumc: error[RE0033]: Invalid Reach expression syntax: JSYieldExpression
 
   ./Err_Eval_IllegalJS.rsh:5:5:stmt
 

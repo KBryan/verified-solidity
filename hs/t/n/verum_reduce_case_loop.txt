@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `reduce` case is one consensus step and may not contain a `loop`; return to the enclosing loop with `next`
+verumc: error[RP0014]: a `reduce` case is one consensus step and may not contain a `loop`; return to the enclosing loop with `next`
 
   ./verum_reduce_case_loop.verum:11:11
 

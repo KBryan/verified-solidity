@@ -14,7 +14,7 @@ This is a warning, not a proof, and a program without it can have the same probl
 
 For further explanation of this warning, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rw0007-rw0007
 
-reachc: error[RETH0002]: This contract is too large to deploy on Ethereum: its runtime code is 29253 bytes, and the limit is 24576. Make it smaller, or pass `--allow-oversized` if your network allows larger contracts.
+verumc: error[RETH0002]: This contract is too large to deploy on Ethereum: its runtime code is 29253 bytes, and the limit is 24576. Make it smaller, or pass `--allow-oversized` if your network allows larger contracts.
 
   ./sol_only_too_large.rsh:4:30:application
 

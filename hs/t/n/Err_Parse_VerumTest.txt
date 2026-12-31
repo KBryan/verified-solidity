@@ -1,4 +1,4 @@
-reachc: error[RP0016]: The import `other.test.verum` is a file of tests, which a program cannot import. Move the code that they share to another file
+verumc: error[RP0016]: The import `other.test.verum` is a file of tests, which a program cannot import. Move the code that they share to another file
 
   ./Err_Parse_VerumTest.verum:3:18:import from
 

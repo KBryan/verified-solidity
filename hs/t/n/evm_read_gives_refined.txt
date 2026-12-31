@@ -1,4 +1,4 @@
-reachc: error[RP0014]: the refinement type `Small` may not be used as a value here: its condition would not be proved. Annotate a parameter or a result with it, or write `is(v, Small)`
+verumc: error[RP0014]: the refinement type `Small` may not be used as a value here: its condition would not be proved. Annotate a parameter or a result with it, or write `is(v, Small)`
 
   ./evm_read_gives_refined.verum:3:65
 

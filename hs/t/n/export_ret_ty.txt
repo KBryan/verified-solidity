@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: UInt
        got: Bool from 5:14:literal
 

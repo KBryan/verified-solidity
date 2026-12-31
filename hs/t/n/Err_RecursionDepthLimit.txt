@@ -1,4 +1,4 @@
-reachc: error[RE0077]: Recursion depth limit exceeded, more than 65536 calls; who would need more than that many?
+verumc: error[RE0077]: Recursion depth limit exceeded, more than 65536 calls; who would need more than that many?
 
   ./Err_RecursionDepthLimit.rsh:4:23:application
 

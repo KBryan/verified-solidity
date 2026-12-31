@@ -1,4 +1,4 @@
-reachc: error[RE0003]: Invalid block result type. Expected Null, got Object({"i": Object({"i": UInt, "scale": UInt}), "sign": Bool})
+verumc: error[RE0003]: Invalid block result type. Expected Null, got Object({"i": Object({"i": UInt, "scale": UInt}), "sign": Bool})
 
   ./ne3.rsh:4:19:decimal
 

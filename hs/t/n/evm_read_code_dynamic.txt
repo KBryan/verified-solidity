@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` must be EVM code in hexadecimal that is known when compiling, such as "0x5f355f5260205ff3".
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` must be EVM code in hexadecimal that is known when compiling, such as "0x5f355f5260205ff3".
 
   ./evm_read_code_dynamic.rsh:8:29:application
 

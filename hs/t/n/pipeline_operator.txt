@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: GtToken
+verumc: error[RP0012]: Unexpected token: GtToken
 
   ./pipeline_operator.rsh:12:10
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a string may not contain a backslash: Reach has no escapes, and would keep the backslash as a character of the string
+verumc: error[RP0014]: a string may not contain a backslash: Reach has no escapes, and would keep the backslash as a character of the string
 
   ./verum_string_escape.verum:8:22
 

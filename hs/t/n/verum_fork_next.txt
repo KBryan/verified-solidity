@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `fork` case does not end with `next`: the cases rejoin after the `fork`
+verumc: error[RP0014]: a `fork` case does not end with `next`: the cases rejoin after the `fork`
 
   ./verum_fork_next.verum:17:7
 

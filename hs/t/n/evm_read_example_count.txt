@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `takes` has 1 types, but `example` has 2 arguments.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `takes` has 1 types, but `example` has 2 arguments.
 
   ./evm_read_example_count.verum:3:27:application
 

@@ -1,4 +1,4 @@
-reachc: error[RP0006]: Illegal unary operator: JSUnaryOpIncr (JSAnnot (TokenPn 84 6 26) [WhiteSpace (TokenPn 83 6 25) " "])
+verumc: error[RP0006]: Illegal unary operator: JSUnaryOpIncr (JSAnnot (TokenPn 84 6 26) [WhiteSpace (TokenPn 83 6 25) " "])
 
   ./Err_Parse_IllegalUnaOp.rsh:6:19:return
 

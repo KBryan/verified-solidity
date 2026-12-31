@@ -1,4 +1,4 @@
-reachc: error[RP0015]: `--verum-only` refuses the import `no_such_file.rsh`, because Verum's rules do not apply in it. Write it in Verum, or compile without `--verum-only`
+verumc: error[RP0015]: `--verum-only` refuses the import `no_such_file.rsh`, because Verum's rules do not apply in it. Write it in Verum, or compile without `--verum-only`
 
   ./verum_only_missing.verum:3:14:import from
 

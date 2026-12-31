@@ -1,4 +1,4 @@
-reachc: error[RE0042]: Invalid unbound identifier in export: x. Did you mean: ["fx","eq","ge","gt","is"]
+verumc: error[RE0042]: Invalid unbound identifier in export: x. Did you mean: ["fx","eq","ge","gt","is"]
 
   ./Err_Export_Missing.rsh:8:1:export
 

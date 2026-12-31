@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: an argument of `example` is not a UInt that is known when compiling.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: an argument of `example` is not a UInt that is known when compiling.
 
   ./evm_read_example_big.verum:3:27:application
 

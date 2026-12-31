@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `N` has not acted yet, so its address is not known here: let it publish or pay first
+verumc: error[RP0014]: `N` has not acted yet, so its address is not known here: let it publish or pay first
 
   ./verum_api_too_early.verum:8:10
 

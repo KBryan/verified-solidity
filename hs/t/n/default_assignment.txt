@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: SimpleAssignToken
+verumc: error[RP0012]: Unexpected token: SimpleAssignToken
 
   ./default_assignment.rsh:8:21
 

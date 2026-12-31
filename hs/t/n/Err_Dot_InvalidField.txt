@@ -1,4 +1,4 @@
-reachc: error[RE0025]: x is not a field of Object({})
+verumc: error[RE0025]: x is not a field of Object({})
 
   ./Err_Dot_InvalidField.rsh:6:30:dot
 

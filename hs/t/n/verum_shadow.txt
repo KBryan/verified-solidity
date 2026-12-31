@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `total` is already bound: Verum does not allow shadowing; choose another name
+verumc: error[RP0014]: `total` is already bound: Verum does not allow shadowing; choose another name
 
   ./verum_shadow.verum:3:6
 

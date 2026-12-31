@@ -1,4 +1,4 @@
-reachc: error[RE0130]: % expects a first argument of type UInt, UInt256, Digest, or Bytes and a second argument of UInt or UInt256, but received: UInt and UInt256
+verumc: error[RE0130]: % expects a first argument of type UInt, UInt256, Digest, or Bytes and a second argument of UInt or UInt256, but received: UInt and UInt256
 
   ./ui256_mod_r.rsh:12:15:application
 

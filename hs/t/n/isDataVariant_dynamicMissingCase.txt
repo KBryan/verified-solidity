@@ -1,4 +1,4 @@
-reachc: error[RE0074]: Switch missing cases: ["B"]
+verumc: error[RE0074]: Switch missing cases: ["B"]
 
   ./isDataVariant_dynamicMissingCase.rsh:15:29:application
 

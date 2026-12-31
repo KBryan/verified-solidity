@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: ElseToken
+verumc: error[RP0012]: Unexpected token: ElseToken
 
   ./else.rsh:8:13
 

@@ -1,4 +1,4 @@
-reachc: error[RE0011]: Pay amount type invalid: expected for network token or tuple of UInt for network token or tuple of UInt and token for non-network token, i.e., Union(UInt, Tuple([Union(UInt, Tuple([UInt, Token])), ...])) but got: Tuple(UInt, Tuple(UInt))
+verumc: error[RE0011]: Pay amount type invalid: expected for network token or tuple of UInt for network token or tuple of UInt and token for non-network token, i.e., Union(UInt, Tuple([Union(UInt, Tuple([UInt, Token])), ...])) but got: Tuple(UInt, Tuple(UInt))
 
   ./Err_Transfer_Type.rsh:15:14:tuple
 

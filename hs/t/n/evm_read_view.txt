@@ -1,4 +1,4 @@
-reachc: error[RE0031]: Invalid operation. `Contract.evmRead` cannot be used in context: export, must be in consensus step
+verumc: error[RE0031]: Invalid operation. `Contract.evmRead` cannot be used in context: export, must be in consensus step
 
   ./evm_read_view.rsh:9:19:application
 

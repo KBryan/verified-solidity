@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `a` is written twice in this pattern: only one of them would count
+verumc: error[RP0014]: `a` is written twice in this pattern: only one of them would count
 
   ./verum_twice_pattern.verum:10:7
 

@@ -1,4 +1,4 @@
-reachc: error[RE0031]: Invalid operation. `Participant Constructor` cannot be used in context: consensus step, must be in app init
+verumc: error[RE0031]: Invalid operation. `Participant Constructor` cannot be used in context: consensus step, must be in app init
 
   ./Err_Eval_IllegalMode_appInit.rsh:8:31:application
 

@@ -1,4 +1,4 @@
-reachc: error[RE0085]: Value cannot exist at runtime: <form: SLForm_liftInteract>
+verumc: error[RE0085]: Value cannot exist at runtime: <form: SLForm_liftInteract>
 
   ./lifted_interact_nonfun.rsh:8:28:application
 

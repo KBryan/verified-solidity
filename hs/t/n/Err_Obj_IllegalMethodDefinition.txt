@@ -1,4 +1,4 @@
-reachc: error[RE0051]: Invalid function field. Instead of {f() {...}}, write {f: () => {...}}
+verumc: error[RE0051]: Invalid function field. Instead of {f() {...}}, write {f: () => {...}}
 
   ./Err_Obj_IllegalMethodDefinition.rsh:3:11:obj
 

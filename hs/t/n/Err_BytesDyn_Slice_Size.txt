@@ -1,4 +1,4 @@
-reachc: error[RE0143]: The size given to `BytesDyn.slice` must be an integer from 1 to 32 that is known at compile time.
+verumc: error[RE0143]: The size given to `BytesDyn.slice` must be an integer from 1 to 32 that is known at compile time.
 
   ./Err_BytesDyn_Slice_Size.rsh:12:27:application
 

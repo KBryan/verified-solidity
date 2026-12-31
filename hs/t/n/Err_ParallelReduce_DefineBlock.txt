@@ -1,4 +1,4 @@
-reachc: error[RE0113]: `define` expects an argument of the form: `() => DEFINE_BLOCK`, where `DEFINE_BLOCK` is a statement block.
+verumc: error[RE0113]: `define` expects an argument of the form: `() => DEFINE_BLOCK`, where `DEFINE_BLOCK` is a statement block.
 
   ./Err_ParallelReduce_DefineBlock.rsh:13:15:define
 

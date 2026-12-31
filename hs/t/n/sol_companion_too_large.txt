@@ -1,4 +1,4 @@
-reachc: error[RE0137]: Failed to compile or parse contract code for "ETH": This contract is too large to deploy on Ethereum: its runtime code is 25770 bytes, and the limit is 24576. Make it smaller, or pass `--allow-oversized` if your network allows larger contracts.
+verumc: error[RE0137]: Failed to compile or parse contract code for "ETH": This contract is too large to deploy on Ethereum: its runtime code is 25770 bytes, and the limit is 24576. Make it smaller, or pass `--allow-oversized` if your network allows larger contracts.
 
   ./sol_companion_too_large.rsh:7:33:application
 

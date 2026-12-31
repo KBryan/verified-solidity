@@ -1,4 +1,4 @@
-reachc: error[RE0056]: Invalid name shadowing. Identifier 'commit' is already bound at <builtin>. It cannot be bound again at ./commit.rsh:8:13:id
+verumc: error[RE0056]: Invalid name shadowing. Identifier 'commit' is already bound at <builtin>. It cannot be bound again at ./commit.rsh:8:13:id
 
   ./commit.rsh:8:7:const
 

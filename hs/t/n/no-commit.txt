@@ -1,4 +1,4 @@
-reachc: error[RE0031]: Invalid operation. `exit` cannot be used in context: consensus step, must be in step or app init. You must `commit` first.
+verumc: error[RE0031]: Invalid operation. `exit` cannot be used in context: consensus step, must be in step or app init. You must `commit` first.
 
   ./no-commit.rsh:2:30:compileDApp
 

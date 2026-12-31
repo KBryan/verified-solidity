@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: Tuple(UInt) from ./asolpshinning-redpm2.rsh:6:18:return
        got: Tuple(UInt, Tuple(UInt, UInt)) from ./asolpshinning-redpm2.rsh:5:18:return
 

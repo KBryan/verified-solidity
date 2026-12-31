@@ -1,4 +1,4 @@
-reachc: error[RE0120]: A unique `Participant` must make the first publication
+verumc: error[RE0120]: A unique `Participant` must make the first publication
 
   ./Err_UniqueFirstPublish.rsh:8:9:dot
 

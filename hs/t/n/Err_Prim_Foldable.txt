@@ -1,4 +1,4 @@
-reachc: error[RE0091]: Instances of Foldable cannot be created. Did you mean to call a function provided by `Foldable`?
+verumc: error[RE0091]: Instances of Foldable cannot be created. Did you mean to call a function provided by `Foldable`?
 
   ./Err_Prim_Foldable.rsh:8:25:application
 

@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: the answer of `example` is not a Bytes(32) that is known when compiling.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: the answer of `example` is not a Bytes(32) that is known when compiling.
 
   ./evm_read_deploy_hash_bytes.verum:3:27:application
 

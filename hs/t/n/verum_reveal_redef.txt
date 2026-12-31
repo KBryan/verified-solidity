@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `reveal` is built in (it lowers to `declassify`) and may not be redefined
+verumc: error[RP0014]: `reveal` is built in (it lowers to `declassify`) and may not be redefined
 
   ./verum_reveal_redef.verum:3:1
 

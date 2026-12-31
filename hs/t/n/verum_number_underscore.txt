@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `_` may only separate digits, one at a time
+verumc: error[RP0014]: `_` may only separate digits, one at a time
 
   ./verum_number_underscore.verum:3:9
 

@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `takes` may have UInt, Digest, Bytes(n) and Array(Bytes(32), n), without refinements, but not Bool.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `takes` may have UInt, Digest, Bytes(n) and Array(Bytes(32), n), without refinements, but not Bool.
 
   ./evm_read_takes_type.verum:3:27:application
 

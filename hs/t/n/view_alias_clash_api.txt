@@ -1,4 +1,4 @@
-reachc: error[RE0123]: The name `A_y` has already been used by a Participant, View or API at: ./view_alias_clash_api.rsh:5:16:application
+verumc: error[RE0123]: The name `A_y` has already been used by a Participant, View or API at: ./view_alias_clash_api.rsh:5:16:application
 
   ./view_alias_clash_api.rsh:6:17:application
 

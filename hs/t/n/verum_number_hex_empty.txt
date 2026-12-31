@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a hexadecimal number needs digits after `0x`
+verumc: error[RP0014]: a hexadecimal number needs digits after `0x`
 
   ./verum_number_hex_empty.verum:3:9
 

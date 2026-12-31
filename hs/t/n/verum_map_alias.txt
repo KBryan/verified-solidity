@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `Map.new` may only be called, as in `Map.new(T)`: under another name, Verum would not see a refinement in its type, which would not be proved
+verumc: error[RP0014]: `Map.new` may only be called, as in `Map.new(T)`: under another name, Verum would not see a refinement in its type, which would not be proved
 
   ./verum_map_alias.verum:3:10
 

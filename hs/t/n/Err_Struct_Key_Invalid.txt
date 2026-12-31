@@ -1,4 +1,4 @@
-reachc: error[RE0096]: Struct key `$x ` is of the wrong format. A struct key should be of the format: [_a-zA-Z][_a-zA-Z0-9]*
+verumc: error[RE0096]: Struct key `$x ` is of the wrong format. A struct key should be of the format: [_a-zA-Z][_a-zA-Z0-9]*
 
   ./Err_Struct_Key_Invalid.rsh:8:23:application
 

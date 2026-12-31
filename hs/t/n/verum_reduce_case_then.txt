@@ -1,4 +1,4 @@
-reachc: error[RP0014]: only a `fork` case may continue with `then { ... }`: a `reduce` case returns to the loop with `next`
+verumc: error[RP0014]: only a `fork` case may continue with `then { ... }`: a `reduce` case returns to the loop with `next`
 
   ./verum_reduce_case_then.verum:15:9
 

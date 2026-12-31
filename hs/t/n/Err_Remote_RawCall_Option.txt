@@ -1,4 +1,4 @@
-reachc: error[RE0141]: `Contract.rawCall` does not support .bill. A raw call may only pay network tokens, with `.pay`.
+verumc: error[RE0141]: `Contract.rawCall` does not support .bill. A raw call may only pay network tokens, with `.pay`.
 
   ./Err_Remote_RawCall_Option.rsh:11:45:application
 

@@ -1,4 +1,4 @@
-reachc: error[RE0029]: C is a class and cannot be bound
+verumc: error[RE0029]: C is a class and cannot be bound
 
   ./Err_Eval_PartSet_Class.rsh:14:12:application
 

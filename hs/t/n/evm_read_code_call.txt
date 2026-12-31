@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `code` has CALL at byte 14; code for a read may only compute, and not call, create or log.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `code` has CALL at byte 14; code for a read may only compute, and not call, create or log.
 
   ./evm_read_code_call.verum:3:27:application
 

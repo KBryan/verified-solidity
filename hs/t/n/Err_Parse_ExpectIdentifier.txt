@@ -1,4 +1,4 @@
-reachc: error[RE0018]: Invalid binding. Expressions cannot appear on the LHS.
+verumc: error[RE0018]: Invalid binding. Expressions cannot appear on the LHS.
 
   ./Err_Parse_ExpectIdentifier.rsh:6:27:application
 

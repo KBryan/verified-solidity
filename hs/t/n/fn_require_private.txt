@@ -1,4 +1,4 @@
-reachc: error[RE0068]: Invalid binding: _x. Public identifiers must not be prefixed by _
+verumc: error[RE0068]: Invalid binding: _x. Public identifiers must not be prefixed by _
 
   ./fn_require_private.rsh:5:19:id
 

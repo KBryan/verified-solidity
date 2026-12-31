@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: IdentifierToken
+verumc: error[RP0012]: Unexpected token: IdentifierToken
 
   ./js_parse_err.rsh:7:8
 

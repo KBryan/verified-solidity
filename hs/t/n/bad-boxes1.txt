@@ -1,4 +1,4 @@
-reachc: error[RE0132]: REMOTE_FUN.ALGO received illegal fields: values in boxes array must be either (a) a pair of a Contract (or UInt) and a value which takes less than 64 bytes of space; or (b) a triple of a Contract (or UInt), a UInt, and a value. Got: UInt
+verumc: error[RE0132]: REMOTE_FUN.ALGO received illegal fields: values in boxes array must be either (a) a pair of a Contract (or UInt) and a value which takes less than 64 bytes of space; or (b) a triple of a Contract (or UInt), a UInt, and a value. Got: UInt
 
   ./bad-boxes1.rsh:12:22:application
 

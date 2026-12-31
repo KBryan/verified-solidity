@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a `fork` case has no `within`: give the whole `fork` a time limit after its last case, `within t else ...`
+verumc: error[RP0014]: a `fork` case has no `within`: give the whole `fork` a time limit after its last case, `within t else ...`
 
   ./verum_fork_case_within.verum:16:46
 

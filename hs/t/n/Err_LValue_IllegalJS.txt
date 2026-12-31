@@ -1,4 +1,4 @@
-reachc: error[RE0032]: Invalid Reach l-value syntax: `x`. Mutation is not allowed unless before `continue`
+verumc: error[RE0032]: Invalid Reach l-value syntax: `x`. Mutation is not allowed unless before `continue`
 
   ./Err_LValue_IllegalJS.rsh:3:3:assign
 

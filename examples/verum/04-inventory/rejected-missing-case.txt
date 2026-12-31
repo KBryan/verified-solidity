@@ -1,4 +1,4 @@
-reachc: error[RE0074]: Switch missing cases: ["Sword"]
+verumc: error[RE0074]: Switch missing cases: ["Sword"]
 
   ./rejected-missing-case.verum:11:56:switch
 

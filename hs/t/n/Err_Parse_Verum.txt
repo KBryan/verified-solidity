@@ -1,4 +1,4 @@
-reachc: error[RP0014]: values are immutable: a name cannot be reassigned; thread state with `loop ... next`
+verumc: error[RP0014]: values are immutable: a name cannot be reassigned; thread state with `loop ... next`
 
   ./Err_Parse_Verum.verum:4:1
 

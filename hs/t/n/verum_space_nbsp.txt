@@ -1,4 +1,4 @@
-reachc: error[RP0014]: only spaces and tabs may separate tokens; found U+00A0
+verumc: error[RP0014]: only spaces and tabs may separate tokens; found U+00A0
 
   ./verum_space_nbsp.verum:3:6
 

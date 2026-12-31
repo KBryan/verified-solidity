@@ -1,4 +1,4 @@
-reachc: error[RP0013]: brackets left open after the `fn(...):` body; close them on the line after it
+verumc: error[RP0013]: brackets left open after the `fn(...):` body; close them on the line after it
 
   ./rmo_lambda_unclosed.rmo:3:1
 

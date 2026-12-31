@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `delete` takes a map entry, as in `delete m[k]`
+verumc: error[RP0014]: `delete` takes a map entry, as in `delete m[k]`
 
   ./verum_delete_record.verum:4:12
 

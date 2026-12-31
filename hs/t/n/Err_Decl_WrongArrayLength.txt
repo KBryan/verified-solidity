@@ -1,4 +1,4 @@
-reachc: error[RE0024]: Invalid array binding. Cannot unpack 1 variables from an array with 0 elements.
+verumc: error[RE0024]: Invalid array binding. Cannot unpack 1 variables from an array with 0 elements.
 
   ./Err_Decl_WrongArrayLength.rsh:3:7:array
 

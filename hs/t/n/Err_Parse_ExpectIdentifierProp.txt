@@ -1,4 +1,4 @@
-reachc: error[RP0003]: Expected identifier or one name and value in object properties list, got something else.
+verumc: error[RP0003]: Expected identifier or one name and value in object properties list, got something else.
 
   ./Err_Parse_ExpectIdentifierProp.rsh:5:11:object
 

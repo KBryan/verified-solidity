@@ -1,4 +1,4 @@
-reachc: error[RP0014]: a match on numbers needs a last arm for every other value, such as `_ => ...`
+verumc: error[RP0014]: a match on numbers needs a last arm for every other value, such as `_ => ...`
 
   ./verum_match_lit_no_default.verum:8:3
 

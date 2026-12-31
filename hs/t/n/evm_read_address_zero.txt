@@ -1,4 +1,4 @@
-reachc: error[RE0146]: Invalid `Contract.evmRead`: `address` must be a number that is known when compiling, from 1 to 2^160 - 1, such as 0x100.
+verumc: error[RE0146]: Invalid `Contract.evmRead`: `address` must be a number that is known when compiling, from 1 to 2^160 - 1, such as 0x100.
 
   ./evm_read_address_zero.verum:3:27:application
 

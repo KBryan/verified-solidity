@@ -1,4 +1,4 @@
-reachc: error[RE0002]: Invalid statement
+verumc: error[RE0002]: Invalid statement
 
   ./Err_Block_IllegalJS.rsh:4:3:with
 

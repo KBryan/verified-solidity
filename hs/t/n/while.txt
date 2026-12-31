@@ -1,4 +1,4 @@
-reachc: error[RP0012]: Unexpected token: WhileToken
+verumc: error[RP0012]: Unexpected token: WhileToken
 
   ./while.rsh:8:13
 

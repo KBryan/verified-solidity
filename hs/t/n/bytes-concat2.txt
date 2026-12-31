@@ -4,7 +4,7 @@ Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
 Checked 9 theorems; No failures!
-reachc: error[RETH0001]: The ETH connector does not support static bytes concatenation.
+verumc: error[RETH0001]: The ETH connector does not support static bytes concatenation.
 
   ./bytes-concat2.rsh:17:22:application
 

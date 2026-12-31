@@ -1,4 +1,4 @@
-reachc: error[RE0121]: API type not a function, "x" has type UInt
+verumc: error[RE0121]: API type not a function, "x" has type UInt
 
   ./Err_API_NotFun.rsh:7:16:application
 

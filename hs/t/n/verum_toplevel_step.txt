@@ -1,4 +1,4 @@
-reachc: error[RP0014]: protocol steps belong inside a `protocol` block
+verumc: error[RP0014]: protocol steps belong inside a `protocol` block
 
   ./verum_toplevel_step.verum:3:1
 

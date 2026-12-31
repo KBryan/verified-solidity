@@ -1,4 +1,4 @@
-reachc: error[RP0014]: `by anyone` has a meaning of its own, and a participant is called `anyone` too: rename the participant
+verumc: error[RP0014]: `by anyone` has a meaning of its own, and a participant is called `anyone` too: rename the participant
 
   ./verum_api_word_participant.verum:5:12
 

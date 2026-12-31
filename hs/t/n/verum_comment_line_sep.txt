@@ -1,4 +1,4 @@
-reachc: error[RP0014]: U+2028 may not appear in a comment or a string: an editor shows it as a line break or a change of direction, so the code would read differently from what it does
+verumc: error[RP0014]: U+2028 may not appear in a comment or a string: an editor shows it as a line break or a change of direction, so the code would read differently from what it does
 
   ./verum_comment_line_sep.verum:3:49
 

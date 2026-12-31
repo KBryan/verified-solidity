@@ -1,4 +1,4 @@
-reachc: error[RE0088]: These types are mismatched:
+verumc: error[RE0088]: These types are mismatched:
   expected: UInt from ./ui256_peq_r.rsh:12:13:decimal
        got: UInt256 from ./ui256_peq_r.rsh:11:5:dot
 

@@ -1,4 +1,4 @@
-reachc: error[RE0145]: Invalid name: "a Bool)))) (assert false) ;". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`.
+verumc: error[RE0145]: Invalid name: "a Bool)))) (assert false) ;". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`.
 
   ./Err_InvalidFieldName.rsh:6:14:application
 

@@ -1,4 +1,4 @@
-reachc: error[RP0014]: the version must be numbers separated by dots, as in `verum 0.1`
+verumc: error[RP0014]: the version must be numbers separated by dots, as in `verum 0.1`
 
   ./verum_version_bad.verum:1:7
 
