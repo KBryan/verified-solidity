@@ -2142,7 +2142,7 @@ smt_s = \case
           void $ traverse (flip (pathAddUnbound at) publishOrig . Just) [timev, secsv, didSendv]
     let after = freshAddrs $ do
           bind_time
-          dids <- smtDidSend whov didSendv
+          dids <- smtDidSend (M.keysSet send) whov didSendv
           local (\e -> e {ctxt_did_send = M.insert didSendv dids $ ctxt_did_send e}) $
             smt_n next_n
     let go (from, DLSend isClass msgas amta whena) = atSite (bunpack from) $ do
@@ -2389,11 +2389,12 @@ smt_eb (DLinExportBlock at margs b) = ctxtNewScope $
     void $ smt_block b
 
 -- | Each participant's answer to `didPublish`, if its local code uses it. It
--- sent if the answer is `true`. The other way round is not certain: the frontend
--- of a sender can lose its connection, and then see its own publication as
--- somebody else's.
-smtDidSend :: DLVar -> DLVar -> App (M.Map SLPart String)
-smtDidSend whov didSendv = do
+-- sent if the answer is `true`, so it is `false` for one that does not send in
+-- this step, even from the same address. The other way round is not certain: the
+-- frontend of a sender can lose its connection, and then see its own publication
+-- as somebody else's.
+smtDidSend :: S.Set SLPart -> DLVar -> DLVar -> App (M.Map SLPart String)
+smtDidSend senders whov didSendv = do
   uses <- asks $ M.filter (S.member didSendv) . ctxt_local_uses
   apis <- asks ctxt_apis
   classes <- asks ctxt_classes
@@ -2408,8 +2409,11 @@ smtDidSend whov didSendv = do
         smtDeclare_v v T_Bool $ Just $ SMTLet (srclocOf didSendv) didSendv (DLV_Let DVC_Once didSendv) Witness $ SMTModel O_Publish
         me <- if who `S.member` classes then smtCurrentAddress who else return $ smtAddress who
         -- Somebody else can make the next call of an API.
-        unless (who `S.member` apis) $
-          smtAssert $ smtApply "=>" [Atom v, smtEq (Atom me) from]
+        if who `S.member` senders
+          then
+            unless (who `S.member` apis) $
+              smtAssert $ smtApply "=>" [Atom v, smtEq (Atom me) from]
+          else smtAssert $ smtNot $ Atom v
     return v
 
 -- | What the local code of each participant, and what it sends, refers to

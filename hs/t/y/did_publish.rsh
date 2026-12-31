@@ -38,3 +38,21 @@ export const main = Reach.App(() => {
   require(x1 == x2, 'same value');
   commit();
 });
+
+// Bob does not send in the first step, so his answer is `false`.
+export const notTheSender = Reach.App(() => {
+  setOptions({ connectors: [ETH, ALGO] });
+  const A = Participant('Alice', {});
+  const B = Participant('Bob', {});
+  const D = Participant('Dan', {});
+  init();
+  A.publish();
+  B.only(() => { const b = didPublish(); });
+  D.only(() => { assume(!didPublish()); });
+  commit();
+  D.publish();
+  commit();
+  B.publish(b);
+  require(!b, 'Bob did not send');
+  commit();
+});

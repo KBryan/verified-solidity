@@ -1,6 +1,6 @@
 # Fix: the members of a class have values of their own
 
-Status on 2026-12-31: implemented on a local branch, and not reviewed by a maintainer yet.
+Status on 2026-12-31: implemented, and not reviewed by a maintainer yet.
 An independent review of the first version found that `didPublish` had the same fault; this version corrects that too.
 
 > This describes a gap in released versions, 0.1.21 among them. It is to be published with the correction, and not before.
@@ -57,7 +57,7 @@ In `hs/src/Reach/Verify/SMT.hs`, honest mode only:
 3. The one reading stays as it is, for any member. It is not tied to what was published.
 4. If two senders have the same address, their values are the same.
 5. The same goes for the one reading and a sender. So a member that finds that it is the sender can rely on its own values. Its address stays the same in all steps.
-6. `didPublish` is one value for each participant whose local code uses it, and for a class it is a private value of the member. If it is `true`, that participant is the sender. The other way round is not assumed: a frontend that loses its connection can take its own publication for somebody else's.
+6. `didPublish` is one value for each participant whose local code uses it, and for a class it is a private value of the member. If it is `true`, that participant is the sender. It is `false` for one that does not send in that step: its frontend is made with `didSend: false`. The other way round is not assumed: a frontend that loses its connection can take its own publication for somebody else's.
 
 Point 4 is an assumption: **one address is one member, with one frontend.** Without it, a member that shows with `assume(this == first)` that it sent before would be refused, though it is right. Somebody who runs two frontends with the same account and different values breaks it, as they do for a `Participant`.
 
@@ -77,11 +77,13 @@ In a counterexample, what a class published is shown as a value, without the loc
 | `hs/t/y/did_publish.rsh`: a member relies on having sent | refused | verifies |
 | `hs/t/y/class_members.rsh`: a member relies on what it checked itself, or shows that it is the same one | verifies | verifies |
 
-1379 programs of the repository, with `--sol`, 43 of them with classes: 1374 give the same verdict, theorems, failures and emitted files. 5 did not finish in 60 s with either compiler, and were not compared. The time is the same.
+1388 programs of the repository, with `--sol`: 1375 give the same verdict, theorems, failures and emitted files. 6 are the tests of this change that are in the table. 7 did not finish in 60 s with at least one of the compilers, and were not compared there; one of them, `sha256-rawcall`, was compared without the limit, and is the same. The time is the same.
 
-`check-goldens.py`, with Algorand's `goal`: all pass. One golden from before changes, `class_addr`, which is refused as before with another counterexample. `check-verum-regressions.py`: 95 passed. `check-verum-false-claims.py 9000 160`: every false claim that was seen is refused.
+`check-goldens.py`, with Algorand's `goal`: all pass. Three goldens from before change, `class_addr`, `sol_only_reduce_sum` and `rejected-withdraw-all`, which are refused as before with other values in the counterexample. `check-verum-regressions.py`: 98 passed. `check-verum-false-claims.py 30000 160`: every false claim that was seen is refused.
 
-Two mistakes made on purpose fail a test: no copy for each publication (the three programs in `hs/t/n`), and leaving out point 4 (`class_members`).
+An independent reviewer compared the verifier with simulated runs of random programs: none of about 3800 false claims was proved, and 109 of them were before.
+
+Two mistakes made on purpose failed a test of the first version: no copy for each publication (the three `class_` programs in `hs/t/n`), and leaving out point 4 (`class_members`).
 
 ## Cost
 
@@ -90,3 +92,4 @@ A program where a class publishes many times in a row takes longer, up to about 
 ## Not covered
 
 - Values from an earlier iteration of a loop are not known to be those of the same member.
+- A counterexample shows each participant's `didPublish` under the same name, so it can show the value of another participant.
