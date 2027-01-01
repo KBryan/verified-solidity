@@ -1,0 +1,8 @@
+verum 0.1
+// A name that Solidity does not accept
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {  }
+  view V { f as "mapping": (UInt) -> Bool }
+  A publishes () { V.f = fn(n) => n > 1 }
+}

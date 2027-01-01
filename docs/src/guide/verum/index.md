@@ -404,11 +404,37 @@ Seller publishes price {
 - `view V { f: T, ... }` declares a view, Reach's `View("V", ...)`: values and functions that frontends and other contracts can read, named `V_f` in the contract's ABI.
   `V.f = e` sets a field in a consensus block (Reach's `V.f.set(e)`), and it keeps that value until it is set again.
   A set must be followed by a commit in the same scope to be seen, so a view cannot be set inside a `reduce` case (Reach refuses it, `REP0001`); set it before the `reduce`, or at the start of a `loop` body.
+- `f as "name": T`, in a `view` or an `api`, also gives `f` [an exact name](##guide-verum-abi-names) in the contract's ABI.
 - `events E { f(T, U), g() }` declares events, Reach's `Events("E", ...)`.
   `E.f(a, b)` emits one in a consensus block.
 - Both are declarations, with `participant` and `api`.
   A refinement type in a field is refused, since Reach would assume it rather than prove it.
   Outside a declaration, `view` and `events` are ordinary names.
+
+### {#guide-verum-abi-names} Names that a standard fixes
+
+A field `f` of `view V` has the name `V_f` in the contract's ABI, and a function `f` of `api A` has the name `A_f`.
+A standard fixes other names: a contract that calls an ERC-1271 wallet looks for `isValidSignature(bytes32,bytes)`, and finds nothing else.
+Write the name after `as`, as a string:
+
+```verum
+view Wallet {
+  isValidSignature as "isValidSignature": (Bytes(32), BytesDyn) -> Bytes(4)
+}
+```
+
+- The contract then has both names, `isValidSignature` and `Wallet_isValidSignature`, and they do the same.
+  The program, its tests and a JavaScript frontend keep using `Wallet.isValidSignature`.
+- Functions can share a name if their arguments differ, which Solidity calls overloading: `add1 as "add": (UInt) -> UInt, add2 as "add": (UInt, UInt) -> UInt`.
+- The compiler refuses two functions with the same name and arguments (`RE0131`), and two names whose selectors, the first four bytes of their hashes, happen to be the same (`RETH0004`).
+- It also refuses a name that Solidity does not accept or that the contract uses for something else (`RETH0003`), and one that starts with `_reach`.
+
+**Only the name is fixed, and not what the standard says about it.**
+The compiler does not know the standard, so check yourself that the arguments and the result have the types that it asks for, and that the function does what it says.
+One difference can matter: an `api` function without a result returns a `bool` in the ABI, and not nothing.
+Every `api` function can be sent ether, and refuses an amount that it does not expect.
+
+`examples/erc1271-verum` is a whole contract, with a test that calls it through the standard's interface.
 
 ## {#guide-verum-remote} Calling other contracts
 

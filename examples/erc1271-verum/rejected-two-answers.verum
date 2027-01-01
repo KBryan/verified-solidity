@@ -1,0 +1,50 @@
+verum 0.1
+// A wallet that other contracts ask, by ERC-1271, whether a message is signed.
+// Its owner approves the hashes of messages, so there is no signature to check.
+// The standard fixes the name `isValidSignature`, and `as` gives it to the view.
+// Refused: two functions have the same name and arguments in the contract's ABI,
+// so nobody could say which one answers.
+
+let VALID = Bytes.fromHex("0x1626ba7e")
+let INVALID = Bytes.fromHex("0xffffffff")
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Hashes by Owner {
+    approve: (Bytes(32)) -> ()
+    revoke: (Bytes(32)) -> ()
+    close: () -> ()
+  }
+  view Wallet {
+    isValidSignature as "isValidSignature": (Bytes(32), BytesDyn) -> Bytes(4)
+    isApproved as "isValidSignature": (Bytes(32), BytesDyn) -> Bool
+  }
+
+  Owner publishes () {
+    let approved = Map.new(Bytes(32), Bool)
+    // Reads the map, so it always shows the current approvals
+    Wallet.isValidSignature = fn(hash, _) {
+      if fromSome(approved[hash], false) { VALID } else { INVALID }
+    }
+    Wallet.isApproved = fn(hash, _) => fromSome(approved[hash], false)
+    reduce (open = true)
+      invariant balance() == 0, "it holds no ether"
+      while open {
+        on api Hashes.approve(hash) as k {
+          approved[hash] = true
+          k(())
+          next open
+        }
+        on api Hashes.revoke(hash) as k {
+          delete approved[hash]
+          k(())
+          next open
+        }
+        on api Hashes.close() as k {
+          k(())
+          next false
+        }
+      }
+  }
+}

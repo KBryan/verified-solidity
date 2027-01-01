@@ -1,0 +1,8 @@
+verumc: error[RP0014]: `_reachp_1` cannot be a name in the contract's ABI: write letters, digits and `_`, not starting with a digit or with `_reach`
+
+  ./verum_exact_reach.verum:6:17
+
+  6|   view V { f as "_reachp_1": (UInt) -> Bool }
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
+

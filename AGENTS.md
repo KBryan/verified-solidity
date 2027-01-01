@@ -50,6 +50,7 @@
 | `examples/verum-hunt/` | tool | Adapters and fixtures of `scripts/verum-hunt.py`, which looks for bugs in deployed contracts by comparing them with proved Verum models; checked by `scripts/check-verum-hunt.sh` | `examples/verum-hunt/README.md` |
 | `starter/` | example | The project that new users copy: a Verum contract, a variant that is refused, Foundry tests and CI; checked by `scripts/check-starter.sh` | `starter/README.md` |
 | `examples/sale-verum/` | example | Verum `fork` and a Verum library (`terms.verum`), with a Foundry test | `examples/sale-verum/index.verum` |
+| `examples/erc1271-verum/` | example | Verum wallet that answers ERC-1271's `isValidSignature`, whose ABI name is given with `as`, with a Foundry test | `examples/erc1271-verum/index.verum` |
 | `examples/price-feed-verum/` | example | Verum program that calls another contract with `remote`, with a Foundry test | `examples/price-feed-verum/index.verum` |
 | `examples/spending-limit-verum/` | example | Verum treasury with a spending limit per period, with a Foundry test | `examples/spending-limit-verum/index.verum` |
 | `research/verum/mainnet/` | docs | What is known about using the output on Ethereum mainnet, and six assessed contracts; checked by `scripts/check-mainnet-readiness.py` | `research/verum/mainnet/README.md` |

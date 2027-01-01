@@ -1,0 +1,8 @@
+verum 0.1
+// Two functions with one name and the same arguments
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {  }
+  view V { f as "g": (UInt) -> Bool, e as "g": (UInt) -> UInt }
+  A publishes () { V.f = fn(n) => n > 1; V.e = fn(n) => n }
+}

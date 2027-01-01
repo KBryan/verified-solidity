@@ -16,12 +16,13 @@ import Data.Bifunctor (Bifunctor (first))
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy as LB
+import Data.Char (isAlpha)
 import Data.Foldable
 import Data.IORef
 import Data.List (intercalate, intersperse)
 import Data.List.Extra (splitOn)
 import qualified Data.Map.Strict as M
-import Data.Maybe (catMaybes, fromMaybe, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isNothing, listToMaybe, mapMaybe)
 import qualified Data.Set as S
 import Data.String (IsString)
 import qualified Data.Text as T
@@ -77,6 +78,8 @@ data EthError
   = Err_SolTooManyArgs String String Int
   | Err_SolUnsupported String
   | Err_SolTooLarge CodeSize
+  | Err_SolFunName String String
+  | Err_SolSameSelector String String String
   deriving (Eq, ErrorMessageForJson, ErrorSuggestions, Generic)
 
 instance HasErrorCode EthError where
@@ -85,6 +88,8 @@ instance HasErrorCode EthError where
     Err_SolTooManyArgs {} -> 0
     Err_SolUnsupported {} -> 1
     Err_SolTooLarge {} -> 2
+    Err_SolFunName {} -> 3
+    Err_SolSameSelector {} -> 4
 
 instance Show EthError where
   show = \case
@@ -99,6 +104,10 @@ instance Show EthError where
     Err_SolUnsupported m ->
       "The ETH connector does not support " <> m <> "."
     Err_SolTooLarge cs -> showTooLarge cs
+    Err_SolFunName f why ->
+      "A function of a contract on Ethereum cannot have the name `" <> f <> "`: " <> why <> "."
+    Err_SolSameSelector x y sel ->
+      "The functions `" <> x <> "` and `" <> y <> "` both have the selector 0x" <> sel <> ", so a contract on Ethereum cannot have both. Rename one of them."
 
 showTooLarge :: CodeSize -> String
 showTooLarge cs =
@@ -2174,6 +2183,89 @@ baseTypes =
     ]
       <> map (\sz -> (T_Bytes sz, "bytes" <> pretty sz)) [0 .. byteChunkSize]
 
+-- | The type that `solType` gives, as it is written in the signature of a
+-- function: with the fields of a struct and not its name.
+solAbiType :: DLType -> String
+solAbiType t = case M.lookup t baseTypes of
+  Just d -> show d
+  Nothing -> case t of
+    T_Bytes sz -> struct $ solBytesSplit sz (const $ impossible "solAbiType") $ \_ n -> "bytes" <> show n
+    T_Array _ 0 -> "bool"
+    T_Array et sz -> solAbiType et <> "[" <> show sz <> "]"
+    T_Tuple ts -> struct $ map solAbiType ts
+    T_Object m -> struct $ map solAbiType $ M.elems m
+    T_Data m -> struct $ "uint8" : map solAbiType (M.elems m)
+    T_Struct kts -> struct $ map (solAbiType . snd) kts
+    _ -> impossible "solAbiType: base type"
+  where
+    struct = \case
+      [] -> "bool"
+      xs -> "(" <> intercalate "," xs <> ")"
+
+-- | The functions of `Stdlib`, which the contract inherits, with the types of
+-- their arguments
+stdlibFuns :: S.Set String
+stdlibFuns =
+  S.fromList $ mapMaybe fun $ lines $ B.unpack $ snd $ B.breakSubstring "\ncontract Stdlib {" stdlib_sol
+  where
+    fun l = case words l of
+      "function" : _ ->
+        let (n, as) = break (== '(') $ drop (length ("function " :: String)) $ dropWhile (== ' ') l
+         in Just $ sig n $ mapMaybe (listToMaybe . words) $ splitOn "," $ takeWhile (/= ')') $ drop 1 as
+      _ -> Nothing
+    sig n ts = n <> "(" <> intercalate "," ts <> ")"
+
+-- | Refuse names that Solidity would not accept for an external function, and
+-- two functions with the same selector. `solc` refuses them too, but it does
+-- not know where they are in the program.
+solCheckFuns :: [String] -> CLProg -> App ()
+solCheckFuns events (CLProg {..}) = void $ foldM one known funs
+  where
+    known =
+      M.fromList $
+        map (\s -> (selector s, s)) $
+          ["_reachCreationTime()", "_reachCurrentTime()", "_reachCurrentState()"]
+            <> mapMaybe getter (M.toAscList clp_defs)
+    getter = \case
+      (v, CLD_Map {..}) ->
+        Just $ show (solMapRefExt_ (pclv v)) <> "(" <> maybe "uint256" show (M.lookup cldm_kt baseTypes) <> ")"
+      _ -> Nothing
+    funs = [(bunpack f, dom, clf_at $ cef_fun d) | (CLSym f dom _, d) <- M.toAscList clp_api, cef_kind d /= CE_Publish 0]
+    one seen (f, dom, at) = do
+      let s = f <> "(" <> intercalate "," (map solAbiType dom) <> ")"
+      let sel = selector s
+      let bad = expect_thrown at . Err_SolFunName f
+      when (isSolKeyword f) $ bad "it is a word of Solidity"
+      when (f `S.member` solContractNames || f `elem` events || s `S.member` stdlibFuns) $
+        bad "the contract uses it for something else"
+      forM_ (M.lookup sel seen) $ \s' ->
+        expect_thrown at $ Err_SolSameSelector s' s sel
+      return $ M.insert sel s seen
+    selector s = take 8 $ show (hash (B.pack s) :: Digest Keccak_256)
+
+-- | What else is declared in the contract
+solContractNames :: S.Set String
+solContractNames =
+  S.fromList [contractId, "ReachError", "current_step", "current_time", "current_svbs", "creation_time", "locked"]
+
+-- | Words that cannot name a function in Solidity, and four that can, but
+-- that mean something else there.
+isSolKeyword :: String -> Bool
+isSolKeyword f = f `S.member` ws || sized
+  where
+    sized = case span isAlpha f of
+      ("bytes", n) -> n `elem` map show [1 .. 32 :: Int]
+      (p, n) | p `elem` ["int", "uint"] -> n `elem` bits
+      (p, n) | p `elem` ["fixed", "ufixed"] -> case splitOn "x" n of
+        [m, d] -> m `elem` bits && d `elem` map show [0 .. 80 :: Int]
+        _ -> False
+      _ -> False
+    bits = map show [8, 16 .. 256 :: Int]
+    ws =
+      S.fromList $
+        ["fallback", "receive", "super", "this"]
+          <> words "abstract address after alias anonymous apply as assembly auto bool break byte bytes calldata case catch constant constructor continue contract copyof days default define delete do else emit enum ether event external false final for function gwei hex hours if immutable implements import in indexed inline int interface internal is let library macro mapping match memory minutes modifier mutable new null of override partial payable pragma private promise public pure reference relocatable return returns sealed seconds sizeof static storage string struct supports switch throw true try type typedef typeof uint unchecked unicode using var view virtual weeks wei while years"
+
 data SMapY = SMapY Doc DLType DLType
 
 newtype SMapX = SMapX (DLMVar, DLMapInfo)
@@ -2462,12 +2554,15 @@ instance SolStmts ExtX where
     solS $ FunX {..}
 
 instance SolStmts CLProg where
-  solS (CLProg {..}) = do
+  solS p@(CLProg {..}) = do
     defs <- solSM DefX clp_defs
     mem <- createMem clp_defs
     funs <- solSM IntX clp_funs
     apis <- solSM ExtX clp_api
     getters <- solSM MapGetX clp_defs
+    -- By now every event has been emitted.
+    events <- M.keys <$> readCtxtIO ctxt_outputs
+    solCheckFuns events p
     return $ defs <> mem <> funs <> apis <> getters
 
 instance (SolStmts a) => SolStmts (IGd a) where

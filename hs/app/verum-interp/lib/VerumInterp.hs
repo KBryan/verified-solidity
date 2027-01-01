@@ -592,20 +592,20 @@ protocol env p_literals ds ss d_end = do
     concat
       <$> sequence
         [ forM fs $ \case
-          Field _ f (Type _ (TFun as r)) -> (,,,) v f <$> mapM word as <*> word r
-          Field _ f t -> (,,,) v f [] <$> word t
+          Field _ f _ (Type _ (TFun as r)) -> (,,,) v f <$> mapM word as <*> word r
+          Field _ f _ t -> (,,,) v f [] <$> word t
           FInclude p _ -> Left $ Unsupported p "an included interface"
         | DView _ v fs _ <- ds
         ]
   d_apis <- fmap (M.fromList . concat) $
     forM [(a, w, fs) | DApi _ a w fs _ <- ds] $ \(a, w, fs) -> forM fs $ \case
-      Field _ f (Type _ (TFun as r)) -> do
+      Field _ f _ (Type _ (TFun as r)) -> do
         fun <- Fun (a <> "_" <> f) <$> mapM word as <*> word r
         let only = case w of
               Just (_, x) | x `notElem` ["anyone", "rule"] -> Just x
               _ -> Nothing
         return ((a, f), (fun, only))
-      Field p _ _ -> Left $ Unsupported p "an API's field that is not a function"
+      Field p _ _ _ -> Left $ Unsupported p "an API's field that is not a function"
       FInclude p _ -> Left $ Unsupported p "an included interface"
   p_events <- sequence [(,) (e <> "_" <> f) <$> mapM word ts | DEvents _ e fs _ <- ds, (_, f, ts) <- fs]
   let emit e f = VFun $ \vs -> modify (\w -> w {w_events = (e <> "_" <> f, vs) : w_events w}) >> return VUnit
@@ -634,8 +634,8 @@ protocol env p_literals ds ss d_end = do
   return Program {..}
   where
     input = \case
-      Field _ f (Type _ (TFun _ r)) -> (,,) f True <$> word r
-      Field _ f t -> (,,) f False <$> word t
+      Field _ f _ (Type _ (TFun _ r)) -> (,,) f True <$> word r
+      Field _ f _ t -> (,,) f False <$> word t
       -- The only included interface that `seenItem` lets through.
       FInclude _ _ -> return ("random", True, TUInt)
 
@@ -923,9 +923,9 @@ seenItem (Item p k) = case k of
       DView _ n fs _ -> binds [n] <> foldMap field fs
       DEvents _ n fs _ -> binds (n : [n <> "." <> f | (_, f, _) <- fs]) <> foldMap (\(_, _, ts) -> foldMap seenT ts) fs
       DOptions _ _ -> mempty
-    fieldNames n fs = [n <> "." <> f | Field _ f _ <- fs]
+    fieldNames n fs = [n <> "." <> f | Field _ f _ _ <- fs]
     field = \case
-      Field _ _ t -> seenT t
+      Field _ _ _ t -> seenT t
       FInclude _ (Expr _ (EName "hasRandom")) -> mempty
       FInclude q _ -> refuse q "an included interface"
     clauses (Clauses a c e w) =

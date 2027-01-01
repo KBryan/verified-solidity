@@ -181,9 +181,9 @@ class Classifier {
       if (a.text(k + 1) !== ':') { return kind('variable'); }
     }
     if (inner?.ch === '{') {
-      if (a.text(k + 1) === ':') {
+      if (a.isLabel(k)) {
         if (inner.kind !== 'fields' && inner.kind !== 'typefields') { return kind('property'); }
-        const type = a.src.slice(a.T[k + 1].end, a.T[Math.min(a.skipType(k + 2), a.T.length) - 1].end);
+        const type = a.src.slice(a.T[a.fieldType(k) - 1].end, a.T[Math.min(a.skipType(a.fieldType(k)), a.T.length) - 1].end);
         return kind(this.fieldKind(type), 'declaration');
       }
       if (inner.kind === 'events' && a.text(k + 1) === '(') { return kind('event', 'declaration'); }

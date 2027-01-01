@@ -1,0 +1,8 @@
+verum 0.1
+// Only functions in the contract's ABI have such a name
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { x as "x": UInt }
+  view V { f: UInt }
+  A publishes () { V.f = 1 }
+}

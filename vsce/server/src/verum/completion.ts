@@ -710,6 +710,17 @@ export class Analysis {
     });
   }
 
+  // Whether the word at index j has a label's `:` after it, or a field's name
+  // in the ABI, as in `f as "name": T`.
+  isLabel(j: number): boolean { return this.text(j + 1) === ':' || this.hasAbiName(j); }
+
+  // Where the type of the field at index j starts.
+  fieldType(j: number): number { return this.hasAbiName(j) ? j + 4 : j + 2; }
+
+  private hasAbiName(j: number): boolean {
+    return this.text(j + 1) === 'as' && this.T[j + 2]?.kind === 'string' && this.text(j + 3) === ':';
+  }
+
   private onDecl(i: number, bind: (b: Omit<Binding, 'scope'>) => void): void {
     const T = this.T;
     const what = T[i].text as Decl['what'];
@@ -727,15 +738,16 @@ export class Analysis {
         decl.spreads.push(T[j + 1].text);
       } else if (t.kind === 'word' && what === 'events' && this.text(j + 1) === '(') {
         decl.fields.push({ name: t.text, detail: this.src.slice(t.start, T[this.close(j + 1)]?.end ?? t.end), at: span(t) });
-      } else if (t.kind === 'word' && this.text(j + 1) === ':') {
+      } else if (t.kind === 'word' && this.isLabel(j)) {
         // The field's type runs to the next separator at this depth.
-        let e = j + 2;
+        const ty = this.fieldType(j);
+        let e = ty;
         let d = 0;
         for (; e < c; e++) {
           const u = T[e];
           if (u.kind === 'sym' && OPEN.has(u.text)) { d++; } else if (u.kind === 'sym' && CLOSE.has(u.text)) { d--; } else if (d === 0 && (u.kind === 'nl' || u.text === ',')) { break; }
         }
-        decl.fields.push({ name: t.text, detail: e > j + 2 ? this.src.slice(T[j + 2].start, T[e - 1].end) : '', at: span(t) });
+        decl.fields.push({ name: t.text, detail: e > ty ? this.src.slice(T[ty].start, T[e - 1].end) : '', at: span(t) });
       }
     }
     this.decls.set(name.text, decl);

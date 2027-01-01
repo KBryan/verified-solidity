@@ -29,6 +29,7 @@ To write your own contract, read [the programming guide](##guide-verified-solidi
 | A count of entries that a proof relies on | `examples/verum/11-village-granary` |
 | Functions shared by several programs | `examples/sale-verum`, which imports `terms.verum` |
 | A call to another contract | `examples/price-feed-verum` |
+| A function that a standard names, such as ERC-1271 | `examples/erc1271-verum` |
 | P-256 signatures, or opcodes that solc does not have | `examples/evm-features-verum` |
 
 ### The playground
@@ -49,6 +50,8 @@ Its [README](@{REPO}/tree/main/examples/verum#readme) says what each one proves,
 + `examples/spending-limit-verum`: anyone can pay into a treasury, and one account can spend from it, up to a limit in each period, until the owner closes it.
   A Foundry test compares it with a list of all payments, in random sequences.
   Its README says what the limit does not prevent.
++ `examples/erc1271-verum`: a wallet that other contracts ask, by ERC-1271, whether a message is signed.
+  A Foundry test calls it through the standard's interface.
 + `examples/rps-verum`: rock, paper, scissors for a wager.
   `examples/rps-1-setup-verum` to `examples/rps-5-loop-verum` are the steps of [the tutorial](##tut-verum).
 + `examples/evm-features-verum`: pays out for a P-256 signature, and reads `CLZ`, `BLOBHASH`, beacon roots and block hashes with `Contract.evmRead`.

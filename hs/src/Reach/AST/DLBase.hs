@@ -1803,11 +1803,17 @@ data DLView = DLView
   { dvw_at :: SrcLoc
   , dvw_it :: IType
   , dvw_as :: [B.ByteString]
+  , -- | More names in the contract's ABI, used as they are: without the name
+    -- of the view
+    dvw_exact :: [B.ByteString]
   }
   deriving (Eq)
 
 instance Pretty DLView where
-  pretty (DLView {..}) = pretty (dvw_it, dvw_as)
+  pretty (DLView {..}) =
+    case dvw_exact of
+      [] -> pretty (dvw_it, dvw_as)
+      _ -> pretty (dvw_it, dvw_as, dvw_exact)
 
 type DLViews = InterfaceLikeMap DLView
 

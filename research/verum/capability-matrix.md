@@ -25,6 +25,7 @@ Status on 2026-12-22.
 | `Map` | Tested | levels 04, 11 and 13 |
 | Invariants over the sum of a `Map` | Tested | level 13, with an addition that stops at `UInt.max`. `Map.sum` itself cannot be proved |
 | Views and events | Thin | levels 01, 07 and 13; a view cannot be set inside a `reduce` case |
+| Exact names in the ABI, with `as` | Tested | [`erc1271-verum`](../../examples/erc1271-verum/README.md) in Foundry, and `hs/t/{y,n}/verum_exact_*`. Only the name is fixed: nothing checks what a standard says about the function |
 | Commitments and `unknowable` | Tested | levels 05 and 06, `hs/t/{y,n}/verum_unknowable_*`, [probes](evidence/smartbugs/README.md#a-gap-in-unknowable) |
 | Tokens other than the network token | Tested | level 13, on Ethereum, with five kinds of token. Tokens that take a fee or rebase are not supported |
 | Calls to other contracts with `remote` | Tested | [`price-feed-verum`](../../examples/price-feed-verum/README.md), in Foundry. The answer is trusted. A call that sends ether, and `new Contract`, need an imported `.rsh` module |

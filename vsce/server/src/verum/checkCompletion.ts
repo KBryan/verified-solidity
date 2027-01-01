@@ -105,6 +105,7 @@ const cases: Case[] = [
   { name: 'who may call an API', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B by @', has: ['A', 'anyone', 'rule'], not: ['by', 'let', 'UInt'] },
   { name: 'types in an API declared by', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B by A { f: (@', has: ['UInt', 'Address'], not: ['A'] },
   { name: 'members of an API declared by', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B by A { f: () -> () }\n  A publishes ()\n  call B.@', has: ['f'] },
+  { name: 'members with a name in the ABI', src: 'verum 0.1\nprotocol main {\n  participant A { }\n  api B by A { f as "g": () -> () }\n  A publishes ()\n  call B.@', has: ['f'], not: ['g', 'as'] },
   { name: 'call an API', src: PROGRAM + '  call @', has: ['Buyer'], not: ['Alice'] },
   { name: 'API members', src: PROGRAM + '  call Buyer.@', has: ['deposit', 'refund'] },
   { name: 'API arguments', src: PROGRAM + '  call Buyer.refund(@', none: true },

@@ -81,7 +81,7 @@ function elementEnd(a: Analysis, i: number, commas: boolean): number {
 
 // `name: T`, from the name's token, when a type follows it.
 function typed(a: Analysis, i: number): string {
-  const j = a.text(i + 1) === ':' ? a.skipType(i + 2) : i + 1;
+  const j = a.isLabel(i) ? a.skipType(a.fieldType(i)) : i + 1;
   return excerpt(a.src, a.T[i].start, a.T[Math.min(j, a.T.length) - 1].end);
 }
 
@@ -196,7 +196,7 @@ function describeName(a: Analysis, c: Completer, k: number, opts: CompletionOpti
   // The names of fields and events where they are declared, and the labels
   // of a record, which are not the names in scope.
   if (inner?.ch === '{') {
-    if (a.text(k + 1) === ':') {
+    if (a.isLabel(k)) {
       return inner.kind === 'fields' || inner.kind === 'typefields' ? { signature: typed(a, k), documentation: 'A field.' } : undefined;
     }
     if (inner.kind === 'events' && a.text(k + 1) === '(') {

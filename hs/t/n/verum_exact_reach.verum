@@ -1,0 +1,8 @@
+verum 0.1
+// Names that start with _reach are the compiler's
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {  }
+  view V { f as "_reachp_1": (UInt) -> Bool }
+  A publishes () { V.f = fn(n) => n > 1 }
+}

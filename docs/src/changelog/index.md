@@ -4,6 +4,16 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2027/01/01: A function of a Verum `api` or `view` can have an exact name in the contract's ABI, with `f as "name": T`.
+  So a contract in Verum can have a function whose name a standard fixes, such as `isValidSignature` of ERC-1271.
+  Its name with the `api` or `view` in front stays as well.
+  In Reach, `{!rsh} View` takes such names as a fourth argument.
+  See [the guide](##guide-verum-abi-names) and `examples/erc1271-verum`.
++ 2027/01/01: Two functions with the same name and arguments (@{seclink("RE0131")}) or the same selector (@{seclink("RETH0004")}), and a name that Solidity does not accept (@{seclink("RETH0003")}), give an error that says where they are.
+  Most of these were reported as a mistake in the compiler before.
+
 ## 0.1.22: 2026/12
 
 This version corrects two mistakes in the verifier, and the compiler has a new name: `reachc` is now `verumc`.

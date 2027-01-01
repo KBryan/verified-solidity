@@ -214,7 +214,7 @@ View({ owner: Address }, { owner: ["currentHolder"] })
 
 Views are read-only functions that can be called by other contracts, as well as off-chain.
 
-A view is defined with `{!rsh} View(viewName, viewInterface, ?viewAlias)` or `{!rsh} View(viewInterface, ?viewAlias)`, where `{!rsh} viewName` is a string that labels the view, `{!rsh} viewInterface` is an object where each field indicates the type of a function or value provided by the contract associated with the specified DApp, and `{!rsh} viewAlias` is an optional object mapping fields from the `{!rsh} viewInterface` to a tuple of aliases.
+A view is defined with `{!rsh} View(viewName, viewInterface, ?viewAlias)`, `{!rsh} View(viewInterface, ?viewAlias)`, or `{!rsh} View(viewName, viewInterface, viewAlias, viewExact)`, where `{!rsh} viewName` is a string that labels the view, `{!rsh} viewInterface` is an object where each field indicates the type of a function or value provided by the contract associated with the specified DApp, and `{!rsh} viewAlias` is an optional object mapping fields from the `{!rsh} viewInterface` to a tuple of aliases.
 An alias, which is a string, is another name that the view will be accessible from.
 
 These views are available in frontends via the `{!js} ctc.views` object.
@@ -222,12 +222,18 @@ These views are available in frontends via the `{!js} ctc.views` object.
 These views are available on-chain by using the appropriate network's ABI and are named `viewName_f` or `f` is there is no `viewName`, where `f` is the name of the field.
 An alias uses the same naming convention; it is named `viewName_alias`, or `alias`, if there is no `viewName`.
 
+`{!rsh} viewExact` is like `{!rsh} viewAlias`, but its names are used on-chain as they are, without `{!rsh} viewName`.
+Use it for a function whose name a standard fixes.
+These names are only in the network's ABI, and not in `{!js} ctc.views`.
+
 The example below demonstrates the on-chain name of views:
 ```reach
   const V1 = View({ a: UInt }, { a: ['b', 'c'] });
   // Generates views: a, b, c
   const V2 = View('V', { a: UInt }, { a: ['b', 'c'] });
   // Generates views: V_a, V_b, V_c
+  const V3 = View('W', { a: UInt }, { a: ['b'] }, { a: ['c'] });
+  // Generates views: W_a, W_b, c
 ```
 
 In backends, the `{!rsh} View` object as a view object.
