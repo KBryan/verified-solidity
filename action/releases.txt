@@ -5,3 +5,4 @@
 # docs/src/changelog/index.md says which those are.
 0.1.22 d7d7ddcd9046cc64dcdd34933b1fba43586befbf9bf3be2532d39c7e9e77b9e3
 0.1.23 e2d6024dee7dd4afdf2ca97924ec3a9b1de0a22d48e3d49cadf4d0642e737997
+0.1.24 a9b7ca03fdda9f50200dc8a413688cdb5db7b86205144b3f21680e3669d8b652
