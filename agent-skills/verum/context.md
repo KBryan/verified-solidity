@@ -356,6 +356,7 @@ Reach's step builders (`.publish`, `.pay`, `.only`, `.timeout` and the rest), `c
 | `RW0006` | Warning: the program uses seconds, and block timestamps are only loosely tied to real time |
 | `RW0007` | Warning: money can get stuck |
 | `RW0008` | Warning: your Z3 or solc is not the version that the compiler is tested with |
+| `RETH0001` | The program uses something that Ethereum can’t have, which the message names, such as a value of the type `Bytes(0)`. An empty string has that type too. Leave the value out |
 | `RETH0002` | The contract is too large to deploy on Ethereum. Remove views and events that nobody uses, or merge similar API functions |
 | `RE0131` | Two functions have the same name and arguments in the ABI. Change a name that you gave with `as` |
 | `RETH0003` | A name given with `as` is one that Solidity doesn’t accept, or that the contract uses for something else |
