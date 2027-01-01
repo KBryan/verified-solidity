@@ -25,9 +25,9 @@ where
 
 import Control.Monad
 import Control.Monad.State.Strict
-import Data.Char (isUpper)
+import Data.Char (isAlphaNum, isAscii, isDigit, isUpper)
 import qualified Data.IntMap.Strict as IM
-import Data.List (findIndex, intercalate, intersperse, isInfixOf, nub)
+import Data.List (findIndex, intercalate, intersperse, isInfixOf, isPrefixOf, nub)
 import qualified Data.Map.Strict as M
 import qualified Data.Set as S
 import Numeric (readHex)
@@ -274,7 +274,7 @@ stdInterfaces =
 fieldNames :: [Field] -> L (Maybe (S.Set String))
 fieldNames fs = fmap (fmap S.unions . sequence) $
   forM fs $ \case
-    Field _ n _ -> return $ Just $ S.singleton n
+    Field _ n _ _ -> return $ Just $ S.singleton n
     FInclude _ (Expr _ (EName x)) -> gets (M.lookup x . ls_ifaces)
     FInclude {} -> return Nothing
 
@@ -282,20 +282,37 @@ fields :: String -> [Field] -> L ()
 fields what fs = forM_ (zip [0 :: Int ..] fs) $ \(i, f) -> do
   when (i > 0) $ txt ","
   case f of
-    Field p n _
-      | n `elem` [m | Field _ m _ <- take i fs] -> once p "this list of fields" [n, n]
-    Field p n ty -> do
+    Field p n _ _
+      | n `elem` [m | Field _ m _ _ <- take i fs] -> once p "this list of fields" [n, n]
+    Field p n ex ty -> do
+      forM_ ex exactName
       noRefine p what ty
       at p
       txt $ " " <> n <> ": "
       pType ty
     FInclude p e -> do
-      let before = [m | Field _ m _ <- take i fs]
+      let before = [m | Field _ m _ _ <- take i fs]
       known <- fieldNames [f]
       case known of
         Just ns -> forM_ (take 1 $ filter (`S.member` ns) before) $ replaces p
         Nothing -> forM_ (take 1 before) $ mayReplace p
       at p >> txt " ..." >> pE e
+  where
+    exactName (q, x)
+      | what `notElem` ["an api field", "a view's field"] =
+        failAt q "`as` gives a function its name in the contract's ABI, so it is only for a function of an `api`, or a field of a `view`"
+      | not (isAbiName x) =
+        failAt q $ "`" <> x <> "` cannot be a name in the contract's ABI: write letters, digits and `_`, not starting with a digit or with `_reach`"
+      | otherwise = return ()
+
+-- | Can a function have this name in a contract's ABI? The names that start
+-- with @_reach@ are the compiler's.
+isAbiName :: String -> Bool
+isAbiName x = case x of
+  c : _ -> all ok x && not (isDigit c) && not ("_reach" `isPrefixOf` x)
+  [] -> False
+  where
+    ok c = isAscii c && (isAlphaNum c || c == '_')
 
 --- Functions
 
@@ -540,9 +557,22 @@ decl = \case
       at p
       bind p n
       txt $ " const " <> n <> " = " <> ctor <> "(" <> jsStr n <> ", {"
-      fields (if ctor == "View" then "a view's field" else "an interface, participant or api field") fs
+      fields what fs
       at cp
-      txt " });"
+      txt " }"
+      -- The names that the ABI has as well. For a view, Reach's third
+      -- argument has names that come after the view's, as `V_x`.
+      unless (null exact) $
+        case ctor of
+          "View" -> txt ", {}, {" >> commaSep (\(f, x) -> txt $ " " <> f <> ": [" <> jsStr x <> "]") exact >> txt " }"
+          _ -> txt ", {" >> commaSep (\(f, x) -> txt $ " " <> f <> ": " <> jsStr x) exact >> txt " }"
+      txt ");"
+      where
+        exact = [(f, x) | Field _ f (Just (_, x)) _ <- fs]
+        what = case ctor of
+          "View" -> "a view's field"
+          "API" -> "an api field"
+          _ -> "an interface, participant or api field"
 
 -- | MDone: every path has ended the program (a fork whose cases all end).
 data Mode = MStep | MCons | MDone

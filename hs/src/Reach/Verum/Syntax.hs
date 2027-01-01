@@ -101,7 +101,9 @@ data Decl
   | DOptions Pos Expr
 
 data Field
-  = Field Pos String Type
+  = -- | @f as "n": T@: a function or value, and its exact name in the
+    -- contract's ABI, if the program gives one (only in an @api@ or a @view@)
+    Field Pos String (Maybe (Pos, String)) Type
   | FInclude Pos Expr
 
 data Clauses = Clauses

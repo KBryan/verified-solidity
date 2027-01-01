@@ -116,6 +116,7 @@ A protocol starts with its declarations, separated by newlines or `;`:
 | `api A by anyone { ... }` | Functions that everyone may call. |
 | `api A by rule { ... }` | Functions that each say who may call, with `allowing`. |
 | `view V { f: T }` | Values and functions frontends and other contracts can read, named `V_f`. |
+| `f as "name": T`, in an `api` or a `view` | Also gives `f` exactly this name in the contract's ABI, as a standard such as ERC-1271 needs. |
 | `events E { f(T, U) }` | Events the contract emits. |
 
 Then come its steps, in order:

@@ -3208,6 +3208,13 @@ verifyFieldName s =
   unless (isFieldName s) $
     expect_ $ Err_InvalidFieldName s
 
+-- | For a name that a function has in the contract's ABI exactly as it is
+-- written. It may be the name of something else in the program.
+verifyExactName :: String -> String -> App ()
+verifyExactName ty s =
+  unless (isFieldName s && not (any isDigit $ take 1 s) && not ("_reach" `L.isPrefixOf` s)) $
+    expect_ $ Err_InvalidNameRegex ty s
+
 verifyFieldNames :: M.Map SLVar a -> App ()
 verifyFieldNames = mapM_ verifyFieldName . M.keys
 
@@ -4081,6 +4088,7 @@ evalPrim p sargs =
             let intv' = SLV_Object at (Just $ nk <> " interact") nkm
             it <- IT_Fun <$> mapM st2dte stf_dom <*> st2dte stf_rng
             m_alias <- mapM (mustBeBytes . sss_val) $ M.lookup k aliasEnv
+            mapM_ (verifyExactName "API" . bunpack) m_alias
             (M.singleton nk (m_alias, stf_dom),,) (nkb, it) <$> (sls_sss at uni <$> makeParticipant_ True True nv' intv')
           t -> expect_ $ Err_API_NotFun k t
       let aliases = M.unions $ M.elems $ M.map fst3 ix
@@ -4094,13 +4102,14 @@ evalPrim p sargs =
       retV $ (lvl, SLV_Object nAt (Just $ ns <> " API") io)
     SLPrim_View -> do
       ensure_mode SLM_AppInit "View"
-      (nv, intv, alias) <- case args of
-        [x] -> return (Nothing, x, Nothing)
+      (nv, intv, alias, exact) <- case args of
+        [x] -> return (Nothing, x, Nothing, Nothing)
         [x, y] ->
           typeOfM x >>= \case
-            Just (T_Bytes {}, _) -> return (Just x, y, Nothing)
-            _ -> return (Nothing, x, Just y)
-        [x, y, z] -> return (Just x, y, Just z)
+            Just (T_Bytes {}, _) -> return (Just x, y, Nothing, Nothing)
+            _ -> return (Nothing, x, Just y, Nothing)
+        [x, y, z] -> return (Just x, y, Just z, Nothing)
+        [x, y, z, e] -> return (Just x, y, Just z, Just e)
         _ -> illegal_args
       n <- mapM mustBeBytes nv
       SLInterface im <- mustBeInterface intv
@@ -4111,6 +4120,7 @@ evalPrim p sargs =
       let mustBeTupleOfBytes ma = do
             a <- mustBeTuple $ sss_val ma
             mapM mustBeBytes a
+      exactEnv <- fromMaybe mempty <$> mapM mustBeObject exact
       aliases <- concatMapM (fmap (fmap bunpack) . mustBeTupleOfBytes) $ M.elems aliasEnv
       mapM_ (verifyName nAt "View" $ M.keys im <> aliases) mns
       let ns = fromMaybe "Untagged" mns
@@ -4135,6 +4145,8 @@ evalPrim p sargs =
                   expect_ $ Err_View_UDFun
                 _ -> IT_Val <$> st2dte t
             let dvw_as = m_alias
+            dvw_exact <- fromMaybe [] <$> mapM mustBeTupleOfBytes (M.lookup k exactEnv)
+            mapM_ (verifyExactName "View" . bunpack) dvw_exact
             return $ (DLView {..}, (m_alias, io))
       ix <- mapWithKeyM go im
       let i' = M.map fst ix

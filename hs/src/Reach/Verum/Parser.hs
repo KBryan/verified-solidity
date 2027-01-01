@@ -354,7 +354,7 @@ fieldBlock = do
   where
     field = do
       p <- posP
-      (FInclude p <$> (sym ".." *> expr)) <|> (Field p <$> name <* sym ":" <*> typeP')
+      (FInclude p <$> (sym ".." *> expr)) <|> (Field p <$> name <*> optionMaybe (ckw "as" *> ((,) <$> posP <*> str)) <* sym ":" <*> typeP')
 
 --- Protocols
 

@@ -63,7 +63,9 @@ targ        : NUMBER | type ;
 
 interfaceItem : 'interface' ident fieldBlock ;
 fieldBlock  : '{' fsep* (field (fsep+ field)*)? fsep* '}' ;
-field       : '..' expr | ident ':' type ;
+// `as` gives the name in the contract's ABI; only an `api` and a `view` may
+// have it (checked after parsing)
+field       : '..' expr | ident ('as' STRING)? ':' type ;
 event       : ident '(' (type (',' type)*)? ')' ;
 
 protocol    : 'protocol' ident '{' sep* protocolBody? sep* '}' ;

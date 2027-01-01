@@ -1,4 +1,4 @@
-verumc: error[RE0131]: The alias `c` is overloaded multiple types for the same parameter types.
+verumc: error[RE0131]: More than one function has the name `c` in the contract's ABI, with the same parameter types.
 
   ./Err_Alias_Type_Clash.rsh:3:30:compileDApp
 

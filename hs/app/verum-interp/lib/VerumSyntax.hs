@@ -33,7 +33,7 @@ syntax fp src = do
     top (Item p k) = case k of
       IFn _ f ps r b -> [function p f ps r b]
       IProtocol _ ds is _ ->
-        let sigs = [((a, f), t) | DApi _ a _ fs _ <- ds, Field _ f t <- fs]
+        let sigs = [((a, f), t) | DApi _ a _ fs _ <- ds, Field _ f _ t <- fs]
          in concatMap (inside sigs) is
       _ -> []
 

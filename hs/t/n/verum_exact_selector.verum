@@ -1,0 +1,8 @@
+verum 0.1
+// Two names with one selector, 0x42966c68
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {  }
+  view V { f as "burn": (UInt) -> Bool, e as "collate_propagate_storage": (Bytes(16)) -> Bool }
+  A publishes () { V.f = fn(n) => n > 1; V.e = fn(_) => true }
+}

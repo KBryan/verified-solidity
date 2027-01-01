@@ -1,0 +1,21 @@
+verum 0.1
+// `as` gives a function of an `api` or a field of a `view` its exact name in
+// the contract's ABI. Functions may share a name if their arguments differ.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api Ask by anyone { add1 as "add": (UInt) -> UInt, add2 as "add": (UInt, UInt) -> UInt }
+  view V {
+    f as "isGood": (UInt) -> Bool
+    version as "version": UInt
+    plain: UInt
+  }
+  A publishes () {
+    V.f = fn(n) => n > 1
+    V.version = 3
+    V.plain = 4
+  }
+  call Ask.add1(x) checking { check(x < 10) } as k { k(x + 1) }
+  call Ask.add2(y, z) checking { check(y < 10 and z < 10) } as j { j(y + z) }
+  A publishes () { }
+}

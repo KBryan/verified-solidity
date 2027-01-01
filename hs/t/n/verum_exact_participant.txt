@@ -1,0 +1,8 @@
+verumc: error[RP0014]: `as` gives a function its name in the contract's ABI, so it is only for a function of an `api`, or a field of a `view`
+
+  ./verum_exact_participant.verum:5:24
+
+  5|   participant A { x as "x": UInt }
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
+

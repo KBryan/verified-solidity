@@ -72,7 +72,7 @@ export function verumDefinition(src: string, offset: number, opts: CompletionOpt
   }
   if (inner?.ch === '{') {
     if (inner.idx === k - 1 && isRefinement(a, inner.idx)) { return here; }
-    if (a.text(k + 1) === ':') { return inner.kind === 'fields' || inner.kind === 'typefields' ? here : []; }
+    if (a.isLabel(k)) { return inner.kind === 'fields' || inner.kind === 'typefields' ? here : []; }
     if (inner.kind === 'events' && a.text(k + 1) === '(') { return here; }
   }
   const type = a.typeAt.get(t.text);

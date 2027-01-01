@@ -2871,6 +2871,7 @@ Refer to the `{!rsh} mod` documentation to see what types are supported.
 ## {#RE0131} RE0131
 
 This error indicates that you are attempting to overload a method with multiple functions that have the same domain.
+The name can be that of an `{!rsh} API` or a `{!rsh} View`, or an alias of one.
 
 ```reach
 load: /hs/t/n/Err_Alias_Type_Clash.rsh
@@ -3155,6 +3156,22 @@ You can fix this error by making the program smaller:
 + Move a large computation to a contract of its own, and call it with `{!rsh} remote`.
 
 If you deploy to a network that allows larger contracts, pass `--allow-oversized`.
+
+## {#RETH0003} RETH0003
+
+This error indicates that a function of an `{!rsh} API` or a `{!rsh} View` has a name that a contract on Ethereum cannot have.
+Either it is a word of Solidity, such as `mapping`, or the contract already uses it, for an event or for one of its own functions or variables.
+
+You can fix this error by choosing another name.
+
+## {#RETH0004} RETH0004
+
+This error indicates that two functions of the contract have the same selector.
+A call says which function it is for with the first four bytes of a hash of the function's name and the types of its arguments.
+Two functions can have the same four bytes by chance, and functions with one name have them if their arguments have the same types on Ethereum.
+For example, `{!rsh} Address`, `{!rsh} Contract` and `{!rsh} Token` are all `address`.
+
+You can fix this error by renaming one of them.
 
 ## {#REP0000} REP0000
 

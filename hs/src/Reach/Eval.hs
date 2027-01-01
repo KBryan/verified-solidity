@@ -108,6 +108,7 @@ compileDApp shared_lifts exports compileProg (SLV_Prim (SLPrim_App_Delay at top_
   let dlp_aliases = aliases
   let dlp_events = ar_events
   let dlp_stmts = final'
+  verifyAbiNames ar_entities ar_views ar_apis aliases
   return $ DLProg {..}
 compileDApp _ _ _ _ = impossible "compileDApp called without a Reach.App"
 
@@ -119,6 +120,29 @@ verifyApiAliases m = do
         expect_ $ Err_Alias_Type_Clash $ bunpack k
     (Nothing, _) -> return ()
   return $ M.map fst m
+
+-- | Refuse two functions with the same name and the same arguments in the
+-- contract's ABI: nobody could say which one a call is for.
+verifyAbiNames :: M.Map String SrcLoc -> DLViews -> DLAPIs -> Aliases -> App ()
+verifyAbiNames entities views apis aliases =
+  forM_ (groupSort funs) $ \((name, _), ats) ->
+    case ats of
+      _ : at : _ -> locAt at $ expect_ $ Err_Alias_Type_Clash $ bunpack name
+      _ -> return ()
+  where
+    funs = concatMap viewFuns (M.toAscList views) <> concatMap apiFuns (M.toAscList apis)
+    viewFuns (mv, m) =
+      [ ((n, dom dvw_it), dvw_at)
+      | (k, DLView {..}) <- M.toAscList m
+      , n <- map (prefix mv <>) (bpack k : dvw_as) <> dvw_exact
+      ]
+    apiFuns (_, m) =
+      [ ((n, dom it), fromMaybe srcloc_builtin $ M.lookup (bunpack who) entities)
+      | (who, it) <- M.elems m
+      , n <- who : maybe [] pure (join $ M.lookup (bunpack who) aliases)
+      ]
+    prefix = maybe "" (<> "_")
+    dom = fst . itype2arr
 
 mmapMaybeM :: Monad m => (a -> m (Maybe b)) -> M.Map k a -> m (M.Map k b)
 mmapMaybeM f m = M.mapMaybe id <$> mapM f m

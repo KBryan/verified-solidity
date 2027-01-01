@@ -786,7 +786,7 @@ instance Show EvalError where
     Err_ApiCallAssign ->
       "The left hand side of an API call must be a pair consisting of the domain and return function."
     Err_Alias_Type_Clash alias ->
-      "The alias `" <> alias <> "` is overloaded multiple types for the same parameter types."
+      "More than one function has the name `" <> alias <> "` in the contract's ABI, with the same parameter types."
     Err_Remote_ALGO_extra ks ->
       "REMOTE_FUN.ALGO received illegal fields: " <> if length ks == 1 then head ks else show ks
     Err_ExpectedThunk ->

@@ -1181,7 +1181,7 @@ member cx i (v, f) = case found of
     m = pr_module (cx_programs cx M.! p)
     every =
       concat
-        [ [(True, a, x, t) | DApi _ a _ fs _ <- ds, Field _ x t <- fs] <> [(False, a, x, t) | DView _ a fs _ <- ds, Field _ x t <- fs]
+        [ [(True, a, x, t) | DApi _ a _ fs _ <- ds, Field _ x _ t <- fs] <> [(False, a, x, t) | DView _ a fs _ <- ds, Field _ x _ t <- fs]
         | Item _ (IProtocol n ds _ _) <- m_items m
         , n == a0
         ]

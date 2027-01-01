@@ -196,8 +196,8 @@ class Outline {
     for (let j = o + 1; j < c;) {
       if (isSep(T[j]) || this.is(j, ',')) { j++; continue; }
       const end = this.find(j, c, k => isSep(T[k]) || this.is(k, ','));
-      if (T[j].kind === 'word' && j + 1 < end && this.is(j + 1, ':', '(')) {
-        const type = this.is(j + 1, ':') ? j + 2 : j + 1;
+      if (T[j].kind === 'word' && j + 1 < end && (this.a.isLabel(j) || this.is(j + 1, '('))) {
+        const type = this.a.isLabel(j) ? this.a.fieldType(j) : j + 1;
         const kind = type === j + 1 ? 'event' : this.find(type, end, k => this.is(k, '->')) < end ? 'method' : 'field';
         out.push(this.symbol(kind, T[j].text, this.text(type, end), j, end, j, j + 1));
       }
