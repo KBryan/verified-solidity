@@ -50,7 +50,8 @@ def mk_rpc(opts={}):
             print(s)
 
     def rpc(m, *args):
-        lab = 'RPC %s %s' % (m, json.dumps([*args]))
+        secret = any(s in m.lower() for s in ('accountfromsecret', 'accountfrommnemonic', 'setproviderbyenv'))
+        lab = 'RPC %s %s' % (m, '<secret>' if secret else json.dumps([*args]))
         debug(lab)
         ans = requests.post('https://%s:%s%s' % (host, port, m),
                             json    = [*args],

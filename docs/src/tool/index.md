@@ -375,6 +375,24 @@ It defaults to `reach-server.crt`.
 + The environment variable `{!cmd} REACH_RPC_TLS_PASSPHRASE` is used to determine the TLS passphrase.
 It defaults to `rpc-demo`.
 
+The development key and certificate are public, and everybody on your network can reach the port of the server.
+So on a live network, such as with `{!cmd} REACH_CONNECTOR_MODE=ETH-live`, the server does not start until you set `{!cmd} REACH_RPC_KEY` and put a certificate of your own, with its private key, in `./tls`.
+Clients trust a certificate from an authority such as [Let's Encrypt](https://letsencrypt.org/getting-started/).
+If all your clients are on the same computer as the server, you can make one yourself:
+
+```cmd
+$ mkdir -p tls
+$ openssl req -x509 -newkey rsa:4096 -days 365 -subj /CN=localhost -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout tls/reach-server.key -out tls/reach-server.crt
+```
+
+It asks for a passphrase, which the server needs in `{!cmd} REACH_RPC_TLS_PASSPHRASE`.
+Clients refuse such a certificate until you name it in `{!cmd} NODE_EXTRA_CA_CERTS` for JavaScript, `{!cmd} REQUESTS_CA_BUNDLE` for Python, or `{!cmd} SSL_CERT_FILE` for Go.
+
+The Docker images that `{!cmd} reach` uses by default have the RPC server of the original Reach.
+Anyone who can reach the port of that server can stop it, without the key.
+So on a live network, `{!cmd} reach` refuses to start it.
+To use the server of this continuation, build the images with `{!cmd} make` in a clone of [the repository](https://github.com/KBryan/verified-solidity), and set [`REACH_VERSION`](##ref-usage-envvar-version) to the version in its file `VERSION`.
+
 # {#ref-usage-rpc-run} @{ref("cmd", "reach rpc-run")} `reach rpc-run`
 
 The following command
@@ -388,6 +406,7 @@ frontend which are suitable for development purposes.
 It uses a `REACH_RPC_KEY` value of `opensesame` (the standard
 development API key), and sets `REACH_RPC_TLS_REJECT_UNVERIFIED` to
 `0`.
+On a live network, it needs a key and a certificate of your own, as [`reach rpc-server`](##ref-usage-rpc-server) does.
 
 Consider this example from the @{seclink("tut-7-rpc")} tutorial:
 
