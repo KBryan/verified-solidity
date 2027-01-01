@@ -111,6 +111,10 @@ jobs:
       - name: Check reach run
         run: scripts/check-reach-run.sh
 
+      # What `reach rpc-server` refuses on a live network; it runs nothing.
+      - name: Check reach rpc-server
+        run: scripts/check-reach-rpc.sh
+
       # For the jobs below. A tar keeps the binaries executable.
       - name: Pack the compiler, the tests and the generated files
         run: |
@@ -802,6 +806,11 @@ jobs:
       # must pass its cases and not throw anywhere in the corpus.
       - name: Check the editor parser (vsce/server/src/verum)
         run: scripts/check-verum-editor-parser.sh
+
+      # Nobody can stop it without the key, and no secret gets out. This runs
+      # the server from js/stdlib, without a node of a network.
+      - name: Check the RPC server and its JavaScript client
+        run: scripts/check-rpc-server.mjs
 
   sh-lint:
     name: Shell scripts (shellcheck)

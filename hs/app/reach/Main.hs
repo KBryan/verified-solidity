@@ -294,11 +294,31 @@ defRPCKey = "opensesame"
 defRPCTLSPassphrase :: Text
 defRPCTLSPassphrase = "rpc-demo"
 
+-- Everybody has the development key and certificate, and everybody on the
+-- network can reach the port. So a live network needs others.
+warnDevRPC :: Var -> Text -> Text -> Text -> IO ()
+warnDevRPC (Var {..}) warning noun fix = case connectorMode of
+  Just cm@(ConnectorMode _ Live) -> do
+    let mode = packs cm
+    die . unpack $
+      [N.text|
+        With REACH_CONNECTOR_MODE=$mode, the RPC server needs a $noun of your own: the development $noun is public.
+
+        $fix
+
+        See https://github.com/KBryan/verified-solidity/blob/main/docs/src/tool/index.md#ref-usage-rpc-server-refcmd-reach-rpc-server-reach-rpc-server
+      |]
+  _ -> T.putStrLn warning
+
 warnDefRPCKey :: App
 warnDefRPCKey = do
-  Var {..} <- asks e_var
-  when (rpcKey == defRPCKey) . liftIO . T.putStrLn $
-    "Warning! Using development RPC key: REACH_RPC_KEY=" <> defRPCKey <> "."
+  var@Var {..} <- asks e_var
+  when (rpcKey == defRPCKey) . liftIO $
+    warnDevRPC
+      var
+      ("Warning! Using development RPC key: REACH_RPC_KEY=" <> defRPCKey <> ".")
+      "key"
+      "To make one: export REACH_RPC_KEY=\"$(head -c 24 /dev/urandom | base64)\""
 
 warnDeprecatedFlagUseExistingDevnet :: Bool -> App
 warnDeprecatedFlagUseExistingDevnet u =
@@ -346,22 +366,27 @@ diePathContainsParentDir x =
 warnScaffoldDefRPCTLSPair :: Project -> App
 warnScaffoldDefRPCTLSPair (Project {..}) = do
   Env {..} <- ask
-  let warnDev = putStrLn "Warning! The current TLS certificate is only suitable for development purposes."
   let embd r = e_dirEmbed </> "rpc" </> r
   let dock r = projDirContainer </> "tls" </> r
   let host r = projDirHost </> "tls" </> r
   let orw = ownerReadMode .|. ownerWriteMode
   let key = unpack $ rpcTLSKey e_var
   let crt = unpack $ rpcTLSCrt e_var
+  let warnDev =
+        warnDevRPC
+          e_var
+          "Warning! The current TLS certificate is only suitable for development purposes."
+          "certificate"
+          ("Put it in " <> pack (host crt) <> ", and its private key in " <> pack (host key) <> ".")
   liftIO $
     (,) <$> doesFileExist (dock key) <*> doesFileExist (dock crt) >>= \case
       (False, False) -> do
+        warnDev
         createDirectoryIfMissing False $ dock ""
         readFile (embd "tls-default.key") >>= writeFile (dock key)
         readFile (embd "tls-default.crt") >>= writeFile (dock crt)
         setFileMode (dock key) orw
         setFileMode (dock crt) $ orw .|. groupReadMode .|. otherReadMode
-        warnDev
       (False, True) -> die $ host key <> " doesn't exist!"
       (True, False) -> die $ host crt <> " doesn't exist!"
       _ -> do
@@ -1426,18 +1451,22 @@ rpcServerAwait' t = do
   Var {..} <- asks e_var
   pure
     [N.text|
+    insecure=""
+    [ "$$REACH_RPC_TLS_REJECT_UNVERIFIED" = "0" ] && insecure="-k"
+
     # Be patient while rpc-server comes online...
     i=0
     s=0
     while [ "$$i" -lt $t' ]; do
       sleep 1
       i=$$((i+1))
-      s=$$(curl \
+      # Other users of this computer can read arguments, so the key is not one
+      s=$$(env | sed -n 's/^REACH_RPC_KEY=/X-API-Key: /p' | curl \
         --http1.1 \
-        -sk \
+        -s $$insecure \
         -o /dev/null \
         -w '%{http_code}' \
-        -H "X-API-Key: $$REACH_RPC_KEY" \
+        -H @- \
         -X POST \
         "https://$rpcServer'':$rpcPort/health" || :)
 
@@ -1459,6 +1488,8 @@ rpcServerAwait = command "rpc-server-await" $ info f d
 
       if [ ! "$$s" -eq 200 ]; then
         echo "RPC server returned HTTP $$s after $$i seconds."
+        [ "$$s" -eq 0 ] && [ -z "$$insecure" ] \
+          && echo "To allow its development certificate, set REACH_RPC_TLS_REJECT_UNVERIFIED=0."
         exit 1
       fi
     |]

@@ -1118,9 +1118,9 @@ function envDefaultsALGO(env: Partial<ProviderEnv>): ProviderEnv {
 };
 
 async function makeProviderByEnv(env: Partial<ProviderEnv>): Promise<Provider> {
-  debug(`makeProviderByEnv`, env);
+  // `env` can be all of `process.env`, so it must not be logged
   const fullEnv = envDefaultsALGO(env);
-  debug(`makeProviderByEnv defaulted`, fullEnv);
+  debug(`makeProviderByEnv defaulted`, { ...fullEnv, ALGO_TOKEN: '<secret>', ALGO_INDEXER_TOKEN: '<secret>' });
   const [algod_bc, algodClient] = await waitAlgodClientFromEnv(fullEnv);
   const [indexer_bc, indexer] = await waitIndexerFromEnv(fullEnv);
   const isIsolatedNetwork = truthyEnv(fullEnv.REACH_ISOLATED_NETWORK);
