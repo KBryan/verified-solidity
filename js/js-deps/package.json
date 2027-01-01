@@ -39,6 +39,11 @@
     "wait-port": "^0.2.9",
     "url-parse": "^1.5.10"
   },
+  "overrides": {
+    "@ethersproject/providers": {
+      "ws": "^8.23.4"
+    }
+  },
   "author": "reach.sh",
   "license": "Apache-2.0"
 }
