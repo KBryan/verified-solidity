@@ -66,6 +66,7 @@ fi
 # Whether a command could replace this script. The published image is
 # upstream's: it installs the script from docs.reach.sh, which sends telemetry.
 replaces_script () {
+  while [ "${1#-}" != "$1" ]; do shift; done # Options, such as --disable-reporting
   cmd="$1"
   [ "$#" -gt 0 ] && shift
   case "$cmd" in
@@ -85,7 +86,38 @@ replaces_script () {
   [ -z "$report" ]
 }
 
+# Whether a command would run upstream's RPC server for a live network. Anyone
+# who can reach the port of that server can stop it, without the key. Upstream's
+# last version is 0.1.13, so later ones are this fork's.
+runs_upstream_rpc_live () {
+  while [ "${1#-}" != "$1" ]; do shift; done
+  case "$1:$REACH_CONNECTOR_MODE" in
+    rpc-server:*-live|rpc-run:*-live) : ;;
+    *) return 1 ;;
+  esac
+  case "${REACH_VERSION#v}" in
+    0.0.*|0.1.0*|0.1.[1-9]|0.1.1[0-3]) return 0 ;;
+    [0-9]*.[0-9]*.[0-9]*) return 1 ;;
+    *) return 0 ;; # Not a whole version, which means 0.1.13
+  esac
+}
+
 run_d () {
+  if runs_upstream_rpc_live "$@"; then
+    {
+      echo "\`reach $*\` is disabled for $REACH_CONNECTOR_MODE: it would run upstream's RPC server."
+      echo
+      echo "Anyone who can reach the port of that server can stop it, without REACH_RPC_KEY."
+      echo
+      echo "This fork's server does not have this mistake. To use it, build its Docker images:"
+      echo " $ git clone https://github.com/KBryan/verified-solidity"
+      echo " $ cd verified-solidity && make"
+      echo
+      echo "Then set REACH_VERSION to the version in the file VERSION, as MAJOR.MINOR.PATCH."
+    } >&2
+    return 1
+  fi
+
   REACH_HS="$(cd "$(dirname "$0")" && pwd)/hs"
   export REACH_DIR_EMBED="${REACH_DIR_EMBED:-"$(cd "$(dirname "$0")" && pwd)/hs/app/reach/embed"}"
   export REACH_STACK_YAML="${REACH_STACK_YAML:-"$(cd "$(dirname "$0")" && pwd)/hs/stack.yaml"}"
