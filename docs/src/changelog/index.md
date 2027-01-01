@@ -4,6 +4,26 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
+These changes correct security mistakes in the RPC server, in the commands that start it, and in its clients.
+The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
+
++ 2027/01/01: Anyone who could reach the port of the RPC server could stop it, without the API key, with one request over HTTP/2.
+  The server now accepts only HTTP/1.1, which every client uses.
++ 2027/01/01: If a request failed, the RPC server repeated it in its answer, and the Go client printed that.
+  So a private key or a mnemonic phrase could end up in a log.
+  The answer now has only a message.
+  With `{!cmd} REACH_DEBUG`, the server and its clients no longer print the arguments of `{!js} newAccountFromSecret`, `{!js} newAccountFromMnemonic` and `{!js} setProviderByEnv`, and the standard library no longer prints the environment or the tokens of an Algorand node.
++ 2027/01/01: On a live network, `{!cmd} reach rpc-server` and `{!cmd} reach rpc-run` no longer start with the development key or certificate, which are public.
+  The `{!cmd} reach` script does not start the RPC server of the original Reach on a live network at all.
+  See [`reach rpc-server`](##ref-usage-rpc-server).
++ 2027/01/01: `{!cmd} reach rpc-run` showed the API key to other users of the computer, in the arguments of `curl`, and printed it with `{!cmd} REACH_DEBUG`.
+  It no longer does.
+  If you set `{!cmd} REACH_RPC_TLS_REJECT_UNVERIFIED` to `1`, it now also checks the certificate of the server before it sends the key.
++ 2027/01/01: If the JavaScript RPC client was told not to verify the certificate of the server, no other connection of the program was verified either.
+  Now that holds only for its own requests.
+
 ## 0.1.24: 2027/01
 
 With this version, two kinds of programs that stopped the compiler with an internal error get an error that says what is wrong, and where.

@@ -216,6 +216,12 @@ scripts/check-verum-regressions.py
 # Check which program `reach run` compiles, without running it (no Docker needed)
 scripts/check-reach-run.sh
 
+# Check what `reach rpc-server` and `reach rpc-run` refuse on a live network, and that they hide the API key (no Docker needed)
+scripts/check-reach-rpc.sh
+
+# Check that nobody can stop the RPC server without its key, and that it and its JavaScript client print no secret (needs npm)
+scripts/check-rpc-server.mjs
+
 # Give Solidity versions of the mistakes Verum rejects to slither and SMTChecker (needs slither 0.11.6)
 scripts/check-verum-solidity-tools.py
 
