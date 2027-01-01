@@ -1,0 +1,9 @@
+verum 0.1
+// `x or c` was `x`, for a number `x`.
+fn f(x: UInt) -> Bool = x or false
+assert(f(0))
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { }
+  A publishes () { }
+}

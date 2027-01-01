@@ -1,0 +1,16 @@
+verum 0.1
+// A `loop` runs while a Bool holds.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { go: () -> () }
+  A publishes () {
+    loop (n = 1)
+      invariant balance() == 0
+      while n {
+        at A { interact.go() }
+        A publishes () {
+          next 0
+        }
+      }
+  }
+}

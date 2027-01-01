@@ -1,0 +1,9 @@
+verum 0.1
+// A number is not a condition: `f(0)` was proved to be 10.
+fn f(x: UInt) -> UInt = if x { 10 } else { 20 }
+assert(f(0) == 10)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { }
+  A publishes () { }
+}

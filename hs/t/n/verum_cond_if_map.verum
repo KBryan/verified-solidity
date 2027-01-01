@@ -1,0 +1,15 @@
+verum 0.1
+// `if` on a Maybe took the first branch, whatever the map held.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { gift: UInt }
+  api Guest by anyone { claim: () -> () }
+  at Owner { let gift = reveal(interact.gift) }
+  Owner publishes gift paying gift {
+    let vip = Map.new(Bool)
+  }
+  call Guest.claim() as k {
+    if vip[this] { transfer gift to this } else { transfer gift to Owner }
+    k(())
+  }
+}
