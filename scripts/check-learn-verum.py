@@ -42,7 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = ROOT / "docs" / "Learn-Verum.html"
 # Raise this when the guide gets more programs. Do not lower it for a pass.
-MINIMUM = 88
+MINIMUM = 90
 SITE = "https://kbryan.github.io/verified-solidity/"
 REPO = re.compile(r"https://github\.com/KBryan/verified-solidity/(blob|tree)/main/([^#?]+)(#.*)?$")
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}

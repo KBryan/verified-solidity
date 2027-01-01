@@ -357,6 +357,9 @@ Reach's step builders (`.publish`, `.pay`, `.only`, `.timeout` and the rest), `c
 | `RW0007` | Warning: money can get stuck |
 | `RW0008` | Warning: your Z3 or solc is not the version that the compiler is tested with |
 | `RETH0002` | The contract is too large to deploy on Ethereum. Remove views and events that nobody uses, or merge similar API functions |
+| `RE0131` | Two functions have the same name and arguments in the ABI. Change a name that you gave with `as` |
+| `RETH0003` | A name given with `as` is one that Solidity doesn’t accept, or that the contract uses for something else |
+| `RETH0004` | Two functions have different names and the same selector, the first four bytes of the hash, so a call couldn’t tell them apart. Change one of the names |
 | `REP0001` | A view is set where nobody could ever see it, for example inside a `reduce` case |
 
 A program with a syntax or type error gives a message that says what to write instead. [The website](https://kbryan.github.io/verified-solidity/#errors-messages) lists them.
