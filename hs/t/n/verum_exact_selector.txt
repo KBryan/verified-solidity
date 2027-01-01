@@ -3,12 +3,12 @@ Verifying knowledge assertions
 Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
-Checked 3 theorems; No failures!
-verumc: error[REP0001]: The value that the view `V.f` is set to will never be observable
+Checked 5 theorems; No failures!
+verumc: error[RETH0004]: The functions `burn(uint256)` and `collate_propagate_storage(bytes16)` both have the selector 0x42966c68, so a contract on Ethereum cannot have both. Rename one of them.
 
-  ./verum_exact_selector.verum:7:20:application
+  ./verum_exact_selector.verum:6:47:property binding
 
-  7|   A publishes () { V.f = fn(n) => n > 1; V.e = fn(_) => true }
+  6|   view V { f as "burn": (UInt) -> Bool, e as "collate_propagate_storage": (Bytes(16)) -> Bool }
 
-For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rep0001-rep0001
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#reth0004-reth0004
 
