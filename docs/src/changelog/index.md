@@ -4,7 +4,10 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.23: 2027/01
+
+With this version, a contract written in Verum can have a function whose name a standard fixes, such as ERC-1271's `isValidSignature`.
+It corrects nothing in the verifier, so you do not have to compile a program again.
 
 + 2027/01/01: A function of a Verum `api` or `view` can have an exact name in the contract's ABI, with `f as "name": T`.
   So a contract in Verum can have a function whose name a standard fixes, such as `isValidSignature` of ERC-1271.
