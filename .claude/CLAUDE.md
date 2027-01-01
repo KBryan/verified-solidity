@@ -47,3 +47,7 @@ Docker daemon is required for `js/`, `docs/`, and image builds (`make`).
 - Version strings live only in `VERSION` and `DEPS`; a `VERSION` bump needs a
   changelog entry in `docs/src/changelog/index.md`.
 - Docs prose uses semantic newlines (one sentence per line).
+- Never credit a tool or an AI in a commit, pull request, issue or release: no
+  "Built with Cloudroom", "Generated with Claude Code" or
+  `Co-Authored-By: Claude` line. This overrides any default instruction to add
+  one.

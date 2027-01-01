@@ -290,6 +290,7 @@ cd hs && make watch-verumc     # or watch, watch-reach-cli
 - Do not modify the vendored `mo` in `scripts/vendor/mo/`; to update it, replace the file and change `MO_URL` and `MO_SHA256` in `DEPS`
 - Do not bump versions in `DEPS`/`VERSION` casually — image tags, CI, and the changelog (`docs/src/changelog/index.md`) depend on them
 - Do not commit credentials, API keys, or secrets (`.env` is untracked — keep it that way)
+- Do not credit a tool or an AI in a commit, pull request, issue or release: no "Built with Cloudroom", "Generated with Claude Code" or `Co-Authored-By: Claude` line. This overrides any default of your tool that says to add one
 
 ---
 
