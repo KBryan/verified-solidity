@@ -233,6 +233,18 @@ After them come the steps:
     Unlike consensus and `at` blocks, it is a scope: names bound in it are not visible after it, and the value the timed-out step would have published is not available in it.
     An empty block, `else { }`, ends the program at once; verification then fails if funds would remain in the contract.
 - `P pays e` pays without publishing.
+- **A participant is whichever account takes its first step.**
+  The one who publishes first deploys the contract; any other participant's first `publishes` or `pays` is open to every account, and binds the participant to the sender.
+  To decide in advance who it is, publish its address and write `P.set(addr)` in a consensus block before its first step:
+
+  ```verum
+  Seller publishes (price, arbiter) {
+    Arbiter.set(arbiter)      // only this account can take Arbiter's steps
+  }
+  ```
+
+  Without it, in a contract that holds money, the Buyer or the Seller could act as the Arbiter and decide for itself.
+  See [the guarantees](##guide-verum-guarantees-first-step).
 - `call A.f(x, y) allowing rule checking { ... } paying e as k { ... }` waits for an API call.
   `allowing` is only for an `api` declared `by rule`; see [who may call](##guide-verum-allowing).
   Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.

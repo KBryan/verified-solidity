@@ -41,7 +41,7 @@ Its [README](@{REPO}/tree/main/examples/verum#readme) says what each one proves,
 ### Larger programs
 
 + `examples/escrow-verum`: the one-shot escrow from the getting-started guide; `examples/escrow-verum-algo` is the same program for Algorand.
-+ `examples/arbiter-escrow-verum`: an arbiter releases, refunds or splits a payment, with a data type for the decision and a refinement type for the seller's share.
++ `examples/arbiter-escrow-verum`: an arbiter that the seller names releases, refunds or splits a payment before a deadline, with a data type for the decision and a refinement type for the seller's share.
 + `examples/fee-splitter-verum`: forwards payments less a fee in basis points.
 + `examples/sale-verum`: a seller can withdraw an offer until a buyer pays, which is a `fork`; the buyer then keeps the item, asks for a discount or returns it before a deadline.
   The arithmetic is in a Verum library with refinement types, and a Foundry test checks who is paid.
