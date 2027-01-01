@@ -175,7 +175,9 @@
   {
    "id": "truncating-cast",
    "area": "Narrowing conversions",
-   "commits": [],
+   "commits": [
+    "705609b"
+   ],
    "property": "A truncating cast `UInt(w, true)` is taken to be `w` modulo `UInt.max + 1`: it keeps only a value that fits, and shows neither that one fits nor anything that would follow.",
    "cases": [
     {
@@ -193,7 +195,9 @@
      "outcome": "success"
     }
    ],
-   "pulls": []
+   "pulls": [
+    285
+   ]
   },
   {
    "id": "reduce-order",
