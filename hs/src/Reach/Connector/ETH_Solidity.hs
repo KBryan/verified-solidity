@@ -430,7 +430,13 @@ data SolCtxt = SolCtxt
   , -- | The `immutable` of each address that is read, and its definition. One
     -- declaration may be used for several types, and each has to be tried.
     ctxt_evmReads :: IORef (M.Map (DLEvmRead, DLType) (Doc, Doc))
+  , -- | Where the program has what is being emitted, for an error in its type
+    ctxt_at :: SrcLoc
   }
+
+-- | Emit something that the program has at this place.
+emitAt :: SrcLoc -> App a -> App a
+emitAt at = local (\e -> e {ctxt_at = at})
 
 instance HasCounter SolCtxt where
   getCounter = ctxt_varidx
@@ -1821,7 +1827,7 @@ solScat m k = (<>) <$> solS m <*> solS k
 instance SolStmts DLTail where
   solS = \case
     DT_Return _ -> return []
-    DT_Com m k -> solScat m k
+    DT_Com m k -> (<>) <$> emitAt (srclocOf m) (solS m) <*> solS k
 
 -- | The frame `_f` holds a function's memory variables, one word per field.
 -- `_F memory _f;` would have Solidity allocate and zero a new object for
@@ -1835,7 +1841,7 @@ instance SolStmts DLTail where
 -- is read without allocating.
 solFrame :: S.Set DLVar -> App (Docs, Docs)
 solFrame sim = do
-  let mk_field dv@(DLVar _ _ t _) = (,) (solRawVar dv) <$> (solType t)
+  let mk_field dv@(DLVar _ _ t _) = (,) (solRawVar dv) <$> emitAt (srclocOf dv) (solType t)
   i <- allocVarIdx
   let dvs = S.elems sim
   fs <- mapM mk_field dvs
@@ -2062,6 +2068,9 @@ solDefineType t = case t of
   T_Null -> base
   T_Bool -> base
   T_UInt _ -> base
+  T_Bytes 0 -> do
+    at <- asks ctxt_at
+    expect_thrown at errEmptyBytes
   T_Bytes sz
     | sz <= byteChunkSize -> base
     | otherwise -> do
@@ -2181,7 +2190,21 @@ baseTypes =
     , (T_Contract, "address")
     , (T_Token, "address")
     ]
-      <> map (\sz -> (T_Bytes sz, "bytes" <> pretty sz)) [0 .. byteChunkSize]
+      <> map (\sz -> (T_Bytes sz, "bytes" <> pretty sz)) [1 .. byteChunkSize]
+
+errEmptyBytes :: EthError
+errEmptyBytes = Err_SolUnsupported "values of the type `Bytes(0)`, which an empty string has too"
+
+-- | Solidity has no `bytes0`. `solDefineType` refuses it wherever it is needed,
+-- but it does not know where the type of a function or a map is from.
+refuseEmptyBytes :: SrcLoc -> [DLType] -> App ()
+refuseEmptyBytes at ts = when (any hasEmpty ts) $ expect_thrown at errEmptyBytes
+  where
+    hasEmpty = \case
+      T_Bytes 0 -> True
+      -- This is a `bool`, whatever the type of its elements.
+      T_Array _ 0 -> False
+      t -> any (hasEmpty . snd) $ solFields t
 
 -- | The type that `solType` gives, as it is written in the signature of a
 -- function: with the fields of a struct and not its name.
@@ -2347,7 +2370,7 @@ createMem defs = do
 
 instance SolStmts CLStmt where
   solS = \case
-    CLDL m -> solS m
+    CLDL m -> emitAt (srclocOf m) $ solS m
     CLBindSpecial _ lv sp ->
       case lv of
         DLV_Eff -> return []
@@ -2508,7 +2531,7 @@ instance SolStmts FunX where
     return $ frameDefn <> solFunctionLike fx_sfl fx_args (fx_extra <> body)
 
 instance SolStmts IntX where
-  solS (IntX (name, CLIntFun {..})) = do
+  solS (IntX (name, CLIntFun {..})) = emitAt (clf_at cif_fun) $ do
     let CLFun {..} = cif_fun
     let fx_tail = clf_tail
     let name' = pclv name
@@ -2528,7 +2551,7 @@ instance SolStmts IntX where
     solS $ FunX {..}
 
 instance SolStmts ExtX where
-  solS (ExtX ((CLSym name _ _), CLExtFun {..})) = do
+  solS (ExtX ((CLSym name _ _), CLExtFun {..})) = emitAt (clf_at cef_fun) $ do
     let CLFun {..} = cef_fun
     let fx_tail = clf_tail
     let name' = pclv name
@@ -2562,6 +2585,11 @@ instance SolStmts ExtX where
 
 instance SolStmts CLProg where
   solS p@(CLProg {..}) = do
+    forM_ clp_defs $ \case
+      CLD_Map {..} -> refuseEmptyBytes cldm_at [cldm_kt, cldm_ty]
+      _ -> return ()
+    forM_ (M.toAscList clp_api) $ \(CLSym _ dom rng, d) ->
+      refuseEmptyBytes (clf_at $ cef_fun d) $ rng : dom
     defs <- solSM DefX clp_defs
     mem <- createMem clp_defs
     funs <- solSM IntX clp_funs
@@ -2596,6 +2624,7 @@ solProg p = do
   ctxt_outputs <- newIORef mempty
   ctxt_which_msg <- newIORef mempty
   let ctxt_varidx = getCounter p
+  let ctxt_at = srcloc_builtin
   -- There is no `fallback`, so a call to an unknown function reverts.
   (p', viewCheck, lock) <- flip runReaderT (SolCtxt {..}) $ do
     d <- solS p

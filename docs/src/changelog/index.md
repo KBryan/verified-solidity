@@ -8,6 +8,8 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 + 2027/01/01: The names `fixed`, `ufixed` and `Memory`, and `_F` or `array_set` with a number after it, cannot be the name of a function in a contract on Ethereum.
   They now give the error @{seclink("RETH0003")}, and no longer one that says that the compiler has a mistake.
++ 2027/01/01: On Ethereum, a program with a value of the type `{!rsh} Bytes(0)`, which Solidity does not have, gives the error @{seclink("RETH0001")}, which says where it is.
+  Before, the compiler said that it had a mistake.
 
 ## 0.1.23: 2027/01
 
