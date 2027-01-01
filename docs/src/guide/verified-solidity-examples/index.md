@@ -154,7 +154,7 @@ From the repository root, with the compiler built:
 $ scripts/check-verified-examples.sh
 ```
 
-It compiles each example above that has no Foundry test with `reachc --sol`, fails unless `verify.json` reports full verification, and builds the emitted Solidity with the pinned solc.
+It compiles each example above that has no Foundry test with `verumc --sol`, fails unless `verify.json` reports full verification, and builds the emitted Solidity with the pinned solc.
 Pass example names to check only those.
 The examples with Foundry tests are deployed by CI as well; to run one locally, run `make` in its directory.
 

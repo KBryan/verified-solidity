@@ -1,6 +1,6 @@
-# Versions of reachc that this action installs, and the SHA-256 of the
+# Versions of verumc that this action installs, and the SHA-256 of the
 # install.sh of each release. The last one is the default.
 # Leave out versions that can accept a false claim about a program in Solidity,
 # or emit a contract that does something else than the program:
 # docs/src/changelog/index.md says which those are.
-0.1.21 ee20b4f74c9aaff110bb214947251cde6056589f68094df23d63d2662bac3966
+0.1.22 d7d7ddcd9046cc64dcdd34933b1fba43586befbf9bf3be2532d39c7e9e77b9e3

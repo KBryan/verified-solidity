@@ -36,10 +36,10 @@ sh install.sh
 **Screen:** the output ends like this, with your home directory:
 
 ```
-Installed reachc 0.1.16 (c4e3335ef917ccd197d71aae38faea912cd50a22) - Reach compiler, z3 4.12.5 and solc 0.8.26 in /Users/you/.local/share/reachc/0.1.16
+Installed verumc 0.1.22 (4da32f5706e316885290aaea6cbc43da2a8ecc59) - Verum compiler, z3 4.12.5 and solc 0.8.26 in /Users/you/.local/share/verumc/0.1.22
 Add this line to your shell's profile, such as ~/.profile or ~/.zshrc:
   export PATH="/Users/you/.local/bin:$PATH"
-To verify a program: reach-sol index.verum
+To verify a program: verumc --sol index.verum
 ```
 
 ## 3. Put it on your PATH
@@ -65,16 +65,16 @@ On-screen note: "bash: use ~/.bashrc".
 **Screen:** type:
 
 ```sh
-reachc --version
+verumc --version
 ```
 
 ```
-reachc 0.1.16 (c4e3335ef917ccd197d71aae38faea912cd50a22) - Reach compiler
+verumc 0.1.22 (4da32f5706e316885290aaea6cbc43da2a8ecc59) - Verum compiler
 ```
 
 > If you see a version number, you are done. Yours may be newer than mine.
 > It says Reach because Verum is built on the Reach compiler.
-> There are two commands. `reachc` is the compiler, and `reach-sol` runs it to produce verified Solidity. That second one is the one we will use.
+> There is one command, `verumc`. With `--sol`, it produces verified Solidity. That is how we will use it.
 
 **Screen:** end card.
 
@@ -85,4 +85,4 @@ reachc 0.1.16 (c4e3335ef917ccd197d71aae38faea912cd50a22) - Reach compiler
 - Build from source: `https://github.com/KBryan/verified-solidity/blob/main/docs/src/guide/verified-solidity-start/index.md`
 - Releases: `https://github.com/KBryan/verified-solidity/releases`.
   Watch them: the compiler does not look for updates, and a release can fix a mistake in the verifier.
-- To uninstall, delete `~/.local/share/reachc`, `~/.local/bin/reachc` and `~/.local/bin/reach-sol`.
+- To uninstall, delete `~/.local/share/verumc` and `~/.local/bin/verumc`.

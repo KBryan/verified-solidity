@@ -16,10 +16,10 @@ Each step's program is in the repository, in `examples/rps-1-setup-verum` throug
 Compile one from the repository root with:
 
 ```cmd
-$ reachc examples/rps-1-setup-verum/index.verum
+$ verumc examples/rps-1-setup-verum/index.verum
 ```
 
-Use `reach-sol` instead of `reachc` to emit verified Solidity; every step verifies under both.
+Use `verumc --sol` to emit verified Solidity; every step verifies with and without it.
 If you built the compiler from source, use `REACH_DOCKER=0 ./reach compile` and `REACH_DOCKER=0 ./reach sol`.
 
 ## {#tut-verum-1} The shape of the game

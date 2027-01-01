@@ -115,7 +115,7 @@ def context():
         "<!-- Made by scripts/make-agent-docs.py from the documentation. Do not edit. -->",
         "# Verum, for an AI agent",
         "Verum (`.verum`) is a small functional language for smart contracts. "
-        "Its compiler, `reach-sol`, writes Solidity only if it proves every claim of the program.",
+        "Its compiler, `verumc --sol`, writes Solidity only if it proves every claim of the program.",
         NOT_COVERED,
         "# How to work", page("docs/src/guide/verum-agents/index.md", known),
         "# Reference", page("docs/src/guide/verum-reference/index.md", known),

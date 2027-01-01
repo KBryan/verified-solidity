@@ -189,11 +189,10 @@ table{border-collapse:collapse;width:100%;margin:18px 0;font-size:16px}th{text-a
 <figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>curl -fsSLO https://github.com/KBryan/verified-solidity/releases/latest/download/install.sh
 sh install.sh
 export PATH="$HOME/.local/bin:$PATH"</code></pre></figure>
-<p>Add the last line to your shell's profile. The script installs <code>reachc</code>, the compiler, and <code>reach-sol</code>, which runs it to emit verified Solidity. It brings its own Z3 and <code>solc</code>, checks every download against a checksum, and never asks for <code>sudo</code>.</p>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reachc --version</code></pre></figure>
+<p>Add the last line to your shell's profile. The script installs <code>verumc</code>, the compiler, which emits verified Solidity if you give it <code>--sol</code>. It brings its own Z3 and <code>solc</code>, checks every download against a checksum, and never asks for <code>sudo</code>.</p>
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>verumc --version</code></pre></figure>
 <p>On any other system, <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/guide/verified-solidity-start/index.md">build from source</a>.</p>
 <blockquote>
-<p>The compiler is called <code>reachc</code> because Verum lowers to <a href="https://github.com/reach-sh/reach-lang">Reach</a>, and Reach's verifier does the proving. You don't need to know Reach to use Verum.</p>
 </blockquote>
 <h2 id="book-start-hello-verum">Hello, Verum</h2>
 <p>Save this as <code>index.verum</code>:</p>
@@ -209,7 +208,7 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre></figure>
   <i class="k">call</i> <i class="t">Guest</i>.wave() <i class="k">as</i> answer { answer(<i class="n">42</i>) }
 }</code></pre></figure>
 <p>Compile it:</p>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reach-sol index.verum</code></pre></figure>
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>verumc --sol index.verum</code></pre></figure>
 <p>The first line names the language version, and every file needs it. After it comes one <code>protocol</code>, which reads in the order things happen:</p>
 <ul>
 <li><code>participant Host { }</code> is an account that takes part. The first participant to act is the one that deploys.</li>
@@ -731,7 +730,7 @@ export PATH="$HOME/.local/bin:$PATH"</code></pre></figure>
 }</code></pre></figure>
 <p>The body starts in a consensus block and must end with <code>next</code>. This contract ends when the bus is full.</p>
 <blockquote>
-<p><strong>Don't name a limit that you compute from <code>UInt.max</code>.</strong> In compiler 0.1.21, a top-level <code>let MOST = UInt.max / 2</code> can't be used in the <code>checking</code> of an API call: it fails with <code>RAPI0004</code>. Write the expression there instead, <code>check(n &lt;= UInt.max / 2)</code>. A plain number such as <code>let MOST = 1_000</code> works.</p>
+<p><strong>Don't name a limit that you compute from <code>UInt.max</code>.</strong> In compiler 0.1.22, a top-level <code>let MOST = UInt.max / 2</code> can't be used in the <code>checking</code> of an API call: it fails with <code>RAPI0004</code>. Write the expression there instead, <code>check(n &lt;= UInt.max / 2)</code>. A plain number such as <code>let MOST = 1_000</code> works.</p>
 </blockquote><nav class="pn" aria-label="Previous and next"><a href="#book-apis">Previous: APIs and who may call</a><a href="#book-races">Next: Races</a></nav></article></section>
 <section class="view two" id="book-races" data-g="book" data-t="Races"><nav class="side" aria-label="The Verum Book"><details><summary>The Verum Book: all pages</summary><ol><li><a href="#book-start">Getting started</a></li><li><a href="#book-values">Values and functions</a></li><li><a href="#book-types">Types and matching</a></li><li><a href="#book-refinements">Refinement types</a></li><li><a href="#book-protocols">Protocols</a></li><li><a href="#book-apis">APIs and who may call</a></li><li><a href="#book-state">State, loops and invariants</a></li><li><a href="#book-races" aria-current=page>Races</a></li><li><a href="#book-deadlines">Deadlines</a></li><li><a href="#book-secrets">Secrets</a></li><li><a href="#book-maps">Maps and tokens</a></li><li><a href="#book-frontends">Views, events and frontends</a></li><li><a href="#book-modules">Sharing code</a></li><li><a href="#book-verifier">Working with the verifier</a></li><li><a href="#book-shipping">Testing and shipping</a></li><li><a href="#book-project">Project: crowdfunding</a></li></ol></details></nav><article><h1>Races</h1><p class="lede">When any of several things can happen next, list them and let the first one win.</p><h2 id="book-races-reduce-a-race-every-round"><code>reduce</code>: a race every round</h2>
 <p>You have already used one. In a <code>reduce</code>, every case is open at once, and whichever transaction arrives first decides the round. Cases can be API calls, or a participant's own step:</p>
@@ -1146,7 +1145,7 @@ saved[<i class="b">this</i>] = <i class="n">5</i>                        <i clas
 <p>The constructor takes one tuple. It starts with a time check, for which <code>0</code> means none, and then has the values of the first <code>publishes</code>, in order. For the shop that is <code>(0, price, stock)</code>. The fields have no names in the ABI, so read them back through a view after you deploy.</p>
 <p>A payment must be exact: send <code>quantity * price</code> and nothing else.</p>
 <h2 id="book-frontends-writing-a-javascript-frontend">Writing a JavaScript frontend</h2>
-<p><code>reachc index.verum</code> also writes a JavaScript backend for Reach's standard library, <code>@reach-sh/stdlib</code>. A frontend gives each participant the object its interface asks for:</p>
+<p><code>verumc index.verum</code> also writes a JavaScript backend for Reach's standard library, <code>@reach-sh/stdlib</code>. A frontend gives each participant the object its interface asks for:</p>
 <figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>import { loadStdlib } from '@reach-sh/stdlib';
 import * as backend from './build/index.main.mjs';
 const stdlib = loadStdlib(process.env);
@@ -1212,7 +1211,7 @@ contract.p.Merchant({ price: stdlib.parseCurrency(1), stock: 3 });</code></pre><
 <figure class="code frag"><pre tabindex="0"><code><i class="k">import</i> <i class="s">"helpers.rsh"</i> (triple)</code></pre></figure>
 <p>Use this for things Verum doesn't cover yet, such as deploying another contract, or sending ether with a call to one. None of Verum's refusals apply inside such a file. It can contain <code>assume</code>, for example, which claims something without proof. Review these files with more care than the rest.</p>
 <p>If you don't need such files, compile with <code>--verum-only</code>:</p>
-<figure class="code frag"><pre tabindex="0"><code>reach-sol --verum-only index.verum</code></pre></figure>
+<figure class="code frag"><pre tabindex="0"><code>verumc --sol --verum-only index.verum</code></pre></figure>
 <p>It refuses the import above with <code>RP0015</code>, also when another file that you import makes it. Verum's rules then hold for the whole program, and not only for the file you are reading. It doesn't look at the standard library, which is part of the compiler, or at Solidity that the program deploys with <code>ContractCode</code>. The program can still be wrong.</p>
 <p>For precompiles and opcodes that <code>solc</code> 0.8.26 doesn't know, you don't need Reach. <code>Contract.evmRead</code> reads from them directly: P-256 signatures, <code>CLZ</code>, blob hashes and beacon roots. The <a href="https://github.com/KBryan/verified-solidity/tree/main/examples/evm-features-verum"><code>evm-features-verum</code></a> example has tested declarations to copy.</p><nav class="pn" aria-label="Previous and next"><a href="#book-frontends">Previous: Views, events and frontends</a><a href="#book-verifier">Next: Working with the verifier</a></nav></article></section>
 <section class="view two" id="book-verifier" data-g="book" data-t="Working with the verifier"><nav class="side" aria-label="The Verum Book"><details><summary>The Verum Book: all pages</summary><ol><li><a href="#book-start">Getting started</a></li><li><a href="#book-values">Values and functions</a></li><li><a href="#book-types">Types and matching</a></li><li><a href="#book-refinements">Refinement types</a></li><li><a href="#book-protocols">Protocols</a></li><li><a href="#book-apis">APIs and who may call</a></li><li><a href="#book-state">State, loops and invariants</a></li><li><a href="#book-races">Races</a></li><li><a href="#book-deadlines">Deadlines</a></li><li><a href="#book-secrets">Secrets</a></li><li><a href="#book-maps">Maps and tokens</a></li><li><a href="#book-frontends">Views, events and frontends</a></li><li><a href="#book-modules">Sharing code</a></li><li><a href="#book-verifier" aria-current=page>Working with the verifier</a></li><li><a href="#book-shipping">Testing and shipping</a></li><li><a href="#book-project">Project: crowdfunding</a></li></ol></details></nav><article><h1>Working with the verifier</h1><p class="lede">How to read a failure, and what to change.</p><h2 id="book-verifier-anatomy-of-a-failure">Anatomy of a failure</h2>
@@ -1302,10 +1301,10 @@ Checked 30 theorems; 6 failures (and 4 omitted repeats) :'(</code></pre></figure
 </table>
 <p>The <a href="#errors">error index</a> has the rest.</p>
 <h2 id="book-verifier-when-the-solver-gives-up">When the solver gives up</h2>
-<p>A claim that the solver can't decide counts as not proved, so the program is refused. It may still be true. Make it easier: split it with an <code>assert</code> halfway, or avoid multiplying two unknown values. Raise the limit with <code>reachc --verify-timeout</code> only after that.</p>
+<p>A claim that the solver can't decide counts as not proved, so the program is refused. It may still be true. Make it easier: split it with an <code>assert</code> halfway, or avoid multiplying two unknown values. Raise the limit with <code>verumc --verify-timeout</code> only after that.</p>
 <h2 id="book-verifier-errors-as-json">Errors as JSON</h2>
 <p>Editors, CI and AI agents can read the same facts from a file:</p>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reach-sol -o out --diagnostics out.json index.verum</code></pre></figure>
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>verumc --sol -o out --diagnostics out.json index.verum</code></pre></figure>
 <p>Read <code>outcome</code> first: <code>success</code>, <code>rejected</code>, <code>undecided</code>, <code>environment_error</code> or <code>internal_error</code>. Each diagnostic has a <code>category</code>, the <code>source</code> line, the <code>obligation</code> that must hold and a <code>counterexample</code>. The <code>suggestion</code> is fixed advice for the category, and nobody has checked it against your program.</p>
 <h2 id="book-verifier-break-it-on-purpose">Break it on purpose</h2>
 <p>"No failures" means that your claims hold. It doesn't mean that you claimed enough. To find out, delete a <code>check</code>, drop a <code>transfer</code>, or swap two accounts, and compile. Each change that still verifies needs an <code>assert</code>, or a test if the property can't be stated.</p><nav class="pn" aria-label="Previous and next"><a href="#book-modules">Previous: Sharing code</a><a href="#book-shipping">Next: Testing and shipping</a></nav></article></section>
@@ -1354,7 +1353,7 @@ Checked 30 theorems; 6 failures (and 4 omitted repeats) :'(</code></pre></figure
   <i class="b">send</i>(app.<i class="t">Anyone</i>.payout(), { from: bob })
   <i class="b">expect</i>(<i class="b">balance</i>(creator) == <i class="n">100</i>, <i class="s">"the creator gets everything"</i>)
 }</code></pre></figure>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reachc --test index.test.verum</code></pre></figure>
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>verumc --test index.test.verum</code></pre></figure>
 <p>With the right contract, both tests pass. With the changed one, the contract still verifies, and a test fails:</p>
 <figure class="code frag"><pre tabindex="0"><code>Verifying index.verum
 index.verum: verified, 443 claims proved
@@ -1368,10 +1367,10 @@ ok    test_the_creator_is_paid_when_it_is_met
 <table class="stack"><thead><tr><th>Function</th><th>Meaning</th></tr></thead><tbody><tr><td><code>account("alice")</code></td><td>An account, which starts with no ether. The same name is always the same account</td></tr><tr><td><code>deploy(P.main, who, { … })</code></td><td><code>who</code> takes the first step, and publishes these values</td></tr><tr><td><code>send(app.Api.f(x), { from: who, pay: n })</code></td><td>Calls an API function, which must accept, and gives its answer. Leave out <code>pay</code> if nothing is paid</td></tr><tr><td><code>publish(app.Bob, { … }, { from: who, pay: n })</code></td><td>A later step of the participant <code>Bob</code>, with the values that it publishes</td></tr><tr><td><code>timeout(app, { from: who })</code></td><td>The step that is possible after a time limit</td></tr><tr><td><code>refused(call, { from: who }, "reason")</code></td><td>The contract must refuse the call, and for this reason</td></tr><tr><td><code>app.View.f(x)</code></td><td>Reads a view</td></tr><tr><td><code>expect(claim, "label")</code></td><td>Fails the test if the claim is false</td></tr><tr><td><code>balance(x)</code></td><td>The ether of an account or a contract</td></tr><tr><td><code>now(), wait(n), waitSecs(n)</code></td><td>The block number, and moving on by blocks or by seconds</td></tr></tbody></table>
 <p><strong>Always say why a call is refused.</strong> The reason is the message of the <code>check</code>, <code>enforce</code> or other rule that refuses it. If the contract refuses for another reason, the test fails. So a test that a stranger can't withdraw doesn't pass only because the amount was wrong.</p>
 <p>Test <strong>who is paid, whose account changes, and each path to the end</strong>, including the deadlines. Passing tests are examples, and not a proof: they say nothing about the cases that you didn't write.</p>
-<p><strong>A test with parameters runs on random values.</strong> A refinement says which ones the test is for, as in <code>fn test_too_much(n: { n: UInt | n &gt; 100 })</code>. Each test gets 256 sets of values, the same ones on each run. For 1,000 others, run <code>reachc --test index.test.verum --runs 1000 --seed 2</code>.</p>
+<p><strong>A test with parameters runs on random values.</strong> A refinement says which ones the test is for, as in <code>fn test_too_much(n: { n: UInt | n &gt; 100 })</code>. Each test gets 256 sets of values, the same ones on each run. For 1,000 others, run <code>verumc --test index.test.verum --runs 1000 --seed 2</code>.</p>
 <p>The <a href="https://github.com/KBryan/verified-solidity/blob/main/examples/spending-limit-verum/index.test.verum">tests of the spending limit</a> are a longer example, with random values. The <a href="https://github.com/KBryan/verified-solidity/blob/main/examples/verum/05-coin-toss/index.test.verum">tests of the coin toss</a> use <code>publish</code> and <code>timeout</code>.</p>
 <h2 id="book-shipping-when-to-use-solidity">When to use Solidity</h2>
-<p>In compiler 0.1.21, tests in Verum can't do everything. Write a Foundry test in Solidity if you need:</p>
+<p>In compiler 0.1.22, tests in Verum can't do everything. Write a Foundry test in Solidity if you need:</p>
 <ul>
 <li>random sequences of calls</li>
 <li>tokens, events, or other contracts, such as a recipient that refuses payment</li>
@@ -1390,14 +1389,14 @@ bytecode_hash = "none"</code></pre></figure>
 <figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>jq '.errors[] | select(.number == 17)' build/index.main.errors.json</code></pre></figure>
 <h2 id="book-shipping-gate-ci-on-the-report">Gate CI on the report</h2>
 <p>Run your tests, and then check the report of the build that you will deploy:</p>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reachc --test index.test.verum
-reach-sol --no-smt-cache index.verum
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>verumc --test index.test.verum
+verumc --sol --no-smt-cache index.verum
 jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
   and (.vr_assumptions | length == 0) and (.vr_cache.enabled | not)' \
   build/index.main.verify.json</code></pre></figure>
 <p><code>vr_assumptions</code> lists where your proof ends and trust begins: calls to other contracts, reads with <code>evmRead</code>, and token payments. If yours isn't empty, drop that condition and review the list by hand. <code>--no-smt-cache</code> keeps the result from resting on answers that somebody else could have written.</p>
 <p>Anyone with your source can repeat the proof from the report:</p>
-<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>reachc --reproduce build/index.main.verify.json</code></pre></figure>
+<figure class="code frag"><button class="copy float" type="button">Copy</button><pre tabindex="0"><code>verumc --reproduce build/index.main.verify.json</code></pre></figure>
 <figure class="code frag"><pre tabindex="0"><code>reproduced: verified, 443 claims</code></pre></figure>
 <h2 id="book-shipping-before-you-deploy">Before you deploy</h2>
 <ul>
@@ -2831,7 +2830,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <i class="b">assert</i>(partOf(<i class="n">200</i>, <i class="n">250</i>) == <i class="n">5</i>)
 <i class="b">assert</i>(partOf(<i class="n">99</i>, <i class="n">100</i>) == <i class="n">0</i>)
 <i class="b">assert</i>(partOf(<i class="n">99</i>, <i class="t">BPS</i>) == <i class="n">99</i>)</code></pre></figure><nav class="pn" aria-label="Previous and next"><a href="#example-treasury">Previous: Merchant treasury</a><span></span></nav></article></section>
-<section class="view" id="exercises" data-g="exercises" data-t="Exercises"><article><h1>Exercises</h1><p class="lede">Twelve small programs that don’t compile yet. Fixing them takes you through the book, from bindings to maps.</p><p id="prog" role="status"></p><p>Copy a program into <code>index.verum</code>, run <code>reach-sol index.verum</code>, and change it until it verifies. Try to do it without the hint. There is often more than one right answer.</p><section class="exr"><h2 id="exercises-01">No second thoughts</h2><p>Make <code>total</code> compile without changing what it returns.</p><figure class="code"><figcaption><span class="no">Refused</span><span></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
+<section class="view" id="exercises" data-g="exercises" data-t="Exercises"><article><h1>Exercises</h1><p class="lede">Twelve small programs that don’t compile yet. Fixing them takes you through the book, from bindings to maps.</p><p id="prog" role="status"></p><p>Copy a program into <code>index.verum</code>, run <code>verumc --sol index.verum</code>, and change it until it verifies. Try to do it without the hint. There is often more than one right answer.</p><section class="exr"><h2 id="exercises-01">No second thoughts</h2><p>Make <code>total</code> compile without changing what it returns.</p><figure class="code"><figcaption><span class="no">Refused</span><span></span><button class="copy" type="button">Copy</button></figcaption><pre tabindex="0"><code><i class="k">verum</i> <i class="n">0</i>.<i class="n">1</i>
 
 <i class="k">fn</i> total(price: <i class="t">UInt</i>, tax: <i class="t">UInt</i>) -&gt; <i class="t">UInt</i> {
   <i class="k">let</i> sum = price
@@ -3794,13 +3793,13 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 </tr>
 </tbody>
 </table>
-<p><code>at</code>, <code>by</code>, <code>on</code>, <code>to</code>, <code>view</code> and <code>events</code> can be used as names where they aren't syntax. <code>each</code> can't, in compiler 0.1.21: it is a built-in name.</p>
+<p><code>at</code>, <code>by</code>, <code>on</code>, <code>to</code>, <code>view</code> and <code>events</code> can be used as names where they aren't syntax. <code>each</code> can't, in compiler 0.1.22: it is a built-in name.</p>
 <h2 id="reference-known-gaps">Known gaps</h2>
 <ul>
 <li>There is no <code>min</code> or <code>max</code> for two numbers. Write <code>if a &gt; b { a } else { b }</code>.</li>
 <li><code>Map.sum</code> can be called but not proved. Use a <a href="#book-maps">sum that stops at <code>UInt.max</code></a>.</li>
 <li>An imported type can't be used in a <code>participant</code>, <code>api</code>, <code>view</code> or <code>events</code> declaration.</li>
-<li>A top-level <code>let</code> computed from <code>UInt.max</code> can't be used in the <code>checking</code> of an API call (0.1.21). Write the expression there.</li>
+<li>A top-level <code>let</code> computed from <code>UInt.max</code> can't be used in the <code>checking</code> of an API call (0.1.22). Write the expression there.</li>
 </ul></article></section>
 <section class="view" id="guarantees" data-g="guarantees" data-t="What &quot;verified&quot; means"><article><h1>What "verified" means</h1><p class="lede">Exactly which claims are proved, which are checked, and which are yours.</p><h2 id="guarantees-the-short-version">The short version</h2>
 <p>"Verified" means that specific claims were proved about your program. It doesn't mean that the contract is safe, or that it does what you meant.</p>
@@ -3938,6 +3937,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <p><strong>If you compile for Algorand</strong>, versions 0.1.14 to 0.1.18, and maybe earlier ones, have three mistakes that 0.1.19 corrects. The proofs were right, but the contract for Algorand could do something else. The Solidity output isn't affected. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/changelog/index.md">changelog</a> says which programs to check, and how.</p>
 <p><strong>If your program pays with <code>Contract.rawCall</code></strong>, which a Verum program can do only in a <code>.rsh</code> file that it imports, versions 0.1.14 to 0.1.19 have a mistake that 0.1.20 corrects. On Ethereum, whoever sends the transaction could make the contract give the callee too little gas, so that it fails where it should have succeeded. At the gas prices of Osaka, that takes a callee that also relies on the 2,300 gas that the EVM adds to a payment. At those of Amsterdam, the callee can get less than the program asked for. Compile the program again, and replace the contract. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/changelog/index.md">changelog</a> says more.</p>
 <p><strong>If more than one participant can act in your program, or it has an <code>api</code></strong>, versions 0.1.14 to 0.1.20, and maybe earlier ones, have a mistake that 0.1.21 corrects. They could say that an honest participant's step is never refused, when it can be, because they counted what somebody else had checked. The contract always checked each condition, so nobody gets past one. But if your program needs such a step to pay money out, the money can wait for a step that is always refused. Compile the program again. If it is now refused, the message names the claim that nobody had proved. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/changelog/index.md">changelog</a> says more.</p>
+<p><strong>If your program uses <code>didPublish</code>, or imports a <code>.rsh</code> file with a <code>ParticipantClass</code></strong>, versions 0.1.14 to 0.1.21, and maybe earlier ones, have two mistakes that 0.1.22 corrects. They took the private values of a class, and the answer of <code>didPublish</code>, to be the same for everybody, so they too could say that an honest participant's step is never refused, when it can be. The contract always checked each condition. Compile the program again. If it is now refused, the message names the claim that nobody had proved. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/changelog/index.md">changelog</a> says more.</p>
 <p>Other mistakes, which also let the verifier prove some false claims, were fixed on 25 and 26 December 2026. If you deployed a contract that an earlier compiler verified, compile its source again. If it no longer verifies, read the failure as a possible bug in the deployed contract. The <a href="https://github.com/KBryan/verified-solidity/blob/main/docs/src/guide/verum-guarantees/index.md">full account</a> is in the repository.</p>
 <h2 id="guarantees-going-deeper">Going deeper</h2>
 <ul>
@@ -3956,19 +3956,15 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 </thead>
 <tbody>
 <tr>
-<td><code>reach-sol index.verum</code></td>
+<td><code>verumc --sol index.verum</code></td>
 <td>Verifies, and writes Solidity, ABI, error table and report to <code>build/</code></td>
 </tr>
 <tr>
-<td><code>reachc index.verum</code></td>
+<td><code>verumc index.verum</code></td>
 <td>Verifies, and writes the backend for a JavaScript frontend</td>
 </tr>
 <tr>
-<td><code>reachc --sol index.verum</code></td>
-<td>The same as <code>reach-sol</code>, which also checks the versions of Z3 and <code>solc</code></td>
-</tr>
-<tr>
-<td><code>reachc --reproduce REPORT</code></td>
+<td><code>verumc --reproduce REPORT</code></td>
 <td>Verifies again from a report, and compares</td>
 </tr>
 </tbody>
@@ -4004,15 +4000,15 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 </tr>
 <tr>
 <td><code>--verify-fail-once</code></td>
-<td>Stop at the first failure (<code>reachc</code> only)</td>
+<td>Stop at the first failure</td>
 </tr>
 <tr>
 <td><code>--verify-timeout MS</code></td>
-<td>Time limit for each claim, 120000 by default (<code>reachc</code> only)</td>
+<td>Time limit for each claim, 120000 by default</td>
 </tr>
 <tr>
 <td><code>--companion-check LEVEL</code></td>
-<td>How strictly to check hand-written Solidity that you import: <code>require</code>, <code>warn</code> or <code>off</code> (<code>reachc</code> only)</td>
+<td>How strictly to check hand-written Solidity that you import: <code>require</code>, <code>warn</code> or <code>off</code></td>
 </tr>
 </tbody>
 </table>
@@ -4231,7 +4227,7 @@ jq -e '.vr_verified and .vr_verifyArithmetic and .vr_theoremCount &gt; 0
 <section class="view" id="agents" data-g="agents" data-t="Writing Verum with an AI agent"><article><h1>Writing Verum with an AI agent</h1><p class="lede">A verifier is a good partner for an agent, as long as the agent can't cheat it.</p><h2 id="agents-the-cycle">The cycle</h2>
 <ol>
 <li>Write the requirement as <code>check</code>, <code>assert</code>, <code>invariant</code> and <code>unknowable</code>, before the steps that must satisfy it.</li>
-<li>Compile: <code>reach-sol --verum-only -o out --diagnostics out.json index.verum</code>. Leave out <code>--verum-only</code> only if the program needs an <code>.rsh</code> file that a person has reviewed.</li>
+<li>Compile: <code>verumc --sol --verum-only -o out --diagnostics out.json index.verum</code>. Leave out <code>--verum-only</code> only if the program needs an <code>.rsh</code> file that a person has reviewed.</li>
 <li>Read <code>outcome</code> in <code>out.json</code>:
    - <code>success</code>: go to step 5.
    - <code>rejected</code>: go to the line in <code>source</code>. Compare <code>obligation</code> with <code>counterexample</code>, and find out why the program allows those values.

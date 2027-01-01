@@ -3,7 +3,7 @@ src = "build"
 test = "test"
 out = "out"
 
-# As reachc compiles the contract, so that the tests run the same bytecode.
+# As verumc compiles the contract, so that the tests run the same bytecode.
 solc = "0.8.26"
 evm_version = "paris"
 via_ir = true

@@ -49,7 +49,7 @@ The [results, with every miss](https://github.com/KBryan/verified-solidity/tree/
 
 The repository has two treasuries with three owners.
 A payment needs two of them, but in `Bad.sol` the owner who proposes a payment can also approve it.
-You need `reachc` 0.1.16 or later, `z3`, `solc` 0.8.26 or a later 0.8 on your `PATH`, and Foundry's `forge`, `cast` and `anvil`.
+You need `verumc`, `z3`, `solc` 0.8.26 or a later 0.8 on your `PATH`, and Foundry's `forge`, `cast` and `anvil`.
 
 Start a local chain in one terminal, with no options, so that the addresses are those in the example:
 

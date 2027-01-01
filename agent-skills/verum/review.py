@@ -201,7 +201,7 @@ protocol main {
     assert not claims(src) - claims(src.replace('"a, b"', '"other"').replace("// api", "// "))
     out = io.StringIO()
     entry = {"ba_kind": "k", "ba_callee": "c", "ba_at": "a"}
-    report = {"vr_verified": True, "vr_compiler": {"name": "reachc", "version": "1"}, "vr_succeeded": 3, "vr_stuckFunds": [],
+    report = {"vr_verified": True, "vr_compiler": {"name": "verumc", "version": "1"}, "vr_succeeded": 3, "vr_stuckFunds": [],
               "vr_assumptions": [dict(entry, ba_assumed="of a token")], "vr_networkAssumptions": [dict(entry, ba_assumed="of ether")]}
     with contextlib.redirect_stdout(out):
         assert review(src, report, src) == 0 and review(src.replace("x <= n,", "true,"), report, src) == 1

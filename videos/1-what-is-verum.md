@@ -12,7 +12,7 @@
 > It looks fine. It is not.
 > Nothing in it ever sends that money out, so once it is paid in, it is gone for good.
 
-**Screen:** run `reach-sol index.verum`. Highlight the message, then the exit.
+**Screen:** run `verumc --sol index.verum`. Highlight the message, then the exit.
 
 ```
   msg: "balance zero at application exit"

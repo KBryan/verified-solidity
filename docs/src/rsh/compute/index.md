@@ -321,7 +321,7 @@ But, in strict mode, Reach will ensure that this program treats `{!rsh} o` as
 having a single type and detect an error in the program as follows:
 
 ```
-reachc: error: Invalid field access. Expected object, got: Bool
+verumc: error: Invalid field access. Expected object, got: Bool
 ```
 
 The correct way to write a program like this in strict mode is to use `{!rsh} Maybe`. Like this:

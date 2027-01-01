@@ -2,7 +2,7 @@
 
 A Verum program is the contract.
 A *frontend* is the program each participant runs: it supplies the values and functions of the participant's interact interface, sends its transactions, and shows what happens.
-`{!cmd} reachc` compiles a `.verum` file to the same JavaScript backend as a Reach program, `build/index.main.mjs`, so a frontend is written in JavaScript against Reach's standard library, `@reach-sh/stdlib`, exactly as for Reach.
+`{!cmd} verumc` compiles a `.verum` file to the same JavaScript backend as a Reach program, `build/index.main.mjs`, so a frontend is written in JavaScript against Reach's standard library, `@reach-sh/stdlib`, exactly as for Reach.
 This page shows two complete frontends, both run on a local devnet, and how each Verum form appears in JavaScript.
 The [JavaScript frontend reference](##ref-frontends-js) documents every function used here.
 
@@ -46,7 +46,7 @@ load: /examples/rps-5-loop-verum/index.mjs
 md5: 6a3666262e2e3e39c4cdf077025e41ed
 ```
 
-+ Lines 2–4 load the standard library and the backend `{!cmd} reachc` wrote.
++ Lines 2–4 load the standard library and the backend `{!cmd} verumc` wrote.
 + Lines 6–7 make two funded accounts on the devnet.
 + Line 13 gives Alice's account a handle on a new contract, which her first publish deploys.
   Line 14: Bob's account attaches to it, with `ctcAlice.getInfo()`, which resolves once it is deployed.

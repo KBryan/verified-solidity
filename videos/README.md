@@ -14,7 +14,7 @@ Viewers see only one file, `index.verum`, which changes.
 
 ## Before recording
 
-- Use a clean user account or machine for video 2, without `reachc` installed.
+- Use a clean user account or machine for video 2, without `verumc` installed.
 - Work in `~/hello-verum`.
   Some errors print full paths, and the installer prints your home directory, so choose an account name you are happy to show.
 - Use a large font and a terminal at least 100 columns wide, so that lines do not wrap.
@@ -28,6 +28,6 @@ Viewers see only one file, `index.verum`, which changes.
 scripts/check-verum-videos.sh
 ```
 
-It compiles each program with the `reachc` on your `PATH`, and compares the output with the `.txt` file.
+It compiles each program with the `verumc` on your `PATH`, and compares the output with the `.txt` file.
 If the output changed on purpose, run it with `--accept`, then correct the output quoted in the scripts.
 It does not check the installer: rehearse video 2 by hand, and change the version number in it.

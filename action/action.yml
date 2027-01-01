@@ -5,7 +5,7 @@ inputs:
     description: The .verum or .rsh programs, one path or glob on each line. Each must match a file.
     required: true
   version:
-    description: The version of reachc. The default is the newest that this action knows.
+    description: The version of verumc. The default is the newest that this action knows.
     default: ''
   installer-sha256:
     description: The SHA-256 of install.sh of that release. Needed only for a version that action/releases.txt does not have.
@@ -18,12 +18,12 @@ inputs:
     default: 'true'
 outputs:
   version:
-    description: The version of reachc that was used
+    description: The version of verumc that was used
     value: ${{ steps.install.outputs.version }}
 runs:
   using: composite
   steps:
-    - name: Install reachc
+    - name: Install verumc
       id: install
       shell: bash
       env:

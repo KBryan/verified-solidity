@@ -178,7 +178,7 @@ The code that is then on the chain is, byte for byte, what solc makes from the r
 It checks the ABI, the digests, and the limits of EIP-170 and EIP-3860.
 The contracts have no libraries, no immutables, and call no other contract except to pay.
 The arguments of the constructor come after the creation code in the transaction, so they are not in its digest; `contracts.json` has those that were used.
-`reachc` tells solc to append no hash of the metadata, so that the bytecode does not depend on where it was made.
+`verumc` tells solc to append no hash of the metadata, so that the bytecode does not depend on where it was made.
 The assessment that is recorded was made in a fresh clone, in another folder than the ones before it, with the same digests.
 CI makes its own on Linux, and keeps it as `verum-readiness`.
 
@@ -187,13 +187,13 @@ CI makes its own on Linux, and keeps it as `verum-readiness`.
 A program in `.rsh` can deploy other apps, and use contracts in Solidity (companions).
 Verum has neither yet, so for the six contracts the script checks that there are none.
 If there were, each deployed app would have to pass the same checks of its claims, bytecode and size, and `contracts.json` would have to name what it assumes.
-For any output of `reachc --sol`, this says what there is:
+For any output of `verumc --sol`, this says what there is:
 
 ```sh
 scripts/check-mainnet-readiness.py --evidence build/index.main.verify.json
 ```
 
-`reachc` uses its cache of solver answers unless it gets `--no-smt-cache`.
+`verumc` uses its cache of solver answers unless it gets `--no-smt-cache`.
 This says so if the cache was on, and fails if an answer came from it.
 
 | Question of a reviewer | Answered by |
@@ -257,7 +257,7 @@ These block it, in this order.
 
 ### Lean
 
-The [Lean development](../formal/README.md) is about a model, and not about `reachc`.
+The [Lean development](../formal/README.md) is about a model, and not about `verumc`.
 Its functions are read from the production parser, and compared with the contracts on the cases above.
 Four new theorems are about whole histories of a contract, with refused calls among them; two of them are about contracts C and D, as they were transcribed by hand.
 They change nothing about what is proved of a deployed contract.
@@ -288,7 +288,7 @@ These are still open, and each needs a review by a person:
 ## Commands for a reviewer
 
 ```sh
-make -C hs expand hs-build            # then put reachc and verum-interp in PATH
+make -C hs expand hs-build            # then put verumc and verum-interp in PATH
 scripts/check-goldens.py              # all golden and unit tests; needs Docker
 scripts/check-mainnet-readiness.py --self-test
 scripts/check-mainnet-readiness.py out    # out/readiness.json, in about a minute

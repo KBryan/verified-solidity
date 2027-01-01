@@ -20,10 +20,10 @@ $ reach sol index.rsh
 This is equivalent to invoking the compiler directly with the `--sol` flag:
 
 ```cmd
-$ reachc --sol -o build index.rsh
+$ verumc --sol -o build index.rsh
 ```
 
-The `scripts/reach-sol` wrapper does the same and additionally checks that `z3` and `solc` are on your `PATH` at the versions pinned in the repository's `DEPS` file.
+It stops if `z3` or `solc` is not on your `PATH`, warns if one is not the version that it is tested with, and lists the files that it wrote.
 
 In this mode the compiler forces the Ethereum connector regardless of the source's `connectors` option (it is an error if the source explicitly excludes `ETH`), skips the JavaScript backend, and never invokes the Algorand toolchain.
 Because verification runs before code generation and a failure aborts compilation, the emitted Solidity is verified-or-absent by construction.
@@ -144,19 +144,18 @@ $ python3 -c "import json; d = json.load(open('build/index.main.verify.json')); 
 
 ## {#guide-verified-solidity-reproduce} Verifying again from a report
 
-`reachc --reproduce` reads a report, verifies the program again, and says whether the result is the same:
+`verumc --reproduce` reads a report, verifies the program again, and says whether the result is the same:
 
 ```cmd
-$ reachc --reproduce build/index.main.verify.json
+$ verumc --reproduce build/index.main.verify.json
 reproduced: verified, 49 claims
 ```
 
 Run it from the folder that the program was compiled from, or name that folder with `--root DIR`.
-`scripts/reach-sol --reproduce` does the same.
 `-o DIR` also writes the outcome to `reproduction.json` in that folder.
 
-It first compares the digests of the files and the versions of `reachc`, `z3` and `solc` with those in the report.
-Then it runs the same `reachc` in a temporary folder, with the options in the report and without the cache, and compares the two reports.
+It first compares the digests of the files and the versions of `verumc`, `z3` and `solc` with those in the report.
+Then it runs the same `verumc` in a temporary folder, with the options in the report and without the cache, and compares the two reports.
 
 | Exit | Outcome | Meaning |
 |---|---|---|

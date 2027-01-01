@@ -19,7 +19,7 @@ On Ubuntu or Debian, first run `sudo apt install curl git unzip jq`.
 # Foundry, which runs the tests
 curl -fsSL https://foundry.paradigm.xyz | bash
 ~/.foundry/bin/foundryup
-# reach-sol, the Verum compiler, with the z3 and solc that it needs
+# verumc, the Verum compiler, with the z3 and solc that it needs
 curl -fsSLO https://github.com/KBryan/verified-solidity/releases/latest/download/install.sh
 sh install.sh
 export PATH="$HOME/.local/bin:$HOME/.foundry/bin:$PATH"
@@ -50,7 +50,7 @@ machine-readable verification report that drop into standard Ethereum tooling
 (Foundry, Hardhat, ethers, viem). No Docker, no JS runtime, no Algorand
 toolchain required for this path.
 
-To compile a program of your own, run `reach-sol index.verum`.
+To compile a program of your own, run `verumc --sol index.verum`.
 It writes `index.main.sol`, `index.main.abi.json`, `index.main.errors.json` and
 `index.main.verify.json` to `build/`.
 
