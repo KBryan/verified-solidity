@@ -1,4 +1,4 @@
-import { createSecureServer       } from 'http2';
+import { createServer             } from 'https';
 import { randomBytes              } from 'crypto';
 import { readFileSync, existsSync } from 'fs';
 import { resolve                  } from 'path';
@@ -13,6 +13,10 @@ import {
   j2s,
   hasProp,
 } from './shared_impl';
+
+// The arguments of these are secret, a wallet's key or a node's token, so they
+// must not be logged. The clients have the same list.
+const TAKES_SECRET = [ 'newAccountFromSecret', 'newAccountFromMnemonic', 'setProviderByEnv' ];
 
 const withApiKey = () => {
   const key = process.env.REACH_RPC_KEY;
@@ -293,25 +297,27 @@ export const serveRpc = async (backend: any) => {
       token.id(kid).optOut(account.id(accFrom), accTo ? account.id(accTo) : undefined),
   };
 
-  const safely = (f: any) => (req: Request, res: Response) => (async (): Promise<any> => {
+  // If the request has a secret, then its error can have it as well
+  const safely = (f: any, secret: boolean = false) => (req: Request, res: Response) => (async (): Promise<any> => {
     const { was } = kont;
 
     const client =
-      `client ${req.ip}: ${req.method} ${req.originalUrl} ${j2s(req.body)}`;
+      `client ${req.ip}: ${req.method} ${req.originalUrl} ${secret ? '<secret>' : j2s(req.body)}`;
 
     try {
       debug(`Attempting to process request by ${client}`);
       await f(req, res);
 
     } catch (e: any) {
-      debug(`!! Witnessed exception triggered by ${client}:\n  ${e.stack}`);
+      debug(`!! Witnessed exception triggered by ${client}:\n  ${secret ? e.code || e.name : e.stack}`);
 
       const [ s, message ]
         = was.untracked(e) ? [ 404, String(e) ]
         :                    [ 500, 'Unspecified fault' ];
 
       if (!res.headersSent) {
-        res.status(s).json({ message, request: req.body });
+        // Without the request, because clients log this
+        res.status(s).json({ message });
         debug(`!! HTTP ${s}: "${message}" response sent to client`);
       } else {
         res.end();
@@ -324,9 +330,10 @@ export const serveRpc = async (backend: any) => {
     const router = express.Router();
 
     for (const k in obj) {
+      const secret = TAKES_SECRET.includes(k);
       router.post(`/${k}`, safely(async (req: Request, res: Response) => {
         const args = req.body;
-        const lab  = `RPC /${olab}/${k} ${j2s(args)}`;
+        const lab  = `RPC /${olab}/${k} ${secret ? '<secret>' : j2s(args)}`;
         debug(lab);
 
         const ans = typeof obj[k] === 'function'
@@ -337,7 +344,7 @@ export const serveRpc = async (backend: any) => {
         debug(`${lab} ==> ${j2s(ret)}`);
 
         res.json(ret);
-      }));
+      }, secret));
     }
     return router;
   };
@@ -527,17 +534,17 @@ export const serveRpc = async (backend: any) => {
   };
 
   const opts = {
-    allowHTTP1: true,
-    key:        fetchOrFail('REACH_RPC_TLS_KEY', 'private key'),
-    cert:       fetchOrFail('REACH_RPC_TLS_CRT', 'public certificate'),
+    key:  fetchOrFail('REACH_RPC_TLS_KEY', 'private key'),
+    cert: fetchOrFail('REACH_RPC_TLS_CRT', 'public certificate'),
   };
 
   const passphrase = process.env.REACH_RPC_TLS_PASSPHRASE;
   if (passphrase)
     Object.assign(opts, { passphrase });
 
-  // @ts-ignore
-  createSecureServer(opts, app)
+  // Not with `http2`, which Express 4 does not support: one such request would
+  // stop the server, before anything checks the API key
+  createServer(opts, app)
     .listen(process.env.REACH_RPC_PORT, () =>
       debug(`I am alive`));
 };

@@ -1,5 +1,10 @@
-import waitPort from 'wait-port';
-import bent     from 'bent';
+import { request } from 'https';
+import waitPort    from 'wait-port';
+
+// The arguments of these methods are secret, so they must not be printed. The
+// server accepts their names in any case.
+const takesSecret = m =>
+  /newAccountFromSecret|newAccountFromMnemonic|setProviderByEnv/i.test(m);
 
 function truthyEnv(v) {
   if (!v) return false;
@@ -29,17 +34,42 @@ export const mkRPC = async (opts = {}) => {
   const verify  = optOf('verify',  'REACH_RPC_TLS_REJECT_UNVERIFIED', { f:   x => x !== '0' });
 
   if (!verify)
-    process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
+    console.warn([
+      '\n*** Warning! TLS verification disabled! ***\n',
+      ' This is highly insecure in Real Life™ applications and must',
+      ' only be permitted under controlled conditions (such as',
+      ' during development).\n',
+    ].join('\n'));
 
-  const call = bent(`https://${host}:${port}`, `POST`, `json`, 200, {
-    'X-API-Key': key,
-  });
+  // `rejectUnauthorized` is for these requests only. The environment variable
+  // `NODE_TLS_REJECT_UNAUTHORIZED` is for every connection of the process.
+  const call = (m, args) => new Promise((resolve, reject) =>
+    request(`https://${host}:${port}${m}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-API-Key': key },
+      rejectUnauthorized: verify,
+    }, async res => {
+      try {
+        let body = '';
+        res.setEncoding('utf8');
+        for await (const s of res) body += s;
+
+        if (res.statusCode !== 200)
+          throw Object.assign(
+            new Error(`RPC ${m}: ${res.statusCode} ${res.statusMessage}`),
+            { statusCode: res.statusCode });
+
+        resolve(JSON.parse(body));
+      } catch (e) {
+        reject(e);
+      }
+    }).on('error', reject).end(JSON.stringify(args)));
 
   const debug = s =>
     truthyEnv(process.env['REACH_DEBUG']) && console.log(s);
 
   const rpc = async (m, ...args) => {
-    const lab = `RPC ${m} ${JSON.stringify(args)}`
+    const lab = `RPC ${m} ${takesSecret(m) ? '<secret>' : JSON.stringify(args)}`
     debug(`${lab}`);
     const ans = await call(m, args);
     debug(`${lab} ==> ${JSON.stringify(ans)}`);

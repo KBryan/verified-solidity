@@ -6,6 +6,7 @@ import (
   "net"
   "os"
   "reflect"
+  "regexp"
   "strings"
   "time"
   "crypto/tls"
@@ -25,6 +26,10 @@ func please(a interface{}, err error) interface{} {
   dieIf(err)
   return a
 }
+
+// The arguments of these methods are secret, so they must not be printed. The
+// server accepts their names in any case.
+var takesSecret = regexp.MustCompile(`(?i)newAccountFromSecret|newAccountFromMnemonic|setProviderByEnv`)
 
 type sigRpc          = func(string, ...interface{}) interface{}
 type sigRpcCallbacks = func(string, string, map[string]interface{})
@@ -104,7 +109,11 @@ func Mk(mopts ...map[string]string) (sigRpc, sigRpcCallbacks) {
       jargs = string(please(json.Marshal(args)).([]byte))
     }
 
-    lab  := fmt.Sprintf("RPC %s %s\n", m, jargs)
+    shown := jargs
+    if takesSecret.MatchString(m) {
+      shown = "<secret>"
+    }
+    lab  := fmt.Sprintf("RPC %s %s\n", m, shown)
     debug(lab)
 
     uri  := fmt.Sprintf("https://%s:%s%s", host, port, m)
@@ -121,7 +130,10 @@ func Mk(mopts ...map[string]string) (sigRpc, sigRpcCallbacks) {
     res.Body.Close();
 
     if res.StatusCode >= 400 {
-      log.Fatal(fmt.Sprintf("RPC %s %s %s\n", m, res.Status, body))
+      // Older servers repeat the request in the body, with any secret in it
+      var fault struct { Message string }
+      _ = json.Unmarshal(body, &fault)
+      log.Fatal(fmt.Sprintf("RPC %s %s %s\n", m, res.Status, fault.Message))
       os.Exit(1)
     }
 
