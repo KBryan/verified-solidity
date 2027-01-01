@@ -8,8 +8,8 @@ permissions:
 env:
   # The version of verumc, and the SHA-256 of its install.sh. The installer
   # compares everything that it downloads with checksums of its own.
-  VERUM_VERSION: 0.1.23
-  VERUM_INSTALLER_SHA256: e2d6024dee7dd4afdf2ca97924ec3a9b1de0a22d48e3d49cadf4d0642e737997
+  VERUM_VERSION: 0.1.24
+  VERUM_INSTALLER_SHA256: a9b7ca03fdda9f50200dc8a413688cdb5db7b86205144b3f21680e3669d8b652
 
 jobs:
   check:
