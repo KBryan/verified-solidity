@@ -3,12 +3,12 @@ Verifying knowledge assertions
 Verifying for generic connector
   Verifying when ALL participants are honest
   Verifying when NO participants are honest
-Checked 3 theorems; No failures!
-verumc: error[REP0001]: The value that the view `V.f` is set to will never be observable
+Checked 5 theorems; No failures!
+verumc: error[RETH0003]: A function of a contract on Ethereum cannot have the name `mapping`: it is a word of Solidity.
 
-  ./verum_exact_word.verum:7:20:application
+  ./verum_exact_word.verum:6:25:property binding
 
-  7|   A publishes () { V.f = fn(n) => n > 1 }
+  6|   view V { f as "mapping": (UInt) -> Bool }
 
-For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rep0001-rep0001
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#reth0003-reth0003
 

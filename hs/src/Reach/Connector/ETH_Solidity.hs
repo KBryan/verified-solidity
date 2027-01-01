@@ -16,7 +16,7 @@ import Data.Bifunctor (Bifunctor (first))
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as B
 import qualified Data.ByteString.Lazy as LB
-import Data.Char (isAlpha)
+import Data.Char (isAlpha, isDigit)
 import Data.Foldable
 import Data.IORef
 import Data.List (intercalate, intersperse)
@@ -2236,17 +2236,24 @@ solCheckFuns events (CLProg {..}) = void $ foldM one known funs
       let sel = selector s
       let bad = expect_thrown at . Err_SolFunName f
       when (isSolKeyword f) $ bad "it is a word of Solidity"
-      when (f `S.member` solContractNames || f `elem` events || s `S.member` stdlibFuns) $
+      when (isSolContractName f || f `elem` events || s `S.member` stdlibFuns) $
         bad "the contract uses it for something else"
       forM_ (M.lookup sel seen) $ \s' ->
         expect_thrown at $ Err_SolSameSelector s' s sel
       return $ M.insert sel s seen
     selector s = take 8 $ show (hash (B.pack s) :: Digest Keccak_256)
 
--- | What else is declared in the contract
-solContractNames :: S.Set String
-solContractNames =
-  S.fromList [contractId, "ReachError", "current_step", "current_time", "current_svbs", "creation_time", "locked"]
+-- | What else is declared in the contract, apart from names that start with
+-- `_reach`, which a program cannot give. The numbered ones are the structs of
+-- `solFrame` and the functions of `solArraySet`. They are all refused, because
+-- a name must not depend on how the compiler counts.
+isSolContractName :: String -> Bool
+isSolContractName f = f `S.member` names || numbered
+  where
+    names =
+      S.fromList [contractId, show memTy, "ReachError", "current_step", "current_time", "current_svbs", "creation_time", "locked"]
+    numbered = case span (not . isDigit) f of
+      (p, n) -> p `elem` ["_F", "array_set"] && not (null n) && all isDigit n
 
 -- | Words that cannot name a function in Solidity, and four that can, but
 -- that mean something else there.
@@ -2264,7 +2271,7 @@ isSolKeyword f = f `S.member` ws || sized
     ws =
       S.fromList $
         ["fallback", "receive", "super", "this"]
-          <> words "abstract address after alias anonymous apply as assembly auto bool break byte bytes calldata case catch constant constructor continue contract copyof days default define delete do else emit enum ether event external false final for function gwei hex hours if immutable implements import in indexed inline int interface internal is let library macro mapping match memory minutes modifier mutable new null of override partial payable pragma private promise public pure reference relocatable return returns sealed seconds sizeof static storage string struct supports switch throw true try type typedef typeof uint unchecked unicode using var view virtual weeks wei while years"
+          <> words "abstract address after alias anonymous apply as assembly auto bool break byte bytes calldata case catch constant constructor continue contract copyof days default define delete do else emit enum ether event external false final fixed for function gwei hex hours if immutable implements import in indexed inline int interface internal is let library macro mapping match memory minutes modifier mutable new null of override partial payable pragma private promise public pure reference relocatable return returns sealed seconds sizeof static storage string struct supports switch throw true try type typedef typeof ufixed uint unchecked unicode using var view virtual weeks wei while years"
 
 data SMapY = SMapY Doc DLType DLType
 

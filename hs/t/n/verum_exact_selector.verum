@@ -5,4 +5,5 @@ protocol main {
   participant A {  }
   view V { f as "burn": (UInt) -> Bool, e as "collate_propagate_storage": (Bytes(16)) -> Bool }
   A publishes () { V.f = fn(n) => n > 1; V.e = fn(_) => true }
+  A publishes () { }
 }

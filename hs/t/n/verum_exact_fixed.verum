@@ -1,0 +1,9 @@
+verum 0.1
+// A type of Solidity that has no size
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {  }
+  view V { f as "fixed": (UInt) -> Bool }
+  A publishes () { V.f = fn(n) => n > 1 }
+  A publishes () { }
+}

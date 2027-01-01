@@ -1,0 +1,9 @@
+verum 0.1
+// A struct that is in every contract
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {  }
+  view V { f as "Memory": (UInt) -> Bool }
+  A publishes () { V.f = fn(n) => n > 1 }
+  A publishes () { }
+}

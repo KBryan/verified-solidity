@@ -4,6 +4,11 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
++ 2027/01/01: The names `fixed`, `ufixed` and `Memory`, and `_F` or `array_set` with a number after it, cannot be the name of a function in a contract on Ethereum.
+  They now give the error @{seclink("RETH0003")}, and no longer one that says that the compiler has a mistake.
+
 ## 0.1.23: 2027/01
 
 With this version, a contract written in Verum can have a function whose name a standard fixes, such as ERC-1271's `isValidSignature`.

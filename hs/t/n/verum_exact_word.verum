@@ -5,4 +5,5 @@ protocol main {
   participant A {  }
   view V { f as "mapping": (UInt) -> Bool }
   A publishes () { V.f = fn(n) => n > 1 }
+  A publishes () { }
 }

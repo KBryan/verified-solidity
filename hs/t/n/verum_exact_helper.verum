@@ -1,0 +1,9 @@
+verum 0.1
+// The compiler numbers functions of its own like this
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A {  }
+  view V { f as "array_set3": (UInt) -> Bool }
+  A publishes () { V.f = fn(n) => n > 1 }
+  A publishes () { }
+}
