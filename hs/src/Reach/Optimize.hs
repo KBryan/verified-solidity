@@ -805,7 +805,8 @@ type Bounds = (Integer, Maybe Integer)
 -- The bounds of a UInt, from the definitions of the variables it depends on.
 -- They hold in the verifier's model: UInts are non-negative integers no larger
 -- than their maximum, arithmetic is exact (whether it overflows is a separate
--- claim), casts are the identity, a shift right by a literal k divides by 2^k
+-- claim), casts that do not truncate are the identity, a truncating cast keeps
+-- only a value that fits in 2^64 - 1, a shift right by a literal k divides by 2^k
 -- and an and with a mask 2^k - 1 is the remainder mod 2^k. Every connector's
 -- UInt.max is at least 2^64 - 1 (Algorand's is exactly that, Ethereum's is
 -- 2^256 - 1), which the connector-generic verifier also assumes.
@@ -862,6 +863,13 @@ defBounds = \case
           (RSH, [x, y]) | Just k <- lit y, k >= 0 -> divBy (2 ^ k) <$> defBounds x
           (BAND _, [_, y]) | Just m <- lit y, isMask m -> return (0, Just m)
           (BAND _, [y, _]) | Just m <- lit y, isMask m -> return (0, Just m)
+          -- A truncating cast to a `UInt` changes a value that does not fit in
+          -- every connector's `UInt`, which is at least 2^64 - 1.
+          (UCAST UI_256 UI_Word True _, [x]) -> do
+            b@(_, xh) <- defBounds x
+            return $ case xh of
+              Just h | h <= 2 ^ (64 :: Integer) - 1 -> b
+              _ -> unknown
           (UCAST _ _ _ _, [x]) -> defBounds x
           (IF_THEN_ELSE, [_, x, y]) -> do
             (xl, xh) <- defBounds x

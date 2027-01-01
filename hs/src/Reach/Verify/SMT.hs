@@ -501,6 +501,21 @@ smtPrimOp at p dargs =
     PGE _ -> bvapp "bvuge" ">="
     PGT _ -> bvapp "bvugt" ">"
     SQRT _ -> app "UInt_sqrt"
+    -- A truncating cast to a `UInt` keeps the value modulo `UInt.max + 1`: on
+    -- Algorand, its low 64 bits. As the identity, with the range of a `UInt`
+    -- assumed of its result, it assumed that the value fits, and so proved it:
+    -- `UInt256(UInt(w, true)) == w` for any `w`.
+    UCAST UI_256 UI_Word True _
+      | not use_bitvectors ->
+        \case
+          [x] -> do
+            m <- smt_c at DLC_UInt_max
+            -- The case split keeps a value that fits linear for the solver.
+            return $
+              smtApply "ite" [smtApply "<=" [x, m], x, smtApply "mod" [x, smtApply "+" [m, Atom "1"]]]
+          _ -> impossible "ucast"
+    -- Any other cast keeps its value: a widening one always, and a narrowing
+    -- one is claimed to fit.
     UCAST _ _ _ _ -> \case
       [x] -> return x
       _ -> impossible "ucast"

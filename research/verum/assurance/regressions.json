@@ -173,6 +173,29 @@
    ]
   },
   {
+   "id": "truncating-cast",
+   "area": "Narrowing conversions",
+   "commits": [],
+   "property": "A truncating cast `UInt(w, true)` is taken to be `w` modulo `UInt.max + 1`: it keeps only a value that fits, and shows neither that one fits nor anything that would follow.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_truncating_cast.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "the cast keeps the value",
+      "a multiple of 2^64 is kept",
+      "mul overflow"
+     ]
+    },
+    {
+     "program": "hs/t/y/verum_truncating_cast.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  },
+  {
    "id": "reduce-order",
    "area": "Map reduction order independence",
    "commits": [

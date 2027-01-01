@@ -4,6 +4,18 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Unreleased
+
+This version corrects a mistake in the verifier, which accepted false claims about Algorand.
+Versions up to 0.1.24 have it.
+Contracts for Ethereum are not affected.
+
++ 2027/01/01: A truncating cast `{!rsh} UInt(w, true)` was taken to keep its value, and so to show that `w` fits in a `{!rsh} UInt`.
+  On Algorand it keeps the low 64 bits, so `{!rsh} UInt256(UInt(w, true)) == w` verified, and so did what follows from it, such as that `x * 2^64` does not overflow; both are false there.
+  Now the verifier takes the result to be `w` modulo `{!rsh} UInt.max + 1`.
+  On Ethereum a `{!rsh} UInt` is as wide as a `{!rsh} UInt256`, so the cast never changes a value, and nothing that was proved for Ethereum was false.
+  If you compiled a program with a truncating cast for Algorand, compile it again, and read a failure as a possible bug in the deployed contract.
+
 ## 0.1.24: 2027/01
 
 With this version, two kinds of programs that stopped the compiler with an internal error get an error that says what is wrong, and where.
