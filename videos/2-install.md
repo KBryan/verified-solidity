@@ -36,7 +36,7 @@ sh install.sh
 **Screen:** the output ends like this, with your home directory:
 
 ```
-Installed verumc 0.1.23 (ebbbbcee30eefebc3706ab5b171d92e699d4e2a7) - Verum compiler, z3 4.12.5 and solc 0.8.26 in /Users/you/.local/share/verumc/0.1.23
+Installed verumc 0.1.24 (30f91814bd19ac30eb2100d9a181f852fbf2e38f) - Verum compiler, z3 4.12.5 and solc 0.8.26 in /Users/you/.local/share/verumc/0.1.24
 Add this line to your shell's profile, such as ~/.profile or ~/.zshrc:
   export PATH="/Users/you/.local/bin:$PATH"
 To verify a program: verumc --sol index.verum
@@ -69,7 +69,7 @@ verumc --version
 ```
 
 ```
-verumc 0.1.23 (ebbbbcee30eefebc3706ab5b171d92e699d4e2a7) - Verum compiler
+verumc 0.1.24 (30f91814bd19ac30eb2100d9a181f852fbf2e38f) - Verum compiler
 ```
 
 > If you see a version number, you are done. Yours may be newer than mine.
