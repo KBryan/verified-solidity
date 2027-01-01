@@ -3140,6 +3140,10 @@ This error indicates that a View or API uses more arguments than are supported o
 This error indicates that your program uses something that the ETH connector does not support, which the message names.
 You can fix this error by removing it, or by not compiling for ETH, if another connector supports it.
 
+One such thing is a value of the type `{!rsh} Bytes(0)`, because Solidity has no such type.
+An empty string has it too, for example in `{!rsh} digest('', x)`.
+Leave the value out, or use `{!rsh} BytesDyn('')`.
+
 ## {#RETH0002} RETH0002
 
 This error indicates that a contract is too large to deploy on Ethereum.

@@ -129,7 +129,7 @@ newtype DLMI = DLMI (DLMVar, DLMapInfo)
 instance CLike DLMI where
   cl (DLMI ((DLMVar i), (DLMapInfo {..}))) =
     -- XXX generate the map reference functions here?
-    def (nameMap i) (CLD_Map dlmi_kt dlmi_ty)
+    def (nameMap i) (CLD_Map dlmi_at dlmi_kt dlmi_ty)
 
 data CMap t k v = CMap ((k, v) -> t) (M.Map k v)
 

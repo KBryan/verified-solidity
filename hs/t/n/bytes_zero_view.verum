@@ -1,0 +1,9 @@
+verum 0.1
+// Solidity has no type for `Bytes(0)` (issue 274)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  view Vw { one: (UInt, Bytes(0)) -> UInt }
+  Owner publishes () { Vw.one = fn(x, _) => x }
+  Owner publishes () { }
+}

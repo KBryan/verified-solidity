@@ -140,7 +140,8 @@ instance Pretty CLExtFun where
 data CLDef
   = CLD_Mem DLType
   | CLD_Map
-      { cldm_kt :: DLType
+      { cldm_at :: SrcLoc
+      , cldm_kt :: DLType
       , cldm_ty :: DLType
       }
   | CLD_Evt [DLType]
@@ -149,7 +150,7 @@ data CLDef
 instance Pretty CLDef where
   pretty = \case
     CLD_Mem t -> "mem" <+> pretty t
-    CLD_Map k v -> "map" <+> pretty k <+> pretty v
+    CLD_Map _ k v -> "map" <+> pretty k <+> pretty v
     CLD_Evt t -> "evt" <+> brackets (render_das t)
 
 viewCLD_Mem :: CLDef -> Maybe DLType
