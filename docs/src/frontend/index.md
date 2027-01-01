@@ -203,7 +203,10 @@ stdlib.walletFallback(opts: object): () => wallet
 This function returns a value that may be passed to `{!js} setWalletFallback` to synthesize a wallet for use in browsers that do not supply a compliant wallet.
 Its customization options, `{!js} opts`, depend on the connector.
 
-On Ethereum, it always errors and cannot provide a wallet.
+On Ethereum, it can provide a wallet that asks the user for the mnemonic phrase of an account, in a browser window prompt, each time your program calls `{!js} getDefaultAccount`.
+If the user gives no phrase, then `{!js} getDefaultAccount` fails.
+Your page holds the private key of that account, so use this wallet only for tests.
+It connects to the network that the key `providerEnv` specifies, in the same way as on Algorand, and to `{!js} 'LocalHost'` if there is none.
 
 On Algorand, it can provide a wallet that directly connects to the Algorand network, like `{!js} setProviderByName` (& `{!js} setProviderByEnv`), but provide interactive signing.
 The network connection is specified via the `providerEnv` key, which may be a string (which is used as an argument to `{!js} providerEnvByName`) or an environment (which is used as an argument to `{!js} setProviderByEnv`).

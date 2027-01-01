@@ -1256,7 +1256,7 @@ const transfer = async (
                                      ps, closeTo, opts?.tag, opts?.note));
 
   return await sign_and_send_sync(
-    `transfer ${j2s(from)} ${j2s(to)} ${valuebn}`,
+    `transfer ${sender.addr} ${receiver} ${valuebn}`,
     sender,
     txn);
 };
@@ -2863,7 +2863,7 @@ const launchToken = async (accCreator: Account, name: string, sym: string, opts:
   const suggestedParams = await getTxnParams('launchToken');
 
   const txnResult = await sign_and_send_sync(
-    `launchToken ${j2s(accCreator)} ${name} ${sym}`,
+    `launchToken ${addrCreator} ${name} ${sym}`,
     accCreator.networkAccount,
     toWTxn(algosdk.makeAssetCreateTxnWithSuggestedParamsFromObject({
       assetMetadataHash, assetName: name, assetURL: url, clawback,
@@ -2885,7 +2885,7 @@ const launchToken = async (accCreator: Account, name: string, sym: string, opts:
     const params = await getTxnParams('token.optOut');
     const optOutTxn = makeTransferTxn(addrFrom, addrTo, bigNumberify(0), id, params, addrTo);
     await sign_and_send_sync(
-      `token.optOut ${j2s(accFrom)} ${name}`,
+      `token.optOut ${addrFrom} ${name}`,
       accFrom.networkAccount,
       toWTxn(optOutTxn),
     );
