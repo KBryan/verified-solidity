@@ -38,11 +38,15 @@ export type {Connector} from './ConnectorMode';
 // https://eslint.org/docs/rules/no-prototype-builtins
 export const hasProp = (o: unknown, p: string) => o && {}.hasOwnProperty.call(o, p);
 
+// An account on Algorand has its private key in `networkAccount.sk`, and no
+// error or debug output may show it: so this, and `hideKeys` for `debug`.
+const HIDDEN_KEY = '<secret>';
+
 export const j2sf = (x:any): string => {
   // We're removing duplicated values, so we can remove cyclic references
   const seen: any[] = [];
   const rep = (key:any, val:any): any => {
-    void key;
+    if (key === 'sk') { return HIDDEN_KEY; }
     if (val != null && typeof val === "object") {
       const idx = seen.indexOf(val);
       if ( idx >= 0) { return `@${idx}`; }
@@ -83,6 +87,15 @@ export const mShowFundFromFaucetWarning = () => {
 
 export const getDEBUG = (): boolean => { return DEBUG; };
 
+// As deep as Node prints. An array that ethers decoded is frozen, and it can
+// throw when something reads it.
+const hideKeys = (x: any, depth: number = 3): any =>
+  ! depth ? x
+  : x?.constructor === Object ?
+    objectMap(x, (k, v) => k === 'sk' ? HIDDEN_KEY : hideKeys(v, depth - 1))
+  : Array.isArray(x) && ! Object.isFrozen(x) ? x.map((v) => hideKeys(v, depth - 1))
+  : x;
+
 export const debug = (...msgs: any) => {
   if (getDEBUG()) {
     // Print arrays/objects in full instead of the default depth of 2
@@ -92,7 +105,7 @@ export const debug = (...msgs: any) => {
         : msg);
     void(betterMsgs);
     // Print objects for indentation, colors, etc...
-    console.log(new Date(), `DEBUG:`, ...msgs);
+    console.log(new Date(), `DEBUG:`, ...hideKeys(msgs, 4));
   }
 };
 
@@ -1396,7 +1409,13 @@ export type SecretKey = Uint8Array;
 export type Mnemonic = string; // Space separated words
 
 export const protectSecretKey = (secret: SecretKeyInput, numBytes: number): SecretKey => {
-  const bytes = ethers.utils.arrayify(secret);
+  let bytes: SecretKey;
+  try {
+    bytes = ethers.utils.arrayify(secret);
+  } catch (_) {
+    // Without the error of `arrayify`, which repeats the secret
+    throw Error(`Malformed secret key, expected ${numBytes} bytes: a Uint8Array, or a hex string that starts with 0x`);
+  }
   if (bytes.length !== numBytes) {
     throw Error(`Malformed secret key, expected ${numBytes} bytes but got ${bytes.length}`);
   }

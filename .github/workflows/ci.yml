@@ -796,6 +796,11 @@ jobs:
         with:
           node-version: '24'
 
+      # No private key in an error or in debug output. This runs js/stdlib
+      # without a network.
+      - name: Check how the JavaScript standard library handles private keys
+        run: scripts/check-js-keys.mjs
+
       # The VS Code extension's editor parser is generated from Verum.g4:
       # it must be up to date, build, and agree with the corpus. Completion
       # must pass its cases and not throw anywhere in the corpus.

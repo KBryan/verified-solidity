@@ -308,8 +308,9 @@ const walletFallback = (opts:any) => (): ethers.providers.Provider => {
   // @ts-ignore
   p._rwfb = () => {
     const mnem = window.prompt(`Please paste the mnemonic for your account, or enable MetaMask and refresh the page.`);
-    const w = mnem ? ethers.Wallet.fromMnemonic(mnem) : ethers.Wallet.createRandom();
-    return w.connect(p);
+    // Not a new account: when the page closes, its key and its money are gone
+    if ( ! mnem ) { throw Error(`There is no account, because no mnemonic was given.`); }
+    return ethers.Wallet.fromMnemonic(mnem).connect(p);
   }
   return p;
 };
