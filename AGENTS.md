@@ -213,6 +213,9 @@ scripts/check-verum-false-claims.py 1 260 out
 # Check that each mistake found in the verifier stays corrected
 scripts/check-verum-regressions.py
 
+# Check that js/stdlib puts no private key into an error or its debug output, and never makes an account that the user did not ask for (needs npm)
+scripts/check-js-keys.mjs
+
 # Check which program `reach run` compiles, without running it (no Docker needed)
 scripts/check-reach-run.sh
 

@@ -4,6 +4,22 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
+## Next release
+
+These changes correct mistakes in the JavaScript standard library that could give away a private key, or lose one.
+The packages and the Docker images of the original Reach still have them.
+
++ 2027/01/01: On Algorand, an error could have the private key of an account in it.
+  This happened if `{!js} transfer`, `{!js} fundFromFaucet`, `{!js} launchToken`, or the `{!js} mint` or `{!js} optOut` of a token failed, and if a program passed an account where a number or bytes go.
+  With `{!cmd} REACH_DEBUG`, the library also printed the key of an account that a program passed as an argument.
+  Now it says `<secret>` instead of the key.
+  If others can read such an error or such output, then move everything that the account has to a new account.
++ 2027/01/01: If `{!js} newAccountFromSecret` could not read a private key, for example because it did not start with `0x`, then the error repeated the key.
+  Now it says only what is wrong.
++ 2027/01/01: On Ethereum, if a user gave no mnemonic phrase to the wallet of `{!js} walletFallback`, then they got a new account, and were not told.
+  Its key was gone when the page closed, with all that the account had.
+  Now `{!js} getDefaultAccount` fails.
+
 ## 0.1.24: 2027/01
 
 With this version, two kinds of programs that stopped the compiler with an internal error get an error that says what is wrong, and where.
