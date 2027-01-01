@@ -4,17 +4,32 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Unreleased
+## Next release
 
-This version corrects a mistake in the verifier, which accepted false claims about Algorand.
-Versions up to 0.1.24 have it.
-Contracts for Ethereum are not affected.
+These changes correct security mistakes in the RPC server, in the commands that start it, and in its clients.
+The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
+They also correct a mistake in the verifier, which accepted false claims about Algorand.
 
-+ 2027/01/01: A truncating cast `{!rsh} UInt(w, true)` was taken to keep its value, and so to show that `w` fits in a `{!rsh} UInt`.
++ 2027/01/01: The verifier accepted false claims about Algorand: a truncating cast `{!rsh} UInt(w, true)` was taken to keep its value, and so to show that `w` fits in a `{!rsh} UInt`.
   On Algorand it keeps the low 64 bits, so `{!rsh} UInt256(UInt(w, true)) == w` verified, and so did what follows from it, such as that `x * 2^64` does not overflow; both are false there.
+  Versions up to 0.1.24 have this mistake.
   Now the verifier takes the result to be `w` modulo `{!rsh} UInt.max + 1`.
   On Ethereum a `{!rsh} UInt` is as wide as a `{!rsh} UInt256`, so the cast never changes a value, and nothing that was proved for Ethereum was false.
   If you compiled a program with a truncating cast for Algorand, compile it again, and read a failure as a possible bug in the deployed contract.
++ 2027/01/01: Anyone who could reach the port of the RPC server could stop it, without the API key, with one request over HTTP/2.
+  The server now accepts only HTTP/1.1, which every client uses.
++ 2027/01/01: If a request failed, the RPC server repeated it in its answer, and the Go client printed that.
+  So a private key or a mnemonic phrase could end up in a log.
+  The answer now has only a message.
+  With `{!cmd} REACH_DEBUG`, the server and its clients no longer print the arguments of `{!js} newAccountFromSecret`, `{!js} newAccountFromMnemonic` and `{!js} setProviderByEnv`, and the standard library no longer prints the environment or the tokens of an Algorand node.
++ 2027/01/01: On a live network, `{!cmd} reach rpc-server` and `{!cmd} reach rpc-run` no longer start with the development key or certificate, which are public.
+  The `{!cmd} reach` script does not start the RPC server of the original Reach on a live network at all.
+  See [`reach rpc-server`](##ref-usage-rpc-server).
++ 2027/01/01: `{!cmd} reach rpc-run` showed the API key to other users of the computer, in the arguments of `curl`, and printed it with `{!cmd} REACH_DEBUG`.
+  It no longer does.
+  If you set `{!cmd} REACH_RPC_TLS_REJECT_UNVERIFIED` to `1`, it now also checks the certificate of the server before it sends the key.
++ 2027/01/01: If the JavaScript RPC client was told not to verify the certificate of the server, no other connection of the program was verified either.
+  Now that holds only for its own requests.
 
 ## 0.1.24: 2027/01
 
