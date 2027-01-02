@@ -56,7 +56,9 @@ data EvalError
   | Err_Decl_WrongArrayLength Int Int
   | Err_Dot_InvalidField SLValTy [String] String
   | Err_Eval_ContinueNotInWhile
-  | Err_Eval_IllegalWait
+  | -- | @Nothing@ before the first publication; @Just fv@ when @fv@ refers to
+    -- the step before this one, and this is the first step.
+    Err_Eval_IllegalWait (Maybe FluidVar)
   | Err_Eval_ContinueNotLoopVariable SLVar
   | Err_Eval_PartSet_Class SLPart
   | Err_Eval_PartSet_Bound SLPart
@@ -529,8 +531,16 @@ instance Show EvalError where
       bunpack who <> " is a class and cannot be bound"
     Err_Eval_PartSet_Bound who ->
       bunpack who <> " is bound and cannot be rebound"
-    Err_Eval_IllegalWait ->
+    Err_Eval_IllegalWait Nothing ->
       "Cannot inspect consensus time until after first publication"
+    Err_Eval_IllegalWait (Just fv) ->
+      "Cannot use " <> f fv <> " in the first consensus step: it refers to the step before this one, and there is none. Use " <> f (thisOf fv) <> " for this step."
+      where
+        f x = show (pretty x) <> "()"
+        thisOf = \case
+          FV_lastConsensusSecs -> FV_thisConsensusSecs
+          FV_baseWaitSecs -> FV_thisConsensusSecs
+          _ -> FV_thisConsensusTime
     Err_Decls_IllegalJS _ ->
       "Invalid Reach declaration; expected exactly one declaration"
     Err_Decl_IllegalJS e ->

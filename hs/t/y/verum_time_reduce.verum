@@ -1,0 +1,23 @@
+verum 0.1
+// Time does not go back between the rounds of a reduce, once the invariant
+// says that last is not after this step.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { deadline: UInt }
+  api A by anyone { poke: () -> () }
+  at Owner { let deadline = reveal(interact.deadline) }
+  Owner publishes deadline {
+    reduce (late = false, last = 0)
+      invariant not late or last >= deadline, "late"
+      invariant last <= thisConsensusTime(), "last"
+      while true {
+        on api A.poke() as k {
+          let now = thisConsensusTime()
+          assert(now >= last, "time does not go back")
+          assert(now >= lastConsensusTime(), "nor since the round before")
+          k(())
+          next (late or now >= deadline, now)
+        }
+      }
+  }
+}
