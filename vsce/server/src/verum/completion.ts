@@ -145,6 +145,8 @@ export const BUILTINS: Builtin[] = [
   { name: 'balance', kind: 'function', where: 'consensus', detail: 'balance()', doc: 'The contract\'s balance.' },
   { name: 'thisConsensusTime', kind: 'function', where: 'consensus', detail: 'thisConsensusTime()', doc: 'The time of this consensus step.' },
   { name: 'thisConsensusSecs', kind: 'function', where: 'consensus', detail: 'thisConsensusSecs()', doc: 'The timestamp of this consensus step, in seconds.' },
+  { name: 'lastConsensusTime', kind: 'function', where: 'any', detail: 'lastConsensusTime()', doc: 'The time of the step before this one. Not in the first step, nor in the invariant of a `loop` or `reduce` in it.' },
+  { name: 'lastConsensusSecs', kind: 'function', where: 'any', detail: 'lastConsensusSecs()', doc: 'The timestamp of the step before this one, in seconds. Not in the first step, nor in the invariant of a `loop` or `reduce` in it.' },
   { name: 'absoluteTime', kind: 'function', where: 'any', detail: 'absoluteTime(t)', doc: 'A time limit at time `t`, for `within`.' },
   { name: 'absoluteSecs', kind: 'function', where: 'any', detail: 'absoluteSecs(t)', doc: 'A time limit at timestamp `t`, for `within`.' },
   { name: 'relativeTime', kind: 'function', where: 'any', detail: 'relativeTime(n)', doc: 'A time limit `n` blocks after the last step, for `within`. Away from the start of a program it may not verify: use `absoluteTime` with a deadline that you checked.' },
