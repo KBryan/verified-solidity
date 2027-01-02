@@ -39,6 +39,7 @@ import Reach.Diagnostics
 import Reach.EmbeddedFiles
 import Reach.EvmCode
 import Reach.Freshen
+import Reach.MapUses
 import Reach.Optimize
 import Reach.OutputUtil
 import Reach.Pretty
@@ -237,6 +238,8 @@ data SMTCtxt = SMTCtxt
     ctxt_local_uses :: M.Map SLPart (S.Set DLVar)
   , -- | The sender (or timeout) of each `publish` on the way here
     ctxt_site :: [String]
+  , -- | The views that are set here and read a map
+    ctxt_views :: M.Map (Maybe SLPart, SLVar) CheckedView
   , -- | Failures held back to be shown after the honest mode's
     ctxt_fail_buf :: Maybe (IORef (Seq.Seq HeldFailure))
   }
@@ -304,6 +307,13 @@ instance Semigroup Private where
 
 instance Monoid Private where
   mempty = Private mempty mempty mempty mempty
+
+-- | A view, and the versions of the maps it reads that its claims were last
+-- checked with.
+data CheckedView = CheckedView
+  { cv_block :: DLExportBlock
+  , cv_maps :: M.Map DLMVar Int
+  }
 
 guardExprs :: Guards -> [SExpr]
 guardExprs (Guards {..}) = maybeToList g_now <> g_before
@@ -1300,16 +1310,20 @@ pathAddBound at_dv (Just dv) de se sc = do
 smtMapVar :: DLMVar -> Int -> String
 smtMapVar (DLMVar mi) ri = "map" <> show mi <> "_" <> show ri
 
-smtMapRefresh :: SrcLoc -> App ()
-smtMapRefresh at = do
+-- | Forget the maps where a loop begins or ends, but not that those it does not
+-- write are what they were.
+smtMapRefresh :: SrcLoc -> S.Set DLMVar -> App ()
+smtMapRefresh at written = do
   ms <- ctxt_maps <$> ask
   let go (mpv, SMTMapInfo {..}) = do
-        (_, mOld) <- smtMapLookup mpv
+        (old, mOld) <- smtMapLookup mpv
         mi' <- liftIO $ incCounter sm_c
         liftIO $ writeIORef sm_rs $ mempty
         liftIO $ writeIORef sm_us $ SMR_Fresh
         let oldMap = fromMaybe (impossible "smtMapRefresh") mOld
         smtMapDeclare at mpv mi' $ SMTMapFresh oldMap
+        unless (mpv `S.member` written) $
+          smtAssert $ smtEq (Atom $ smtMapVar mpv mi') old
   mapM_ go $ M.toList ms
 
 smtMapLookupC :: DLMVar -> App SMTMapInfo
@@ -2115,30 +2129,43 @@ smt_n = \case
     smtSwitch SM_Consensus at ov csm smt_n
   LLC_FromConsensus _ _ _ s -> do
     smtForgetApis
-    smt_s s
+    -- Once the program has ended, no view can be called.
+    views <-
+      (if waits s then mapM smtCheckView else return) =<< asks ctxt_views
+    local (\e -> e {ctxt_views = views}) $ smt_s s
   LLC_While at asn invs cond body k ->
     mapM_ ctxtNewScope [before_m, loop_m, after_m]
     where
       with_inv = local (\e -> e {ctxt_while_invariants = invs})
+      written = mapWrites body
       before_m = with_inv $ smt_while_jump False asn
       loop_m = do
         smtForgetApis
-        smtMapRefresh at
+        smtMapRefresh at written
         smt_asn_def at asn
         mapM_ smt_assume_inv invs
         smt_invblock (B_Assume True) cond Nothing
         (with_inv $ smt_n body)
       after_m = do
         smtForgetApis
-        smtMapRefresh at
+        smtMapRefresh at written
         smt_asn_def at asn
         mapM_ smt_assume_inv invs
         smt_invblock (B_Assume False) cond Nothing
         smt_n k
   LLC_Continue _at asn -> smt_while_jump True asn
-  LLC_ViewIs _ _ _ ma k -> do
-    maybe mempty smt_eb ma
-    smt_n k
+  LLC_ViewIs _ who v ma k -> do
+    mcv <- forM ma $ \eb -> do
+      smt_eb eb
+      CheckedView eb <$> smtMapVersions eb
+    let readsMap = mfilter (not . M.null . cv_maps) mcv
+    local (\e -> e {ctxt_views = M.alter (const readsMap) (who, v) $ ctxt_views e}) $
+      smt_n k
+  where
+    waits = \case
+      LLS_Com _ k -> waits k
+      LLS_Stop _ -> False
+      LLS_ToConsensus {} -> True
 
 smt_s :: LLStep -> App ()
 smt_s = \case
@@ -2403,6 +2430,23 @@ smt_eb (DLinExportBlock at margs b) = ctxtNewScope $
       pathAddUnbound at (Just arg) (Just $ SMTModel O_ExportArg)
     void $ smt_block b
 
+-- | A view can be called after each step that leaves it set, and it reads the
+-- maps as they are then. So its claims are checked where it is set, and again
+-- at the end of each step if a map that it reads may have changed.
+smtCheckView :: CheckedView -> App CheckedView
+smtCheckView cv@(CheckedView eb before) = do
+  now <- smtMapVersions eb
+  case now == before of
+    True -> return cv
+    False -> do
+      smt_eb eb
+      return $ CheckedView eb now
+
+smtMapVersions :: DLExportBlock -> App (M.Map DLMVar Int)
+smtMapVersions eb = do
+  ms <- asks ctxt_maps
+  mapM (liftIO . readCounter . sm_c) $ M.restrictKeys ms $ mapReads eb
+
 -- | Each participant's answer to `didPublish`, if its local code uses it. It
 -- sent if the answer is `true`, so it is `false` for one that does not send in
 -- this step, even from the same address. The other way round is not certain: the
@@ -2523,6 +2567,7 @@ _verify_smt mc ctxt_vst ctxt_cached smt lp = do
   let ctxt_shared = SC_None
   let ctxt_site = []
   let ctxt_fail_buf = Nothing
+  let ctxt_views = mempty
   ctxt_smt_trace <- newIORef mempty
   ctxt_map_vars <- newIORef mempty
   ctxt_guards <- newIORef mempty

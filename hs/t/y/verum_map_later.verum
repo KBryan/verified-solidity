@@ -1,0 +1,47 @@
+verum 0.1
+
+// The partner of t/n/verum_map_loop.verum and t/n/verum_map_view.verum: what is
+// known of a map that nothing writes later is still known, and what is true of
+// one that is written can be proved.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { opening: UInt }
+  api User by anyone { set: (UInt) -> UInt }
+  view V {
+    limit: () -> UInt
+    left: (Address) -> UInt
+  }
+
+  at Owner { let opening = reveal(interact.opening) }
+  Owner publishes opening {
+    let limits = Map.new(UInt)
+    let m = Map.new(UInt)
+    limits[Owner] = 5
+    m[Owner] = 5
+    fn has(who: Address) -> UInt = fromSome(m[who], 0)
+    fn limit() -> UInt {
+      let it = fromSome(limits[Owner], 0)
+      assert(it == 5, "nothing writes it after the view is set")
+      it
+    }
+    fn left(who: Address) -> UInt = 10 - has(who)
+    V.limit = limit
+    V.left = left
+    reduce (last = 5)
+      invariant balance() == 0
+      invariant has(Owner) == last, "the last one is kept"
+      invariant Map.all(m, fn (v) => v <= 10), "the view does not wrap around"
+      while last < 10 {
+        on api User.set(n) checking { check(n <= 10) } as k {
+          assert(fromSome(limits[Owner], 0) == 5, "the loop does not write it")
+          let old = has(Owner)
+          assert(old == last, "it is read again")
+          m[Owner] = n
+          assert(has(Owner) == n, "and after the write")
+          k(old)
+          next n
+        }
+      }
+    assert(has(Owner) == last, "also after the loop")
+  }
+}

@@ -18,6 +18,7 @@ import Reach.AST.PL
 import Reach.AST.SL
 import Reach.CollectSvs
 import Reach.Counter
+import Reach.MapUses
 import Reach.Sanitize
 import Reach.UnrollLoops
 import Reach.Util
@@ -245,15 +246,15 @@ updateLookup up = do
 forgettingMapWrites :: [DLTail] -> App a -> App a
 forgettingMapWrites ts m = do
   r <- m
-  forgetMapReads $ foldMap tailMapWrites ts
+  forgetMapReads $ mapWrites ts
   return r
 
 -- | A loop body runs many times, so a map it writes may differ from the map
 -- before the loop at the start of any iteration but the first, and after the
 -- loop. Forget that map's reads before optimizing the body and again after.
 forgettingLoopMapWrites :: DLBlock -> App a -> App a
-forgettingLoopMapWrites (DLBlock _ _ t _) m = do
-  let mvs = tailMapWrites t
+forgettingLoopMapWrites f m = do
+  let mvs = mapWrites f
   forgetMapReads mvs
   r <- m
   forgetMapReads mvs
@@ -266,23 +267,6 @@ forgetMapReads mvs =
           DLE_MapRef _ mv _ _ -> not $ S.member mv mvs
           _ -> True
     updateLookup $ \ce -> ce {cePrev = M.filterWithKey (\k _ -> keep k) $ cePrev ce}
-
-tailMapWrites :: DLTail -> S.Set DLMVar
-tailMapWrites = \case
-  DT_Return _ -> mempty
-  DT_Com st k -> stmtMapWrites st <> tailMapWrites k
-  where
-    blk (DLBlock _ _ t _) = tailMapWrites t
-    stmtMapWrites = \case
-      DL_Let _ _ (DLE_MapSet _ mv _ _ _) -> S.singleton mv
-      DL_LocalDo _ _ t -> tailMapWrites t
-      DL_LocalIf _ _ _ t f -> tailMapWrites t <> tailMapWrites f
-      DL_LocalSwitch _ _ (SwitchCases csm) -> foldMap (tailMapWrites . sc_k) $ M.elems csm
-      DL_Only _ _ t -> tailMapWrites t
-      DL_ArrayMap _ _ _ _ _ f -> blk f
-      DL_ArrayReduce _ _ _ _ _ _ _ f -> blk f
-      DL_MapReduce _ _ _ _ _ _ _ _ f -> blk f
-      _ -> mempty
 
 mkEnv0 :: Counter -> Counter -> S.Set DLVar -> [SLPart] -> Bool -> S.Set DLVar -> IO Env
 mkEnv0 eCounter eDroppedAsserts eConst eParts eSimulate eSvs = do
@@ -967,6 +951,13 @@ optSwitch mkDo mkLet mkSwitch at ov (SwitchCases csm) = do
         Right s -> return $ mkDo s
         Left _ -> return $ mkSwitch at ov' $ SwitchCases csm'
 
+-- | The body of a loop runs many times, and the condition, the invariant and
+-- what follows the loop come after some of them. So they read a map again that
+-- the body writes, and do not reuse what was read or written before the loop.
+-- The loop is the end of its scope, so nothing has to be forgotten after it.
+enteringLoop :: MapUses a => a -> App ()
+enteringLoop = forgetMapReads . mapWrites
+
 optWhile :: Optimize a => (DLAssignment -> DLBlock -> a -> a -> a) -> DLAssignment -> DLBlock -> a -> a -> App a
 optWhile mk asn cond body k = do
   asn' <- opt asn
@@ -1229,9 +1220,13 @@ instance Optimize DLBlock where
     DLBlock at fs <$> opt b <*> opt a
   gcs (DLBlock _ _ b _) = gcs b
 
-instance {-# OVERLAPPING #-} Optimize a => Optimize (DLinExportBlock a) where
+-- A view runs whenever somebody calls it, and not where it is set. Maps may have
+-- changed by then, so it does not reuse what was read or written before it.
+instance {-# OVERLAPPING #-} (MapUses a, Optimize a) => Optimize (DLinExportBlock a) where
   opt (DLinExportBlock at vs b) =
-    newScope $ DLinExportBlock at vs <$> opt b
+    newScope $ do
+      forgetMapReads $ mapReads b
+      DLinExportBlock at vs <$> opt b
   gcs (DLinExportBlock _ _ b) = gcs b
 
 instance {-# OVERLAPS #-} Optimize a => Optimize (DLInvariant a) where
@@ -1247,6 +1242,7 @@ instance Optimize LLConsensus where
     LLC_Switch at ov csm ->
       optSwitch id LLC_Com LLC_Switch at ov csm
     LLC_While at asn inv cond body k -> do
+      enteringLoop body
       inv' <- newScope $ opt inv
       optWhile (\asn' cond' body' k' -> LLC_While at asn' inv' cond' body' k') asn cond body k
     LLC_Continue at asn ->
@@ -1373,7 +1369,9 @@ instance Optimize ETail where
       ET_FromConsensus at vi fi <$> (focus_one "" $ opt k)
     ET_ToConsensus {..} -> do
       ET_ToConsensus et_tc_at et_tc_from et_tc_prev <$> opt et_tc_lct <*> pure et_tc_which <*> opt et_tc_from_me <*> pure et_tc_from_msg <*> pure et_tc_from_out <*> pure et_tc_from_timev <*> pure et_tc_from_secsv <*> pure et_tc_from_didSendv <*> opt_mtime et_tc_from_mtime <*> (focus_con $ opt et_tc_cons)
-    ET_While at asn cond body k -> optWhile (ET_While at) asn cond body k
+    ET_While at asn cond body k -> do
+      enteringLoop body
+      optWhile (ET_While at) asn cond body k
     ET_Continue at asn -> ET_Continue at <$> opt asn
   gcs = \case
     ET_Com m k -> gcs m >> gcs k

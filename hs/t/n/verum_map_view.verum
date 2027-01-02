@@ -1,0 +1,35 @@
+verum 0.1
+
+// A view reads the map when it is called, and a later step writes the map. So
+// what is true of the map where the view is set is not true in the view.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { opening: UInt }
+  api User by anyone {
+    set: (UInt) -> ()
+    end: () -> ()
+  }
+  view V {
+    same: () -> UInt
+    left: (Address) -> UInt
+  }
+
+  at Owner { let opening = reveal(interact.opening) }
+  Owner publishes opening {
+    let m = Map.new(UInt)
+    m[Owner] = 5
+    fn same() -> UInt {
+      let now = fromSome(m[Owner], 0)
+      assert(now == 5, "the view sees what was written before it")
+      now
+    }
+    fn left(who: Address) -> UInt = 10 - fromSome(m[who], 0)
+    V.same = same
+    V.left = left
+  }
+  call User.set(n) as k {
+    m[Owner] = n
+    k(())
+  }
+  call User.end() as j { j(()) }
+}
