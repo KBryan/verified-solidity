@@ -119,8 +119,9 @@ export const main = Reach.App(() => {
             transfer(REWARD_FOR_PROVER).to(walletAddress);
             ret(true);
 
+          } else {
+            ret(false);
           }
-          ret(false);
           delete easy_map[did]; //vector[0] is the did
 
           return false; //TODO: THIS HAS TO BE TRUEE, false only for testing
