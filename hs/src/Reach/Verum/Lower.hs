@@ -477,7 +477,7 @@ ifStmt :: Ctx -> Pos -> Expr -> Block -> Maybe (Either Item Block) -> L ()
 ifStmt c p cnd (Block t tc) e = do
   at p
   txt "if ("
-  pE cnd
+  cond cnd
   txt ") {"
   withScope $ mapM_ (item c False) t
   at tc
@@ -878,7 +878,7 @@ consItem it@(Item p k) = case k of
     mapM_ (bind p . fst) st
     forM_ invs $ \as -> txt " invariant(" >> commaSep pE as >> txt ");"
     txt " while ("
-    pE cnd
+    cond cnd
     txt ") {"
     m <- withScope $ steps (StepsLoop (map fst st)) b
     when (m /= MCons) $
@@ -893,7 +893,7 @@ consItem it@(Item p k) = case k of
     mapM_ (bind p . fst) st
     forM_ invs $ \as -> txt ".invariant(" >> commaSep pE as >> txt ")"
     txt ".while("
-    pE cnd
+    cond cnd
     txt ")"
     forM_ hs $ \h -> forM_ (handlerThen h) $ \(Block _ tp) ->
       failAt tp "only a `fork` case may continue with `then { ... }`: a `reduce` case returns to the loop with `next`"
@@ -932,7 +932,7 @@ handler what body (HCase p who loc pp as mw (Clauses _ ch pay w) (Block is cp) m
     txt " return {"
     let fs =
           [txt (" msg: " <> msgE) | not (null as)]
-            <> [txt " when: " >> pE e | Just e <- [mw]]
+            <> [txt " when: " >> cond e | Just e <- [mw]]
     sequence_ (intersperse (txt ",") fs)
     txt " }; })"
   forM_ pay $ \e -> do
@@ -1138,6 +1138,22 @@ pPostTarget e@(Expr _ k) = case k of
   ENum _ -> txt "(" >> pE e >> txt ")"
   _ -> pE e
 
+-- | A condition, printed as @is(c, Bool)@. Reach's evaluator is not strict,
+-- so for a @c@ that is not a Bool it takes the first branch of @c ? a : b@
+-- and of @if (c)@, makes @c && d@ be @d@, and never tests @c@ in the
+-- contract: a @Maybe@ from @m[k]@ would pass every rule. `is` refuses it
+-- when the program compiles. (`is` is built in, and no program can bind
+-- that name.) A comparison, @not@, @and@ or @or@ is a Bool already: Reach
+-- refuses @<@ on a value that is not a number, and the others check their
+-- operands here.
+cond :: Expr -> L ()
+cond e@(Expr _ k) = case k of
+  -- already a Bool, or refused if its operands are not
+  EBool _ -> pE e
+  ENot _ -> pE e
+  EBin o _ _ | o `elem` ["==", "!=", "<", "<=", ">", ">=", "&&", "||"] -> pE e
+  _ -> txt "is(" >> pE e >> txt ", Bool)"
+
 pE :: Expr -> L ()
 pE (Expr p k) =
   at p >> case k of
@@ -1159,8 +1175,9 @@ pE (Expr p k) =
       -- do not shadow `p$`/`q$`.)
       | o `elem` ["==", "!="] ->
         txt ("(((p$, q$) => p$ " <> o <> " is(q$, typeOf(p$)))(") >> pE a >> txt ", " >> pE b >> txt "))"
+      | o `elem` ["&&", "||"] -> txt "(" >> cond a >> txt (" " <> o <> " ") >> cond b >> txt ")"
       | otherwise -> txt "(" >> pE a >> txt (" " <> o <> " ") >> pE b >> txt ")"
-    ENot a -> txt "(!" >> pE a >> txt ")"
+    ENot a -> txt "(!" >> cond a >> txt ")"
     ECall (Expr _ (EName "reveal")) as -> txt "declassify(" >> commaSep pArg as >> txt ")"
     ECall f as -> call f as
     -- The value given to a constructor of `Maybe(T)` is proved to be a `T`.
@@ -1178,7 +1195,7 @@ pE (Expr p k) =
     ELam ps b -> txt "(" >> lambdaBody ps Nothing b >> txt ")"
     EIf c t e -> do
       txt "("
-      pE c
+      cond c
       txt " ? "
       valueBlock t
       txt " : "
@@ -1222,7 +1239,7 @@ pE (Expr p k) =
                 params = "(" <> intercalate ", " vs <> ") => "
             withScope $ do
               mapM_ (bind armP) vs
-              forM_ g $ \ge -> txt (" const g$" <> sfx <> " = " <> params <> "(") >> pE ge >> txt ");"
+              forM_ g $ \ge -> txt (" const g$" <> sfx <> " = " <> params <> "(") >> cond ge >> txt ");"
               txt $ " const a$" <> sfx <> " = " <> params
               armBody b
               txt ";"

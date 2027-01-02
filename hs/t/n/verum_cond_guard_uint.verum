@@ -1,0 +1,13 @@
+verum 0.1
+// A guard that is not a Bool always held: `f(Maybe(UInt).Some(0))` was 1.
+fn f(m: Maybe(UInt)) -> UInt =
+  match m {
+    Some(v) if v => 1
+    _ => 2
+  }
+assert(f(Maybe(UInt).Some(0)) == 1)
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { }
+  A publishes () { }
+}

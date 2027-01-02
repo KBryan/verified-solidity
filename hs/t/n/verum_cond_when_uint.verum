@@ -1,0 +1,19 @@
+verum 0.1
+// `when` takes a Bool.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { go: () -> UInt, deadline: UInt }
+  at A { let deadline = reveal(interact.deadline) }
+  A publishes deadline checking { check(deadline <= UInt.max, "a block number") } {
+    reduce (n = 0)
+      invariant balance() == 0
+      while n == 0 {
+        on A { let go = reveal(interact.go()) } publishes go when go {
+          next 1
+        }
+        within absoluteTime(deadline) else A publishes () {
+          next 1
+        }
+      }
+  }
+}

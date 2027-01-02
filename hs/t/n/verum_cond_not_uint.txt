@@ -1,0 +1,13 @@
+verumc: error[RE0088]: These types are mismatched:
+  expected: Bool from <builtin>
+       got: UInt from ./verum_cond_not_uint.verum:4:15:decimal
+
+  ./verum_cond_not_uint.verum:3:66:application
+
+  3| fn f(x: UInt) -> Bool = not x
+
+Trace:
+  in "f" from (./verum_cond_not_uint.verum:3:19:function exp) at (./verum_cond_not_uint.verum:4:14:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0088-re0088
+

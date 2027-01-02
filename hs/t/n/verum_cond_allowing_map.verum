@@ -1,0 +1,16 @@
+verum 0.1
+// A map lookup is a Maybe, not a Bool. As a condition it was taken to be
+// true, and the rule let every caller take the gift.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { gift: UInt }
+  api Guest by rule { claim: () -> Bool }
+  at Owner { let gift = reveal(interact.gift) }
+  Owner publishes gift paying gift {
+    let vip = Map.new(Bool)
+  }
+  call Guest.claim() allowing vip[this] and gift > 0 as k {
+    transfer gift to this
+    k(true)
+  }
+}
