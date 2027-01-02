@@ -23,7 +23,7 @@ protocol main {
         next (n + 1, last)
       }
       on api A.pick(z)
-        allowing match z { 0 => true
+        allowing match n { 0 => this == first
           _ => this == M }
         as r {
         r(z)

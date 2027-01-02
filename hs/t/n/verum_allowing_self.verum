@@ -1,0 +1,13 @@
+verum 0.1
+// `this == this` holds for every account.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { amt: UInt }
+  api Vault by rule { withdraw: () -> () }
+  at Owner { let amt = reveal(interact.amt) }
+  Owner publishes amt paying amt
+  call Vault.withdraw() allowing this == this as k {
+    transfer amt to this
+    k(())
+  }
+}

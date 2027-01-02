@@ -1,0 +1,32 @@
+verum 0.1
+// Rules that refuse some account, as the verifier shows where each block starts.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { }
+  api A by rule {
+    join: () -> (), buy: () -> (), one: () -> (), two: () -> ()
+    own: () -> (), list: () -> (), take: (UInt) -> (), cap: (UInt) -> ()
+  }
+  M publishes ()
+  call A.join() allowing true as k1 { let buyer = this; k1(()) }
+  call A.buy() allowing this == buyer as k2 { let first = this; k2(()) }
+  M publishes () {
+    let owners = Map.new(Bool)
+    owners[M] = true
+    fn isOwner(x: Address) -> Bool = fromSome(owners[x], false)
+    let held = Map.new(UInt)
+    fn heldBy(x: Address) -> UInt = fromSome(held[x], 0)
+    let pair = array(Address, [M, first])
+    fn listed(x: Address) -> Bool = pair.includes(x)
+    reduce (n = 0, second = buyer) invariant balance() == 0 while n < 9 {
+      on api A.one() allowing this == first or this == second as k { k(()); next (n + 1, this) }
+      on api A.two() allowing not (this == M) as k { k(()); next (n + 1, second) }
+      on api A.own() allowing isOwner(this) as k { k(()); next (n + 1, second) }
+      on api A.list() allowing listed(this) as k { k(()); next (n + 1, second) }
+      // a limit on an amount beside a rule about the caller
+      on api A.cap(amount) allowing this == M and amount <= 10 as k { k(()); next (n + 1, second) }
+      // only a limit on an amount: any account may call with 0
+      on api A.take(amount) allowing amount <= heldBy(this) as k { k(()); next (n + 1, second) }
+    }
+  }
+}

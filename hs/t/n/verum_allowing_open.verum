@@ -1,0 +1,20 @@
+verum 0.1
+// Each rule looks like a restriction, and lets every account call.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Vault by rule { a: () -> (), b: (UInt) -> (), c: (Address) -> () }
+  Owner publishes () {
+    fn anybody(x: Address) -> Bool = true
+    let owners = Map.new(Bool)
+    owners[Owner] = true
+    fn isOwner(x: Address) -> Bool = fromSome(owners[x], false)
+    reduce (n = 0) invariant balance() == 0 while n < 3 {
+      on api Vault.a() allowing anybody(this) as k { k(()); next n + 1 }
+      // any account may call with `amount <= 10`
+      on api Vault.b(amount) allowing this == Owner or amount <= 10 as k { k(()); next n + 1 }
+      // any account may call with `who == Owner`
+      on api Vault.c(who) allowing isOwner(this) or who == Owner as k { k(()); next n + 1 }
+    }
+  }
+}

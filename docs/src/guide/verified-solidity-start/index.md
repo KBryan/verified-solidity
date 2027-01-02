@@ -242,15 +242,15 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const price/139 = "Seller".interact.price;
+  const price/146 = "Seller".interact.price;
   //    ^ could = 18446744073709551615
   //      from: ./index.verum:9:7:property binding
 
   // Theorem Formalization
 
-  const v183 = price/139 <= (UInt.max - 1);
+  const v193 = price/146 <= (UInt.max - 1);
   //    ^ would be false
-  assert(v183);
+  assert(v193);
 
 Verification failed:
   when ALL participants are honest
@@ -258,7 +258,7 @@ Verification failed:
   msg: "balance sufficient for transfer"
   at ./index.verum:33:25:application
 ...
-Checked 16 theorems; 4 failures (and 2 omitted repeats) :'(
+Checked 18 theorems; 4 failures (and 2 omitted repeats) :'(
 ```
 
 The errors name the `.verum` file and line, even though the verifier works on the program after it is lowered to Reach.
@@ -280,7 +280,7 @@ No Solidity was written.
 Restore `transfer price to Seller` and compile again:
 
 ```
-Checked 14 theorems; No failures!
+Checked 16 theorems; No failures!
 ```
 
 `build/` now holds four files:
@@ -353,7 +353,7 @@ In the Verum version, the step order is the program's structure, and the payout 
 ### For comparison: the same escrow in Reach
 
 Verum lowers to Reach, and the same contract written in Reach directly is `examples/verified-escrow`.
-It produces the same ABI and checks 13 theorems; Verum's 14th is that only the buyer settles.
+It produces the same ABI and checks 13 theorems; Verum's other three are that only the buyer settles, and that this rule refuses some account.
 Reach writes out the steps' bookkeeping (`init()`, `commit()`, `exit()`).
 Its `.assume` only assumes a condition of an honest caller, so the contract needs its own `check` as well; Verum's `allowing` and `checking` do both:
 

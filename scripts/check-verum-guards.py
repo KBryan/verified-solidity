@@ -8,7 +8,8 @@ For each `check(...)`, `enforce(...)`, `allowing ...` and `api A by P` in
 examples/verum/*/index.verum, this replaces that one condition by `true` (`P`
 by `anyone`, and a rule by `this == this`, as Verum refuses `allowing true` where
 another check decides on the caller) and finds out what notices: the verifier,
-a behavioural test, or nothing. The result must match the ledger,
+a behavioural test, or nothing. (The verifier refuses `this == this` itself,
+because it refuses no account, so it notices the loss of every rule.) The result must match the ledger,
 examples/verum/foundry-test/guards.json, in which "nothing" needs a reason.
 
 The ledger can also list `mistakes`, for what is wrong without a guard being

@@ -236,19 +236,34 @@ spec_verumLowering = describe "Verum lowering" $ do
     let body by r c = "protocol main {\n  participant P {}\n  api A" <> by <> " { f: (UInt) -> UInt, g: (UInt) -> UInt }\n  P publishes ()\n  call A.f(x)" <> r <> c <> " as k { k(x) }\n  fork {\n    on api A.g(y)" <> r <> c <> " as j { j(y) }\n    on P publishes () { }\n  }\n  P publishes () {\n    reduce (s = 0) invariant balance() == 0 while s < 9 {\n      on api A.f(z)" <> r <> c <> " as l { l(z)\n next s + 1 }\n    }\n  }\n}"
         out by r c = lowerVerum "x.verum" ("verum 0.1\n" <> body by r c <> "\n")
         n needle = either (const (-1)) (count needle)
-        rules = [(" by P", "", "only P may call A."), (" by rule", " allowing this == P", "the `allowing` rule of A.")]
+        rules = [(" by P", "", "only P may call A.", 0), (" by rule", " allowing this == P", "the `allowing` rule of A.", 3)]
     forM_ ["", " checking { check(true) }"] $ \c -> do
-      forM_ rules $ \(by, r, msg) -> do
-        n msg (out by r c) `shouldBe` 6
+      forM_ rules $ \(by, r, msg, probes) -> do
+        -- a `check`, an `assert` and, for `allowing`, a claim that it refuses someone
+        n msg (out by r c) `shouldBe` 6 + probes
         n "(when its block starts" (out by r c) `shouldBe` 3
+        n "lets every account call" (out by r c) `shouldBe` probes
       -- an open function adds nothing
       n "(when its block starts" (out " by anyone" "" c) `shouldBe` 0
       out " by rule" " allowing true" c `shouldBe` out " by anyone" "" c
     -- the caller's rule comes before the author's own checks, on its line
-    forM_ rules $ \(by, r, msg) -> case lines <$> out by r " checking { check(x > 1) }" of
+    forM_ rules $ \(by, r, msg, _) -> case lines <$> out by r " checking { check(x > 1) }" of
       Right o -> do
         let at needle = length $ takeWhile (not . (needle `isPrefixOf`)) $ tails $ o !! 5
         ("check((x > 1))" `isInfixOf` (o !! 5), at msg < at "check((x > 1))") `shouldBe` (True, True)
+      Left e -> expectationFailure (show e)
+  it "refuses a rule that decides on the caller with an argument, and asks the verifier for an account that a rule refuses" $ do
+    let out r = lowerVerum "x.verum" $ "verum 0.1\nprotocol main {\n  participant P {}\n  api A by rule { f: (UInt, Address) -> () }\n  P publishes () { let m = Map.new(UInt); fn held(w: Address) -> UInt = fromSome(m[w], 0) }\n  call A.f(n, a) allowing " <> r <> " as k { k(()) }\n}\n"
+        claim r = either (const Nothing) (Just . ("possible(" `isInfixOf`)) (out r)
+    -- the caller chooses `a`
+    map claim ["this == a", "this == P or this == a", "a == this", "not (this != a)", "held(this) == n", "match n { 0 => true\n _ => this == P }"] `shouldBe` replicate 6 Nothing
+    -- for these, the verifier must find an account that the rule refuses
+    map claim ["this == P", "held(this) > 0", "this == P and n <= 10", "this == P or a == P", "not (this == P) or n > 5"] `shouldBe` replicate 5 (Just True)
+    -- a limit on an amount: no claim
+    map claim ["n <= held(this)", "n <= held(this) and a == P"] `shouldBe` replicate 2 (Just False)
+    -- parts that read an argument pass, and `this` is another account
+    case lines <$> out "this == P and n <= 10 or not (n > held(this))" of
+      Right o -> ("possible((!(((((p$, q$) => p$ == is(q$, typeOf(p$)))(who$, P)) && true) || (!false))), " `isInfixOf` (o !! 5)) `shouldBe` True
       Left e -> expectationFailure (show e)
   it "knows the address of a participant that has published, paid or been `set`" $ do
     let prog by r step = "verum 0.1\nprotocol main {\n  participant P {}\n  participant Q {}\n  api A by " <> by <> " { f: () -> () }\n  P publishes () { " <> step <> " }\n  call A.f()" <> r <> " as k { k(()) }\n}\n"

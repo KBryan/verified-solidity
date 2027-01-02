@@ -47,6 +47,7 @@ data LS = LS
   , ls_apis :: M.Map String Callers -- APIs declared by the protocol
   , ls_proved :: Bool -- inside a type whose refinements Reach proves
   , ls_ifaces :: M.Map String (S.Set String) -- interfaces whose fields are all known
+  , ls_this :: String -- what `this` is printed as: see 'requireRule'
   }
 
 -- | Who may call the functions of an API: @by P@, @by anyone@ or @by rule@.
@@ -55,11 +56,16 @@ data Callers
   | Anyone
   | ByRule
 
+-- | The rule for the callers of an API function: the condition, its message,
+-- and, for a rule written with @allowing@, the condition that the verifier
+-- must show to refuse some account (see 'requireRule').
+data Rule = Rule Expr String (Maybe Expr)
+
 type L = StateT LS (Either VerumError)
 
 lowerModule :: Module -> Either VerumError (IM.IntMap String)
 lowerModule (Module vp v is) =
-  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty S.empty S.empty M.empty False stdInterfaces)
+  ls_lines <$> execStateT go (LS IM.empty 1 [S.empty] S.empty S.empty S.empty 0 S.empty S.empty S.empty M.empty False stdInterfaces "this")
   where
     go = do
       at vp
@@ -657,7 +663,7 @@ step loopState (Item p k) = case k of
     txt $ "const [[" <> intercalate ", " ps <> "], " <> kn <> "] = call("
     pApiFun f
     txt ")"
-    rule <- callerRule f cl (maybe [] pure mb)
+    rule <- callerRule f ps cl (maybe [] pure mb)
     clauses (Just (ps, rule)) cl
     txt ";"
     mapM_ (bind p) ps
@@ -721,11 +727,11 @@ callers p n = \case
         | otherwise ->
           failAt q $ "`" <> w <> "` is not a participant of this protocol, and no other account is known here. Write `by rule`, and `allowing this == ...` on each function"
 
--- | The rule for the callers of an API function: a condition to enforce and
--- its message, or Nothing when anyone may call. @bs@ are the blocks that run
--- in the call. Refuses a rule that cannot mean what it says.
-callerRule :: Expr -> Clauses -> [Block] -> L (Maybe (Expr, String))
-callerRule f cl bs = do
+-- | The rule for the callers of an API function, or Nothing when anyone may
+-- call. @ps@ are the call's arguments and @bs@ the blocks that run in the
+-- call. Refuses a rule that cannot mean what it says.
+callerRule :: Expr -> [String] -> Clauses -> [Block] -> L (Maybe Rule)
+callerRule f ps cl bs = do
   who <- case f of
     Expr p (EDot (Expr _ (EName a)) _) ->
       gets (M.lookup a . ls_apis) >>= \case
@@ -740,7 +746,7 @@ callerRule f cl bs = do
       let q = exprPos f
           e = Expr q (EBin "==" (Expr q (EName "this")) (Expr q (EName x)))
       known q e
-      return $ Just (e, "only " <> x <> " may call " <> apiName f)
+      return $ Just (Rule e ("only " <> x <> " may call " <> apiName f) Nothing)
     (Anyone, Nothing) -> open >> return Nothing
     (ByRule, Nothing) ->
       failAt (exprPos f) $
@@ -750,8 +756,20 @@ callerRule f cl bs = do
       unless (S.member "this" (namesE e)) $
         failAt (exprPos e) $
           "this rule says nothing about who calls `" <> apiName f <> "`: write a condition on `this`, or `allowing true` if anyone may call it. Put other conditions in `checking`"
+      -- The caller chooses the arguments, so a part that decides on the
+      -- caller must not read them: with `this == who`, each caller passes
+      -- its own address. A limit on an amount, such as
+      -- `amount <= balanceOf(this)`, may.
+      let args = S.fromList ps
+      forM_ (take 1 [(exprPos d, x) | d <- ruleParts e, decidesCaller d, x <- ps, S.member x (namesE d)]) $ \(q, x) ->
+        failAt q $
+          "this rule reads `" <> x <> "`, an argument of `" <> apiName f <> "`, to decide on the caller, but the caller chooses the arguments: with `allowing this == Owner or this == who`, anyone may call by passing its own address as `who`. Write the rule about `this` and the state only, and put conditions on the arguments in `checking`; or write `allowing true` if anyone may call it"
       known (exprPos e) e
-      return $ Just (e, "the `allowing` rule of " <> apiName f)
+      -- What must refuse some account: the rule, where each part that reads
+      -- an argument passes. Unless each `this` is in such a part, a limit
+      -- on an amount: then nothing is shown to be refused.
+      let stranger = passing args True e
+      return $ Just (Rule e ("the `allowing` rule of " <> apiName f) (if S.member "this" (namesE stranger) then Just stranger else Nothing))
   where
     already what = "`allowing` may not be used here: the declaration of this `api` " <> what <> ". Declare it `by rule` to give each function a rule of its own"
     known q e = do
@@ -778,18 +796,49 @@ runtimeChecks (Expr _ k) = case k of
 -- things in order, such as @amount <= held(this)@, only limits an amount.
 -- This looks at the text, so it can be avoided: see the guarantees page.
 decidesCaller :: Expr -> Bool
-decidesCaller e@(Expr _ k) = case k of
-  EBin o a b
-    | o `elem` ["&&", "||"] -> decidesCaller a || decidesCaller b
-    | o `elem` ["<", "<=", ">", ">="] -> False
-  ENot a -> decidesCaller a
-  _ -> S.member "this" (namesE e)
+decidesCaller = any about . ruleParts
+  where
+    about d@(Expr _ k) = case k of
+      EBin o _ _ | o `elem` ["<", "<=", ">", ">="] -> False
+      _ -> S.member "this" (namesE d)
+
+-- | The parts of a condition, split at @and@, @or@ and @not@.
+ruleParts :: Expr -> [Expr]
+ruleParts e@(Expr _ k) = case k of
+  EBin o a b | o `elem` ["&&", "||"] -> ruleParts a <> ruleParts b
+  ENot a -> ruleParts a
+  _ -> [e]
+
+-- | A condition that is true for an account whenever the rule is true for it
+-- with some arguments @args@: each part that reads one becomes @true@, or
+-- @false@ under an odd number of @not@s.
+passing :: S.Set String -> Bool -> Expr -> Expr
+passing args pos e@(Expr q k) = case k of
+  EBin o a b | o `elem` ["&&", "||"] -> Expr q (EBin o (passing args pos a) (passing args pos b))
+  ENot a -> Expr q (ENot (passing args (not pos) a))
+  _
+    | S.null (S.intersection args (namesE e)) -> e
+    | otherwise -> Expr q (EBool pos)
 
 -- | A caller's rule becomes both a @check@, which the contract requires, and
 -- an @assert@ at the start of the consensus block, which the verifier must
 -- prove from that check. So losing the check would be noticed.
-requireRule :: String -> Maybe (Expr, String) -> L ()
-requireRule how rule = forM_ rule $ \(e, msg) -> do
+--
+-- A rule written with @allowing@ must also refuse some account, or it only
+-- looks like a restriction (@anybody(this)@, @this == this@): where the block
+-- starts, the verifier must find an account, @who$@, that the rule refuses in
+-- some state that reaches the call, whatever the arguments. So the parts that
+-- read them are taken to pass ('passing'), and @this@ is @who$@. This comes
+-- before the @assert@, which, if it failed, would leave no state to find.
+requireRule :: String -> Maybe Rule -> L ()
+requireRule how rule = forM_ rule $ \(Rule e msg stranger) -> do
+  forM_ (if how == "assert" then stranger else Nothing) $ \s -> do
+    txt " forall(Address, (who$) => possible((!"
+    old <- gets ls_this
+    modify $ \o -> o {ls_this = "who$"}
+    cond s
+    modify $ \o -> o {ls_this = old}
+    txt $ "), " <> jsStr (msg <> " lets every account call: write `allowing true` if anyone may call it") <> "));"
   txt $ " " <> how <> "("
   pE e
   txt $ ", " <> jsStr (msg <> after) <> ");"
@@ -818,7 +867,7 @@ acts = \case
 -- @publishes@ and for @call@ alike. For @call@, the check and the payment are
 -- functions of the call's arguments, and there is no @within@ (Reach's
 -- @call@ has no @.timeout@).
-clauses :: Maybe ([String], Maybe (Expr, String)) -> Clauses -> L ()
+clauses :: Maybe ([String], Maybe Rule) -> Clauses -> L ()
 clauses api (Clauses _ ch pay w) = do
   let call = fst <$> api
   let rule = snd =<< api
@@ -955,7 +1004,7 @@ handler what body (HCase p who loc pp as mw (Clauses _ ch pay w) (Block is cp) m
       _ -> "[" <> intercalate ", " as <> "]"
 handler what body (Handler p f ps cl@(Clauses _ ch pay w) kn (Block is cp) mthen) = do
   at p
-  rule <- callerRule f cl [Block is cp]
+  rule <- callerRule f ps cl [Block is cp]
   forM_ w $ \(t, _) -> failAt (exprPos t) (withinMsg what)
   txt ".api_("
   pApiFun f
@@ -1276,7 +1325,7 @@ pE (Expr p k) =
       refined <- gets (S.member x . ls_refined)
       proved <- gets ls_proved
       when (refined && not proved) $ failAt p (unprovedMsg x)
-      txt x
+      txt =<< renamed x
     call f as = case (f, as) of
       -- `is(v, T)` proves the refinements of `T`.
       (Expr _ (EName "is"), [v, t]) -> do
@@ -1321,7 +1370,10 @@ pE (Expr p k) =
     pRF = \case
       RSpread e -> txt "..." >> pE e
       RKV key e -> txt (key <> ": ") >> pE e
-      RShort key -> name key
+      RShort key -> do
+        key' <- renamed key
+        when (key' /= key) $ txt (key <> ": ")
+        name key
     arm (Arm armP pt _ b) = do
       at armP
       case pt of
@@ -1346,6 +1398,13 @@ pE (Expr p k) =
         forM_ tl $ \e -> at (exprPos e) >> txt " return (" >> pE e >> txt ");"
         at cp
         txt " }"
+
+-- | How a name is printed: @this@ is another account while 'requireRule'
+-- asks whether a rule refuses someone.
+renamed :: String -> L String
+renamed = \case
+  "this" -> gets ls_this
+  x -> return x
 
 onlyCalled :: String -> String -> String
 onlyCalled x eg =

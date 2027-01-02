@@ -36,6 +36,13 @@ api Owner by Merchant { spend: (UInt) -> UInt }
 The compiler cannot tell whether you named the right account, so review these lines first.
 `by anyone` and `allowing true` are the ones to look for.
 
+An `allowing` rule must refuse some account, whatever the arguments of the call, or the program is refused.
+So `allowing anybody(this)`, with a function that is always true, and `allowing this == Owner or this == who`, where the caller passes its own address as `who`, are refused.
+Up to 0.1.24 both verified, and a stranger emptied a vault with each.
+The check does not show that the rule refuses the right accounts, or that it refuses them in every state.
+So `allowing this == leader` verifies even if anyone can make itself the `leader` first.
+A limit on an amount, such as `allowing amount <= balanceOf(this)`, lets every account call with a small enough amount, and is not checked for this.
+
 They are refused on a function with a `check` or `enforce` that decides on the caller, such as `check(this == Merchant)`.
 That test reads the text of the condition in the call itself: it does not see one hidden in a function or a `let`.
 
@@ -81,7 +88,7 @@ Leave a first step open only when anyone may take the role, such as a buyer in a
 | No step starts while another runs | always | generated code refuses it at run time |
 | Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
 | Every `api` says who may call it | always | compiler check; whether it is the right account is yours to review |
-| Nobody else can call it | always | checked when it runs, and proved to be |
+| Nobody else can call it | always | checked when it runs, and proved to be; an `allowing` rule is proved to refuse some account in some state, not the right ones |
 | A participant is the account you meant | **only if you write** `P.set(addr)` before its first step, or it deploys | checked when it runs; otherwise any account can take its first step, see [above](##guide-verum-guarantees-first-step) |
 | A read with `Contract.evmRead` changes nothing, and one that fails reverts the step | always | the EVM refuses it at run time |
 | What such a read answers is right | **not proved** | an example is run at deployment; see [below](##guide-verum-guarantees-evm) |

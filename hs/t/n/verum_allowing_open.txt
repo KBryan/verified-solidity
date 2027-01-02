@@ -1,0 +1,54 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: possible
+  msg: "the `allowing` rule of Vault.a lets every account call: write `allowing true` if anyone may call it"
+  at ./verum_allowing_open.verum:13:131:application
+  at ./verum_allowing_open.verum:13:103:application call to [unknown function] (defined at: ./verum_allowing_open.verum:13:120:function exp)
+  at ./verum_allowing_open.verum:13:92:application call to [unknown function] (defined at: ./verum_allowing_open.verum:13:92:function exp)
+
+  possible(false);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: possible
+  msg: "the `allowing` rule of Vault.b lets every account call: write `allowing true` if anyone may call it"
+  at ./verum_allowing_open.verum:15:197:application
+  at ./verum_allowing_open.verum:15:169:application call to [unknown function] (defined at: ./verum_allowing_open.verum:15:186:function exp)
+  at ./verum_allowing_open.verum:15:158:application call to [unknown function] (defined at: ./verum_allowing_open.verum:15:158:function exp)
+
+  // Violation Witness
+
+  const p$/551 = impossible(Cannot inspect value from `forall`);
+
+  // Theorem Formalization
+
+  const v554 = (((p$/551 == Owner/391) ? true : true) ? false : true);
+  possible(v554);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: possible
+  msg: "the `allowing` rule of Vault.c lets every account call: write `allowing true` if anyone may call it"
+  at ./verum_allowing_open.verum:17:202:application
+  at ./verum_allowing_open.verum:17:174:application call to [unknown function] (defined at: ./verum_allowing_open.verum:17:191:function exp)
+  at ./verum_allowing_open.verum:17:163:application call to [unknown function] (defined at: ./verum_allowing_open.verum:17:163:function exp)
+
+  // Violation Witness
+
+  const map0_2/774 = <fresh Map>;
+  const x/650 = impossible(Cannot inspect value from `forall`);
+
+  // Theorem Formalization
+
+  const map0_1/773 = new Map()[Owner/391 <- Some true];
+  const v654 = ((fromSome(map0_2/774[x/650], false ) ? true : true) ? false : true);
+  possible(v654);
+
+  Verifying when NO participants are honest
+Checked 81 theorems; 12 failures (and 9 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

@@ -13,27 +13,27 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const spent/595 = <loop variable>;
+  const spent/602 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
-  const until/597 = <loop variable>;
+  const until/604 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
-  const _/625 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
+  const _/632 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
   //    ^ could = [<abstract address 0>, 18446744073709551615 ]
   //      from: ./rejected-counts-one-payment.verum:1:23:application
-  const thisConsensusTime/663 = <a publication>;
+  const thisConsensusTime/670 = <a publication>;
   //    ^ could = 0
   //      from: ./rejected-counts-one-payment.verum:24:54:dot
-  const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 18446744073709551615 ] )>;
+  const data_id/870 = <switch case binding for Spender_spend0_123([<abstract address 0>, 18446744073709551615 ] )>;
   //    ^ could = [<abstract address 0>, 18446744073709551615 ]
   //      from: ./rejected-counts-one-payment.verum:24:54:switch
 
   // Theorem Formalization
 
-  const v928 = ((thisConsensusTime/663 >= until/597) ? 0 : spent/595) <= (UInt.max - data_id/857[1]);
+  const v944 = ((thisConsensusTime/670 >= until/604) ? 0 : spent/602) <= (UInt.max - data_id/870[1]);
   //    ^ would be false
-  assert(v928);
+  assert(v944);
 
 Verification failed:
   when ALL participants are honest
@@ -46,32 +46,32 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const limit/567 = "Owner".interact.limit;
+  const limit/574 = "Owner".interact.limit;
   //    ^ could = 11798
   //      from: ./rejected-counts-one-payment.verum:10:7:property binding
-  const spent/595 = <loop variable>;
+  const spent/602 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
-  const until/597 = <loop variable>;
+  const until/604 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-counts-one-payment.verum:24:54:while
-  const _/625 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
+  const _/632 = protect<Tuple(Address, UInt)>("Spender_spend".interact.in());
   //    ^ could = [<abstract address 0>, 11798 ]
   //      from: ./rejected-counts-one-payment.verum:1:23:application
-  const thisConsensusTime/663 = <a publication>;
+  const thisConsensusTime/670 = <a publication>;
   //    ^ could = 0
   //      from: ./rejected-counts-one-payment.verum:24:54:dot
-  const data_id/857 = <switch case binding for Spender_spend0_123([<abstract address 0>, 11798 ] )>;
+  const data_id/870 = <switch case binding for Spender_spend0_123([<abstract address 0>, 11798 ] )>;
   //    ^ could = [<abstract address 0>, 11798 ]
   //      from: ./rejected-counts-one-payment.verum:24:54:switch
 
   // Theorem Formalization
 
-  const v930 = (((thisConsensusTime/663 >= until/597) ? 0 : spent/595) + data_id/857[1]) <= limit/567;
+  const v946 = (((thisConsensusTime/670 >= until/604) ? 0 : spent/602) + data_id/870[1]) <= limit/574;
   //    ^ would be false
-  assert(v930);
+  assert(v946);
 
   Verifying when NO participants are honest
-Checked 155 theorems; 8 failures (and 6 omitted repeats) :'(
+Checked 161 theorems; 8 failures (and 6 omitted repeats) :'(
 
 For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

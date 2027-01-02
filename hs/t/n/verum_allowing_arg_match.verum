@@ -1,0 +1,12 @@
+verum 0.1
+// Any account may call with `z == 0`: the rule is open, though only in part.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant M { }
+  api A by rule { pick: (UInt) -> UInt }
+  M publishes ()
+  call A.pick(z)
+    allowing match z { 0 => true
+      _ => this == M }
+    as k { k(z) }
+}

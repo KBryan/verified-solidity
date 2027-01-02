@@ -197,11 +197,10 @@
       "contract": "10-multisig-treasury",
       "guard": "allowing isOwner(this)",
       "occurrence": 1,
-      "caught_by": "tests",
-      "tests": [
-        "behaviour",
-        "differential"
-      ]
+      "caught_by": "verifier",
+      "category": "impossible_condition",
+      "source": "checking { check(count < UInt.max, \"no numbers are left\") }",
+      "obligation": "false"
     },
     {
       "contract": "10-multisig-treasury",
@@ -217,9 +216,9 @@
       "guard": "allowing isOwner(this)",
       "occurrence": 2,
       "caught_by": "verifier",
-      "category": "assertion",
-      "source": "assert(isOwner(this) and this != by, \"two owners agreed\")",
-      "obligation": "(((this == a) ? true : (this == b)) ? true : (this == c))"
+      "category": "impossible_condition",
+      "source": "allowing this == this",
+      "obligation": "false"
     },
     {
       "contract": "10-multisig-treasury",
@@ -253,9 +252,9 @@
       "guard": "allowing isNone(waiting[this])",
       "occurrence": 1,
       "caught_by": "verifier",
-      "category": "invariant_not_preserved",
-      "source": "invariant Map.count(waiting, fn(w) => w) == hungry, \"hungry is how many are waiting\"",
-      "obligation": "p$ == .api_.rng"
+      "category": "impossible_condition",
+      "source": "checking { check(hungry < UInt.max, \"the village is full\") }",
+      "obligation": "false"
     },
     {
       "contract": "11-village-granary",
@@ -279,9 +278,9 @@
       "guard": "allowing isWaiting(this)",
       "occurrence": 1,
       "caught_by": "verifier",
-      "category": "division_by_zero",
-      "source": "let ration = grain / hungry",
-      "obligation": "hungry > 0"
+      "category": "impossible_condition",
+      "source": "allowing this == this",
+      "obligation": "false"
     },
     {
       "contract": "12-agent-coordination",
@@ -315,11 +314,10 @@
       "contract": "12-agent-coordination",
       "guard": "allowing this == first or this == second",
       "occurrence": 1,
-      "caught_by": "tests",
-      "tests": [
-        "behaviour",
-        "differential"
-      ]
+      "caught_by": "verifier",
+      "category": "impossible_condition",
+      "source": "allowing this == this",
+      "obligation": "false"
     },
     {
       "contract": "12-agent-coordination",
@@ -334,11 +332,10 @@
       "contract": "12-agent-coordination",
       "guard": "allowing this == Proposer",
       "occurrence": 1,
-      "caught_by": "tests",
-      "tests": [
-        "behaviour",
-        "differential"
-      ]
+      "caught_by": "verifier",
+      "category": "impossible_condition",
+      "source": "checking { check(not ready(phase), \"too late: both workers accepted\") }",
+      "obligation": "false"
     },
     {
       "contract": "12-agent-coordination",
@@ -374,9 +371,9 @@
       "guard": "allowing amount <= balanceOf(this)",
       "occurrence": 1,
       "caught_by": "verifier",
-      "category": "arithmetic_underflow",
-      "source": "let left = balanceOf(this) - amount",
-      "obligation": "fromSome(map0_1[this], 0 ) >= amount"
+      "category": "impossible_condition",
+      "source": "paying [0, [0, token]]",
+      "obligation": "false"
     },
     {
       "contract": "14-pull-auction",

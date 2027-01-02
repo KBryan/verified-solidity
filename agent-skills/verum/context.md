@@ -56,6 +56,7 @@ The verifier will not notice if these are missing or wrong:
 - Who may call each `api`?
   Declare it `by P`, or `by rule` with `allowing this == ...` on each function.
   Never write `by anyone` or `allowing true` only to make the program compile.
+  A rule that decides on the caller with an argument of the call, such as `this == who`, is refused: the caller chooses the arguments.
 - Who takes each participant's first step?
   Anyone can, except for the one who deploys, unless a step before it writes `P.set(addr)`.
 - Can each participant stop responding?
@@ -220,7 +221,7 @@ The clauses after `publishes`, `pays` and `call` come in this order, and each is
 
 | Clause | Meaning |
 |---|---|
-| `allowing c` | Who may call: a condition on `this`, or `true` for anyone. Enforced by the contract, and proved to be. Required on each `call` and `on api` of an `api` declared `by rule`, and refused elsewhere. |
+| `allowing c` | Who may call: a condition on `this`, or `true` for anyone. Enforced by the contract, and proved to be; proved also to refuse some account, whatever the arguments. Required on each `call` and `on api` of an `api` declared `by rule`, and refused elsewhere. |
 | `checking { check(c, "msg") }` | Enforced by the contract, and assumed of an honest publisher. |
 | `paying e` | The publisher or caller pays `e` into the contract. |
 | `within t else h` | A time limit `t`, such as `absoluteTime(deadline)`, and what happens after it: an expression such as `closeTo(P, f)`, or a block of steps that ends the program. Not on `call`. |
