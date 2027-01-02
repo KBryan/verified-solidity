@@ -1,0 +1,11 @@
+verumc: error[RE0027]: Cannot use lastConsensusTime() in the first consensus step: it refers to the step before this one, and there is none. Use thisConsensusTime() for this step.
+
+  ./verum_time_first_step.verum:12:27:application
+
+  12|       invariant last <= lastConsensusTime(), "last"
+
+Trace:
+  in [unknown function] from (./verum_time_first_step.verum:12:1:function exp) at (./verum_time_first_step.verum:12:1:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0027-re0027
+

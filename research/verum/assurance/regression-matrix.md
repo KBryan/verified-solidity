@@ -75,7 +75,9 @@ The other corrections were not undone here.
 |  |  |  | [`time_between_steps.rsh`](../../../hs/t/n/time_between_steps.rsh) | refused: `assertion` (a later block; at most one block later; at most a second later) | nothing is emitted |
 |  |  |  | [`time_first_step.rsh`](../../../hs/t/n/time_first_step.rsh) | refused: `assertion` (the first block; in 1970) | nothing is emitted |
 |  |  |  | [`time_loop.rsh`](../../../hs/t/n/time_loop.rsh) | refused: `assertion` (a later block) | nothing is emitted |
+|  |  |  | [`time_loop_last.rsh`](../../../hs/t/n/time_loop_last.rsh) | refused: `invariant_not_preserved` (last is not after the step before) | nothing is emitted |
 |  |  |  | [`time_order.rsh`](../../../hs/t/y/time_order.rsh) | verifies |  |
+|  |  |  | [`verum_time_reduce.verum`](../../../hs/t/y/verum_time_reduce.verum) | verifies |  |
 | class-members | Each publication of a participant class comes from a member with private values of its own. | none: always required | [`class_two_members.rsh`](../../../hs/t/n/class_two_members.rsh) | refused: `honest_requirement` (same) | nothing is emitted |
 |  |  |  | [`class_conflict.rsh`](../../../hs/t/n/class_conflict.rsh) | refused: `honest_requirement` (nonsense) | nothing is emitted |
 |  |  |  | [`class_local.rsh`](../../../hs/t/n/class_local.rsh) | refused: `assertion` (mine) | nothing is emitted |

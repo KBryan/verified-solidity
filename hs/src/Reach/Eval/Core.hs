@@ -1126,11 +1126,14 @@ ensure_while_invariant msg =
     True -> return ()
     False -> expect_ $ Err_Eval_MustBeInWhileInvariant msg
 
-ensure_can_wait :: App ()
-ensure_can_wait = do
-  readSt st_after_ctor >>= \case
-    True -> return ()
-    False -> expect_ $ Err_Eval_IllegalWait
+ensure_can_wait :: FluidVar -> App ()
+ensure_can_wait fv = do
+  st <- readSt id
+  case (st_after_ctor st, st_after_first st) of
+    (True, _) -> return ()
+    -- In the first consensus step: it has a time, but no step before it
+    (False, True) -> expect_ $ Err_Eval_IllegalWait $ Just fv
+    (False, False) -> expect_ $ Err_Eval_IllegalWait Nothing
 
 ensure_after_first :: App ()
 ensure_after_first = do
@@ -3440,7 +3443,7 @@ evalPrim p sargs =
       zero_args
       evalPrim (SLPrim_fluid_read fv) []
     SLPrim_fluid_read_canWait fv -> do
-      ensure_can_wait
+      ensure_can_wait fv
       zero_args
       evalPrim (SLPrim_fluid_read fv) []
     SLPrim_op op -> evalPrimOp op sargs

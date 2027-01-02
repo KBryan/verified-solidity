@@ -921,6 +921,24 @@ export const main = Reach.App(() => {
 });
 ```
 
+This error also occurs when `{!rsh} lastConsensusTime`, `{!rsh} lastConsensusSecs`, `{!rsh} baseWaitTime` or `{!rsh} baseWaitSecs` is used in the first consensus step.
+They refer to the publication before this one, and the first has none.
+This includes the invariant of a loop that starts in the first consensus step:
+
+```reach
+A.publish();
+var [ last ] = [ 0 ];
+invariant(last <= lastConsensusTime());
+```
+
+Use `{!rsh} thisConsensusTime` or `{!rsh} thisConsensusSecs`, the time of this step, instead:
+
+```reach
+A.publish();
+var [ last ] = [ 0 ];
+invariant(last <= thisConsensusTime());
+```
+
 ## {#RE0028} RE0028
 
 This error indicates that a the variable update inside of a loop, e.g. `{!rsh} while`,

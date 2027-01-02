@@ -2126,6 +2126,8 @@ lastConsensusTime()
 
 The @{defn("lastConsensusTime")} primitive returns the network time of the last publication of the DApp.
 This may not be available if there was no such previous publication, such as at the beginning of an application before the first publication.
+In a consensus step, it is the time of the publication before this one.
+So it cannot be used in the first consensus step, nor in the invariant of a loop that starts in that step; use `{!rsh} thisConsensusTime` there.
 
 ```reach
 load: /examples/realtime/index.rsh

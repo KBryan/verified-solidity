@@ -52,6 +52,7 @@ No contract changes, except that some are now refused. The generators do not rea
 1. Nothing false about the time between steps is proved: `hs/t/n/time_lock.verum`, `time_between_steps.rsh`, `time_loop.rsh`.
 2. Nothing is proved about the time of the first step: `hs/t/n/time_first_step.rsh`.
 3. That time does not go back is still proved, also in and after a loop: `hs/t/y/time_order.rsh`.
+   In a loop, a variable that holds an earlier time needs an invariant that relates it to `thisConsensusTime()`, as any loop variable does: `hs/t/y/verum_time_reduce.verum`, `hs/t/n/verum_time_reduce.verum`.
 
 ## What it breaks
 
