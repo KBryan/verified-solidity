@@ -18,15 +18,15 @@ Verification failed:
   const held/496 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-forgets-the-loser.verum:23:60:while
-  const p$/4066 = <map reduction>;
+  const p$/4104 = <map reduction>;
   //    ^ could = 0
   //      from: ./rejected-forgets-the-loser.verum:26:51:application
 
   // Theorem Formalization
 
-  const v4082 = p$/4066 == (debts/495 + held/496);
+  const v4120 = p$/4104 == (debts/495 + held/496);
   //    ^ would be false
-  assert(v4082);
+  assert(v4120);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -37,7 +37,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709551615;
+  const UInt.max = 18446744073709573270;
 
   const debts/495 = <loop variable>;
   //    ^ could = 0
@@ -45,15 +45,15 @@ Verification failed:
   const held/496 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-forgets-the-loser.verum:23:60:while
-  const p$/1334 = <map reduction>;
+  const p$/1353 = <map reduction>;
   //    ^ could = 0
   //      from: ./rejected-forgets-the-loser.verum:26:51:application
 
   // Theorem Formalization
 
-  const v1350 = p$/1334 == (debts/495 + held/496);
+  const v1369 = p$/1353 == (debts/495 + held/496);
   //    ^ would be false
-  assert(v1350);
+  assert(v1369);
 
 Verification failed:
   when NO participants are honest
@@ -63,7 +63,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709577521;
+  const UInt.max = 18446744073709573270;
 
   const debts/495 = <loop variable>;
   //    ^ could = 0
@@ -71,15 +71,15 @@ Verification failed:
   const held/496 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-forgets-the-loser.verum:23:60:while
-  const p$/1865 = <map reduction>;
+  const p$/1884 = <map reduction>;
   //    ^ could = 0
   //      from: ./rejected-forgets-the-loser.verum:26:51:application
 
   // Theorem Formalization
 
-  const v1881 = p$/1865 == (debts/495 + held/496);
+  const v1900 = p$/1884 == (debts/495 + held/496);
   //    ^ would be false
-  assert(v1881);
+  assert(v1900);
 
 Verification failed:
   when NO participants are honest
@@ -89,7 +89,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709583506;
+  const UInt.max = 18446744073709573270;
 
   const debts/495 = <loop variable>;
   //    ^ could = 0
@@ -97,16 +97,16 @@ Verification failed:
   const held/496 = <loop variable>;
   //    ^ could = 1
   //      from: ./rejected-forgets-the-loser.verum:23:60:while
-  const p$/2396 = <map reduction>;
+  const p$/2415 = <map reduction>;
   //    ^ could = 0
   //      from: ./rejected-forgets-the-loser.verum:26:51:application
 
   // Theorem Formalization
 
-  const v2412 = p$/2396 == (debts/495 + held/496);
+  const v2431 = p$/2415 == (debts/495 + held/496);
   //    ^ would be false
-  assert(v2412);
+  assert(v2431);
 
-Checked 506 theorems; 4 failures :'(
+Checked 510 theorems; 4 failures :'(
 
 For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

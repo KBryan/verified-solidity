@@ -24,9 +24,9 @@ Verification failed:
 
   // Theorem Formalization
 
-  const v1973 = (total/528 + data_id/613[0]) < UInt.max;
+  const v2009 = (total/528 + data_id/613[0]) < UInt.max;
   //    ^ would be false
-  assert(v1973);
+  assert(v2009);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -51,9 +51,9 @@ Verification failed:
 
   // Theorem Formalization
 
-  const v1172 = (total/528 + data_id/613[0]) < UInt.max;
+  const v1190 = (total/528 + data_id/613[0]) < UInt.max;
   //    ^ would be false
-  assert(v1172);
+  assert(v1190);
 
 Verification failed:
   when NO participants are honest
@@ -77,10 +77,10 @@ Verification failed:
 
   // Theorem Formalization
 
-  const v1528 = (total/528 + data_id/613[0]) < UInt.max;
+  const v1546 = (total/528 + data_id/613[0]) < UInt.max;
   //    ^ would be false
-  assert(v1528);
+  assert(v1546);
 
-Checked 256 theorems; 3 failures :'(
+Checked 260 theorems; 3 failures :'(
 
 For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
