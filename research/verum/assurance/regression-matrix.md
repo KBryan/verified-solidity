@@ -61,7 +61,7 @@ The other corrections were not undone here.
 | constant-arithmetic | Arithmetic on two numbers of the program is accepted only if its exact result is a `UInt`, as for any other arguments. | `e7f8eb9` (#210) | [`constant_arith_verum.verum`](../../../hs/t/n/constant_arith_verum.verum) | refused: `arithmetic_overflow` (add overflow; sub wraparound) | nothing is emitted |
 |  |  |  | [`sol_only_constant_arith.rsh`](../../../hs/t/n/sol_only_constant_arith.rsh) | refused: `arithmetic_underflow` (sub wraparound) | nothing is emitted |
 |  |  |  | [`constant_arith_verum.verum`](../../../hs/t/y/constant_arith_verum.verum) | verifies |  |
-| muldiv-divisor | `muldiv(a, b, c)` is accepted only if `c` is proved not to be zero, also where its result is known without a division. | none: always required | [`verum_muldiv_divisor.verum`](../../../hs/t/n/verum_muldiv_divisor.verum) | refused: `division_by_zero` (div by zero; mul overflow) | nothing is emitted |
+| muldiv-divisor | `muldiv(a, b, c)` is accepted only if `c` is proved not to be zero, also where its result is known without a division. | `96d92ca` (#290) | [`verum_muldiv_divisor.verum`](../../../hs/t/n/verum_muldiv_divisor.verum) | refused: `division_by_zero` (div by zero; mul overflow) | nothing is emitted |
 |  |  |  | [`verum_muldiv_pot.verum`](../../../hs/t/n/verum_muldiv_pot.verum) | refused: `division_by_zero` (div by zero) | nothing is emitted |
 |  |  |  | [`verum_muldiv_type.verum`](../../../hs/t/n/verum_muldiv_type.verum) | refused: `invalid_program` | nothing is emitted |
 |  |  |  | [`verum_muldiv_divisor.verum`](../../../hs/t/y/verum_muldiv_divisor.verum) | verifies |  |

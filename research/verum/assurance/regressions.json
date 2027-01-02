@@ -175,7 +175,9 @@
   {
    "id": "muldiv-divisor",
    "area": "Arithmetic range checks",
-   "commits": [],
+   "commits": [
+    "96d92ca"
+   ],
    "property": "`muldiv(a, b, c)` is accepted only if `c` is proved not to be zero, also where its result is known without a division.",
    "cases": [
     {
@@ -205,7 +207,9 @@
      "outcome": "success"
     }
    ],
-   "pulls": []
+   "pulls": [
+    290
+   ]
   },
   {
    "id": "truncating-cast",
