@@ -479,7 +479,9 @@ call Buyer.buy(most) paying most as answer {
   So a contract that always fails can block every step that calls it.
 - **The other contract cannot start a step of yours during the call.**
   Your contract refuses that when it runs.
-  It can read your views, which show the state from before the step.
+  It can read your views, which show the state part way through the step:
+  a view that reads a `Map` shows each entry that the step wrote before the call, and the rest of the state is still that of before the step.
+  Write the entries after the call, or do not call a contract that relies on your views.
 
 Two things need [an imported `.rsh` module](##guide-verum):
 
