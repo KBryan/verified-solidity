@@ -6,6 +6,7 @@ pragma solidity ^0.8.26;
 // project offline.
 import {ReachContract as Bank, T2 as BankArgs} from "../src/index.main.sol";
 import {ReachContract as Guard, T2 as GuardArgs} from "../src/index.guard.sol";
+import {ReachContract as Safe, T2 as SafeArgs} from "../src/index.safe.sol";
 
 interface Vm {
     function deal(address who, uint256 balance) external;
@@ -79,5 +80,14 @@ contract MuldivTest {
         bool fits;
         unchecked { fits = y == 0 || ((x * y) / y == x && (3 * y) / y == 3); }
         require(accepts(x, y) == fits, "fits");
+    }
+
+    // `safeMuldiv(x, y, x)` is `y`, also if `x * y` would wrap, except that
+    // nothing can be divided by 0.
+    function testFuzz_safe_divisor(uint256 x, uint256 y) public {
+        if (x != 0) require(new Safe(SafeArgs(0, x, y)).V_quotient() == y, "the quotient");
+        try new Safe(SafeArgs(0, 0, y)) {
+            revert("divided by zero");
+        } catch {}
     }
 }

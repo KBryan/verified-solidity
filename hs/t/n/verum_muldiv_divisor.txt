@@ -1,0 +1,155 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./verum_muldiv_divisor.verum:19:52:application
+  at ./verum_muldiv_divisor.verum:19:40:application call to [unknown function] (defined at: ./verum_muldiv_divisor.verum:19:40:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/429 = protect<Tuple(UInt, UInt)>("A_first".interact.in());
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:1:23:application
+  const data_id/538 = <switch case binding for A_first0_36([0, 7719 ] )>;
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:18:26:switch
+
+  // Theorem Formalization
+
+  const v554 = data_id/538[0] > 0;
+  //    ^ would be false
+  assert(v554);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "mul overflow"
+  at ./verum_muldiv_divisor.verum:27:15:application
+  at ./verum_muldiv_divisor.verum:26:37:application call to [unknown function] (defined at: ./verum_muldiv_divisor.verum:26:37:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+
+  // Theorem Formalization
+
+  const v677 = 57896044618658097711785492504343953926634992332820282019728792003956564819968 <= (UInt.max / 4);
+  //    ^ would be false
+  assert(v677);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./verum_muldiv_divisor.verum:23:50:application
+  at ./verum_muldiv_divisor.verum:23:38:application call to [unknown function] (defined at: ./verum_muldiv_divisor.verum:23:38:function exp)
+
+  assert(false);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./verum_muldiv_divisor.verum:20:53:application
+  at ./verum_muldiv_divisor.verum:20:41:application call to [unknown function] (defined at: ./verum_muldiv_divisor.verum:20:41:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/445 = protect<Tuple(UInt, UInt)>("A_second".interact.in());
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:1:23:application
+  const data_id/865 = <switch case binding for A_second0_36([0, 7719 ] )>;
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:18:26:switch
+
+  // Theorem Formalization
+
+  const v921 = data_id/865[0] > 0;
+  //    ^ would be false
+  assert(v921);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./verum_muldiv_divisor.verum:24:51:application
+  at ./verum_muldiv_divisor.verum:24:39:application call to [unknown function] (defined at: ./verum_muldiv_divisor.verum:24:39:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/501 = protect<Tuple(UInt256, UInt256)>("A_wide".interact.in());
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:1:23:application
+  const data_id/974 = <switch case binding for A_wide0_36([0, 7719 ] )>;
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:18:26:switch
+
+  // Theorem Formalization
+
+  const v1044 = data_id/974[0] b> 0;
+  //    ^ would be false
+  assert(v1044);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./verum_muldiv_divisor.verum:21:56:application
+  at ./verum_muldiv_divisor.verum:21:44:application call to [unknown function] (defined at: ./verum_muldiv_divisor.verum:21:44:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/461 = protect<Tuple(UInt, UInt)>("A_zeroFirst".interact.in());
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:1:23:application
+  const data_id/1083 = <switch case binding for A_zeroFirst0_36([0, 7719 ] )>;
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:18:26:switch
+
+  // Theorem Formalization
+
+  const v1167 = data_id/1083[0] > 0;
+  //    ^ would be false
+  assert(v1167);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./verum_muldiv_divisor.verum:22:57:application
+  at ./verum_muldiv_divisor.verum:22:45:application call to [unknown function] (defined at: ./verum_muldiv_divisor.verum:22:45:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const _/477 = protect<Tuple(UInt, UInt)>("A_zeroSecond".interact.in());
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:1:23:application
+  const data_id/1192 = <switch case binding for A_zeroSecond0_36([0, 7719 ] )>;
+  //    ^ could = [0, 7719 ]
+  //      from: ./verum_muldiv_divisor.verum:18:26:switch
+
+  // Theorem Formalization
+
+  const v1291 = data_id/1192[0] > 0;
+  //    ^ would be false
+  assert(v1291);
+
+  Verifying when NO participants are honest
+Checked 267 theorems; 56 failures (and 49 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

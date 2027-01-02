@@ -173,6 +173,45 @@
    ]
   },
   {
+   "id": "muldiv-divisor",
+   "area": "Arithmetic range checks",
+   "commits": [
+    "96d92ca"
+   ],
+   "property": "`muldiv(a, b, c)` is accepted only if `c` is proved not to be zero, also where its result is known without a division.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_muldiv_divisor.verum",
+     "outcome": "rejected",
+     "category": "division_by_zero",
+     "claims": [
+      "div by zero",
+      "mul overflow"
+     ]
+    },
+    {
+     "program": "hs/t/n/verum_muldiv_pot.verum",
+     "outcome": "rejected",
+     "category": "division_by_zero",
+     "claims": [
+      "div by zero"
+     ]
+    },
+    {
+     "program": "hs/t/n/verum_muldiv_type.verum",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/y/verum_muldiv_divisor.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    290
+   ]
+  },
+  {
    "id": "truncating-cast",
    "area": "Narrowing conversions",
    "commits": [

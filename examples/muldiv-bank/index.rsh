@@ -74,3 +74,21 @@ export const guard = Reach.App(() => {
   commit();
   exit();
 });
+
+// `safeMuldiv` leaves its checks to the contract. That the divisor is not zero
+// is one of them, also where the quotient would need no division.
+export const safe = Reach.App(() => {
+  setOptions({ connectors: [ETH] });
+  const A = Participant('A', { args: Tuple(UInt, UInt) });
+  const V = View('V', { quotient: UInt });
+  init();
+  A.only(() => {
+    const [ x, y ] = declassify(interact.args);
+  });
+  A.publish(x, y);
+  V.quotient.set(safeMuldiv(x, y, x));
+  commit();
+  A.publish();
+  commit();
+  exit();
+});

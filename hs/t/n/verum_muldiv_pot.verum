@@ -1,0 +1,35 @@
+verum 0.1
+
+// Whoever calls `takeAll` gets what all shares are worth. With no shares that
+// is a division by zero, and not the whole pot.
+fn worth(shares: UInt, pot: UInt, supply: UInt) -> UInt = muldiv(shares, pot, supply)
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api Anyone by anyone {
+    donate: (UInt) -> ()
+    buy: (UInt) -> ()
+    takeAll: () -> UInt
+  }
+  Owner publishes () {
+    reduce (pot = 0, supply = 0)
+      invariant balance() == pot and supply <= pot
+      while true {
+        on api Anyone.donate(n) paying n as k {
+          k(())
+          next (pot + n, supply)
+        }
+        on api Anyone.buy(n) paying n as k {
+          k(())
+          next (pot + n, supply + n)
+        }
+        on api Anyone.takeAll() as k {
+          let out = worth(supply, pot, supply)
+          transfer out to this
+          k(out)
+          next (pot - out, 0)
+        }
+      }
+  }
+}

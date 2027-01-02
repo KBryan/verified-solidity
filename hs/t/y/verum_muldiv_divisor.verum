@@ -1,0 +1,49 @@
+verum 0.1
+
+// t/n/verum_muldiv_divisor.verum with divisors that are not zero. None of
+// these needs a bound on the product, because the result needs no product.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    first: (UInt, UInt) -> UInt
+    second: (UInt, UInt) -> UInt
+    zero: (UInt, UInt) -> UInt
+    branch: (UInt, UInt) -> UInt
+    numbers: (UInt) -> UInt
+    wide: (UInt256, UInt256) -> UInt256
+  }
+  Owner publishes () {
+    reduce () invariant balance() == 0 while true {
+      on api A.first(a, b) checking { check(a > 0, "a") } as k {
+        let q = muldiv(a, b, a)
+        assert(q == b, "b")
+        k(q)
+        next ()
+      }
+      on api A.second(a, b) checking { check(a != 0, "a") } as k {
+        let q = muldiv(b, a, a)
+        assert(q == b, "b")
+        k(q)
+        next ()
+      }
+      on api A.zero(a, b) checking { check(a > b, "a") } as k {
+        assert(muldiv(0, b, a) == 0 and muldiv(b, 0, a) == 0, "0")
+        k(0)
+        next ()
+      }
+      on api A.branch(a, b) as k { k(if a > 0 { muldiv(a, b, a) } else { 0 }); next () }
+      on api A.numbers(a) as k {
+        let n = 7
+        assert(muldiv(0, a, n) == 0 and muldiv(a, n, n) == a and muldiv(6, n, 2) == 21, "numbers")
+        k(muldiv(UInt.max, a, UInt.max))
+        next ()
+      }
+      on api A.wide(a, b) checking { check(a > UInt256(0), "a") } as k {
+        assert(muldiv(UInt256(0), b, a) == UInt256(0) and muldiv(b, a, a) == b, "wide")
+        k(muldiv(a, b, a))
+        next ()
+      }
+    }
+  }
+}

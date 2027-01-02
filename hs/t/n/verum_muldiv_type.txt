@@ -1,0 +1,13 @@
+verumc: error[RE0088]: These types are mismatched:
+  expected: UInt from definition
+       got: Bool from ./verum_muldiv_type.verum:10:69:application
+
+  ./verum_muldiv_type.verum:10:48:application
+
+  10|       on api A.f(a, b) as k { k(muldiv(a, a == b, a)); next () }
+
+Trace:
+  in [unknown function] from (./verum_muldiv_type.verum:10:36:function exp) at (./verum_muldiv_type.verum:10:36:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0088-re0088
+

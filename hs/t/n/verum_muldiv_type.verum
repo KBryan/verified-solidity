@@ -1,0 +1,13 @@
+verum 0.1
+
+// The arguments of `muldiv` are numbers, also if its result is one of them.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone { f: (UInt, UInt) -> Bool }
+  Owner publishes () {
+    reduce () invariant balance() == 0 while true {
+      on api A.f(a, b) as k { k(muldiv(a, a == b, a)); next () }
+    }
+  }
+}
