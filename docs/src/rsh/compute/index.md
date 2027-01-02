@@ -1950,6 +1950,8 @@ possible( claim, [msg] )
 
  A possibility assertion which is only valid if it is possible for `{!rsh} claim` to evaluate to `{!rsh} true` with honest frontends and participants.
 It accepts an optional bytes argument, which is included in any reported violation.
+The verifier checks it on each path that reaches it, both when all participants are honest and when none are.
+When all are honest, a path that they cannot take is skipped, such as the path of one sender into the `{!rsh} fork` case of another; when none are, such a path is dead code, and the claim fails there.
 
 ### `digest`
 

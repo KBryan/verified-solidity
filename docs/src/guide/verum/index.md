@@ -277,7 +277,6 @@ api Buyer by rule { deposit: () -> (), settle: (Bool) -> () }
   ```
 
   Use it for an account chosen while the program runs, as here, or for a set of them, as in `allowing isOwner(this)` or `allowing this == first or this == second`.
-  The rule can use the call's arguments.
   `allowing true` says that anyone may call that function.
 
 The compiler turns the rule into a `check`, before those in `checking`, and an `assert` at the start of the block.
@@ -285,11 +284,17 @@ So the contract enforces it, and the verifier proves that it does.
 
 - A participant must have published or paid before a call that depends on its address.
 - A rule must mention `this`; other conditions belong in `checking`.
+- A rule must refuse some account.
+  The verifier must find an account that the rule refuses, in some state that reaches the call, whatever the arguments; so `allowing anybody(this)`, where `anybody` is always true, and `allowing this == this` are refused.
+  If anyone may call, write `allowing true`.
+- The caller chooses the arguments, so a part of the rule that decides on the caller may not read them: `allowing this == Owner or this == who` would let anyone call by passing its own address as `who`.
+  A limit on an amount, such as `allowing amount <= balanceOf(this)`, may read them, and is not shown to refuse anyone: any account may call it with 0.
 - The rule must still hold at the start of the block, after the call's payment, so a rule about `balance()` can be rejected.
 - `by anyone` and `allowing true` are refused if the function has a `check` or `enforce` that decides on the caller, such as `this == Merchant`: write that as the rule.
   A limit on an amount, such as `amount <= held(this)`, is not a rule about the caller.
 
-The compiler cannot tell whether a rule is the right one: `allowing this == this` lets everyone in.
+The compiler cannot tell whether a rule is the right one.
+It shows only that some account is refused in some state: `allowing this == leader` still verifies if a function open to all sets `leader = this`, and `allowing this == owner or expired` lets everyone in once `expired` is true.
 
 ### Loops are folds
 
@@ -592,6 +597,7 @@ Each of these is error `RP0014`, raised before evaluation or verification:
 | an `api` declared `by rule` with a function without `allowing`, or `allowing` on one declared otherwise | each function has one rule, said in one place |
 | `allowing` after `publishes` or `pays` | only the participant can act there |
 | `by anyone` or `allowing true` on a function that checks who the caller is | it is not true that anyone may call |
+| an `allowing` rule that decides on the caller with an argument of the call, such as `this == who` | the caller chooses the arguments, so anyone could call |
 | an `api` as a value (`let B = A`, or `serve(A)` with a function from a `.rsh` file) | its rule about who may call would be lost |
 | `within` on `call` | Reach's `call` has no time limit |
 | `next` in a timeout block | a timeout block ends the program |

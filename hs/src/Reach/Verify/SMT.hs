@@ -1175,11 +1175,28 @@ verify1 at mf tk se mmsg = do
   case proved of
     True -> settleApp =<< obligation at tk mmsg CS_Proved SB_WeakerMode
     False -> do
-      r <- withRecorder unrecorded $
+      r0 <- withRecorder unrecorded $
         smtNewScope $ do
           flip forM_ smtAssert pc
           smtAssert $ if isPossible tk then se else smtNot se
           checkUsing tk
+      -- In the honest mode, each sender has a scope of its own, and a `fork`
+      -- then tests the message again, so the path of one sender into the
+      -- case of another exists only in the encoding. No `possible` claim
+      -- holds on a path that cannot be taken, so the honest mode does not
+      -- check one there. The mode with nobody honest still checks it on each
+      -- of its paths, where a path that cannot be taken is dead code.
+      mode <- asks ctxt_modem
+      r <- case (isPossible tk, mode, fst r0) of
+        (True, Just VM_Honest, Unsat) -> do
+          rp <- withRecorder unrecorded $
+            smtNewScope $ do
+              flip forM_ smtAssert pc
+              checkUsing tk
+          return $ case fst rp of
+            Unsat -> (Sat, Nothing)
+            _ -> r0
+        _ -> return r0
       case (shared, sc) of
         (True, SC_Record ref) -> do
           -- A `possible` claim is not implied by a weaker context.

@@ -1,0 +1,8 @@
+verumc: error[RP0014]: this rule reads `z`, an argument of `A.pick`, to decide on the caller, but the caller chooses the arguments: with `allowing this == Owner or this == who`, anyone may call by passing its own address as `who`. Write the rule about `this` and the state only, and put conditions on the arguments in `checking`; or write `allowing true` if anyone may call it
+
+  ./verum_allowing_arg_match.verum:9:14
+
+  9|     allowing match z { 0 => true
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#rp0014-rp0014
+

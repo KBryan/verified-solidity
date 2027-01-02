@@ -1,0 +1,17 @@
+verum 0.1
+// The caller chooses the arguments: passing its own address as `who` lets
+// any account take the vault.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { amt: UInt }
+  api Vault by rule { withdraw: (Address, UInt) -> () }
+  at Owner { let amt = reveal(interact.amt) }
+  Owner publishes amt paying amt
+  call Vault.withdraw(who, amount)
+    allowing this == Owner or this == who
+    checking { check(amount == balance(), "all of it") }
+    as k {
+    transfer amount to this
+    k(())
+  }
+}

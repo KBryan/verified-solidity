@@ -1,0 +1,17 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: possible
+  msg: "the `allowing` rule of Vault.withdraw lets every account call: write `allowing true` if anyone may call it"
+  at ./verum_allowing_self.verum:9:192:application
+  at ./verum_allowing_self.verum:9:164:application call to [unknown function] (defined at: ./verum_allowing_self.verum:9:181:function exp)
+
+  possible(false);
+
+  Verifying when NO participants are honest
+Checked 13 theorems; 2 failures (and 1 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures
