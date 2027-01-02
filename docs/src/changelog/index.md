@@ -4,11 +4,13 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.25: 2027/01
 
-These changes correct security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
+This version corrects security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
 The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
-They also correct two mistakes in the verifier, which accepted false claims: one about Algorand, and one about Ethereum.
+It also corrects two mistakes in the verifier, which accepted false claims: one about Algorand, and one about Ethereum.
+And in Verum, a condition that is not a `{!rsh} Bool` was taken to be true, and the contract did not test it.
+If you compiled a program with `{!rsh} BytesDyn.slice`, with a truncating cast for Algorand, or in Verum, compile it again.
 
 + 2027/01/02: The verifier took `start + n` not to overflow in `{!rsh} BytesDyn.slice(d, start, n)`, without a proof.
   So if a program allowed a `start` near `{!rsh} UInt.max`, and no other that is out of bounds, then the slice was accepted, and so was any claim after it, even `{!rsh} assert(false)`.
@@ -16,6 +18,17 @@ They also correct two mistakes in the verifier, which accepted false claims: one
   Versions up to 0.1.24 have this mistake.
   Now the verifier proves that `n` is at most the length, and that `start` is at most the length minus `n`.
   If you compiled a program with `{!rsh} BytesDyn.slice`, compile it again, and read a failure as a possible bug in the deployed contract.
++ 2027/01/02: In Verum, a condition that is not a `{!rsh} Bool` was taken to be true, and the contract did not test it.
+  This held for `if`, `and`, `or`, `not`, a guard of `match`, the `while` of a `loop` or a `reduce`, and `when`.
+  The verifier reasoned about the same program, so it reported such a rule as proved.
+  For example, `vip[this]` of a `Map.new(Bool)` is a `Maybe`, so `allowing vip[this]` let anybody call.
+  Versions up to 0.1.24 have this mistake.
+  Now such a condition is refused when the program compiles.
+  If you wrote a contract in Verum, compile it again: if it is refused, a contract that was compiled from it may be missing a check.
++ 2027/01/02: In `examples/arbiter-escrow-verum`, any account could take the Arbiter's step, so the Buyer could refund itself, or the Seller could pay itself.
+  A participant's first step binds it to whichever account takes it, unless `P.set(addr)` comes before it.
+  Now the Seller names the arbiter, `Arbiter.set` binds it, and the Buyer is refunded after a deadline.
+  If you based a program on this example, check it for the same mistake.
 + 2027/01/01: On Algorand, an error of the JavaScript standard library could have the private key of an account in it.
   This happened if `{!js} transfer`, `{!js} fundFromFaucet`, `{!js} launchToken`, or the `{!js} mint` or `{!js} optOut` of a token failed, and if a program passed an account where a number or bytes go.
   With `{!cmd} REACH_DEBUG`, the library also printed the key of an account that a program passed as an argument.
