@@ -3874,6 +3874,7 @@ This error code is nonspecific, and is invoked for any verification error.
 This error indicates that a path through a consensus step calls an API's return function a second time.
 Calling it does not end the step: the code after it still runs, and the caller gets the value of the last call.
 The message gives the line of the first call, and the error points at the second.
+A call in the callback of an array's `{!rsh} map`, `{!rsh} reduce` or `{!rsh} forEach` is refused too, because the callback runs once for each element.
 
 For example, the code below returns `{!rsh} false` and then `{!rsh} true` when `x > 100`:
 
