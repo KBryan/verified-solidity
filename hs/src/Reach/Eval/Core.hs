@@ -2746,21 +2746,31 @@ evalPrimOp sp sargs = do
           unless known $ do
             ca <- doCmp (PLT t) [a, DLA_Literal $ DLL_Int sb t $ 2 ^ (8 * n)]
             dopClaim ca "Bytes.fromUInt overflow"
-        -- n <= length, and then start <= length - n. The sum start + n must not
-        -- be made a variable and compared: the verifier assumes that a variable
-        -- is in the range of its type, so it would assume that the sum does not
-        -- overflow, and prove anything of a start for which it does.
+        -- start + n <= length. The verifier assumes that a variable is in the
+        -- range of its type, so the sum may be made one only if the range of
+        -- start shows that it does not overflow. Otherwise that would be
+        -- assumed, and anything proved of a start for which it does, so the
+        -- claims are n <= length, and then start <= length - n. They are not
+        -- always made, because two claims take the solver longer than one.
         BYTESDYN_SLICE n pv -> whenShouldVerifyArith pv $ do
           let (b, s) = case dargs of
                 [b_, s_] -> (b_, s_)
                 _ -> impossible "BytesDyn.slice args"
           let n' = DLA_Literal $ DLL_Int sb UI_Word n
-          len <- doOp (T_UInt UI_Word) BYTESDYN_LENGTH [b]
-          longEnough <- doCmp (PGE UI_Word) [len, n']
-          dopClaim longEnough "BytesDyn.slice out of bounds"
-          lastStart <- doOp (T_UInt UI_Word) (SUB UI_Word PV_Safe) [len, n']
-          ca <- doCmp (PLE UI_Word) [s, lastStart]
-          dopClaim ca "BytesDyn.slice out of bounds"
+          let word = T_UInt UI_Word
+          let inBounds op x y = do
+                ca <- doCmp op [x, y]
+                dopClaim ca "BytesDyn.slice out of bounds"
+          len <- doOp word BYTESDYN_LENGTH [b]
+          sumFits <- knownBelow s $ staticUIntMax UI_Word - n + 1
+          case sumFits of
+            True -> do
+              end <- doOp word (ADD UI_Word PV_None) [s, n']
+              inBounds (PLE UI_Word) end len
+            False -> do
+              inBounds (PGE UI_Word) len n'
+              lastStart <- doOp word (SUB UI_Word PV_Safe) [len, n']
+              inBounds (PLE UI_Word) s lastStart
         _ -> return $ mempty
       dv <- ctxt_lift_expr (DLVar at Nothing rng) (DLE_PrimOp at p dargs)
       case (mrng, rng) of
