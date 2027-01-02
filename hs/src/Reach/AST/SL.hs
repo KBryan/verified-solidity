@@ -282,6 +282,7 @@ instance IsDynamic SLPrimitive where
     SLPrim_getChainId -> False
     SLPrim_getCompanion -> False
     SLPrim_EmitLog -> False
+    SLPrim_apiReturned -> False
     SLPrim_Event -> False
     SLPrim_verifyMuldiv -> False
     SLPrim_getUntrackedFunds -> False
@@ -1012,6 +1013,7 @@ data SLPrimitive
   | SLPrim_getChainId
   | SLPrim_getCompanion
   | SLPrim_EmitLog
+  | SLPrim_apiReturned
   | SLPrim_Event
   | SLPrim_event_is (Maybe SLPart) SLVar [SLType]
   | SLPrim_verifyMuldiv

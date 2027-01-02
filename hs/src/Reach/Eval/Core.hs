@@ -688,6 +688,7 @@ base_env_slvals =
   , ("getChainId", SLV_Prim $ SLPrim_getChainId)
   , ("getCompanion", SLV_Prim $ SLPrim_getCompanion)
   , (".emitLog", SLV_Prim $ SLPrim_EmitLog)
+  , (".apiReturned", SLV_Prim $ SLPrim_apiReturned)
   , ("call", SLV_Form $ SLForm_apiCall)
   , (".setApiDetails", SLV_Form $ SLForm_setApiDetails)
   , ("getUntrackedFunds", SLV_Prim $ SLPrim_getUntrackedFunds)
@@ -1252,6 +1253,9 @@ stMeet x y =
     { st_live = f st_live
     , st_after_ctor = f st_after_ctor
     , st_after_first = f st_after_first
+    , -- An API continuation that either side may have called counts as called.
+      -- `min` keeps the meet symmetric, which `stMerge` checks.
+      st_api_returned = M.unionWith min (st_api_returned x) (st_api_returned y)
     }
   where
     f g = g x && g y
@@ -4602,6 +4606,27 @@ evalPrim p sargs =
       (x, y) <- two_args
       ma <- mustBeBytes y
       public <$> doInternalLog (Just ma) x
+    SLPrim_apiReturned -> do
+      -- The first statement of an API continuation `k`, whose argument is the
+      -- number of the API call. Calling `k` does not end the block, so a path
+      -- that called it already would return a second result, and log it twice.
+      i <- case args of
+        [SLV_Int _ _ i] -> return i
+        _ -> illegal_args
+      at <- withAt id
+      -- The frame on top is the call of `k`; report where `k` was called.
+      (call_at, fs') <-
+        asks e_stack >>= \case
+          SLC_CloApp call_at _ _ : fs' -> return (call_at, fs')
+          fs -> return (at, fs)
+      let k = fromIntegral i
+      st <- readSt id
+      case M.lookup k (st_api_returned st) of
+        Just first_at ->
+          expect_throw (Just fs') call_at $
+            Err_Api_Returned_Twice $ if first_at == call_at then Nothing else Just first_at
+        Nothing -> setSt $ st {st_api_returned = M.insert k call_at (st_api_returned st)}
+      return $ public $ SLV_Null at "apiReturned"
     SLPrim_Event -> do
       ensure_mode SLM_AppInit "Event"
       uni <- readUniverse
@@ -6419,11 +6444,12 @@ doApiCall lhs (ApiCallRec {..}) = do
   let returnLVal = jidg "rngl"
   let interactOut = jsCall a (mkIdDot a ["interact", "out"]) [dom, returnLVal]
   let doLog = jsCall a (jid ".emitLog") [jidg "rng", who_str]
+  let once = es $ jsCall a (jid ".apiReturned") [JSDecimal a $ show idx]
   let apiReturn =
         jsArrowStmts
           a
           [returnVal]
-          [jsConst a returnLVal doLog, callOnly [jsThunkStmts a [es interactOut]]]
+          [once, jsConst a returnLVal doLog, callOnly [jsThunkStmts a [es interactOut]]]
   let assignLhs = jsConst a lhs $ jsArrayLiteral a [dom, apiReturn]
   let setDetails = jsCall a (jid ".setApiDetails") [slac_who, dom]
   let ss = [callOnly [onlyThunk], es pub5, assignLhs, es setDetails]
@@ -6486,7 +6512,8 @@ doForkAPI2Case isSingleFun args = do
   let mkConsensus w chks z = do
         log' <- doLog w
         let za = jsa z
-        z' <- locAtf (srcloc_jsa "consensus block" za) $ jsInlineCall z [dotdom, jsArrowStmts za [jidg "rng"] [jsConst za (jidg "rngl") log', e2s $ mkConsensusOnly w]]
+        let once = e2s $ jsCall za (jid ".apiReturned") [JSDecimal za $ show idx]
+        z' <- locAtf (srcloc_jsa "consensus block" za) $ jsInlineCall z [dotdom, jsArrowStmts za [jidg "rng"] [once, jsConst za (jidg "rngl") log', e2s $ mkConsensusOnly w]]
         return $ jsArrowStmts za [dom] $ chks <> z'
   let mkConsensus' w l mc z = do
         z' <- mkConsensus w mc z

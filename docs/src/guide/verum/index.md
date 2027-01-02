@@ -247,7 +247,10 @@ After them come the steps:
   See [the guarantees](##guide-verum-guarantees-first-step).
 - `call A.f(x, y) allowing rule checking { ... } paying e as k { ... }` waits for an API call.
   `allowing` is only for an `api` declared `by rule`; see [who may call](##guide-verum-allowing).
-  Its arguments are bound to `x` and `y`, and `k` returns the call's result, which must happen in the block.
+  Its arguments are bound to `x` and `y`, and `k(r)` returns the result `r` to the caller.
+  Each path through the block calls `k` exactly once.
+  `k(r)` does not end the block: the code after it still runs.
+  So `if c { k(false) }; k(true)` is refused (@{seclink("RE0147")}); write `if c { k(false) } else { k(true) }`.
 
 The braces after a step are its **consensus block**, where the contract runs: `transfer e to who`, map updates (`m[k] = v`, `delete m[k]`), view updates and events (below), `if` statements, and `loop` and `reduce`.
 The closing brace commits.
@@ -338,6 +341,7 @@ reduce (leader = Seller, highest = reserve, bid = false, open = true)
   The block is one consensus step: it may not contain a `loop` or another `reduce`, and the local block may not contain `at` or `each`.
 - **`on api A.f(x) allowing rule checking { ... } paying p as k { ... }`:**
   an API call, as with `call`.
+  Each path through the block calls `k` exactly once.
 - **`within t else P publishes () { ...; next s }`:**
   after the last case, the time limit of the whole `reduce`.
   When it passes, `P` publishes and the block gives the new state.

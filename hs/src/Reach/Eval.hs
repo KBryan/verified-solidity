@@ -48,6 +48,7 @@ compileDApp shared_lifts exports compileProg (SLV_Prim (SLPrim_App_Delay at top_
       , st_toks = mempty
       , st_toks_c = mempty
       , st_tok_pos = mempty
+      , st_api_returned = mempty
       }
   let sco =
         SLScope
@@ -171,6 +172,7 @@ makeEnv e_forceVerifyArithmetic cns idC uniC = do
           , st_toks = mempty
           , st_toks_c = mempty
           , st_tok_pos = mempty
+          , st_api_returned = mempty
           }
   let e_sco =
         SLScope
