@@ -235,6 +235,31 @@
    ]
   },
   {
+   "id": "slice-overflow",
+   "area": "Bounds of byte slices",
+   "commits": [
+    "c76d6f4"
+   ],
+   "property": "In `BytesDyn.slice(d, start, n)`, `start + n` is not taken to fit in a `UInt`: a `start` for which it overflows is out of bounds.",
+   "cases": [
+    {
+     "program": "hs/t/n/BytesDyn_slice_overflow.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "BytesDyn.slice out of bounds"
+     ]
+    },
+    {
+     "program": "hs/t/y/BytesDyn_slice_bounds.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    289
+   ]
+  },
+  {
    "id": "reduce-order",
    "area": "Map reduction order independence",
    "commits": [

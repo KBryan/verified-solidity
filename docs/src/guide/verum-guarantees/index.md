@@ -258,6 +258,17 @@ let out = worth(supply, pot, supply)
 No claim that was proved was false, but one was missing: that nothing is divided by zero.
 Now the compiler makes it.
 
+Until 2027/01/02, the sum `start + n` in Reach's `BytesDyn.slice(d, start, n)` was taken not to overflow.
+So where only a `start` near `UInt.max` was left, the slice was accepted, and anything was proved after it:
+
+```reach
+check(start > UInt.max - 10);
+const z = BytesDyn.slice(d, start, 32);
+assert(1 == 2);
+```
+
+Now the verifier proves that `start` is at most the length minus `n`.
+
 Also, `Map.reduce` must not depend on the order of the entries.
 The verifier relied on that without checking it, and now proves it.
 

@@ -8,7 +8,7 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 These changes correct security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
 The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
-They also correct two mistakes in the verifier: it accepted false claims about Algorand, and a `{!rsh} muldiv` that divides by zero.
+They also correct three mistakes in the verifier: it accepted false claims about Algorand and about Ethereum, and a `{!rsh} muldiv` that divides by zero.
 
 + 2027/01/02: The compiler accepted some uses of `{!rsh} muldiv(a, b, c)` in which `c` can be zero.
   If `c` was the same value as `a` or `b`, or if `a` or `b` was the number 0, then the result was known without a division, and no claim was made that `c` is not zero.
@@ -18,6 +18,12 @@ They also correct two mistakes in the verifier: it accepted false claims about A
   `{!rsh} safeMuldiv` left out the same check in the contract, and now makes it.
   Also, `{!rsh} muldiv` of three numbers of the program is refused if the result is not a `{!rsh} UInt`, and an argument that is not a number is refused if it was the result.
   If you use `{!rsh} muldiv` or `{!rsh} safeMuldiv` like this, compile your program again, and read a failure as a possible bug in the deployed contract.
++ 2027/01/02: The verifier took `start + n` not to overflow in `{!rsh} BytesDyn.slice(d, start, n)`, without a proof.
+  So if a program allowed a `start` near `{!rsh} UInt.max`, and no other that is out of bounds, then the slice was accepted, and so was any claim after it, even `{!rsh} assert(false)`.
+  The contract then read memory outside of `d`, and did not fail.
+  Versions up to 0.1.24 have this mistake.
+  Now the verifier proves that `n` is at most the length, and that `start` is at most the length minus `n`.
+  If you compiled a program with `{!rsh} BytesDyn.slice`, compile it again, and read a failure as a possible bug in the deployed contract.
 + 2027/01/01: On Algorand, an error of the JavaScript standard library could have the private key of an account in it.
   This happened if `{!js} transfer`, `{!js} fundFromFaucet`, `{!js} launchToken`, or the `{!js} mint` or `{!js} optOut` of a token failed, and if a program passed an account where a number or bytes go.
   With `{!cmd} REACH_DEBUG`, the library also printed the key of an account that a program passed as an argument.
@@ -34,6 +40,7 @@ They also correct two mistakes in the verifier: it accepted false claims about A
   Now the verifier takes the result to be `w` modulo `{!rsh} UInt.max + 1`.
   On Ethereum a `{!rsh} UInt` is as wide as a `{!rsh} UInt256`, so the cast never changes a value, and nothing that was proved for Ethereum was false.
   If you compiled a program with a truncating cast for Algorand, compile it again, and read a failure as a possible bug in the deployed contract.
+  If it is only for Ethereum, and needs `{!rsh} UInt256(UInt(w, true)) == w`, which is true there, then it no longer verifies either; `{!rsh} check(w <= UInt256(UInt.max))` shows it.
 + 2027/01/01: Anyone who could reach the port of the RPC server could stop it, without the API key, with one request over HTTP/2.
   The server now accepts only HTTP/1.1, which every client uses.
 + 2027/01/01: If a request failed, the RPC server repeated it in its answer, and the Go client printed that.

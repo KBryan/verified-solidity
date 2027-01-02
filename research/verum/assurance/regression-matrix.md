@@ -13,7 +13,7 @@ The check reads the JSON diagnostics: the outcome, the category, which claims fa
 It also checks that a refused program leaves no Solidity.
 It does not compare the text of messages; the golden tests do.
 
-**Status on 2027-01-02: 104 passed, 0 failed, 0 could not be checked.**
+**Status on 2027-01-02: 106 passed, 0 failed, 0 could not be checked.**
 The last number counts missing tools and answers that never came.
 It is never added to the passes, and makes the check fail.
 
@@ -67,6 +67,8 @@ The other corrections were not undone here.
 |  |  |  | [`verum_muldiv_divisor.verum`](../../../hs/t/y/verum_muldiv_divisor.verum) | verifies |  |
 | truncating-cast | A truncating cast `UInt(w, true)` is taken to be `w` modulo `UInt.max + 1`: it keeps only a value that fits, and shows neither that one fits nor anything that would follow. | `705609b` (#285) | [`verum_truncating_cast.verum`](../../../hs/t/n/verum_truncating_cast.verum) | refused: `assertion` (the cast keeps the value; a multiple of 2^64 is kept; mul overflow) | nothing is emitted |
 |  |  |  | [`verum_truncating_cast.verum`](../../../hs/t/y/verum_truncating_cast.verum) | verifies |  |
+| slice-overflow | In `BytesDyn.slice(d, start, n)`, `start + n` is not taken to fit in a `UInt`: a `start` for which it overflows is out of bounds. | `c76d6f4` (#289) | [`BytesDyn_slice_overflow.rsh`](../../../hs/t/n/BytesDyn_slice_overflow.rsh) | refused: `assertion` (BytesDyn.slice out of bounds) | nothing is emitted |
+|  |  |  | [`BytesDyn_slice_bounds.rsh`](../../../hs/t/y/BytesDyn_slice_bounds.rsh) | verifies |  |
 | reduce-order | A `Map.reduce` is accepted only if its result is proved not to depend on the order of the entries. | `f130273` (#120) | [`map_reduce_order.rsh`](../../../hs/t/n/map_reduce_order.rsh) | refused: `assertion` (Map.reduce must give the same result for every order of the entries) | nothing is emitted |
 |  |  |  | [`sol_only_reduce_sum.rsh`](../../../hs/t/n/sol_only_reduce_sum.rsh) | refused: `invariant_not_preserved` (sum) | nothing is emitted |
 |  |  |  | [`map_reduce_order.rsh`](../../../hs/t/y/map_reduce_order.rsh) | verifies |  |
