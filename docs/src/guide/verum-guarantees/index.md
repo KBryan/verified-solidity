@@ -171,9 +171,9 @@ Anyone can call the code that a program brings, so the compiler refuses opcodes 
 Some answers are chosen by others.
 Whoever sends a transaction chooses its blobs, and so what `BLOBHASH` gives, and whoever builds the block influences `PREVRANDAO`.
 
-## {#guide-verum-guarantees-fixed} Proofs from before 2027/01/01
+## {#guide-verum-guarantees-fixed} Proofs from before 2027/01/02
 
-Until 2027/01/01, the verifier could prove claims that are false.
+Until 2027/01/02, the verifier could prove claims that are false, or leave out one that it should have made.
 If you have deployed a contract that an earlier compiler verified, compile its source again.
 If it no longer verifies, read the failure as a possible bug in the deployed contract.
 
@@ -245,6 +245,18 @@ assert(w <= UInt256(UInt.max), "w fits in a UInt")
 What followed from them was proved as well, such as that `x * 2^64` does not overflow.
 Now the verifier takes the result to be `w` modulo `UInt.max + 1`.
 Ethereum was not affected: its `UInt` is as wide as `UInt256`, so the cast never changes a value there.
+
+Until 2027/01/02, `muldiv(a, b, c)` was accepted for a `c` that can be zero, if `c` was the same value as `a` or `b`, or if one of those was the number 0.
+The compiler knew the result without a division, and did not claim that there is one.
+With this function, whoever held all shares could take the pot, and so could anybody if there were none:
+
+```verum
+fn worth(shares: UInt, pot: UInt, supply: UInt) -> UInt = muldiv(shares, pot, supply)
+let out = worth(supply, pot, supply)
+```
+
+No claim that was proved was false, but one was missing: that nothing is divided by zero.
+Now the compiler makes it.
 
 Also, `Map.reduce` must not depend on the order of the entries.
 The verifier relied on that without checking it, and now proves it.

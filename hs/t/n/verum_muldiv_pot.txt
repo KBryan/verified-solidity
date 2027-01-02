@@ -1,0 +1,30 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "div by zero"
+  at ./verum_muldiv_pot.verum:5:176:application
+  at ./verum_muldiv_pot.verum:28:18:application call to "worth" (defined at: ./verum_muldiv_pot.verum:5:49:function exp)
+  at ./verum_muldiv_pot.verum:27:43:application call to [unknown function] (defined at: ./verum_muldiv_pot.verum:27:43:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const supply/217 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./verum_muldiv_pot.verum:16:37:while
+
+  // Theorem Formalization
+
+  const v432 = supply/217 > 0;
+  //    ^ would be false
+  assert(v432);
+
+  Verifying when NO participants are honest
+Checked 69 theorems; 4 failures (and 3 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

@@ -1,0 +1,33 @@
+verum 0.1
+
+// `muldiv(a, b, c)` has no result if `c` is zero, also where its result would
+// need no division: if `c` is `a` or `b`, or if one of those is 0.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { }
+  api A by anyone {
+    first: (UInt, UInt) -> UInt
+    second: (UInt, UInt) -> UInt
+    zeroFirst: (UInt, UInt) -> UInt
+    zeroSecond: (UInt, UInt) -> UInt
+    numbers: () -> UInt
+    wide: (UInt256, UInt256) -> UInt256
+    large: (UInt) -> UInt
+  }
+  Owner publishes () {
+    reduce () invariant balance() == 0 while true {
+      on api A.first(a, b) as k { k(muldiv(a, b, a)); next () }
+      on api A.second(a, b) as k { k(muldiv(b, a, a)); next () }
+      on api A.zeroFirst(a, b) as k { k(muldiv(0, b, a)); next () }
+      on api A.zeroSecond(a, b) as k { k(muldiv(b, 0, a)); next () }
+      on api A.numbers() as k { k(muldiv(0, 7, 0)); next () }
+      on api A.wide(a, b) as k { k(muldiv(a, b, a)); next () }
+      // The result is 2^257, and the contract would not have it.
+      on api A.large(a) as k {
+        assert(muldiv(0x8000000000000000000000000000000000000000000000000000000000000000, 4, 1) > 5)
+        k(a)
+        next ()
+      }
+    }
+  }
+}

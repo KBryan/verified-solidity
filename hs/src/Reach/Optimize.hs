@@ -586,17 +586,20 @@ instance Optimize DLExpr where
           return $ DLE_Arg at lhs
         (SQRT t, [DLA_Literal (DLL_Int _ _ n)]) ->
           return $ DLE_Arg at $ DLA_Literal $ DLL_Int at t (isqrt n)
-        (MUL_DIV _, [l, r, d])
-          | l == d -> return $ DLE_Arg at r
-          | r == d -> return $ DLE_Arg at l
+        -- There is no result if the divisor is zero, which `PV_Safe` leaves to
+        -- the contract to check. Otherwise it is a claim of its own.
+        (MUL_DIV pv, [l, r, d])
+          | l == d && divides pv d -> return $ DLE_Arg at r
+          | r == d && divides pv d -> return $ DLE_Arg at l
         (MUL_DIV pv, [l, r, DLA_Literal (DLL_Int _ _ 1)]) ->
           opt $ DLE_PrimOp at (MUL UI_Word pv) [l, r]
         (MUL_DIV pv, [DLA_Literal (DLL_Int _ _ 1), r, d]) ->
           opt $ DLE_PrimOp at (DIV UI_Word pv) [r, d]
         (MUL_DIV pv, [l, DLA_Literal (DLL_Int _ _ 1), d]) ->
           opt $ DLE_PrimOp at (DIV UI_Word pv) [l, d]
-        (MUL_DIV _, [DLA_Literal (DLL_Int _ _ 0), _, _]) ->
-          return $ DLE_Arg at $ zero UI_Word
+        (MUL_DIV pv, [DLA_Literal (DLL_Int _ _ 0), _, d])
+          | divides pv d ->
+            return $ DLE_Arg at $ zero UI_Word
         (MUL_DIV _, [_, DLA_Literal (DLL_Int _ _ 0), _, _]) ->
           return $ DLE_Arg at $ zero UI_Word
         (IF_THEN_ELSE, [x, (DLA_Literal (DLL_Bool False)), y])
@@ -618,6 +621,10 @@ instance Optimize DLExpr where
           | isAnEqual aneq && sani lhs == sani rhs ->
             return $ DLE_Arg at $ DLA_Literal $ DLL_Bool True
         _ -> meh
+      where
+        divides pv = \case
+          DLA_Literal (DLL_Int _ _ n) -> n /= 0
+          _ -> pv /= PV_Safe
     DLE_ArrayRef at a i -> DLE_ArrayRef at <$> opt a <*> opt i
     DLE_ArraySet at a i v -> optSet DLE_ArraySet DLE_ArrayRef at a i v
     DLE_ArrayConcat at x0 y0 -> DLE_ArrayConcat at <$> opt x0 <*> opt y0

@@ -2519,24 +2519,51 @@ evalPrimOp sp sargs = do
     S_BAND -> nn2n (.&.)
     S_BIOR -> nn2n (.|.)
     S_BXOR -> nn2n (xor)
-    S_MUL_DIV _ -> case args of
+    S_MUL_DIV pv -> case args of
+      _ | not (all isUInt args && allEq (mapMaybe uintTyM args)) -> muldiv
       [SLV_Int _ mt 1, rhs, den]
         | mtOkay2 mt rhs den ->
-          evalPrimOp (S_DIV Nothing) $ map (lvl,) [rhs, den]
+          evalPrimOp (S_DIV pv) $ map (lvl,) [rhs, den]
       [lhs, SLV_Int _ mt 1, den]
         | mtOkay2 mt lhs den ->
-          evalPrimOp (S_DIV Nothing) $ map (lvl,) [lhs, den]
-      [SLV_Int _ mt 0, rhs, den] | mtOkay2 mt rhs den -> static $ zero $ uintTyM rhs
-      [lhs, SLV_Int _ mt 0, den] | mtOkay2 mt lhs den -> static $ zero $ uintTyM den
+          evalPrimOp (S_DIV pv) $ map (lvl,) [lhs, den]
+      [SLV_Int _ mt 0, rhs, den] | mtOkay2 mt rhs den -> given (zero $ uintTyM rhs) den
+      [lhs, SLV_Int _ mt 0, den] | mtOkay2 mt lhs den -> given (zero $ uintTyM den) den
       [x, y, z]
-        | x == z -> static y
-        | y == z -> static x
-      [_, _, SLV_Int _ _ 0] -> do
-        dom <- arg1ty 3
-        make_var [dom, dom, dom] dom args
-      _ -> nnn2n (\a b c -> (a * b) `div` c)
+        | x == z -> given y z
+        | y == z -> given x z
+      _ -> whole
       where
         mtOkay2 x y z = mtOkay x y && mtOkay x z && mtOkay (uintTyM y) z
+        isUInt = \case
+          SLV_Int {} -> True
+          v -> isJust $ uintTyM v
+        allEq ts = and $ zipWith (==) ts $ drop 1 ts
+        -- The result `r` needs neither the product nor the division, but there
+        -- is none if the divisor is zero. That is claimed, as for any other
+        -- arguments, or checked by the contract if arithmetic is not verified.
+        given r den = case den of
+          SLV_Int _ _ i | i /= 0 -> static r
+          _ -> do
+            ct <- bool CT_Enforce CT_Assert <$> claimed
+            nz <- evalPrimOp S_PGT [(lvl, den), public $ SLV_Int at (uintTyM den) 0]
+            ca <- compileCheckType msdef T_Bool $ snd nz
+            doClaim ct ca $ Just "div by zero"
+            static r
+        -- As in `arith`: numbers of the program that have no result stay an
+        -- operation, so that its claims fail.
+        whole = case args of
+          [SLV_Int _ mt1 x, SLV_Int _ mt2 y, SLV_Int _ mt3 z]
+            | mtOkay' mt1 (mtJoin mt2 mt3) && mtOkay' mt2 mt3 && z /= 0 -> do
+              verified <- claimed
+              let r = (x * y) `div` z
+              case not verified || r <= uint256_Max of
+                True -> static $ SLV_Int at (mtJoin mt1 $ mtJoin mt2 mt3) r
+                False -> muldiv
+          _ -> muldiv
+        muldiv = do
+          dom <- arg1ty 3
+          make_var [dom, dom, dom] dom args
     S_CTC_ADDR_EQ -> make_var [T_Contract, T_Address] T_Bool args
     S_STRINGDYN_CONCAT -> make_var [T_StringDyn, T_StringDyn] T_StringDyn args
     S_BYTES_TO_UINT256 ->
@@ -2577,7 +2604,6 @@ evalPrimOp sp sargs = do
       case mt of
         Nothing -> True
         Just t -> Just t == my
-    mtOkay'3 m1 m2 m3 = mtOkay' m1 (mtJoin m2 m3) && mtOkay' m2 m3
     mtOkay mt = mtOkay' mt . uintTyM
     arg1ty n =
       case args of
@@ -2636,6 +2662,7 @@ evalPrimOp sp sargs = do
       S_MUL pv -> given pv
       S_DIV pv -> given pv
       S_MOD pv -> given pv
+      S_MUL_DIV pv -> given pv
       _ -> return False
       where
         given = \case
@@ -2650,14 +2677,6 @@ evalPrimOp sp sargs = do
         _ -> do
           dom <- arg1ty 2
           make_var [dom, dom] dom args
-    nnn2n op =
-      case args of
-        [SLV_Int _ mt1 x, SLV_Int _ mt2 y, SLV_Int _ mt3 z] | mtOkay'3 mt1 mt2 mt3 -> do
-          at <- withAt id
-          static $ SLV_Int at (mtJoin mt1 $ mtJoin mt2 mt3) $ op x y z
-        _ -> do
-          dom <- arg1ty 3
-          make_var [dom, dom, dom] dom args
     static v = return $ (lvl, v)
     make_var dom rng args' = do
       at <- withAt id
