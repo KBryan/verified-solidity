@@ -4,11 +4,31 @@ Below is a list of changes to Reach.
 Versions and changes-within-versions are listed in reverse-chronological order: newest things first.
 Entries dated 2026 and later are changes made in this independent continuation of Reach.
 
-## Next release
+## 0.1.25: 2027/01
 
-These changes correct security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
+This version corrects security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
 The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
+It also corrects two mistakes in the verifier, which accepted false claims: one about Algorand, and one about Ethereum.
+And in Verum, a condition that is not a `{!rsh} Bool` was taken to be true, and the contract did not test it.
+If you compiled a program with `{!rsh} BytesDyn.slice`, with a truncating cast for Algorand, or in Verum, compile it again.
 
++ 2027/01/02: The verifier took `start + n` not to overflow in `{!rsh} BytesDyn.slice(d, start, n)`, without a proof.
+  So if a program allowed a `start` near `{!rsh} UInt.max`, and no other that is out of bounds, then the slice was accepted, and so was any claim after it, even `{!rsh} assert(false)`.
+  The contract then read memory outside of `d`, and did not fail.
+  Versions up to 0.1.24 have this mistake.
+  Now the verifier proves that `n` is at most the length, and that `start` is at most the length minus `n`.
+  If you compiled a program with `{!rsh} BytesDyn.slice`, compile it again, and read a failure as a possible bug in the deployed contract.
++ 2027/01/02: In Verum, a condition that is not a `{!rsh} Bool` was taken to be true, and the contract did not test it.
+  This held for `if`, `and`, `or`, `not`, a guard of `match`, the `while` of a `loop` or a `reduce`, and `when`.
+  The verifier reasoned about the same program, so it reported such a rule as proved.
+  For example, `vip[this]` of a `Map.new(Bool)` is a `Maybe`, so `allowing vip[this]` let anybody call.
+  Versions up to 0.1.24 have this mistake.
+  Now such a condition is refused when the program compiles.
+  If you wrote a contract in Verum, compile it again: if it is refused, a contract that was compiled from it may be missing a check.
++ 2027/01/02: In `examples/arbiter-escrow-verum`, any account could take the Arbiter's step, so the Buyer could refund itself, or the Seller could pay itself.
+  A participant's first step binds it to whichever account takes it, unless `P.set(addr)` comes before it.
+  Now the Seller names the arbiter, `Arbiter.set` binds it, and the Buyer is refunded after a deadline.
+  If you based a program on this example, check it for the same mistake.
 + 2027/01/01: On Algorand, an error of the JavaScript standard library could have the private key of an account in it.
   This happened if `{!js} transfer`, `{!js} fundFromFaucet`, `{!js} launchToken`, or the `{!js} mint` or `{!js} optOut` of a token failed, and if a program passed an account where a number or bytes go.
   With `{!cmd} REACH_DEBUG`, the library also printed the key of an account that a program passed as an argument.
@@ -19,6 +39,13 @@ The Docker images and the packages of the original Reach still have them, and `{
 + 2027/01/01: On Ethereum, if a user gave no mnemonic phrase to the wallet of `{!js} walletFallback`, then they got a new account, and were not told.
   Its key was gone when the page closed, with all that the account had.
   Now `{!js} getDefaultAccount` fails.
++ 2027/01/01: The verifier accepted false claims about Algorand: a truncating cast `{!rsh} UInt(w, true)` was taken to keep its value, and so to show that `w` fits in a `{!rsh} UInt`.
+  On Algorand it keeps the low 64 bits, so `{!rsh} UInt256(UInt(w, true)) == w` verified, and so did what follows from it, such as that `x * 2^64` does not overflow; both are false there.
+  Versions up to 0.1.24 have this mistake.
+  Now the verifier takes the result to be `w` modulo `{!rsh} UInt.max + 1`.
+  On Ethereum a `{!rsh} UInt` is as wide as a `{!rsh} UInt256`, so the cast never changes a value, and nothing that was proved for Ethereum was false.
+  If you compiled a program with a truncating cast for Algorand, compile it again, and read a failure as a possible bug in the deployed contract.
+  If it is only for Ethereum, and needs `{!rsh} UInt256(UInt(w, true)) == w`, which is true there, then it no longer verifies either; `{!rsh} check(w <= UInt256(UInt.max))` shows it.
 + 2027/01/01: Anyone who could reach the port of the RPC server could stop it, without the API key, with one request over HTTP/2.
   The server now accepts only HTTP/1.1, which every client uses.
 + 2027/01/01: If a request failed, the RPC server repeated it in its answer, and the Go client printed that.

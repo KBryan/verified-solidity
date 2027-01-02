@@ -12,7 +12,7 @@ A small core of Verum has [a formal semantics](formal/README.md) in Lean, with a
 | Property | Verum | Reach | Backend | Evidence |
 |---|---|---|---|---|
 | Arithmetic safety | Always on; a program cannot turn it off (enforced) | One theorem for each operation that could go wrong (proved); operations that ranges show to be safe, or on numbers with a result that is a `UInt`, are skipped | Proved operations are emitted `unchecked` in Solidity. TEAL's own arithmetic also stops on overflow | level 02, `sol_only` golden tests |
-| Asset conservation | Same as Reach | Transfers are covered by the balance, and it is zero at the end (proved) | The balance is tracked in the contract's state; tokens are measured before and after | levels 06, 08, 09; fuzzed treasury |
+| Asset conservation | Same as Reach | Transfers are covered by the balance, and it is zero at the end (proved) | The balance is tracked in the contract's state; tokens are measured before and after a call to another contract, and not when they are paid in, so a token that takes a fee is not noticed | levels 06, 08, 09; fuzzed treasury |
 | Authorization | Only what the author writes | `check` is a run-time check that proofs can use; `assert` is proved | `require` on `msg.sender` | level 10; [`limits`](evidence/limits) |
 | Information flow | `reveal` marks what leaves a participant | `unknowable` is decided on a graph of who knows what (proved, for an ideal hash) | A commitment is a hash of the value and a salt | levels 05 and 06 |
 | Termination | No recursion (enforced) | Every iteration of a loop needs a publication (enforced), so each step is finite | Gas or opcode budget | the compiler rejects a `loop` without one |
@@ -50,7 +50,10 @@ Reach ignores refinements in the types of arrays and maps, so since 2026-12-24 V
 
 Yes, by one generic proof.
 The verifier leaves `UInt.max` as an unknown number of at least 2^64 - 1.
-What it proves therefore holds for Algorand's 64 bits and Ethereum's 256 (reasoned).
+What it proves therefore holds for Algorand's 64 bits and Ethereum's 256 (reasoned), as long as each operation is encoded for every value of `UInt.max`.
+Until 2027-01-01 one was not: `UInt(w, true)` was the identity, with the range of a `UInt` assumed of its result, so it proved that `w` fits.
+On Algorand it keeps the low 64 bits, so `UInt256(UInt(w, true)) == w` verified and was false there; Ethereum was not affected, since its `UInt` is as wide as `UInt256`.
+Now it is `w` modulo `UInt.max + 1`.
 Counterexamples often show 2^64 - 1, the smallest value it may have.
 `verifyPerConnector`, which would replace this proof, cannot be set from Verum.
 
@@ -66,7 +69,7 @@ One could, and it is fixed.
 | The same variable with plain `reachc` | **emitted unverified Solidity and exited with 0**; now refused, with a test |
 | `--stop-after-eval` | exits with 0 before verification, but emits nothing |
 | `--verify-timeout` with a small limit | more claims are undecided, so more programs are rejected |
-| `UInt(z, true)` | truncates; this is explicit in the program |
+| `UInt(z, true)` | truncates; this is explicit in the program. The verifier takes the result to be `z` modulo `UInt.max + 1`, and, until 2027-01-01, took it to be `z` |
 | An imported `.rsh` module | Reach's rules apply inside it; a documented escape hatch |
 
 ### 5. Do diagnostics keep their place in the source?
@@ -127,9 +130,9 @@ Yes. The first three times that we know of:
 - Until 2026-12-25 it took every `Map.reduce` not to depend on the order of the entries.
   The reference asks for that, but nothing checked it.
 
-More were corrected since: products of `muldiv` that do not fit, checks in an invariant that nothing proved, time that was taken to pass one block at a time, arithmetic on two numbers of the program, for which no claim was made, and `unknowable` claims about a value that is computed twice.
+More were corrected since: products of `muldiv` that do not fit, checks in an invariant that nothing proved, time that was taken to pass one block at a time, arithmetic on two numbers of the program, for which no claim was made, `unknowable` claims about a value that is computed twice, a truncating cast that was taken to keep its value, which proved false claims for Algorand, and the end of a `BytesDyn.slice`, which was taken not to overflow.
 Each has its programs in the [regression matrix](assurance/regression-matrix.md).
-The last two were found by random programs: the arithmetic by random functions, on the first run, and `unknowable` by random protocols.
+Two of these were found by random programs: the arithmetic by random functions, on the first run, and `unknowable` by random protocols.
 [25 seeds](evidence/correspondence/README.md) of random functions have found no other, and neither have [1000 random protocols](evidence/false-claims/README.md).
 
 The first three were found by hand, by trying to prove something false.

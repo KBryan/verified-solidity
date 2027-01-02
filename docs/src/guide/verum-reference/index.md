@@ -205,7 +205,8 @@ These are the ones Verum programs use most:
 | `interact.f` | `at` and `each` blocks | A value or function from the participant's frontend. |
 | `this` | Anywhere | The participant running the code, or the caller in a consensus block. |
 | `balance()` | Consensus blocks | The contract's balance. |
-| `thisConsensusTime()`, `thisConsensusSecs()` | Consensus blocks | The time of this consensus step: the number of its block, or its timestamp in seconds. Two steps can be in the same block. |
+| `thisConsensusTime()`, `thisConsensusSecs()` | Consensus blocks | The time of this consensus step: the number of its block, or its timestamp in seconds. Two steps can be in the same block. In a `loop` or `reduce`, a variable that holds the time of an earlier round needs an invariant such as `invariant last <= thisConsensusTime()`. |
+| `lastConsensusTime()`, `lastConsensusSecs()` | After the first step | The time of the step before this one. Not in the first step, nor in the invariant of a `loop` or `reduce` in it: there is no step before it. |
 | `absoluteTime(t)`, `absoluteSecs(t)` | `within` | A time limit at block `t`, or at timestamp `t`. |
 | `relativeTime(n)`, `relativeSecs(n)` | `within` | A time limit `n` blocks or seconds after the last step. This verifies only if that step has shown that the sum fits, as with `enforce(thisConsensusTime() <= UInt.max - n)`. It is often simpler to use `absoluteTime` with a deadline that you computed and checked, as in [the tutorial](##tut-verum-4). |
 | `closeTo(P, f)` | `within` | Ends the program: any participant of the program can publish, `P` receives the balance, and `f` runs. |

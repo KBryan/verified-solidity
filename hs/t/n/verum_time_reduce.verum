@@ -1,0 +1,21 @@
+verum 0.1
+// In a reduce, last is a variable like any other: without an invariant that
+// relates it to thisConsensusTime(), nothing is known of it.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { deadline: UInt }
+  api A by anyone { poke: () -> () }
+  at Owner { let deadline = reveal(interact.deadline) }
+  Owner publishes deadline {
+    reduce (late = false, last = 0)
+      invariant not late or last >= deadline, "late"
+      while true {
+        on api A.poke() as k {
+          let now = thisConsensusTime()
+          assert(now >= last, "time does not go back")
+          k(())
+          next (late or now >= deadline, now)
+        }
+      }
+  }
+}

@@ -173,6 +173,58 @@
    ]
   },
   {
+   "id": "truncating-cast",
+   "area": "Narrowing conversions",
+   "commits": [
+    "705609b"
+   ],
+   "property": "A truncating cast `UInt(w, true)` is taken to be `w` modulo `UInt.max + 1`: it keeps only a value that fits, and shows neither that one fits nor anything that would follow.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_truncating_cast.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "the cast keeps the value",
+      "a multiple of 2^64 is kept",
+      "mul overflow"
+     ]
+    },
+    {
+     "program": "hs/t/y/verum_truncating_cast.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    285
+   ]
+  },
+  {
+   "id": "slice-overflow",
+   "area": "Bounds of byte slices",
+   "commits": [
+    "c76d6f4"
+   ],
+   "property": "In `BytesDyn.slice(d, start, n)`, `start + n` is not taken to fit in a `UInt`: a `start` for which it overflows is out of bounds.",
+   "cases": [
+    {
+     "program": "hs/t/n/BytesDyn_slice_overflow.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "BytesDyn.slice out of bounds"
+     ]
+    },
+    {
+     "program": "hs/t/y/BytesDyn_slice_bounds.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    289
+   ]
+  },
+  {
    "id": "reduce-order",
    "area": "Map reduction order independence",
    "commits": [
@@ -331,7 +383,19 @@
      ]
     },
     {
+     "program": "hs/t/n/time_loop_last.rsh",
+     "outcome": "rejected",
+     "category": "invariant_not_preserved",
+     "claims": [
+      "last is not after the step before"
+     ]
+    },
+    {
      "program": "hs/t/y/time_order.rsh",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/verum_time_reduce.verum",
      "outcome": "success"
     }
    ],

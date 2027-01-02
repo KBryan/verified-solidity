@@ -1,0 +1,60 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "last is not after the step before"
+  at ./time_loop_last.rsh:11:13:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const thisConsensusTime/69 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./time_loop_last.rsh:12:3:while
+  const netBalance/76 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./time_loop_last.rsh:12:3:while
+  const thisConsensusTime/83 = <a publication>;
+  //    ^ could = 1
+  //      from: ./time_loop_last.rsh:14:7:dot
+
+  // Theorem Formalization
+
+  const v138 = ((netBalance/76 == 0) ? (thisConsensusTime/83 <= thisConsensusTime/69) : false);
+  //    ^ would be false
+  assert(v138);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "last is not after the step before"
+  at ./time_loop_last.rsh:11:13:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const thisConsensusTime/69 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./time_loop_last.rsh:12:3:while
+  const netBalance/76 = <loop variable>;
+  //    ^ could = 0
+  //      from: ./time_loop_last.rsh:12:3:while
+  const thisConsensusTime/83 = <a publication>;
+  //    ^ could = 1
+  //      from: ./time_loop_last.rsh:14:7:dot
+
+  // Theorem Formalization
+
+  const v113 = ((netBalance/76 == 0) ? (thisConsensusTime/83 <= thisConsensusTime/69) : false);
+  //    ^ would be false
+  assert(v113);
+
+Checked 12 theorems; 2 failures :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

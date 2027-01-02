@@ -1,0 +1,19 @@
+verum 0.1
+
+// `UInt(w, true)` keeps `w` modulo `UInt.max + 1`: on Algorand, its low 64
+// bits. It does not keep a value that does not fit, and it does not show that
+// one fits, so none of these claims holds there.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { v: UInt256, x: UInt }
+  at A { let (v, x) = reveal((interact.v, interact.x)) }
+  A publishes (v, x) checking { check(x > 0 and x < 1000, "x is small") } {
+    assert(UInt256(UInt(v, true)) == v, "the cast keeps the value")
+    // x * 2^64, whose low 64 bits are 0
+    let t = UInt(UInt256(x) * UInt256(18446744073709551616), true)
+    assert(t > 0, "a multiple of 2^64 is kept")
+    // 64 bits are too few for it
+    let big = x * 18446744073709551616
+    assert(big == t, "it is x * 2^64")
+  }
+}

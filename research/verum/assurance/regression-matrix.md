@@ -13,7 +13,9 @@ The check reads the JSON diagnostics: the outcome, the category, which claims fa
 It also checks that a refused program leaves no Solidity.
 It does not compare the text of messages; the golden tests do.
 
+
 **Status on 2027-01-02: 105 passed, 0 failed, 0 could not be checked.**
+
 The last number counts missing tools and answers that never came.
 It is never added to the passes, and makes the check fail.
 
@@ -34,6 +36,7 @@ Some corrections were undone, one at a time, in a scratch copy of the compiler:
 | `verifyMuldiv` is a claim that the contract checks | `muldiv-product` |
 | The claims of an invariant are proved | `invariant-claims` |
 | Nothing but its order is assumed of time | `block-time` |
+| A truncating cast is taken to be a remainder, not the identity | `truncating-cast` (the released 0.1.24 accepts all three of its false claims) |
 
 The other corrections were not undone here.
 
@@ -59,6 +62,10 @@ The other corrections were not undone here.
 | constant-arithmetic | Arithmetic on two numbers of the program is accepted only if its exact result is a `UInt`, as for any other arguments. | `e7f8eb9` (#210) | [`constant_arith_verum.verum`](../../../hs/t/n/constant_arith_verum.verum) | refused: `arithmetic_overflow` (add overflow; sub wraparound) | nothing is emitted |
 |  |  |  | [`sol_only_constant_arith.rsh`](../../../hs/t/n/sol_only_constant_arith.rsh) | refused: `arithmetic_underflow` (sub wraparound) | nothing is emitted |
 |  |  |  | [`constant_arith_verum.verum`](../../../hs/t/y/constant_arith_verum.verum) | verifies |  |
+| truncating-cast | A truncating cast `UInt(w, true)` is taken to be `w` modulo `UInt.max + 1`: it keeps only a value that fits, and shows neither that one fits nor anything that would follow. | `705609b` (#285) | [`verum_truncating_cast.verum`](../../../hs/t/n/verum_truncating_cast.verum) | refused: `assertion` (the cast keeps the value; a multiple of 2^64 is kept; mul overflow) | nothing is emitted |
+|  |  |  | [`verum_truncating_cast.verum`](../../../hs/t/y/verum_truncating_cast.verum) | verifies |  |
+| slice-overflow | In `BytesDyn.slice(d, start, n)`, `start + n` is not taken to fit in a `UInt`: a `start` for which it overflows is out of bounds. | `c76d6f4` (#289) | [`BytesDyn_slice_overflow.rsh`](../../../hs/t/n/BytesDyn_slice_overflow.rsh) | refused: `assertion` (BytesDyn.slice out of bounds) | nothing is emitted |
+|  |  |  | [`BytesDyn_slice_bounds.rsh`](../../../hs/t/y/BytesDyn_slice_bounds.rsh) | verifies |  |
 | reduce-order | A `Map.reduce` is accepted only if its result is proved not to depend on the order of the entries. | `f130273` (#120) | [`map_reduce_order.rsh`](../../../hs/t/n/map_reduce_order.rsh) | refused: `assertion` (Map.reduce must give the same result for every order of the entries) | nothing is emitted |
 |  |  |  | [`sol_only_reduce_sum.rsh`](../../../hs/t/n/sol_only_reduce_sum.rsh) | refused: `invariant_not_preserved` (sum) | nothing is emitted |
 |  |  |  | [`map_reduce_order.rsh`](../../../hs/t/y/map_reduce_order.rsh) | verifies |  |
@@ -75,7 +82,9 @@ The other corrections were not undone here.
 |  |  |  | [`time_between_steps.rsh`](../../../hs/t/n/time_between_steps.rsh) | refused: `assertion` (a later block; at most one block later; at most a second later) | nothing is emitted |
 |  |  |  | [`time_first_step.rsh`](../../../hs/t/n/time_first_step.rsh) | refused: `assertion` (the first block; in 1970) | nothing is emitted |
 |  |  |  | [`time_loop.rsh`](../../../hs/t/n/time_loop.rsh) | refused: `assertion` (a later block) | nothing is emitted |
+|  |  |  | [`time_loop_last.rsh`](../../../hs/t/n/time_loop_last.rsh) | refused: `invariant_not_preserved` (last is not after the step before) | nothing is emitted |
 |  |  |  | [`time_order.rsh`](../../../hs/t/y/time_order.rsh) | verifies |  |
+|  |  |  | [`verum_time_reduce.verum`](../../../hs/t/y/verum_time_reduce.verum) | verifies |  |
 | class-members | Each publication of a participant class comes from a member with private values of its own. | none: always required | [`class_two_members.rsh`](../../../hs/t/n/class_two_members.rsh) | refused: `honest_requirement` (same) | nothing is emitted |
 |  |  |  | [`class_conflict.rsh`](../../../hs/t/n/class_conflict.rsh) | refused: `honest_requirement` (nonsense) | nothing is emitted |
 |  |  |  | [`class_local.rsh`](../../../hs/t/n/class_local.rsh) | refused: `assertion` (mine) | nothing is emitted |
