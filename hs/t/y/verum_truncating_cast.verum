@@ -1,0 +1,20 @@
+verum 0.1
+
+// What a truncating cast does keep: a value that fits in a `UInt`, and a
+// result that is one.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { w: UInt256 }
+  at A { let w = reveal(interact.w) }
+  A publishes w {
+    let t = UInt(w, true)
+    assert(t <= UInt.max, "the result is a UInt")
+    let small = w % UInt256(1000)
+    assert(UInt256(UInt(small, true)) == small, "a small value is kept")
+    if w <= UInt256(UInt.max) {
+      assert(UInt256(t) == w, "so is any value that fits")
+    } else {
+      assert(t <= UInt.max, "and a value that does not fit becomes one that does")
+    }
+  }
+}
