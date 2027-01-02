@@ -295,6 +295,64 @@
    ]
   },
   {
+   "id": "map-later",
+   "area": "Maps that change",
+   "commits": [],
+   "property": "A read of a `Map` in a loop, after it, or in a view gives what the map holds then, and not what was known of it before, and a claim in a view is proved for each state in which the view can be called.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_map_loop.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "the entry does not change",
+      "it is what it was before the loop",
+      "it is the same after the loop"
+     ],
+     "interpreter": "false-claim"
+    },
+    {
+     "program": "hs/t/n/map_loop_nested.rsh",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "the outer loop writes m",
+      "m is the same after both"
+     ]
+    },
+    {
+     "program": "hs/t/n/pr1297.rsh",
+     "outcome": "rejected",
+     "category": "invariant_not_preserved",
+     "claims": [
+      "bene is 10"
+     ]
+    },
+    {
+     "program": "hs/t/n/verum_map_view.verum",
+     "outcome": "rejected",
+     "category": "assertion",
+     "claims": [
+      "sub wraparound",
+      "the view sees what was written before it"
+     ]
+    },
+    {
+     "program": "hs/t/y/verum_map_later.verum",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/pr1297.rsh",
+     "outcome": "success"
+    },
+    {
+     "program": "examples/verum/foundry-test/map-reads.verum",
+     "outcome": "success"
+    }
+   ],
+   "pulls": []
+  },
+  {
    "id": "invariant-claims",
    "area": "Loop invariants",
    "commits": [

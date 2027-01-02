@@ -130,7 +130,7 @@ Yes. The first three times that we know of:
 - Until 2026-12-25 it took every `Map.reduce` not to depend on the order of the entries.
   The reference asks for that, but nothing checked it.
 
-More were corrected since: products of `muldiv` that do not fit, checks in an invariant that nothing proved, time that was taken to pass one block at a time, arithmetic on two numbers of the program, for which no claim was made, `unknowable` claims about a value that is computed twice, a truncating cast that was taken to keep its value, which proved false claims for Algorand, and the end of a `BytesDyn.slice`, which was taken not to overflow.
+More were corrected since: products of `muldiv` that do not fit, checks in an invariant that nothing proved, time that was taken to pass one block at a time, arithmetic on two numbers of the program, for which no claim was made, `unknowable` claims about a value that is computed twice, a truncating cast that was taken to keep its value, which proved false claims for Algorand, the end of a `BytesDyn.slice`, which was taken not to overflow, and an old value of a `Map` that a loop or a view used, [in the contract as well](evidence/map-later/README.md).
 Each has its programs in the [regression matrix](assurance/regression-matrix.md).
 Two of these were found by random programs: the arithmetic by random functions, on the first run, and `unknowable` by random protocols.
 [25 seeds](evidence/correspondence/README.md) of random functions have found no other, and neither have [1000 random protocols](evidence/false-claims/README.md).
