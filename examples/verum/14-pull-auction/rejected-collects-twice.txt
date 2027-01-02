@@ -12,24 +12,24 @@ Verification failed:
 
   const UInt.max = 18446744073709551615;
 
-  const map0_1/2646 = <fresh Map>;
-  //    ^ could = <map: (Some(1 ))>
+  const map0_1/2665 = <fresh Map>;
+  //    ^ could = <map: (Some(18446744073709551614 ))>
   //      from: ./rejected-collects-twice.verum:23:60:while
   const debts/501 = <loop variable>;
-  //    ^ could = 18446744073709551613
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-collects-twice.verum:23:60:while
   const leader/588 = <an honest join from "Anyone_collect">;
   //    ^ could = <abstract address 0>
   //      from: ./rejected-collects-twice.verum:23:60:dot
-  const p$/3441 = <map reduction>;
-  //    ^ could = 18446744073709551613
+  const p$/3479 = <map reduction>;
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-collects-twice.verum:26:51:application
 
   // Theorem Formalization
 
-  const v3457 = p$/3441 == (debts/501 - fromSome(map0_1/2646[leader/588], 0 ));
+  const v3495 = p$/3479 == (debts/501 - fromSome(map0_1/2665[leader/588], 0 ));
   //    ^ would be false
-  assert(v3457);
+  assert(v3495);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -51,15 +51,15 @@ Verification failed:
   const leader/588 = <a join by a class member of "Anyone_close">;
   //    ^ could = <abstract address 0>
   //      from: ./rejected-collects-twice.verum:23:60:dot
-  const p$/1180 = <map reduction>;
+  const p$/1199 = <map reduction>;
   //    ^ could = 18446744073709551614
   //      from: ./rejected-collects-twice.verum:26:51:application
 
   // Theorem Formalization
 
-  const v1196 = p$/1180 == (debts/501 - fromSome(map0_1/931[leader/588], 0 ));
+  const v1215 = p$/1199 == (debts/501 - fromSome(map0_1/931[leader/588], 0 ));
   //    ^ would be false
-  assert(v1196);
+  assert(v1215);
 
 Verification failed:
   when NO participants are honest
@@ -69,26 +69,26 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709570202;
+  const UInt.max = 18446744073709551615;
 
   const map0_1/931 = <fresh Map>;
-  //    ^ could = <map: (Some(1 ))>
+  //    ^ could = <map: (Some(18446744073709551614 ))>
   //      from: ./rejected-collects-twice.verum:23:60:while
   const debts/501 = <loop variable>;
-  //    ^ could = 18446744073709570201
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-collects-twice.verum:23:60:while
   const leader/588 = <a join by a class member of "Anyone_collect">;
   //    ^ could = <abstract address 0>
   //      from: ./rejected-collects-twice.verum:23:60:dot
-  const p$/1726 = <map reduction>;
-  //    ^ could = 18446744073709570201
+  const p$/1745 = <map reduction>;
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-collects-twice.verum:26:51:application
 
   // Theorem Formalization
 
-  const v1742 = p$/1726 == (debts/501 - fromSome(map0_1/931[leader/588], 0 ));
+  const v1761 = p$/1745 == (debts/501 - fromSome(map0_1/931[leader/588], 0 ));
   //    ^ would be false
-  assert(v1742);
+  assert(v1761);
 
 Verification failed:
   when NO participants are honest
@@ -98,27 +98,27 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709552205;
+  const UInt.max = 18446744073709551615;
 
   const map0_1/931 = <fresh Map>;
-  //    ^ could = <map: (Some(1 ))>
+  //    ^ could = <map: (Some(18446744073709551614 ))>
   //      from: ./rejected-collects-twice.verum:23:60:while
   const debts/501 = <loop variable>;
-  //    ^ could = 18446744073709552204
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-collects-twice.verum:23:60:while
   const leader/588 = <a join by a class member of "Bidder_bid">;
   //    ^ could = <abstract address 0>
   //      from: ./rejected-collects-twice.verum:23:60:dot
-  const p$/2272 = <map reduction>;
-  //    ^ could = 18446744073709552204
+  const p$/2291 = <map reduction>;
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-collects-twice.verum:26:51:application
 
   // Theorem Formalization
 
-  const v2288 = p$/2272 == (debts/501 - fromSome(map0_1/931[leader/588], 0 ));
+  const v2307 = p$/2291 == (debts/501 - fromSome(map0_1/931[leader/588], 0 ));
   //    ^ would be false
-  assert(v2288);
+  assert(v2307);
 
-Checked 524 theorems; 4 failures :'(
+Checked 528 theorems; 4 failures :'(
 
 For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

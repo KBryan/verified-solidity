@@ -9,7 +9,23 @@ Entries dated 2026 and later are changes made in this independent continuation o
 These changes correct security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
 The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
 They also correct two mistakes in the verifier, which accepted false claims: one about Algorand, and one about Ethereum.
+And they correct one in the optimizer, which gave wrong contracts on every network: a loop or a `{!rsh} View` could use an old value of a `{!rsh} Map`.
 
++ 2027/01/02: **Security:** A loop or a `{!rsh} View` could use an old value of a `{!rsh} Map`, in the contract and in the proof.
+  This happened in two cases:
+  - A program read or wrote an entry of a `{!rsh} Map` before a `{!rsh} while` or a `{!rsh} parallelReduce`, and read the same entry in the loop or after it, with the same key, such as the address of a `{!rsh} Participant`.
+    If the loop writes that `{!rsh} Map`, the read still gave the value from before the loop, every time.
+  - A program read or wrote an entry before it set a `{!rsh} View`, and the function of the `{!rsh} View` reads the same entry.
+    The `{!rsh} View` then always gave that value, also after a later step wrote another one.
+
+  The verifier saw the same old value, so it accepted false claims, such as that the entry never changes, and refused some true ones.
+  In one verified program, a participant could take out what they had put in again and again, until the money of the others was gone.
+  Apart from that, the verifier checked the claims in the function of a `{!rsh} View` only with the `{!rsh} Map` as it was where the `{!rsh} View` was set, for example that `{!rsh} 10 - m[who]` does not wrap around.
+  Versions up to 0.1.24 have these mistakes.
+  Now the entry is read again, and the claims in a `{!rsh} View` are checked again at the end of each step that may have changed a `{!rsh} Map` that it reads.
+  If you compiled a program that does either, in Reach or in Verum, compile it again and compare the Solidity or TEAL.
+  Names with a number, such as `{!rsh} v12`, can change for no reason; if anything else did, then the deployed contract has the mistake.
+  A read with another key, such as `{!rsh} m[this]` in an API call, was not affected.
 + 2027/01/02: The verifier took `start + n` not to overflow in `{!rsh} BytesDyn.slice(d, start, n)`, without a proof.
   So if a program allowed a `start` near `{!rsh} UInt.max`, and no other that is out of bounds, then the slice was accepted, and so was any claim after it, even `{!rsh} assert(false)`.
   The contract then read memory outside of `d`, and did not fail.

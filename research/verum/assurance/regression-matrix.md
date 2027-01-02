@@ -71,6 +71,13 @@ The other corrections were not undone here.
 | map-capture | A reduction that mentions a loop variable is computed again when the variable changes. | `8404118` (#38) | [`sol_only_map_capture.rsh`](../../../hs/t/n/sol_only_map_capture.rsh) | refused: `invariant_not_preserved` (all below cap) | nothing is emitted |
 |  |  |  | [`sol_only_map_capture_init.rsh`](../../../hs/t/n/sol_only_map_capture_init.rsh) | refused: `invariant_not_preserved` (fold is 1000) | nothing is emitted |
 |  |  |  | [`sol_only_map_capture.rsh`](../../../hs/t/y/sol_only_map_capture.rsh) | verifies |  |
+| map-later | A read of a `Map` in a loop, after it, or in a view gives what the map holds then, and not what was known of it before, and a claim in a view is proved for each state in which the view can be called. | `8a9abca` (#291) | [`verum_map_loop.verum`](../../../hs/t/n/verum_map_loop.verum) | refused: `assertion` (the entry does not change; it is what it was before the loop; it is the same after the loop) | the interpreter finds the claim false |
+|  |  |  | [`map_loop_nested.rsh`](../../../hs/t/n/map_loop_nested.rsh) | refused: `assertion` (the outer loop writes m; m is the same after both) | nothing is emitted |
+|  |  |  | [`pr1297.rsh`](../../../hs/t/n/pr1297.rsh) | refused: `invariant_not_preserved` (bene is 10) | nothing is emitted |
+|  |  |  | [`verum_map_view.verum`](../../../hs/t/n/verum_map_view.verum) | refused: `assertion` (sub wraparound; the view sees what was written before it) | nothing is emitted |
+|  |  |  | [`verum_map_later.verum`](../../../hs/t/y/verum_map_later.verum) | verifies |  |
+|  |  |  | [`pr1297.rsh`](../../../hs/t/y/pr1297.rsh) | verifies |  |
+|  |  |  | [`foundry-test/map-reads.verum`](../../../examples/verum/foundry-test/map-reads.verum) | verifies |  |
 | invariant-claims | An `enforce`, `require` or `verifyMuldiv` in an invariant is proved, because the contract does not check it. | `cfce752` (#172) | [`sol_only_invariant_enforce.rsh`](../../../hs/t/n/sol_only_invariant_enforce.rsh) | refused: `assertion` | nothing is emitted |
 |  |  |  | [`sol_only_invariant_require.rsh`](../../../hs/t/n/sol_only_invariant_require.rsh) | refused: `assertion` | nothing is emitted |
 |  |  |  | [`sol_only_invariant_verify.rsh`](../../../hs/t/n/sol_only_invariant_verify.rsh) | refused: `assertion` (muldiv overflow) | nothing is emitted |

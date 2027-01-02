@@ -1,0 +1,57 @@
+verum 0.1
+// For the reference interpreter: a map is written before a loop, and the same
+// entry is read and written in the loop, after it, and by a view. Each read has
+// to see the entry as it is then, and not as it was where the loop began or the
+// view was set.
+
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { opening: UInt }
+  api Saver by anyone { add: (UInt) -> UInt }
+  api Holder by Owner { take: (UInt) -> UInt }
+  api Anyone by anyone { close: () -> UInt }
+  events Log { left(UInt) }
+  view Safe { ofOwner: () -> UInt, of: (Address) -> UInt }
+
+  at Owner { let opening = reveal(interact.opening) }
+  Owner publishes opening paying opening {
+    let saved = Map.new(UInt)
+    fn has(who: Address) -> UInt = fromSome(saved[who], 0)
+    fn ofOwner() -> UInt = has(Owner)
+    saved[Owner] = opening
+    Safe.ofOwner = ofOwner
+    Safe.of = has
+    reduce (total = opening, open = true)
+      invariant balance() == total, "the safe is the balance"
+      while open {
+        on api Saver.add(amount)
+          checking {
+            check(amount <= UInt.max - total, "the safe is full")
+            check(has(this) <= UInt.max - amount, "the account is full")
+          }
+          paying amount
+          as k {
+          let now = has(this) + amount
+          saved[this] = now
+          k(now)
+          next (total + amount, open)
+        }
+        on api Holder.take(amount)
+          checking { check(amount <= has(Owner) and amount <= total, "more than the Owner has") }
+          as k {
+          let left = has(Owner) - amount
+          saved[Owner] = left
+          transfer amount to Owner
+          k(left)
+          next (total - amount, open)
+        }
+        on api Anyone.close() as k {
+          k(has(Owner))
+          next (total, false)
+        }
+      }
+    let rest = has(Owner)
+    Log.left(rest)
+    transfer total to Owner
+  }
+}

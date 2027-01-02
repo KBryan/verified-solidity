@@ -10,10 +10,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709572199;
+  const UInt.max = 18446744073709569502;
 
   const total/601 = <loop variable>;
-  //    ^ could = 18446744073709572198
+  //    ^ could = 18446744073709569501
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .api34.dom/650 = protect<Tuple(UInt)>("Saver_withdraw".interact.in());
   //    ^ could = [1 ]
@@ -21,15 +21,15 @@ Verification failed:
   const data_id/819 = <switch case binding for Saver_withdraw0_72([1 ] )>;
   //    ^ could = [1 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
-  const p$/2429 = <map reduction>;
-  //    ^ could = 18446744073709572198
+  const p$/2465 = <map reduction>;
+  //    ^ could = 18446744073709569501
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization
 
-  const v2445 = p$/2429 == (total/601 - data_id/819[0]);
+  const v2481 = p$/2465 == (total/601 - data_id/819[0]);
   //    ^ would be false
-  assert(v2445);
+  assert(v2481);
 
   Verifying when NO participants are honest
 Verification failed:
@@ -40,10 +40,10 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709552717;
+  const UInt.max = 18446744073709551615;
 
   const total/601 = <loop variable>;
-  //    ^ could = 18446744073709552716
+  //    ^ could = 18446744073709551614
   //      from: ./rejected-withdraw-all.verum:26:31:while
   const .fork72.msg/687 = <a publication>;
   //    ^ could = Saver_withdraw0_72([2 ] )
@@ -51,15 +51,15 @@ Verification failed:
   const data_id/819 = <switch case binding for .fork72.msg/687>;
   //    ^ could = [2 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
-  const p$/1287 = <map reduction>;
-  //    ^ could = 18446744073709552715
+  const p$/1305 = <map reduction>;
+  //    ^ could = 18446744073709551613
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization
 
-  const v1303 = p$/1287 == (total/601 - data_id/819[0]);
+  const v1321 = p$/1305 == (total/601 - data_id/819[0]);
   //    ^ would be false
-  assert(v1303);
+  assert(v1321);
 
 Verification failed:
   when NO participants are honest
@@ -69,7 +69,7 @@ Verification failed:
 
   // Violation Witness
 
-  const UInt.max = 18446744073709568681;
+  const UInt.max = 18446744073709552205;
 
   const total/601 = <loop variable>;
   //    ^ could = 1
@@ -80,16 +80,16 @@ Verification failed:
   const data_id/819 = <switch case binding for .fork72.msg/687>;
   //    ^ could = [1 ]
   //      from: ./rejected-withdraw-all.verum:26:31:switch
-  const p$/1643 = <map reduction>;
+  const p$/1661 = <map reduction>;
   //    ^ could = 1
   //      from: ./rejected-withdraw-all.verum:28:51:application
 
   // Theorem Formalization
 
-  const v1659 = p$/1643 == (total/601 - data_id/819[0]);
+  const v1677 = p$/1661 == (total/601 - data_id/819[0]);
   //    ^ would be false
-  assert(v1659);
+  assert(v1677);
 
-Checked 261 theorems; 3 failures :'(
+Checked 265 theorems; 3 failures :'(
 
 For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

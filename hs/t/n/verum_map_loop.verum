@@ -1,0 +1,44 @@
+verum 0.1
+
+// The loop writes the Owner's entry, so nothing that was known of it before the
+// loop holds in the loop or after it. None of these claims is true from the
+// second call on.
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant Owner { opening: UInt }
+  api User by anyone {
+    set: () -> UInt
+    bump: () -> UInt
+  }
+
+  at Owner { let opening = reveal(interact.opening) }
+  Owner publishes opening {
+    let m = Map.new(UInt)
+    fn has(who: Address) -> UInt = fromSome(m[who], 0)
+    m[Owner] = 5
+    reduce (n = 0)
+      invariant balance() == 0
+      invariant has(Owner) == 5, "the entry does not change"
+      while n < 3 {
+        on api User.set() as k {
+          m[Owner] = 6
+          k(0)
+          next n + 1
+        }
+      }
+    let before = has(Owner)
+    reduce (i = 0)
+      invariant balance() == 0
+      while i < 3 {
+        on api User.bump() as k {
+          let now = has(Owner)
+          assert(now == before, "it is what it was before the loop")
+          check(now < 100)
+          m[Owner] = now + 1
+          k(now)
+          next i + 1
+        }
+      }
+    assert(has(Owner) == before, "it is the same after the loop")
+  }
+}

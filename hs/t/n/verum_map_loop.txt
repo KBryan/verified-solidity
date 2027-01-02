@@ -1,0 +1,110 @@
+Compiling `main`...
+Verifying knowledge assertions
+Verifying for generic connector
+  Verifying when ALL participants are honest
+Verification failed:
+  when ALL participants are honest
+  of theorem: while invariant after loop
+  msg: "the entry does not change"
+  at ./verum_map_loop.verum:21:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const map0_2/314 = <fresh Map>;
+  //    ^ could = <map: (Some(5 ))>
+  //      from: ./verum_map_loop.verum:19:27:while
+
+  // Theorem Formalization
+
+  const map0_1/313 = new Map()[<abstract address 0> <- Some 5];
+  //    ^ would be <map: (None(null ))>[<abstract address 0> <- Some(5 )]
+  const map0_3/321 = map0_2/314[<abstract address 0> <- Some 6];
+  //    ^ would be <map: (Some(5 ))>[<abstract address 0> <- Some(6 )]
+  const v335 = fromSome(map0_3/321[<abstract address 0>], 0 ) == 5;
+  //    ^ would be false
+  assert(v335);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "it is what it was before the loop"
+  at ./verum_map_loop.verum:35:7:application
+  at ./verum_map_loop.verum:33:38:application call to [unknown function] (defined at: ./verum_map_loop.verum:33:38:function exp)
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const map0_2/336 = <fresh Map>;
+  //    ^ could = <map: (Some(5 ))>
+  //      from: ./verum_map_loop.verum:19:27:while
+  const map0_3/337 = <fresh Map>;
+  //    ^ could = <map: (None(null ))>
+  //      from: ./verum_map_loop.verum:30:27:while
+
+  // Theorem Formalization
+
+  const map0_1/313 = new Map()[<abstract address 0> <- Some 5];
+  //    ^ would be <map: (None(null ))>[<abstract address 0> <- Some(5 )]
+  const v235 = fromSome(map0_3/337[<abstract address 0>], 0 ) == fromSome(map0_2/336[<abstract address 0>], 0 );
+  //    ^ would be false
+  assert(v235);
+
+Verification failed:
+  when ALL participants are honest
+  of theorem: assert
+  msg: "it is the same after the loop"
+  at ./verum_map_loop.verum:42:7:application
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const map0_2/336 = <fresh Map>;
+  //    ^ could = <map: (Some(5 ))>
+  //      from: ./verum_map_loop.verum:19:27:while
+  const map0_3/351 = <fresh Map>;
+  //    ^ could = <map: (None(null ))>
+  //      from: ./verum_map_loop.verum:30:27:while
+
+  // Theorem Formalization
+
+  const map0_1/313 = new Map()[<abstract address 0> <- Some 5];
+  //    ^ would be <map: (None(null ))>[<abstract address 0> <- Some(5 )]
+  const v252 = fromSome(map0_3/351[<abstract address 0>], 0 ) == fromSome(map0_2/336[<abstract address 0>], 0 );
+  //    ^ would be false
+  assert(v252);
+
+  Verifying when NO participants are honest
+Verification failed:
+  when NO participants are honest
+  of theorem: while invariant after loop
+  msg: "the entry does not change"
+  at ./verum_map_loop.verum:21:1:invariant
+
+  // Violation Witness
+
+  const UInt.max = 18446744073709551615;
+
+  const Owner/178 = <a publication>;
+  //    ^ could = <abstract address 0>
+  //      from: ./verum_map_loop.verum:15:7:dot
+  const map0_2/266 = <fresh Map>;
+  //    ^ could = <map: (Some(5 ))>
+  //      from: ./verum_map_loop.verum:19:27:while
+
+  // Theorem Formalization
+
+  const map0_1/265 = new Map()[Owner/178 <- Some 5];
+  //    ^ would be <map: (None(null ))>[<abstract address 0> <- Some(5 )]
+  const map0_3/273 = map0_2/266[Owner/178 <- Some 6];
+  //    ^ would be <map: (Some(5 ))>[<abstract address 0> <- Some(6 )]
+  const v287 = fromSome(map0_3/273[Owner/178], 0 ) == 5;
+  //    ^ would be false
+  assert(v287);
+
+Checked 31 theorems; 6 failures (and 2 omitted repeats) :'(
+
+For a guide to understanding verification failures, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#how-to-read-verification-failures-how-to-read-verification-failures

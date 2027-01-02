@@ -139,7 +139,7 @@ The references were written to be compared and not to be small, so read the rati
 The token vault came later, with the same checks except repairs by an agent.
 
 - **Language**: it states its [requirements](requirements.md#13-token-vault).
-- **Verification**: 267 theorems. Its three rejected variants are refused for the right reason.
+- **Verification**: 271 theorems. Its three rejected variants are refused for the right reason.
   The verifier notices when two of its three guards are removed; a test notices the third.
   Of nine other mistakes in [`guards.json`](../../../examples/verum/foundry-test/guards.json), it notices seven.
   **It accepts the other two, which pay or credit the wrong account**, and tests catch them.
@@ -163,7 +163,7 @@ That was fixed first, and `rejected-withdraw-all.verum` is that vault.
 The pull auction is level 09 without findings F4 and F5, with the same checks except repairs by an agent.
 
 - **Language**: it states its [requirements](requirements.md#14-pull-auction).
-- **Verification**: 548 theorems. Its two rejected variants are refused for the right reason.
+- **Verification**: 552 theorems. Its two rejected variants are refused for the right reason.
   The verifier notices when one of its five guards is removed, and tests notice the others.
   Of five other mistakes in [`guards.json`](../../../examples/verum/foundry-test/guards.json), it notices the two that change the sum of what is owed.
   **It accepts the other three, which owe or pay the wrong account**, and tests catch them.

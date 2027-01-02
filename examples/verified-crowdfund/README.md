@@ -16,7 +16,7 @@ The views `Campaign_goal`, `Campaign_deadline`, `Campaign_raised` and `Campaign_
 REACH_DOCKER=0 ../../reach sol index.rsh
 ```
 
-This checks 218 theorems and writes `build/index.main.sol`, `build/index.main.abi.json` and `build/index.main.verify.json`.
+This checks 226 theorems and writes `build/index.main.sol`, `build/index.main.abi.json` and `build/index.main.verify.json`.
 
 ## What is proved
 
