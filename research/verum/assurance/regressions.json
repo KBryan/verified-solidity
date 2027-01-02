@@ -732,6 +732,52 @@
    ]
   },
   {
+   "id": "api-result-once",
+   "area": "API results",
+   "commits": [
+    "6c89602"
+   ],
+   "property": "A path returns an API call's result at most once: `k(r)` does not end the block, so a second `k` is refused at its line, not left to replace the first result.",
+   "cases": [
+    {
+     "program": "hs/t/n/verum_api_k_twice_if.verum",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/n/verum_api_k_twice_seq.verum",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/n/verum_api_k_twice_fork.verum",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/n/verum_api_k_twice_reduce.verum",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/n/Err_Api_Returned_Twice.rsh",
+     "outcome": "rejected",
+     "category": "invalid_program"
+    },
+    {
+     "program": "hs/t/y/verum_api_k_once.verum",
+     "outcome": "success"
+    },
+    {
+     "program": "hs/t/y/api_return_once.rsh",
+     "outcome": "success"
+    }
+   ],
+   "pulls": [
+    287
+   ]
+  },
+  {
    "id": "verification-cannot-be-weakened",
    "area": "Arithmetic range checks",
    "commits": [],

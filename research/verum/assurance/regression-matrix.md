@@ -13,7 +13,7 @@ The check reads the JSON diagnostics: the outcome, the category, which claims fa
 It also checks that a refused program leaves no Solidity.
 It does not compare the text of messages; the golden tests do.
 
-**Status on 2026-12-28: 81 passed, 0 failed, 0 could not be checked.**
+**Status on 2027-01-02: 105 passed, 0 failed, 0 could not be checked.**
 The last number counts missing tools and answers that never came.
 It is never added to the passes, and makes the check fail.
 
@@ -128,6 +128,13 @@ The other corrections were not undone here.
 |  |  |  | [`verum_neq_number_bool.verum`](../../../hs/t/n/verum_neq_number_bool.verum) | refused: `invalid_program` | nothing is emitted |
 |  |  |  | [`verum_spread_order.verum`](../../../hs/t/y/verum_spread_order.verum) | verifies |  |
 |  |  |  | [`verum_eq_types.verum`](../../../hs/t/y/verum_eq_types.verum) | verifies |  |
+| api-result-once | A path returns an API call's result at most once: `k(r)` does not end the block, so a second `k` is refused at its line, not left to replace the first result. | `6c89602` (#287) | [`verum_api_k_twice_if.verum`](../../../hs/t/n/verum_api_k_twice_if.verum) | refused: `invalid_program` | nothing is emitted |
+|  |  |  | [`verum_api_k_twice_seq.verum`](../../../hs/t/n/verum_api_k_twice_seq.verum) | refused: `invalid_program` | nothing is emitted |
+|  |  |  | [`verum_api_k_twice_fork.verum`](../../../hs/t/n/verum_api_k_twice_fork.verum) | refused: `invalid_program` | nothing is emitted |
+|  |  |  | [`verum_api_k_twice_reduce.verum`](../../../hs/t/n/verum_api_k_twice_reduce.verum) | refused: `invalid_program` | nothing is emitted |
+|  |  |  | [`Err_Api_Returned_Twice.rsh`](../../../hs/t/n/Err_Api_Returned_Twice.rsh) | refused: `invalid_program` | nothing is emitted |
+|  |  |  | [`verum_api_k_once.verum`](../../../hs/t/y/verum_api_k_once.verum) | verifies |  |
+|  |  |  | [`api_return_once.rsh`](../../../hs/t/y/api_return_once.rsh) | verifies |  |
 | verification-cannot-be-weakened | A program cannot turn arithmetic verification off, or assume what it should prove. | none: always required | [`verum_setoptions_arith.verum`](../../../hs/t/n/verum_setoptions_arith.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
 |  |  |  | [`verum_assume.verum`](../../../hs/t/n/verum_assume.verum) | refused: `verum_syntax_or_refusal` | nothing is emitted |
 | mandatory-claims | The claims that every program must prove are still made, and the interpreter finds a run that makes each of these false. | none: always required | [`02-calculator/rejected-average.verum`](../../../examples/verum/02-calculator/rejected-average.verum) | refused: `arithmetic_overflow` (add overflow) | the interpreter finds the claim false |
