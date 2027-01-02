@@ -297,7 +297,9 @@
   {
    "id": "map-later",
    "area": "Maps that change",
-   "commits": [],
+   "commits": [
+    "8a9abca"
+   ],
    "property": "A read of a `Map` in a loop, after it, or in a view gives what the map holds then, and not what was known of it before, and a claim in a view is proved for each state in which the view can be called.",
    "cases": [
     {
@@ -350,7 +352,9 @@
      "outcome": "success"
     }
    ],
-   "pulls": []
+   "pulls": [
+    291
+   ]
   },
   {
    "id": "invariant-claims",
