@@ -171,9 +171,9 @@ Anyone can call the code that a program brings, so the compiler refuses opcodes 
 Some answers are chosen by others.
 Whoever sends a transaction chooses its blobs, and so what `BLOBHASH` gives, and whoever builds the block influences `PREVRANDAO`.
 
-## {#guide-verum-guarantees-fixed} Proofs from before 2027/01/01
+## {#guide-verum-guarantees-fixed} Proofs from before 2027/01/02
 
-Until 2027/01/01, the verifier could prove claims that are false.
+Until 2027/01/02, the verifier could prove claims that are false.
 If you have deployed a contract that an earlier compiler verified, compile its source again.
 If it no longer verifies, read the failure as a possible bug in the deployed contract.
 
@@ -245,6 +245,17 @@ assert(w <= UInt256(UInt.max), "w fits in a UInt")
 What followed from them was proved as well, such as that `x * 2^64` does not overflow.
 Now the verifier takes the result to be `w` modulo `UInt.max + 1`.
 Ethereum was not affected: its `UInt` is as wide as `UInt256`, so the cast never changes a value there.
+
+Until 2027/01/02, the sum `start + n` in Reach's `BytesDyn.slice(d, start, n)` was taken not to overflow.
+So where only a `start` near `UInt.max` was left, the slice was accepted, and anything was proved after it:
+
+```reach
+check(start > UInt.max - 10);
+const z = BytesDyn.slice(d, start, 32);
+assert(1 == 2);
+```
+
+Now the verifier proves that `start` is at most the length minus `n`.
 
 Also, `Map.reduce` must not depend on the order of the entries.
 The verifier relied on that without checking it, and now proves it.
