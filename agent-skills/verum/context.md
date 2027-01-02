@@ -56,6 +56,8 @@ The verifier will not notice if these are missing or wrong:
 - Who may call each `api`?
   Declare it `by P`, or `by rule` with `allowing this == ...` on each function.
   Never write `by anyone` or `allowing true` only to make the program compile.
+- Who takes each participant's first step?
+  Anyone can, except for the one who deploys, unless a step before it writes `P.set(addr)`.
 - Can each participant stop responding?
   Add `within ... else ...`.
 - Can everyone who is owed money get it?

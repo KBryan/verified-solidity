@@ -6,10 +6,20 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 ## Next release
 
-These changes correct security mistakes in the RPC server, in the commands that start it, and in its clients.
+These changes correct security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
 The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
 They also correct a mistake in the verifier, which accepted false claims about Algorand.
 
++ 2027/01/01: On Algorand, an error of the JavaScript standard library could have the private key of an account in it.
+  This happened if `{!js} transfer`, `{!js} fundFromFaucet`, `{!js} launchToken`, or the `{!js} mint` or `{!js} optOut` of a token failed, and if a program passed an account where a number or bytes go.
+  With `{!cmd} REACH_DEBUG`, the library also printed the key of an account that a program passed as an argument.
+  Now it says `<secret>` instead of the key.
+  If others can read such an error or such output, then move everything that the account has to a new account.
++ 2027/01/01: If `{!js} newAccountFromSecret` could not read a private key, for example because it did not start with `0x`, then the error repeated the key.
+  Now it says only what is wrong.
++ 2027/01/01: On Ethereum, if a user gave no mnemonic phrase to the wallet of `{!js} walletFallback`, then they got a new account, and were not told.
+  Its key was gone when the page closed, with all that the account had.
+  Now `{!js} getDefaultAccount` fails.
 + 2027/01/01: The verifier accepted false claims about Algorand: a truncating cast `{!rsh} UInt(w, true)` was taken to keep its value, and so to show that `w` fits in a `{!rsh} UInt`.
   On Algorand it keeps the low 64 bits, so `{!rsh} UInt256(UInt(w, true)) == w` verified, and so did what follows from it, such as that `x * 2^64` does not overflow; both are false there.
   Versions up to 0.1.24 have this mistake.

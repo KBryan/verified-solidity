@@ -1,0 +1,9 @@
+verum 0.1
+// `not` takes a Bool: `not x` was `false`, for every number `x`.
+fn f(x: UInt) -> Bool = not x
+assert(not f(0))
+protocol main {
+  setOptions({ connectors: [ETH] })
+  participant A { }
+  A publishes () { }
+}

@@ -244,7 +244,7 @@ jobs:
             )
             echo "::endgroup::"
           done
-          for ex in erc1271-verum evm-features-verum price-feed-verum sale-verum spending-limit-verum; do
+          for ex in arbiter-escrow-verum erc1271-verum evm-features-verum price-feed-verum sale-verum spending-limit-verum; do
             (
               cd "examples/$ex"
               verumc --disable-reporting --sol index.verum
@@ -795,6 +795,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '24'
+
+      # No private key in an error or in debug output. This runs js/stdlib
+      # without a network.
+      - name: Check how the JavaScript standard library handles private keys
+        run: scripts/check-js-keys.mjs
 
       # The VS Code extension's editor parser is generated from Verum.g4:
       # it must be up to date, build, and agree with the corpus. Completion

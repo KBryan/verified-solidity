@@ -7,7 +7,7 @@ Verification failed:
   of theorem: assert
   msg: "n is 7"
   at ./verum_invariant_enforce.verum:10:61:application
-  at ./verum_invariant_enforce.verum:11:107:application call to "seven" (defined at: ./verum_invariant_enforce.verum:10:23:function exp)
+  at ./verum_invariant_enforce.verum:11:110:application call to "seven" (defined at: ./verum_invariant_enforce.verum:10:23:function exp)
   at ./verum_invariant_enforce.verum:11:43:application call to [unknown function] (defined at: ./verum_invariant_enforce.verum:11:43:function exp)
 
   // Violation Witness
@@ -30,7 +30,7 @@ Verification failed:
   of theorem: assert
   msg: "n is 7"
   at ./verum_invariant_enforce.verum:10:61:application
-  at ./verum_invariant_enforce.verum:11:107:application call to "seven" (defined at: ./verum_invariant_enforce.verum:10:23:function exp)
+  at ./verum_invariant_enforce.verum:11:110:application call to "seven" (defined at: ./verum_invariant_enforce.verum:10:23:function exp)
   at ./verum_invariant_enforce.verum:11:43:application call to [unknown function] (defined at: ./verum_invariant_enforce.verum:11:43:function exp)
 
   // Violation Witness

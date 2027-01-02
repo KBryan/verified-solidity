@@ -39,6 +39,33 @@ The compiler cannot tell whether you named the right account, so review these li
 They are refused on a function with a `check` or `enforce` that decides on the caller, such as `check(this == Merchant)`.
 That test reads the text of the condition in the call itself: it does not see one hidden in a function or a `let`.
 
+### {#guide-verum-guarantees-first-step} A participant is whoever takes its first step
+
+This escrow verifies, and either party can take the money:
+
+```verum
+Buyer pays price
+at Arbiter { let decision = reveal(interact.decide(price)) }
+Arbiter publishes decision { ... }   // any account can be the Arbiter
+```
+
+`participant Arbiter` names a role, not an account.
+The first to publish as the Arbiter becomes it, so the Buyer can refund itself, or the Seller can release the payment to itself.
+The verifier cannot notice: it proves what the Arbiter may decide, not who the Arbiter is.
+Only the participant who publishes first is fixed, as the account that deploys.
+
+Publish the account, and bind the participant to it before its first step:
+
+```verum
+Seller publishes (price, arbiter) {
+  Arbiter.set(arbiter)
+}
+```
+
+The contract then refuses every other sender.
+[`examples/arbiter-escrow-verum`](https://github.com/KBryan/verified-solidity/tree/main/examples/arbiter-escrow-verum) does this, and its tests try each party as the Arbiter.
+Leave a first step open only when anyone may take the role, such as a buyer in an open sale.
+
 ## {#guide-verum-guarantees-matrix} The guarantees
 
 | Property | Verum | How it is established |
@@ -55,6 +82,7 @@ That test reads the text of the condition in the call itself: it does not see on
 | Values from callers satisfy `check` | when you write `check` | run-time check; the proofs may then rely on it |
 | Every `api` says who may call it | always | compiler check; whether it is the right account is yours to review |
 | Nobody else can call it | always | checked when it runs, and proved to be |
+| A participant is the account you meant | **only if you write** `P.set(addr)` before its first step, or it deploys | checked when it runs; otherwise any account can take its first step, see [above](##guide-verum-guarantees-first-step) |
 | A read with `Contract.evmRead` changes nothing, and one that fails reverts the step | always | the EVM refuses it at run time |
 | What such a read answers is right | **not proved** | an example is run at deployment; see [below](##guide-verum-guarantees-evm) |
 | A secret stays secret until it is published | **only if you write** `unknowable` | proved, assuming the hash is ideal |

@@ -3,8 +3,14 @@ verum 0.1
 // algebraic data type for the arbiter's decision, exhaustive `match`, a
 // refinement type proved at every call, a record and a pipeline.
 //
-// The Seller names a price, the Buyer pays it into escrow, and the Arbiter
-// decides: release everything to the Seller, refund the Buyer, or split.
+// The Seller names a price, an arbiter and a deadline, the Buyer pays the
+// price into escrow, and the Arbiter decides: release everything to the
+// Seller, refund the Buyer, or split. If the Arbiter has not decided by the
+// deadline, the Buyer gets the payment back.
+//
+// A participant's first step binds it to whichever account takes it. So the
+// arbiter's address is published and bound with `Arbiter.set`: otherwise the
+// Buyer or the Seller could decide for itself.
 
 type Decision =
   | Release
@@ -34,21 +40,31 @@ interface Party { seeOutcome: (UInt, UInt) -> () }
 
 protocol main {
   setOptions({ connectors: [ETH] })
-  participant Seller { ..Party, price: UInt }
-  participant Buyer { ..Party, confirm: (UInt) -> () }
+  participant Seller { ..Party, price: UInt, arbiter: Address, deadline: UInt }
+  participant Buyer { ..Party, confirm: (UInt, Address, UInt) -> () }
   participant Arbiter { ..Party, decide: (UInt) -> Decision }
 
-  at Seller { let price = reveal(interact.price) }
-  Seller publishes price checking { check(price > 0, "free goods need no escrow") }
+  at Seller { let (price, arbiter, deadline) = reveal((interact.price, interact.arbiter, interact.deadline)) }
+  Seller publishes (price, arbiter, deadline)
+    checking {
+      check(price > 0, "free goods need no escrow")
+      check(arbiter != this, "the seller cannot be the arbiter")
+      check(deadline <= UInt.max, "the deadline is a block number")
+    } {
+    Arbiter.set(arbiter)
+  }
 
-  at Buyer { interact.confirm(price) }
+  at Buyer { interact.confirm(price, arbiter, deadline) }
   Buyer pays price
+    checking { check(this != arbiter, "the arbiter cannot be the buyer") }
 
   at Arbiter {
     let decision = reveal(interact.decide(price))
     check(validFor(decision, price))
   }
-  Arbiter publishes decision checking { check(validFor(decision, price), "split exceeds the price") } {
+  Arbiter publishes decision
+    checking { check(validFor(decision, price), "split exceeds the price") }
+    within absoluteTime(deadline) else closeTo(Buyer, fn() => ()) {
     let terms = { price, toSeller: decision |> sellerPayout(price) }
     transfer terms.toSeller to Seller
     transfer terms.price - terms.toSeller to Buyer
