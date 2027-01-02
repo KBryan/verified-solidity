@@ -178,6 +178,7 @@ data EvalError
   | Err_ThisViewSecs_NotInView
   | Err_InvalidFieldName String
   | Err_EvmRead String
+  | Err_Api_Returned_Twice (Maybe SrcLoc)
   deriving (Eq, Generic)
 
 instance HasErrorCode EvalError where
@@ -335,6 +336,7 @@ instance HasErrorCode EvalError where
     Err_ThisViewSecs_NotInView {} -> 144
     Err_InvalidFieldName {} -> 145
     Err_EvmRead {} -> 146
+    Err_Api_Returned_Twice {} -> 147
 
 --- FIXME I think most of these things should be in Pretty
 
@@ -827,5 +829,9 @@ instance Show EvalError where
       "Invalid name: " <> show n <> ". The name of a field, variant or function may only have the letters a-z and A-Z, digits, `_` and `$`."
     Err_EvmRead m ->
       "Invalid `Contract.evmRead`: " <> m <> "."
+    Err_Api_Returned_Twice (Just (SrcLoc _ tp rs)) ->
+      "This path already returned the API call's result, at " <> show (SrcLoc Nothing tp rs) <> ". Returning it does not end the block, so return it exactly once on each path."
+    Err_Api_Returned_Twice Nothing ->
+      "This returns the API call's result more than once on a path, for example once for each element of an array. Return it exactly once on each path."
     where
       displayPrim = drop (length ("SLPrim_" :: String)) . conNameOf

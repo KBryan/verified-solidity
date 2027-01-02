@@ -1,0 +1,19 @@
+verum 0.1
+// The same mistake in a case of a `fork`.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api U by anyone { f: (UInt) -> UInt }
+  A publishes ()
+  fork {
+    on A publishes () { }
+    on api U.f(x) as k {
+      match x {
+        0 => { k(0) }
+        _ => { }
+      }
+      k(x)
+    }
+  }
+  A publishes ()
+}

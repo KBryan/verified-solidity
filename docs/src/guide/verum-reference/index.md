@@ -127,7 +127,7 @@ Then come its steps, in order:
 | `each [P, Q] { ... }` | Local code on each participant's machine. |
 | `P publishes x clauses { ... }` | `P` publishes values, written `x`, `(x, y)` or `()`. |
 | `P pays e clauses { ... }` | `P` pays without publishing. |
-| `call A.f(x, y) clauses as k { ... }` | Waits for a call to API function `A.f`; `k(r)` returns `r` to the caller and must run in the block. |
+| `call A.f(x, y) clauses as k { ... }` | Waits for a call to API function `A.f`; `k(r)` returns `r` to the caller. Each path through the block calls `k` exactly once: `k(r)` does not end the block, so a second call is refused (@{seclink("RE0147")}). |
 | `fork { cases within t else h }` | A race: the first case to happen runs. See the cases below. |
 | `unknowable(P, Q(x, y))` | Proves that `P` cannot know `Q`'s private `x` and `y` at this point, assuming that a hash reveals nothing: publish a value that is easy to guess with `makeCommitment`, not `digest`. |
 
@@ -159,7 +159,7 @@ The cases of a `fork` or a `reduce`:
 |---|---|
 | `on P publishes x when c paying e { ... }` | `P` publishes, when `c` holds, paying `e`; `when` and `paying` are optional. |
 | `on P { local } publishes x ...` | The same, after local code on `P`'s machine. |
-| `on api A.f(x) paying e as k { ... }` | An API call, answered with `k(r)`. |
+| `on api A.f(x) paying e as k { ... }` | An API call, answered with `k(r)`, exactly once on each path, as in `call`. |
 | `... then { steps }` | In a `fork` only: after the case's block, run steps and end the program. |
 
 An `on P` case has no `checking` clause: write its `check`s first in its block.

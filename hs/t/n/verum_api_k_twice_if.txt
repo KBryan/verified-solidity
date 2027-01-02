@@ -1,0 +1,8 @@
+verumc: error[RE0147]: This path already returned the API call's result, at ./verum_api_k_twice_if.verum:10:20. Returning it does not end the block, so return it exactly once on each path.
+
+  ./verum_api_k_twice_if.verum:11:2:application
+
+  11|     k(true)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0147-re0147
+

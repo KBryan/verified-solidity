@@ -1,0 +1,12 @@
+verum 0.1
+// A second `k` on the same path replaced the first result.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api U by anyone { f: () -> UInt }
+  A publishes ()
+  call U.f() as k {
+    k(1)
+    k(2)
+  }
+}

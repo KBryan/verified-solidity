@@ -303,10 +303,10 @@ If this is absent, then it is synthesized to an empty function.
 + `{!rsh} API_EXPR` is an expression that evaluates to an API member function;
 + (optional) `{!rsh} API_ASSUME_EXPR` is a function parameterized over the input to the API member function which is evaluated for effect in a local step; thus it may be used to add `{!rsh} assume` constraints on the values given by the API; if this is absent, then it is synthesized to an empty function; if it is present, then `{!rsh} API_PAY_EXPR` must be included;
 + (optional) `{!rsh} API_PAY_EXPR` is a function parameterized over the input to the API member function which is evaluated to determine the pay amount, like `{!rsh} PAY_EXPR`;
-+ `{!rsh} API_CONSENSUS_EXPR` is a function parameterized over the input to the API member function and a function that returns a value to the API call; this function must be called;
++ `{!rsh} API_CONSENSUS_EXPR` is a function parameterized over the input to the API member function and a function that returns a value to the API call; this function must be called exactly once on each path, and calling it does not end `{!rsh} API_CONSENSUS_EXPR` (see @{seclink("RE0147")});
 + `{!rsh} API_CHECKED_CONSENSUS_EXPR` is a function parameterized over the input to the API member function.
 It must return either a pair of `{!rsh} [ PAY_EXPR, CONSENSUS_RET_EXPR ]` or `{!rsh} [ CONSENSUS_RET_EXPR ]`, where `{!rsh} CONSENSUS_RET_EXPR` is a function parameterized over the function that returns a value to the API call.
-The parameter of `{!rsh} CONSENSUS_RET_EXPR` must be called.
+The parameter of `{!rsh} CONSENSUS_RET_EXPR` must be called exactly once on each path.
 Any `{!rsh} check`s performed before the `{!rsh} return` statement will be applied in the local step, during payment, and the consensus step of the API call.
 + the `{!rsh} timeout` and `{!rsh} throwTimeout` parameter are as in an consensus transfer.
 
@@ -573,7 +573,9 @@ const [ DOMAIN, RET_FUN ] =
 
 where:
 + `DOMAIN` is the domain of the API member function.
-+ `RET_FUN` is a function that returns a value to the API call. This function must be called.
++ `RET_FUN` is a function that returns a value to the API call.
+It must be called exactly once on each path through the consensus step.
+Calling it does not end the step: the code after it still runs (see @{seclink("RE0147")}).
 + `API_EXPR` is an expression that evaluates to an API member function.
 + `API_CHECK_EXPR` is a function parameterized over the domain of the API function.
 This function can be used to add `{!rsh} check`s involving the domain.

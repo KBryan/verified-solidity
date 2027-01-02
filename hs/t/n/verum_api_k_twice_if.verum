@@ -1,0 +1,13 @@
+verum 0.1
+// `k(r)` does not end the block: when `amt > 100`, this returned `false` and
+// then `true`, and the caller got `true`.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api U by anyone { withdraw: (UInt) -> Bool }
+  A publishes ()
+  call U.withdraw(amt) as k {
+    if amt > 100 { k(false) }
+    k(true)
+  }
+}

@@ -180,6 +180,7 @@ completionKind v =
         SLPrim_getAddress -> Just CK_Function
         SLPrim_getChainId -> Just CK_Function
         SLPrim_EmitLog -> Nothing
+        SLPrim_apiReturned -> Nothing
         SLPrim_Event -> Just CK_Constructor
         SLPrim_event_is _ _ _ -> Just CK_Method
         SLPrim_verifyMuldiv -> Just CK_Function

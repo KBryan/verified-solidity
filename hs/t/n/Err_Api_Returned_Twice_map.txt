@@ -1,0 +1,11 @@
+verumc: error[RE0147]: This returns the API call's result more than once on a path, for example once for each element of an array. Return it exactly once on each path.
+
+  ./Err_Api_Returned_Twice_map.rsh:11:29:application
+
+  11|   const b = a.map((v) => { k(v); return v; });
+
+Trace:
+  in [unknown function] from (./Err_Api_Returned_Twice_map.rsh:11:23:function exp) at (./Err_Api_Returned_Twice_map.rsh:11:18:application)
+
+For further explanation of this error, see: https://github.com/KBryan/verified-solidity/blob/main/docs/src/rsh/errors/index.md#re0147-re0147
+

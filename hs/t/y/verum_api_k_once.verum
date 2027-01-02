@@ -1,0 +1,34 @@
+verum 0.1
+// Each path returns the API call's result once: in both branches of an `if`,
+// in each arm of a `match`, or after a branch that does not return it.
+protocol main {
+  setOptions({ connectors: [ETH, ALGO] })
+  participant A { }
+  api U by anyone {
+    withdraw: (UInt) -> Bool
+    f: (UInt) -> UInt
+    g: (UInt) -> UInt
+  }
+  A publishes ()
+  call U.withdraw(amt) as k1 {
+    if amt > 100 { k1(false) } else { k1(true) }
+  }
+  fork {
+    on A publishes () { }
+    on api U.f(x) as k2 {
+      match x {
+        0 => { k2(0) }
+        _ => { k2(x) }
+      }
+    }
+  }
+  A publishes () {
+    reduce (n = 0) invariant balance() == 0 while n < 10 {
+      on api U.g(y) as k3 {
+        let m = if y > n { y } else { n }
+        k3(m)
+        next (n + 1)
+      }
+    }
+  }
+}

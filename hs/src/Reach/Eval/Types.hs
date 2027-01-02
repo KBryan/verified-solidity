@@ -70,6 +70,9 @@ data SLState = SLState
   , st_toks :: [DLVar]
   , st_toks_c :: S.Set DLVar
   , st_tok_pos :: M.Map DLArg Int
+  , --- The API continuations that this path may already have called, each with
+    --- where it was called; see `SLPrim_apiReturned`
+    st_api_returned :: M.Map Int SrcLoc
   }
   deriving (Eq, Show)
 

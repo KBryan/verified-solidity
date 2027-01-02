@@ -3886,3 +3886,33 @@ If a step is meant to be impossible, as with `{!rsh} check(false)`, you can igno
 
 This error indicates your program has failed verification.
 This error code is nonspecific, and is invoked for any verification error.
+
+## {#RE0147} RE0147
+
+This error indicates that a path through a consensus step calls an API's return function a second time.
+Calling it does not end the step: the code after it still runs, and the caller gets the value of the last call.
+The message gives the line of the first call, and the error points at the second.
+A call in the callback of an array's `{!rsh} map`, `{!rsh} reduce` or `{!rsh} forEach` is refused too, because the callback runs once for each element.
+
+For example, the code below returns `{!rsh} false` and then `{!rsh} true` when `x > 100`:
+
+```reach
+const [[x], k] = call(U.withdraw);
+if (x > 100) {
+  k(false);
+}
+k(true);
+```
+
+You can fix this error by calling the function once on each path, for example in both branches of the `{!rsh} if`:
+
+```reach
+const [[x], k] = call(U.withdraw);
+if (x > 100) {
+  k(false);
+} else {
+  k(true);
+}
+```
+
+In Verum, the same applies to `k` in `call ... as k` and in `on api ... as k`.
