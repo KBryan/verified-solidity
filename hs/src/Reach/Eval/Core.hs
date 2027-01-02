@@ -2746,15 +2746,20 @@ evalPrimOp sp sargs = do
           unless known $ do
             ca <- doCmp (PLT t) [a, DLA_Literal $ DLL_Int sb t $ 2 ^ (8 * n)]
             dopClaim ca "Bytes.fromUInt overflow"
-        -- start + n <= length. The sum is only for the verifier, so it
-        -- cannot overflow here.
+        -- n <= length, and then start <= length - n. The sum start + n must not
+        -- be made a variable and compared: the verifier assumes that a variable
+        -- is in the range of its type, so it would assume that the sum does not
+        -- overflow, and prove anything of a start for which it does.
         BYTESDYN_SLICE n pv -> whenShouldVerifyArith pv $ do
           let (b, s) = case dargs of
                 [b_, s_] -> (b_, s_)
                 _ -> impossible "BytesDyn.slice args"
+          let n' = DLA_Literal $ DLL_Int sb UI_Word n
           len <- doOp (T_UInt UI_Word) BYTESDYN_LENGTH [b]
-          end <- doOp (T_UInt UI_Word) (ADD UI_Word PV_None) [s, DLA_Literal $ DLL_Int sb UI_Word n]
-          ca <- doCmp (PLE UI_Word) [end, len]
+          longEnough <- doCmp (PGE UI_Word) [len, n']
+          dopClaim longEnough "BytesDyn.slice out of bounds"
+          lastStart <- doOp (T_UInt UI_Word) (SUB UI_Word PV_Safe) [len, n']
+          ca <- doCmp (PLE UI_Word) [s, lastStart]
           dopClaim ca "BytesDyn.slice out of bounds"
         _ -> return $ mempty
       dv <- ctxt_lift_expr (DLVar at Nothing rng) (DLE_PrimOp at p dargs)

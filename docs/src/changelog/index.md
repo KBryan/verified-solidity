@@ -8,8 +8,14 @@ Entries dated 2026 and later are changes made in this independent continuation o
 
 These changes correct security mistakes in the JavaScript standard library, in the RPC server, in the commands that start it, and in its clients.
 The Docker images and the packages of the original Reach still have them, and `{!cmd} reach` uses those images unless you build others.
-They also correct a mistake in the verifier, which accepted false claims about Algorand.
+They also correct two mistakes in the verifier, which accepted false claims: one about Algorand, and one about Ethereum.
 
++ 2027/01/02: The verifier took `start + n` not to overflow in `{!rsh} BytesDyn.slice(d, start, n)`, without a proof.
+  So if a program allowed a `start` near `{!rsh} UInt.max`, and no other that is out of bounds, then the slice was accepted, and so was any claim after it, even `{!rsh} assert(false)`.
+  The contract then read memory outside of `d`, and did not fail.
+  Versions up to 0.1.24 have this mistake.
+  Now the verifier proves that `n` is at most the length, and that `start` is at most the length minus `n`.
+  If you compiled a program with `{!rsh} BytesDyn.slice`, compile it again, and read a failure as a possible bug in the deployed contract.
 + 2027/01/01: On Algorand, an error of the JavaScript standard library could have the private key of an account in it.
   This happened if `{!js} transfer`, `{!js} fundFromFaucet`, `{!js} launchToken`, or the `{!js} mint` or `{!js} optOut` of a token failed, and if a program passed an account where a number or bytes go.
   With `{!cmd} REACH_DEBUG`, the library also printed the key of an account that a program passed as an argument.
@@ -26,6 +32,7 @@ They also correct a mistake in the verifier, which accepted false claims about A
   Now the verifier takes the result to be `w` modulo `{!rsh} UInt.max + 1`.
   On Ethereum a `{!rsh} UInt` is as wide as a `{!rsh} UInt256`, so the cast never changes a value, and nothing that was proved for Ethereum was false.
   If you compiled a program with a truncating cast for Algorand, compile it again, and read a failure as a possible bug in the deployed contract.
+  If it is only for Ethereum, and needs `{!rsh} UInt256(UInt(w, true)) == w`, which is true there, then it no longer verifies either; `{!rsh} check(w <= UInt256(UInt.max))` shows it.
 + 2027/01/01: Anyone who could reach the port of the RPC server could stop it, without the API key, with one request over HTTP/2.
   The server now accepts only HTTP/1.1, which every client uses.
 + 2027/01/01: If a request failed, the RPC server repeated it in its answer, and the Go client printed that.
